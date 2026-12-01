@@ -157,13 +157,16 @@ async function confirmUnbind(): Promise<void> {
   if (deviceId.value == null || unbinding.value) return
   try {
     await unbind(deviceId.value)
-    unbindConfirm.value = false
-    await queryCache.invalidateQueries({ key: ['device-management'] })
-    showToast(t('device.unbindSuccess'))
-    goBack()
   } catch (error) {
     showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    return
   }
+  unbindConfirm.value = false
+  showToast(t('device.unbindSuccess'))
+  goBack()
+  // Only the list survives the unbind; invalidating the detail's own query
+  // refetches a device the account can no longer read and strands the page.
+  queryCache.invalidateQueries({ key: ['device-management', 'devices'] })
 }
 
 /** Copies through the shared path: the App's clipboard, then the web APIs, then a selection. */
