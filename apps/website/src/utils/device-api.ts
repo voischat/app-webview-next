@@ -959,7 +959,7 @@ function toDevice(device: DeviceDto): Device {
     product: device.product,
     imei: device.imei,
     version: device.version,
-    sdkVersion: device.sdk_version ?? device.version,
+    sdkVersion: device.sdk_version || device.version,
     activatedAt: device.active_at ?? '',
     online: device.online,
     battery: device.battery ?? 0,
