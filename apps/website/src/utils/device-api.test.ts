@@ -204,6 +204,15 @@ describe('device API', () => {
       })
     })
 
+    it('falls back to the firmware string when the API sends an empty sdk_version', async () => {
+      weilaFetch.mockResolvedValue(ok({ device: { ...deviceDto, sdk_version: '' } }))
+
+      await expect(getDeviceDetail(1848581)).resolves.toMatchObject({
+        sdkVersion: 'v1.110',
+        version: 'v1.110',
+      })
+    })
+
     it('loads one device by posting its user_id', async () => {
       weilaFetch.mockResolvedValue(ok({ device: deviceDto }))
 
