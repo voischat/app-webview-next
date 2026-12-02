@@ -55,13 +55,22 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
   const chromeTarget = process.env.VOIS_CHROME_TARGET || 'chrome 70'
   const chromeEsbuildTarget = chromeTarget.replace(/\s+/g, '')
 
-  // Fail loudly instead of shipping a bundle where appid/sign silently become
-  // "undefined" (errcode 31). CI supplies both as secrets.
+  // Fail loudly instead of shipping a bundle where a build input silently
+  // becomes "undefined": appid/sign answer errcode 31, and without the AMap
+  // pair the map loader compiles down to a throw. The release workflow
+  // supplies all four as secrets.
   if (command === 'build') {
-    if (!env.VITE_APP_ID || !env.VITE_APP_KEY) {
-      throw new Error(
-        `VITE_APP_ID and VITE_APP_KEY are required for build; set them in ${join(voisConfigDir, '.env')} (see .env.example)`,
-      )
+    for (const name of [
+      'VITE_APP_ID',
+      'VITE_APP_KEY',
+      'VITE_AMAP_KEY',
+      'VITE_AMAP_SECURITY_CODE',
+    ] as const) {
+      if (!env[name]) {
+        throw new Error(
+          `${name} is required for build; set it in ${join(voisConfigDir, '.env')} (see .env.example)`,
+        )
+      }
     }
   }
 

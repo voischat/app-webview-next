@@ -23,6 +23,8 @@ jobs:
         env:
           VITE_APP_ID: ${{ secrets.VITE_APP_ID }}
           VITE_APP_KEY: ${{ secrets.VITE_APP_KEY }}
+          VITE_AMAP_KEY: ${{ secrets.VITE_AMAP_KEY }}
+          VITE_AMAP_SECURITY_CODE: ${{ secrets.VITE_AMAP_SECURITY_CODE }}
       - run: cd apps/website/dist && zip -qr "../../../vois-app-webview-${GITHUB_REF_NAME}.zip" .
       - run: pnpm dlx changelogithub@14 --assets "vois-app-webview-${GITHUB_REF_NAME}.zip"
         env:

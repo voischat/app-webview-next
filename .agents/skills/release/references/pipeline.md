@@ -12,7 +12,8 @@ pnpm exec bumpp --recursive --release <type> --yes
 .github/workflows/release.yml        (on: push tags v*)
         |
         +-- pnpm install --frozen-lockfile
-        +-- vp run website#build          secrets: VITE_APP_ID, VITE_APP_KEY
+        +-- vp run website#build          secrets: VITE_APP_ID, VITE_APP_KEY,
+        |                                          VITE_AMAP_KEY, VITE_AMAP_SECURITY_CODE
         +-- zip apps/website/dist -> vois-app-webview-<tag>.zip
         +-- pnpm dlx changelogithub@14 --assets <zip>   -> GitHub Release
                 |

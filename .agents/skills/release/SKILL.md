@@ -40,7 +40,7 @@ Rules that are not optional:
 
 ## 2. Watch the GitHub Release
 
-`.github/workflows/release.yml` runs on `v*` tags: it builds `apps/website` with the `VITE_APP_ID` / `VITE_APP_KEY` secrets, zips `dist` into `vois-app-webview-<tag>.zip`, and publishes the GitHub Release with `changelogithub@14`.
+`.github/workflows/release.yml` runs on `v*` tags: it builds `apps/website` with the `VITE_APP_ID` / `VITE_APP_KEY` / `VITE_AMAP_KEY` / `VITE_AMAP_SECURITY_CODE` secrets, zips `dist` into `vois-app-webview-<tag>.zip`, and publishes the GitHub Release with `changelogithub@14`. The build fails when any of the four secrets is missing, with a message that names the variable.
 
 `release.mjs` finds the run by tag (`gh run list --workflow release.yml`), follows it with `gh run watch --exit-status`, then waits for `gh release view <tag>` to report a published release with assets. A failed workflow aborts the run.
 
