@@ -251,7 +251,7 @@ function startFence(): void {
           <RouterLink
             v-if="fenceWarning && deviceId != null"
             :to="`/devices/${deviceId}/track-setting`"
-            class="w-full rounded-large bg-surface-elevated px-4 py-3 text-2nd-body shadow-lg"
+            class="block w-full rounded-large bg-surface-elevated px-4 py-3 text-2nd-body shadow-lg"
           >
             {{ fenceWarning }}
           </RouterLink>
