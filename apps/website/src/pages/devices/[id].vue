@@ -310,7 +310,7 @@ function onCropFailed(): void {
               {{ t('device.version') }}: {{ device.sdkVersion || t('device.notAvailable') }}
             </div>
             <div class="flex items-center px-4 py-1.5 text-body">
-              <span class="min-w-0 flex-1 truncate">
+              <span class="min-w-0 truncate">
                 {{ t('device.userNumber') }}: {{ device.userNum || t('device.notAvailable') }}
               </span>
               <button
@@ -326,7 +326,7 @@ function onCropFailed(): void {
             </div>
             <template v-if="device.simCard">
               <div class="flex items-center px-4 py-1.5 text-body">
-                <span class="min-w-0 flex-1 break-all">
+                <span class="min-w-0 break-all">
                   {{ t('device.iccid') }}: {{ device.simCard.iccid || t('device.notAvailable') }}
                 </span>
                 <button
