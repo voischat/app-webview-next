@@ -8,10 +8,9 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@ui-sdk/vue/drawer'
-import { useDocumentVisibility } from '@vueuse/core'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { dismissSoftKeyboard } from '~/utils/soft-keyboard'
+import SearchField from '~/components/SearchField.vue'
 import {
   createTranslationLanguageOptions,
   filterTranslationLanguageOptions,
@@ -26,12 +25,9 @@ const props = defineProps<{
 
 const model = defineModel<string>({ required: true })
 const { locale, t } = useI18n({ useScope: 'global' })
-const documentVisibility = useDocumentVisibility()
 const open = shallowRef(false)
 const query = shallowRef('')
 
-// A hidden tab must not start the search fade before its first visible frame.
-const animationsEnabled = computed(() => documentVisibility.value === 'visible')
 const options = computed(() => createTranslationLanguageOptions(props.languages, locale.value))
 const visibleOptions = computed(() => filterTranslationLanguageOptions(options.value, query.value))
 const selectedOption = computed(() => options.value.find(({ code }) => code === model.value))
@@ -70,9 +66,12 @@ function selectLanguage(code: string): void {
 
     <DrawerBackdrop class="fixed inset-0 bg-black/35" />
 
+    <!--
+      The SDK renders this sheet without the SFC's scope id, so scoped CSS cannot
+      reach it: its height and safe-area padding have to stay utility classes.
+    -->
     <DrawerContent
-      class="language-drawer relative flex flex-col rounded-t-[20px] bg-surface-elevated text-text-primary shadow-xl focus-visible:ring-2 focus-visible:ring-primary/40"
-      :class="{ 'language-drawer-animated': animationsEnabled }"
+      class="relative h-[68vh] max-h-[640px] flex flex-col rounded-t-[20px] bg-surface-elevated pb-[env(safe-area-inset-bottom,0px)] text-text-primary shadow-xl focus-visible:ring-2 focus-visible:ring-primary/40"
     >
       <div
         data-slot="grip"
@@ -95,24 +94,14 @@ function selectLanguage(code: string): void {
         </DrawerClose>
       </header>
 
-      <form class="flex flex-none items-center px-3 py-2" @submit.prevent="dismissSoftKeyboard">
-        <input
+      <div class="flex-none px-4 py-2">
+        <SearchField
           v-model="query"
-          type="search"
           name="translation-language-search"
           autocomplete="off"
-          class="language-search h-11 min-w-0 flex-1 rounded-standard bg-surface-input px-4 text-2nd-body text-text-primary outline-none opacity-75 focus-visible:opacity-100"
-          :aria-label="t('translation.searchLanguages')"
           :placeholder="t('translation.searchLanguages')"
-          @keydown.enter="dismissSoftKeyboard"
         />
-        <button
-          type="submit"
-          class="ml-3 h-11 flex-none rounded-standard bg-primary px-4 text-2nd-body font-medium text-primary-text"
-        >
-          {{ t('device.search') }}
-        </button>
-      </form>
+      </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <ul v-if="visibleOptions.length">
@@ -147,6 +136,9 @@ function selectLanguage(code: string): void {
           {{ t('translation.noLanguagesFound') }}
         </p>
       </div>
+
+      <!-- Covers the page when overscroll lifts the sheet's bottom edge. -->
+      <span class="absolute inset-x-0 top-full h-12 bg-surface-elevated" aria-hidden="true" />
     </DrawerContent>
   </Drawer>
 </template>
@@ -154,31 +146,5 @@ function selectLanguage(code: string): void {
 <style scoped>
 .language-flag {
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
-}
-
-.language-drawer {
-  height: min(68vh, 640px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-/* Covers the page when overscroll lifts the sheet's bottom edge. */
-.language-drawer::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  height: 48px;
-  background: var(--color-surface-elevated);
-}
-
-.language-drawer-animated .language-search {
-  transition: opacity 150ms ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .language-drawer-animated .language-search {
-    transition: none;
-  }
 }
 </style>

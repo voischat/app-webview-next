@@ -43,6 +43,7 @@ function createTestI18n() {
     locale: 'en',
     messages: {
       en: {
+        device: { search: 'Search' },
         modal: { close: 'Close' },
         translation: {
           chooseLanguageDescription: 'Search for and select a language.',
@@ -153,6 +154,23 @@ describe('LanguagePickerDrawer', () => {
 
     expect(optionButtons()).toHaveLength(1)
     expect(optionButtons()[0]?.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('keeps the narrowed list and leaves the field when the search action is chosen', async () => {
+    mountPicker({ label: 'Source', languages, title: 'Translate from' })
+    await openDrawer()
+    typeQuery('fr')
+    searchInput().focus()
+    await nextTick()
+
+    const search = drawerContent()?.querySelector<HTMLButtonElement>('form button[type="submit"]')
+    if (!search) throw new Error('search action is missing')
+    search.click()
+
+    expect(document.activeElement).toBe(document.body)
+    expect(searchInput().value).toBe('fr')
+    expect(optionButtons()).toHaveLength(1)
+    expect(drawerContent()).not.toBeNull()
   })
 
   it('updates the model on selection and clears the query when reopened', async () => {

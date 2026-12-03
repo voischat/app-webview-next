@@ -8,10 +8,10 @@ import Avatar from '~/components/Avatar.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import ResultModal from '~/components/ResultModal.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import SearchField from '~/components/SearchField.vue'
 import ToggleSwitch from '~/components/ToggleSwitch.vue'
 import { parseAccountId, useAccountId } from '~/composables/useAccountId'
 import { usePageBack } from '~/composables/usePageBack'
-import { dismissSoftKeyboard } from '~/utils/soft-keyboard'
 import {
   initialLanguagePair,
   pickLanguagePair,
@@ -302,26 +302,13 @@ async function done(): Promise<void> {
           </div>
 
           <div class="mt-4 card overflow-hidden">
-            <form class="flex items-center" @submit.prevent="dismissSoftKeyboard">
-              <input
-                v-model="search"
-                type="search"
-                name="translation-language-search"
-                autocomplete="off"
-                class="h-11 min-w-0 flex-1 rounded-standard bg-surface-input px-4 text-2nd-body text-text-primary outline-none opacity-75 transition-opacity focus-visible:opacity-100"
-                :aria-label="t('translation.searchLanguages')"
-                :placeholder="t('translation.searchLanguages')"
-                :disabled="!enabled"
-                @keydown.enter="dismissSoftKeyboard"
-              />
-              <button
-                type="submit"
-                class="ml-3 h-11 flex-none rounded-standard bg-primary px-4 text-2nd-body font-medium text-primary-text disabled:opacity-50"
-                :disabled="!enabled"
-              >
-                {{ t('device.search') }}
-              </button>
-            </form>
+            <SearchField
+              v-model="search"
+              name="translation-language-search"
+              autocomplete="off"
+              :placeholder="t('translation.searchLanguages')"
+              :disabled="!enabled"
+            />
 
             <p class="mt-4 text-2nd-body text-text-secondary">
               {{ t('translation.allLanguages') }}
