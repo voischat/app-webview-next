@@ -4,24 +4,22 @@ import { useStorage } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '~/components/PageHeader.vue'
 import LoginAccountInput from '~/components/login/LoginAccountInput.vue'
-import { isWebviewDebug } from '~/composables/useWebviewDebug'
-import { useToast } from '~/composables/useToast'
+import { passwordLoginAvailable, usePasswordLoginAvailable } from '~/composables/usePasswordLogin'
 import { usePageBack } from '~/composables/usePageBack'
 import { useAccounts } from '~/composables/useAccounts'
 import { ACCOUNT_COUNTRY_CODE, PHONE_COUNTRY_CODE } from '~/utils/auth/constants'
 
 /**
- * Signs in with an external account so a debug session runs as it. The native app
- * owns auth in production, and a browser cannot mint a token the `/v2` APIs accept,
- * so the page hands the credentials to the debug server, which signs in on the TCP
- * gateway. That is the same machinery `getDebugAccessToken` already reads.
+ * Signs in with an external account where the host serves the bridge-auth
+ * endpoints. Native owns auth inside the app; a browser without those endpoints
+ * cannot mint a token the `/v2` APIs accept, so the form reports that the host
+ * cannot sign in instead of pretending the page belongs in the app.
  */
-const loginEnabled = import.meta.env.DEV || isWebviewDebug()
+const available = usePasswordLoginAvailable()
 
 const { t } = useI18n({ useScope: 'global' })
 const { goBack } = usePageBack()
 const { savedCredentials, signIn } = useAccounts()
-const { showToast } = useToast()
 
 const account = shallowRef('')
 const password = shallowRef('')
@@ -52,8 +50,8 @@ async function submit(): Promise<void> {
   if (submitting.value) return
   error.value = ''
 
-  if (!loginEnabled) {
-    showToast(t('login.debugOnly'), { type: 'error' })
+  if (!(await passwordLoginAvailable())) {
+    error.value = t('login.unavailable')
     return
   }
 
@@ -111,7 +109,11 @@ async function submit(): Promise<void> {
 
         <p v-if="error" class="text-small text-danger">{{ error }}</p>
 
-        <button type="submit" class="btn-primary" :disabled="submitting">
+        <p v-if="available === false" class="text-small text-text-secondary">
+          {{ t('login.unavailable') }}
+        </p>
+
+        <button type="submit" class="btn-primary" :disabled="submitting || available === false">
           {{ submitting ? t('login.submitting') : t('login.submit') }}
         </button>
       </form>

@@ -3,13 +3,14 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import PageHeader from '~/components/PageHeader.vue'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
+import { usePasswordLoginAvailable } from '~/composables/usePasswordLogin'
 import SavedLoginAccounts from '~/components/login/SavedLoginAccounts.vue'
 
 const { t } = useI18n({ useScope: 'global' })
-const loginEnabled = import.meta.env.DEV || isWebviewDebug()
-// Test tools ride the same gate: they talk to bridge protocols that only make
-// sense with the real App or the debug pipeline attached.
-const testToolsEnabled = loginEnabled
+// The host decides: a browser can sign in only where the bridge-auth endpoints answer.
+const passwordLogin = usePasswordLoginAvailable()
+// Test tools talk to bridge protocols that only make sense with the debug pipeline attached.
+const testToolsEnabled = isWebviewDebug()
 </script>
 
 <template>
@@ -22,7 +23,7 @@ const testToolsEnabled = loginEnabled
         <span class="i-ph-compass text-6xl text-primary" aria-hidden="true" />
       </div>
 
-      <SavedLoginAccounts :can-add-account="loginEnabled" />
+      <SavedLoginAccounts :can-add-account="passwordLogin === true" />
       <nav class="space-y-3" :aria-label="t('home.title')">
         <RouterLink to="/help" class="min-h-12 w-full nav-item">
           <span>{{ t('home.helpCenter') }}</span>

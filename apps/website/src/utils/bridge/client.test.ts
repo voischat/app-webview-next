@@ -116,11 +116,14 @@ describe('createAppBridge', () => {
     })
   })
 
-  it('does not wait for a bridge in an unsupported environment', async () => {
+  it('asks a browser without a native side to sign in', async () => {
     const whenReady = vi.fn()
     const app = createAppBridge({ supported: () => false, whenReady, getPage: () => DEFAULT_PAGE })
 
-    await expect(app.getAccessToken()).rejects.toMatchObject({ code: 'BRIDGE_UNAVAILABLE' })
+    await expect(app.getAccessToken()).rejects.toMatchObject({
+      code: 'AUTH_REQUIRED',
+      message: '请先登录。',
+    })
     expect(whenReady).not.toHaveBeenCalled()
   })
 

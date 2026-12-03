@@ -118,7 +118,7 @@ export async function fetchPageParams(
  */
 async function askNative(source: PageParamsBridgeSource, page: string, params: readonly string[]) {
   const bridge = await source.whenReady()
-  if (!bridge) throw new PageParamsError('unavailable', '请在 App 中打开本页面。')
+  if (!bridge) throw new PageParamsError('unavailable', '页面参数不可用，请重试。')
   return bridge.request('get-page-params', {
     page,
     params: [...params],

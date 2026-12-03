@@ -23,7 +23,7 @@ describe('fixed-account fallback environment', () => {
     vi.stubGlobal('document', { querySelector: () => null })
     const { bridge } = await import('./index')
 
-    await expect(bridge.getAccessToken()).rejects.toMatchObject({ code: 'BRIDGE_UNAVAILABLE' })
+    await expect(bridge.getAccessToken()).rejects.toMatchObject({ code: 'AUTH_REQUIRED' })
     expect(startLogin).not.toHaveBeenCalled()
   })
 

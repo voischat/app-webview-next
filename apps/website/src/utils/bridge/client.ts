@@ -19,7 +19,8 @@ export function createAppBridge(
 
   async function readNativeAccessToken(): Promise<string> {
     if (!source.supported()) {
-      throw new AppBridgeError('BRIDGE_UNAVAILABLE', '请在 App 中打开本页面。')
+      // A plain browser has no native side; the page must sign in first.
+      throw new AppBridgeError('AUTH_REQUIRED', '请先登录。')
     }
 
     const page = source.getPage()
@@ -32,7 +33,7 @@ export function createAppBridge(
         source.whenReady().then((native) => {
           if (!active) throw timeoutError
           if (!native) {
-            throw new AppBridgeError('BRIDGE_UNAVAILABLE', '请在 App 中打开本页面。')
+            throw new AppBridgeError('BRIDGE_UNAVAILABLE', '登录信息不可用，请重试。')
           }
           return native.request('get-page-params', { page, params: ['access-token'] })
         }),
@@ -49,7 +50,7 @@ export function createAppBridge(
         throw new AppBridgeError('NATIVE_ERROR', 'App 无法提供登录信息，请重试。', errcode)
       }
       if (!data?.['access-token']?.trim()) {
-        throw new AppBridgeError('AUTH_REQUIRED', '登录信息不可用，请在 App 中登录后重试。')
+        throw new AppBridgeError('AUTH_REQUIRED', '登录信息不可用，请重新登录。')
       }
       return data['access-token']
     } catch (error) {

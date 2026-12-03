@@ -25,7 +25,7 @@
     "password": "Password",
     "submit": "Sign in",
     "submitting": "Signing in…",
-    "debugOnly": "Sign-in is available in dev or debug mode only.",
+    "unavailable": "Sign-in is not available on this site.",
     "savedAccounts": "Saved accounts",
     "currentAccount": "Current account",
     "switching": "Switching…",

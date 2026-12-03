@@ -25,7 +25,7 @@
     "password": "密码",
     "submit": "登录",
     "submitting": "登录中…",
-    "debugOnly": "登录仅限开发或调试模式使用。",
+    "unavailable": "当前站点无法进行账号登录。",
     "savedAccounts": "已登录帐号",
     "currentAccount": "当前帐号",
     "switching": "切换中…",
