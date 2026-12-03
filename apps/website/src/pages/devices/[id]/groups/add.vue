@@ -105,13 +105,21 @@ async function confirmJoin(detail: string): Promise<void> {
   <div class="page">
     <PageHeader :title="t('device.addFromContacts')" />
     <main class="p-4">
-      <input
-        v-model="keyword"
-        type="search"
-        class="input-field"
-        :placeholder="t('device.filterGroups')"
-        :aria-label="t('device.filterGroups')"
-      />
+      <form class="flex items-center" @submit.prevent>
+        <input
+          v-model="keyword"
+          type="search"
+          class="input-field min-w-0 flex-1"
+          :placeholder="t('device.filterGroups')"
+          :aria-label="t('device.filterGroups')"
+        />
+        <button
+          type="submit"
+          class="ml-3 h-12 flex-none rounded-button bg-primary px-4 text-primary-text"
+        >
+          {{ t('device.search') }}
+        </button>
+      </form>
 
       <QueryState
         :status="state.status"

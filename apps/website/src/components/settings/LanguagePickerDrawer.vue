@@ -95,18 +95,24 @@ function selectLanguage(code: string): void {
         </DrawerClose>
       </header>
 
-      <div class="flex-none px-3 py-2">
+      <form class="flex flex-none items-center px-3 py-2" @submit.prevent="dismissSoftKeyboard">
         <input
           v-model="query"
           type="search"
           name="translation-language-search"
           autocomplete="off"
-          class="language-search h-11 w-full rounded-standard bg-surface-input px-4 text-2nd-body text-text-primary outline-none opacity-75 focus-visible:opacity-100"
+          class="language-search h-11 min-w-0 flex-1 rounded-standard bg-surface-input px-4 text-2nd-body text-text-primary outline-none opacity-75 focus-visible:opacity-100"
           :aria-label="t('translation.searchLanguages')"
           :placeholder="t('translation.searchLanguages')"
           @keydown.enter="dismissSoftKeyboard"
         />
-      </div>
+        <button
+          type="submit"
+          class="ml-3 h-11 flex-none rounded-standard bg-primary px-4 text-2nd-body font-medium text-primary-text"
+        >
+          {{ t('device.search') }}
+        </button>
+      </form>
 
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <ul v-if="visibleOptions.length">

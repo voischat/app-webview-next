@@ -101,8 +101,8 @@ async function confirmApply(): Promise<void> {
     <PageHeader :title="t('device.searchContacts')" size="compact" />
 
     <main class="p-4">
-      <form @submit.prevent="search">
-        <div class="relative">
+      <form class="flex items-center" @submit.prevent="search">
+        <div class="relative min-w-0 flex-1">
           <span
             class="i-ph-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-lg text-text-secondary"
             aria-hidden="true"
@@ -115,6 +115,12 @@ async function confirmApply(): Promise<void> {
             :aria-label="t('device.contactNumberPlaceholder')"
           />
         </div>
+        <button
+          type="submit"
+          class="ml-3 h-[38px] flex-none rounded-standard bg-primary px-4 text-2nd-body font-medium text-primary-text"
+        >
+          {{ t('device.search') }}
+        </button>
       </form>
 
       <QueryState

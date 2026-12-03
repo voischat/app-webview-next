@@ -61,24 +61,32 @@ function openMember(member: GroupMember): void {
   <div class="page">
     <PageHeader :title="t('device.members')" />
     <main class="p-4">
-      <label class="relative block">
-        <span class="sr-only">{{ t('device.searchMembers') }}</span>
-        <input
-          v-model="search"
-          type="search"
-          class="input-field pr-10"
-          :placeholder="t('device.searchMembers')"
-        />
+      <form class="flex items-center" @submit.prevent>
+        <label class="relative block min-w-0 flex-1">
+          <span class="sr-only">{{ t('device.searchMembers') }}</span>
+          <input
+            v-model="search"
+            type="search"
+            class="input-field pr-10"
+            :placeholder="t('device.searchMembers')"
+          />
+          <button
+            v-if="search"
+            type="button"
+            class="icon-button absolute right-2 top-1/2 h-9 w-9 -translate-y-1/2"
+            :aria-label="t('device.clearSearch')"
+            @click="search = ''"
+          >
+            <span class="i-ph-x" aria-hidden="true" />
+          </button>
+        </label>
         <button
-          v-if="search"
-          type="button"
-          class="icon-button absolute right-2 top-1/2 h-9 w-9 -translate-y-1/2"
-          :aria-label="t('device.clearSearch')"
-          @click="search = ''"
+          type="submit"
+          class="ml-3 h-12 flex-none rounded-button bg-primary px-4 text-primary-text"
         >
-          <span class="i-ph-x" aria-hidden="true" />
+          {{ t('device.search') }}
         </button>
-      </label>
+      </form>
 
       <RouterLink
         :to="`/devices/${deviceId}/groups/${groupId}/members/add`"

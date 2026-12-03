@@ -109,33 +109,33 @@ function chargeStatusText(charge: RenewChargeState): string {
         <ul class="space-y-3">
           <li v-for="record in filteredRecords" :key="record.orderNo" class="card">
             <div class="flex items-center justify-between">
-              <span class="min-w-0 flex-1 truncate text-title-compact font-medium">
+              <span class="min-w-0 flex-1 truncate text-body font-medium">
                 {{ record.orderDesc || t('device.renewOrderFallback') }}
               </span>
-              <span class="ml-3 flex-none text-title-compact font-medium">
+              <span class="ml-3 flex-none text-body font-medium">
                 {{ formatAmount(record.amount) }}
               </span>
             </div>
-            <div class="mt-2 flex items-center justify-between text-body text-text-secondary">
+            <div class="mt-2 flex items-center justify-between text-small text-text-secondary">
               <span>{{ t('device.orderStatus') }}</span>
               <Tag
                 :label="paymentStatusText(record.state.payment)"
                 :tone="PAYMENT_TONES[record.state.payment.kind]"
               />
             </div>
-            <div class="mt-1 flex items-center justify-between text-body text-text-secondary">
+            <div class="mt-1 flex items-center justify-between text-small text-text-secondary">
               <span>{{ t('device.chargeStatus') }}</span>
               <Tag
                 :label="chargeStatusText(record.state.charge)"
                 :tone="CHARGE_TONES[record.state.charge.kind]"
               />
             </div>
-            <div class="mt-1 flex items-center justify-between text-body text-text-secondary">
+            <div class="mt-1 flex items-center justify-between text-small text-text-secondary">
               <span>{{ t('device.createdAt') }}</span>
               <time>{{ record.createdAt }}</time>
             </div>
             <div
-              class="mt-1 flex flex-wrap items-start justify-between text-body text-text-secondary"
+              class="mt-1 flex flex-wrap items-start justify-between text-small text-text-secondary"
             >
               <span class="flex-none">{{ t('device.orderNumber') }}</span>
               <span class="ml-auto max-w-full flex-none break-all text-right">{{
@@ -143,7 +143,7 @@ function chargeStatusText(charge: RenewChargeState): string {
               }}</span>
             </div>
             <div
-              class="mt-1 flex flex-wrap items-start justify-between text-body text-text-secondary"
+              class="mt-1 flex flex-wrap items-start justify-between text-small text-text-secondary"
             >
               <span class="flex-none">{{ t('device.iccid') }}</span>
               <span class="ml-auto max-w-full flex-none break-all text-right">
