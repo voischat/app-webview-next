@@ -7,6 +7,7 @@ import BaseModal from '~/components/BaseModal.vue'
 import Avatar from '~/components/Avatar.vue'
 import AzIndexRail from '~/components/AzIndexRail.vue'
 import PageHeader from '~/components/PageHeader.vue'
+import SearchField from '~/components/SearchField.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { usePageBack } from '~/composables/usePageBack'
@@ -154,27 +155,7 @@ async function submit(): Promise<void> {
     <PageHeader :title="t('device.addFromFriends')" size="compact" />
 
     <main class="p-4 pb-28">
-      <form class="flex items-center" @submit.prevent>
-        <div class="relative min-w-0 flex-1">
-          <span
-            class="i-ph-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-lg text-text-secondary"
-            aria-hidden="true"
-          />
-          <input
-            v-model="keyword"
-            type="search"
-            class="w-full h-[38px] rounded-standard bg-surface-field py-0 pl-11 pr-4 text-body text-text-primary outline-none placeholder:text-text-secondary"
-            :placeholder="t('device.contactSearchPlaceholder')"
-            :aria-label="t('device.contactSearchPlaceholder')"
-          />
-        </div>
-        <button
-          type="submit"
-          class="ml-3 h-[38px] flex-none rounded-standard bg-primary px-4 text-2nd-body font-medium text-primary-text"
-        >
-          {{ t('device.search') }}
-        </button>
-      </form>
+      <SearchField v-model="keyword" :placeholder="t('device.contactSearchPlaceholder')" />
 
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <template v-if="state.data">
@@ -234,10 +215,11 @@ async function submit(): Promise<void> {
               </button>
             </template>
           </div>
-          <!-- Fixed between the search field (ends 110) and the CTA (starts 518). -->
+          <!-- Spans the list between the search row and the fixed action bar; move it
+               with their heights. The cap keeps the App's letter pitch on tall screens. -->
           <AzIndexRail
             v-if="visibleFriends.length >= RAIL_MIN_ROWS"
-            class="fixed right-4 top-[118px] z-10 h-[376px]"
+            class="fixed right-4 top-[7.5rem] bottom-[calc(env(safe-area-inset-bottom,0px)+5.25rem)] z-10 max-h-[23.5rem]"
             :letters="INITIALS"
             :available="presentInitials"
             :label="t('device.azIndex')"

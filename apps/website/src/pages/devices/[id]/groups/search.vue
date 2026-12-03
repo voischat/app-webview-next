@@ -6,6 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
 import JoinGroupModal from '~/components/device/JoinGroupModal.vue'
 import PageHeader from '~/components/PageHeader.vue'
+import SearchField from '~/components/SearchField.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
@@ -100,19 +101,12 @@ async function confirmJoin(detail: string): Promise<void> {
   <div class="page">
     <PageHeader :title="t('device.searchGroups')" />
     <main class="p-4">
-      <form class="flex items-center" @submit.prevent="search">
-        <input
-          v-model="keyword"
-          type="search"
-          inputmode="numeric"
-          class="input-field min-w-0 flex-1"
-          :placeholder="t('device.groupNumberPlaceholder')"
-          :aria-label="t('device.groupNumberPlaceholder')"
-        />
-        <button type="submit" class="ml-3 h-12 rounded-button bg-primary px-4 text-primary-text">
-          {{ t('device.search') }}
-        </button>
-      </form>
+      <SearchField
+        v-model="keyword"
+        inputmode="numeric"
+        :placeholder="t('device.groupNumberPlaceholder')"
+        @submit="search"
+      />
 
       <p
         v-if="searchedKeyword.length === 0"
