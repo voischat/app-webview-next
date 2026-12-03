@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 
 defineProps<{
-  /** Bare manifest version (`0.12.18`); the bar prints it as the release tag, `v0.12.18`. */
+  /** Current website manifest version, without the release tag prefix. */
   version: string
 }>()
 
@@ -10,9 +10,9 @@ const { t } = useI18n({ useScope: 'global' })
 </script>
 
 <template>
-  <!-- The page bottom is also the device bottom, so the bar clears the home indicator. -->
   <footer
-    class="flex-none bg-surface-elevated px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pt-5"
+    data-slot="version-footer"
+    class="fixed inset-x-0 bottom-0 z-20 flex items-center justify-center bg-surface-elevated px-4 pb-[env(safe-area-inset-bottom,0px)] pt-2"
   >
     <p class="text-center text-small text-text-secondary">
       {{ t('home.version', { version: `v${version}` }) }}

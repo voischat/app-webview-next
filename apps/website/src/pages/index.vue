@@ -2,7 +2,6 @@
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import PageHeader from '~/components/PageHeader.vue'
-import VersionFooter from '~/components/VersionFooter.vue'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import SavedLoginAccounts from '~/components/login/SavedLoginAccounts.vue'
 
@@ -11,7 +10,6 @@ const loginEnabled = import.meta.env.DEV || isWebviewDebug()
 // Test tools ride the same gate: they talk to bridge protocols that only make
 // sense with the real App or the debug pipeline attached.
 const testToolsEnabled = loginEnabled
-const appVersion = import.meta.env.APP_VERSION
 </script>
 
 <template>
@@ -44,6 +42,5 @@ const appVersion = import.meta.env.APP_VERSION
         </RouterLink>
       </nav>
     </main>
-    <VersionFooter :version="appVersion" />
   </div>
 </template>

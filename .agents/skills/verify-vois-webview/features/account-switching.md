@@ -7,7 +7,7 @@ The home screen lists the accounts saved in this browser, marks the current one,
 - `home-accounts` lists saved accounts with nickname, 微喇号, and account type.
 - `home-current` marks the account in use with 当前帐号.
 - `home-add-entry` links to the sign-in page.
-- `home-version` shows the website's release version in a footer bar at the bottom of the screen.
+- `version-footer` shows the website's release version in a fixed bar at the bottom of every page.
 - `login-form` collects 帐号／手机号 and 密码 and offers 登录.
 
 ## How to get to it (user POV)
@@ -23,7 +23,7 @@ Preconditions:
 - The shared profile is already signed in as the debug account; do not sign out or switch accounts to make a journey pass.
 
 - **Home account list.** Run `await page.goto("http://localhost:3021/#/")`. The header reads 导航, the section heading 已登录帐号 lists each saved account with `nick`, `user_num` and the App 账号 tag, and the one in use carries 当前帐号. When the profile is already cached this page makes no call — that is expected, not a missing fetch.
-- **Version footer.** After `await page.goto("http://localhost:3021/#/")` the bar at the bottom of the page reads `版本 v<version>` (`Version v<version>` in English), where `<version>` is the `version` in `apps/website/package.json`. The bar sits at the bottom of the screen while the page is shorter than the viewport and after the last row once it is taller. A different number means another worktree or an older build is serving the page.
+- **Version footer.** On every route, the fixed bar at the bottom of the screen reads `版本 v<version>` (`Version v<version>` in English), where `<version>` is the `version` in `apps/website/package.json`. There is exactly one bar. Its bottom edge equals the viewport bottom, and any fixed page action sits directly above it. A different number means another worktree or an older build is serving the page.
 - **Agree with the capture.** When `POST /v2/user/get-my-user-info` appears in the capture, its `responseBody.data` user id matches the marked account.
 - **Add-account entry.** Run `await page.click('loc=role:link[name="添加账号"]')`. The URL becomes `#/login`, the header reads 登录, and the form shows 帐号／手机号, 密码, and 登录.
 - **Form only.** The form makes no call until 登录 is chosen; filling the fields is a safe observation.

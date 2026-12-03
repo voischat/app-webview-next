@@ -46,5 +46,13 @@ describe('VersionFooter', () => {
 
     expect(bar.classList.contains('bg-surface-elevated')).toBe(true)
     expect(bar.querySelector('p')?.classList.contains('text-small')).toBe(true)
+    expect(bar.classList.contains('fixed')).toBe(true)
+    expect(bar.classList.contains('inset-x-0')).toBe(true)
+    expect(bar.classList.contains('bottom-0')).toBe(true)
+    expect(bar.classList.contains('items-center')).toBe(true)
+    expect(bar.classList.contains('justify-center')).toBe(true)
+    expect(bar.classList.contains('pt-2')).toBe(true)
+    expect(bar.classList.contains('pb-[env(safe-area-inset-bottom,0px)]')).toBe(true)
+    expect(bar.classList.contains('h-[var(--version-footer-height)]')).toBe(false)
   })
 })
