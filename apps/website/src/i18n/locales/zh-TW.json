@@ -15,7 +15,8 @@
     "title": "導航",
     "helpCenter": "說明中心",
     "deviceManagement": "裝置管理",
-    "permissionTest": "權限測試"
+    "permissionTest": "權限測試",
+    "version": "版本 {version}"
   },
   "login": {
     "title": "登入",

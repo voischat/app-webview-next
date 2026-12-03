@@ -3,6 +3,8 @@ interface ImportMetaEnv {
   readonly VITE_APP_KEY: string
   readonly VITE_AMAP_KEY?: string
   readonly VITE_AMAP_SECURITY_CODE?: string
+  /** `package.json` version, set by `vite.config.ts`; no `.env` file holds it. */
+  readonly APP_VERSION: string
 }
 
 interface ImportMeta {
