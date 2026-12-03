@@ -16,6 +16,7 @@ dist-ssr
 .nuxt
 .output
 .data
+.wrangler
 
 # Editor directories and files
 .vscode/*

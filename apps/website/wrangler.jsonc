@@ -1,0 +1,22 @@
+{
+  // Cloudflare Workers deployment for the CF-hosted app. It serves the built SPA,
+  // proxies `/v2` to the API, and proxies `/__vois-bridge` to the mainland login
+  // broker, which is the only side that can hold the gateway socket.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vois-app-webview-next",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-20",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/v2/*", "/__vois-bridge/*"],
+  },
+  "vars": {
+    "API_BASE": "https://api.voischat.cn",
+    // Origin of the mainland login broker (it must hold the gateway socket). Empty
+    // hides password sign-in, because the Worker answers the bridge paths with 404.
+    "BRIDGE_ORIGIN": "",
+  },
+  "observability": { "enabled": true },
+}

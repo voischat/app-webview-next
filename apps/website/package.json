@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vp dev --host",
     "build": "tsrs --noEmit && vp build",
+    "deploy:edge": "vp build && wrangler deploy",
+    "dev:edge": "wrangler dev",
     "preview": "vp preview --host --port 5173 --debug",
     "debug:logs": "vois-webview-debug",
     "typecheck": "tsrs --noEmit",
@@ -50,6 +52,7 @@
     "unocss": "catalog:build",
     "vite": "catalog:build",
     "vite-plugin-vue-devtools": "catalog:build",
-    "vite-plus": "catalog:tooling"
+    "vite-plus": "catalog:tooling",
+    "wrangler": "catalog:"
   }
 }
