@@ -8,6 +8,7 @@ import legacy from '@vitejs/plugin-legacy'
 import VueRouter from 'vue-router/vite'
 import vueDevtools from 'vite-plugin-vue-devtools'
 import { voisBridgeAuth } from '@vois/webview-bridge/vite'
+import packageJson from './package.json' with { type: 'json' }
 import { captureDebugClient } from './plugins/capture-debug-client.ts'
 import { vconsoleDev } from './plugins/vconsole-dev.ts'
 
@@ -81,6 +82,9 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
 
   return {
     base: './',
+    define: {
+      'import.meta.env.APP_VERSION': JSON.stringify(packageJson.version),
+    },
     // Match the JS floor so Lightning CSS lowers unsupported properties too.
     build: {
       target: chromeEsbuildTarget,

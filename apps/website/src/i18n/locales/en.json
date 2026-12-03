@@ -15,7 +15,8 @@
     "title": "Navigation",
     "helpCenter": "Help center",
     "deviceManagement": "Device management",
-    "permissionTest": "Permission test"
+    "permissionTest": "Permission test",
+    "version": "Version {version}"
   },
   "login": {
     "title": "Sign in",

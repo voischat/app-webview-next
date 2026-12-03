@@ -15,7 +15,8 @@
     "title": "导航",
     "helpCenter": "帮助中心",
     "deviceManagement": "设备管理",
-    "permissionTest": "权限测试"
+    "permissionTest": "权限测试",
+    "version": "版本 {version}"
   },
   "login": {
     "title": "登录",
