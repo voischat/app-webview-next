@@ -38,31 +38,31 @@ function openInIframe(): void {
 
 <template>
   <section class="space-y-3">
-    <h2 class="section-title">{{ t('home.urlInterceptTitle') }}</h2>
+    <h2 class="section-title">{{ t('testTools.urlInterceptTitle') }}</h2>
     <a
       :href="HTTPS_TARGET"
       class="min-h-12 flex items-center justify-center text-center btn-secondary"
     >
-      {{ t('home.urlInterceptHttpsLink') }}
+      {{ t('testTools.urlInterceptHttpsLink') }}
     </a>
     <button type="button" class="min-h-12 btn-secondary" @click="openWithLocation">
-      {{ t('home.urlInterceptHttpsLocation') }}
+      {{ t('testTools.urlInterceptHttpsLocation') }}
     </button>
     <a
       :href="SCHEME_TARGET"
       class="min-h-12 flex items-center justify-center text-center btn-secondary"
     >
-      {{ t('home.urlInterceptScheme') }}
+      {{ t('testTools.urlInterceptScheme') }}
     </a>
     <a
       :href="TEL_TARGET"
       class="min-h-12 flex items-center justify-center text-center btn-secondary"
     >
-      {{ t('home.urlInterceptTel') }}
+      {{ t('testTools.urlInterceptTel') }}
     </a>
     <button type="button" class="min-h-12 btn-secondary" @click="openInIframe">
-      {{ t('home.urlInterceptIframe') }}
+      {{ t('testTools.urlInterceptIframe') }}
     </button>
-    <p class="text-small text-text-secondary">{{ t('home.urlInterceptHint') }}</p>
+    <p class="text-small text-text-secondary">{{ t('testTools.urlInterceptHint') }}</p>
   </section>
 </template>

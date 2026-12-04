@@ -15,6 +15,11 @@
     "title": "Navigation",
     "helpCenter": "Help center",
     "deviceManagement": "Device management",
+    "testTools": "Test tools",
+    "version": "Version {version}"
+  },
+  "testTools": {
+    "title": "Test tools",
     "permissionTest": "Permission test",
     "testGroupSession": "Test group chat",
     "urlInterceptTitle": "URL navigation test",
@@ -23,8 +28,7 @@
     "urlInterceptHttpsLocation": "JavaScript location (https)",
     "urlInterceptScheme": "Link click (custom scheme)",
     "urlInterceptTel": "Link click (tel:)",
-    "urlInterceptIframe": "Hidden iframe (subframe)",
-    "version": "Version {version}"
+    "urlInterceptIframe": "Hidden iframe (subframe)"
   },
   "login": {
     "title": "Sign in",
