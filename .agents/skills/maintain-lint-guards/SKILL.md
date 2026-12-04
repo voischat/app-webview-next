@@ -12,7 +12,7 @@ Two layers enforce the Chrome 83 target.
 | UnoCSS blocklist | `apps/website/uno.config.ts` (`BLOCKED_UTILITIES`) | a utility the target cannot support          | the generator emits no CSS, so the class is a no-op |
 | Source test      | `apps/website/src/utils/banned-utilities.test.ts`  | a banned utility in a `.vue` class attribute | `vp test` fails and names the file and class        |
 
-`tools/oxlint/anti-slop/` guards TypeScript shapes. It cannot see Vue templates or generated CSS, so it is not the tool for utility bans.
+`packages/oxlint-config/` holds the repo-authored Oxlint rules. It cannot see Vue templates or generated CSS, so it is not the tool for utility bans.
 
 A missing JavaScript API is not a blocklist rule. Add or extend a polyfill in `apps/website/src/polyfills.ts` instead, as the Chrome 92 `Object.hasOwn` gap did.
 

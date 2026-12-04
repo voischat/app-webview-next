@@ -16,7 +16,7 @@ import { noUnsafeDictionaryTypeRule } from "./rules/no-unsafe-dictionary-type.ts
 import { noWidenThenAssertRule } from "./rules/no-widen-then-assert.ts";
 import { requireSafetyCommentForTypeAssertionRule } from "./rules/require-safety-comment-for-type-assertion.ts";
 
-/** Generic Oxlint rules that reject low-evidence and low-signal implementation patterns. */
+/** Repo-authored Oxlint rules that reject low-evidence and low-signal code shapes. */
 const antiSlopPlugin = eslintCompatPlugin({
 	meta: { name: "anti-slop" },
 	rules: {
@@ -37,5 +37,27 @@ const antiSlopPlugin = eslintCompatPlugin({
 		"require-safety-comment-for-type-assertion": requireSafetyCommentForTypeAssertionRule,
 	},
 });
+
+/** Every repo-authored rule, enabled at error severity. */
+export const customRules = {
+	"anti-slop/no-chained-type-assertions": "error",
+	"anti-slop/no-conditional-empty-object-spread": "error",
+	"anti-slop/no-known-value-widening": "error",
+	"anti-slop/no-module-mocking": "error",
+	"anti-slop/no-object-parameters": "error",
+	"anti-slop/no-reflect-apply": "error",
+	"anti-slop/no-reflect-get": "error",
+	"anti-slop/no-runtime-typeof": "error",
+	"anti-slop/no-shape-in-symbol-names": "error",
+	"anti-slop/no-unknown-parameters": "error",
+	"anti-slop/no-unknown-returns": "error",
+	"anti-slop/no-unknown-type-aliases": "error",
+	"anti-slop/no-unsafe-dictionary-type": "error",
+	"anti-slop/no-widen-then-assert": "error",
+	"anti-slop/require-safety-comment-for-type-assertion": "error",
+} as const;
+
+/** The `jsPlugins` entry that loads this package's default export. */
+export const customPlugin = { name: "anti-slop", specifier: "oxlint-config" };
 
 export default antiSlopPlugin;

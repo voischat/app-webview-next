@@ -45,7 +45,7 @@ Rules that are not optional:
 
   `gh pr create` for a lane needs the same account.
 - Commit messages before the release must follow Conventional Commits; `changelogithub` groups them on the release page and drops `chore(release)` noise. A vague commit ("update") is what reviewers see.
-- Never edit `version` fields by hand: bumpp writes all six packages, and a half-bumped workspace breaks the build.
+- Never edit `version` fields by hand: bumpp writes every workspace package, and a half-bumped workspace breaks the build.
 
 ## 2. Watch the GitHub Release
 

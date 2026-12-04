@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { customPlugin, customRules } from 'oxlint-config'
 import { configDefaults, defineConfig } from 'vite-plus'
 
 // Root tests mount SFCs, so reuse the website's Vue plugin rather than a second root dependency.
@@ -25,7 +26,7 @@ export default defineConfig({
     ignorePatterns: [
       '.agents/skills/**',
       '.claude/skills/**',
-      'tools/oxlint/anti-slop/**',
+      'packages/oxlint-config/src/**',
       'apps/docs/**',
       'docs/**/*.md',
       'api-reference/**',
@@ -34,7 +35,7 @@ export default defineConfig({
   lint: {
     jsPlugins: [
       { name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' },
-      { name: 'anti-slop', specifier: './tools/oxlint/anti-slop/index.ts' },
+      customPlugin,
       { name: 'slop', specifier: 'eslint-plugin-slop' },
     ],
     settings: {
@@ -67,21 +68,7 @@ export default defineConfig({
             'Use usePageBack().goBack() instead of router.go(). Only that path sends native the close-page handshake.',
         },
       ],
-      'anti-slop/no-chained-type-assertions': 'error',
-      'anti-slop/no-conditional-empty-object-spread': 'error',
-      'anti-slop/no-known-value-widening': 'error',
-      'anti-slop/no-module-mocking': 'error',
-      'anti-slop/no-object-parameters': 'error',
-      'anti-slop/no-reflect-apply': 'error',
-      'anti-slop/no-reflect-get': 'error',
-      'anti-slop/no-runtime-typeof': 'error',
-      'anti-slop/no-shape-in-symbol-names': 'error',
-      'anti-slop/no-unknown-parameters': 'error',
-      'anti-slop/no-unknown-returns': 'error',
-      'anti-slop/no-unknown-type-aliases': 'error',
-      'anti-slop/no-unsafe-dictionary-type': 'error',
-      'anti-slop/no-widen-then-assert': 'error',
-      'anti-slop/require-safety-comment-for-type-assertion': 'error',
+      ...customRules,
     },
     options: { typeAware: true, typeCheck: true },
     overrides: [
@@ -94,7 +81,7 @@ export default defineConfig({
       'apps/docs/**',
       '.agents/skills/**',
       '.claude/skills/**',
-      'tools/oxlint/anti-slop/**',
+      'packages/oxlint-config/src/**',
     ],
   },
   run: {
