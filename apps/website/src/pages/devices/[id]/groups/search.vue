@@ -2,19 +2,20 @@
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
 import JoinGroupModal from '~/components/device/JoinGroupModal.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import SearchField from '~/components/SearchField.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import { usePageBack } from '~/composables/usePageBack'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
 import { getDeviceGroups, joinDeviceGroup, searchGroups, type Group } from '~/utils/device-api'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
-const router = useRouter()
+const { goBack } = usePageBack()
 const queryCache = useQueryCache()
 const { showToast } = useToast()
 const keyword = shallowRef('')
@@ -90,7 +91,7 @@ async function confirmJoin(detail: string): Promise<void> {
       queryCache.invalidateQueries({ key: ['device-management', 'group-search'] }),
     ])
     showToast(t('device.groupAdded'))
-    router.back()
+    goBack()
   } catch (error) {
     showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
   }

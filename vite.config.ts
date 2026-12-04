@@ -52,6 +52,21 @@ export default defineConfig({
       'slop/no-trivial-functions': 'error',
       'slop/no-trivial-type-aliases': 'error',
       'slop/prefer-jsdoc': 'error',
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'router',
+          property: 'back',
+          message:
+            'Use usePageBack().goBack() instead of router.back(). Only that path sends native the close-page handshake.',
+        },
+        {
+          object: 'router',
+          property: 'go',
+          message:
+            'Use usePageBack().goBack() instead of router.go(). Only that path sends native the close-page handshake.',
+        },
+      ],
       'anti-slop/no-chained-type-assertions': 'error',
       'anti-slop/no-conditional-empty-object-spread': 'error',
       'anti-slop/no-known-value-widening': 'error',
@@ -69,6 +84,12 @@ export default defineConfig({
       'anti-slop/require-safety-comment-for-type-assertion': 'error',
     },
     options: { typeAware: true, typeCheck: true },
+    overrides: [
+      {
+        files: ['apps/website/src/composables/usePageBack.ts'],
+        rules: { 'no-restricted-properties': 'off' },
+      },
+    ],
     ignorePatterns: [
       'apps/docs/**',
       '.agents/skills/**',
