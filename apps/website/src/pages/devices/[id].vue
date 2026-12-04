@@ -12,6 +12,7 @@ import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import ToggleSwitch from '~/components/ToggleSwitch.vue'
 import { usePageBack } from '~/composables/usePageBack'
+import { useOpenSession } from '~/composables/useOpenSession'
 import { usePageParams } from '~/composables/usePageParams'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
@@ -19,7 +20,7 @@ import rechargeIcon from '~/assets/icon_recharge.png'
 import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
 import { weilaUpload } from '~/utils/api'
 import { copyToClipboard } from '~/utils/bridge/clipboard-bridge'
-import { openSession, SESSION_TYPES, type OpenSessionFailure } from '~/utils/bridge/session-bridge'
+import { SESSION_TYPES } from '~/utils/bridge/session-bridge'
 import {
   getDeviceDetail,
   getEmergencyContacts,
@@ -35,10 +36,10 @@ const route = useRoute()
 const { goBack } = usePageBack()
 const queryCache = useQueryCache()
 const { showToast } = useToast()
+const { opening: startingChat, start: startChat } = useOpenSession()
 const editing = shallowRef(false)
 const nick = shallowRef('')
 const unbindConfirm = shallowRef(false)
-const startingChat = shallowRef(false)
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
@@ -177,23 +178,9 @@ async function copyText(value: string): Promise<void> {
   else showToast(t('device.copyFailed'), { type: 'error' })
 }
 
-const START_CHAT_ERRORS = {
-  unavailable: 'device.startChatUnavailable',
-  unsupported: 'device.startChatUnsupported',
-  failed: 'device.startChatFailed',
-  timeout: 'device.startChatTimeout',
-} satisfies Record<OpenSessionFailure, string>
-
-async function startChat(): Promise<void> {
+function openDeviceChat(): void {
   const current = device.value
-  if (!current || startingChat.value) return
-  startingChat.value = true
-  try {
-    const result = await openSession({ id: current.userId, type: SESSION_TYPES.single })
-    if (!result.ok) showToast(t(START_CHAT_ERRORS[result.reason]), { type: 'error' })
-  } finally {
-    startingChat.value = false
-  }
+  if (current) void startChat({ id: current.userId, type: SESSION_TYPES.single })
 }
 
 const avatarInput = useTemplateRef<HTMLInputElement>('avatarInput')
@@ -474,7 +461,7 @@ function onCropFailed(): void {
       v-if="device"
       class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-3"
     >
-      <button type="button" class="btn-primary" :disabled="startingChat" @click="startChat">
+      <button type="button" class="btn-primary" :disabled="startingChat" @click="openDeviceChat">
         {{ t('device.startChat') }}
       </button>
     </footer>
