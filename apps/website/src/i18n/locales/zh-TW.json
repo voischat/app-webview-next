@@ -411,6 +411,11 @@
     "done": "完成",
     "allLanguages": "全部語言",
     "enableTranslation": "啟用翻譯",
+    "engine": "翻譯引擎",
+    "engines": {
+      "standard": "標準翻譯",
+      "contextual": "語境翻譯"
+    },
     "aiTitle": "互譯設定",
     "unsupported": "暫不支援此翻譯模式",
     "skills": {

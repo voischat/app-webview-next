@@ -426,6 +426,11 @@
     "done": "Done",
     "allLanguages": "All languages",
     "enableTranslation": "Enable translation",
+    "engine": "Engine",
+    "engines": {
+      "standard": "Standard",
+      "contextual": "Contextual"
+    },
     "aiTitle": "Mutual translation settings",
     "unsupported": "This translation mode is not supported yet.",
     "skills": {

@@ -3,12 +3,22 @@ import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseModal from '~/components/BaseModal.vue'
 import LanguagePickerDrawer from '~/components/settings/LanguagePickerDrawer.vue'
-import { nextSettingForSkill, swapLanguagePair, ZH_EN_LANGUAGES } from '~/utils/translation-setting'
-import type {
-  TranslationSetting,
-  TranslationSkill,
-  TranslationState,
-  TranslationTarget,
+import {
+  isModeSelected,
+  nextSettingForSkill,
+  nextSkillForMode,
+  swapLanguagePair,
+  TRANSLATION_MODES,
+  ZH_EN_LANGUAGES,
+  type TranslationMode,
+} from '~/utils/translation-setting'
+import {
+  isMultiTranslationSkill,
+  TRANSLATION_SKILL,
+  type TranslationSetting,
+  type TranslationSkill,
+  type TranslationState,
+  type TranslationTarget,
 } from '~/utils/translation-api'
 
 const props = withDefaults(
@@ -35,12 +45,10 @@ const skill = shallowRef<TranslationSkill>(props.item.skill)
 const source = shallowRef(props.item.source || 'zh-CN')
 const target = shallowRef(props.item.target || 'en-US')
 
-const modes = computed(() => [
-  { state: 0 as const, skill: 3 as const, label: t('translation.skills.off') },
-  { state: 1 as const, skill: 1 as const, label: t('translation.skills.basic') },
-  { state: 1 as const, skill: 2 as const, label: t('translation.skills.premiumZhEn') },
-  { state: 1 as const, skill: 3 as const, label: t('translation.skills.premiumMulti') },
-])
+// The off row is a state; the multi row covers both multilingual engines.
+const modes = computed(() =>
+  TRANSLATION_MODES.map((mode) => ({ ...mode, label: t(mode.labelKey) })),
+)
 
 const languageOptions = computed(() => {
   if (skill.value === 2) return [...ZH_EN_LANGUAGES]
@@ -58,32 +66,44 @@ const canConfirm = computed(
         source.value !== target.value)),
 )
 
-function isSelected(mode: { state: TranslationState; skill: TranslationSkill }): boolean {
-  return state.value === mode.state && skill.value === mode.skill
-}
-
-function selectMode(mode: { state: TranslationState; skill: TranslationSkill }): void {
-  const current = {
+function currentSetting(): TranslationSetting {
+  return {
     state: state.value,
     skill: skill.value,
     source: source.value,
     target: target.value,
   }
-  state.value = mode.state
-  skill.value = mode.skill
+}
+
+function isSelected(mode: TranslationMode): boolean {
+  return isModeSelected(currentSetting(), mode)
+}
+
+function selectMode(mode: TranslationMode): void {
+  const current = currentSetting()
+  const next = nextSettingForSkill(current, nextSkillForMode(mode, current), languageOptions.value)
+  if (!next) return
+  state.value = next.state
+  skill.value = next.skill
+  source.value = next.source
+  target.value = next.target
+}
+
+// Normalize a stored row once: an off row keeps its multilingual engine, while
+// the Chinese-English skills pin their pair.
+if (!props.memberOnly && (state.value === 0 || !isMultiTranslationSkill(skill.value))) {
+  const current = currentSetting()
   const next = nextSettingForSkill(
     current,
-    mode.state === 0 ? 0 : mode.skill,
+    state.value === 0 ? TRANSLATION_SKILL.off : current.skill,
     languageOptions.value,
   )
   if (next) {
+    state.value = next.state
+    skill.value = next.skill
     source.value = next.source
     target.value = next.target
   }
-}
-
-if (!props.memberOnly && (state.value === 0 || skill.value !== 3)) {
-  selectMode({ state: state.value, skill: skill.value })
 }
 
 function swapLanguages(): void {

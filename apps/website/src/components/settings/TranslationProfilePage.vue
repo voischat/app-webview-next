@@ -10,12 +10,21 @@ import LanguagePickerDrawer from '~/components/settings/LanguagePickerDrawer.vue
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseAccountId, useAccountId } from '~/composables/useAccountId'
 import { useNavigationContext } from '~/composables/useNavigationContext'
-import { nextSettingForSkill, swapLanguagePair, ZH_EN_LANGUAGES } from '~/utils/translation-setting'
+import {
+  isModeSelected,
+  nextSettingForSkill,
+  nextSkillForMode,
+  swapLanguagePair,
+  TRANSLATION_MODES,
+  ZH_EN_LANGUAGES,
+  type TranslationMode,
+} from '~/utils/translation-setting'
 import {
   changeTranslationTarget,
   getTranslationTarget,
+  isMultiTranslationSkill,
+  TRANSLATION_SKILL,
   type TranslationSetting,
-  type TranslationSkill,
   type TranslationTarget,
   type TranslationTargetKind,
 } from '~/utils/translation-api'
@@ -52,18 +61,21 @@ const inputError = computed<Error | null>(() => {
 })
 const inputsReady = computed(() => accountStatus.value !== 'pending' && inputError.value == null)
 
-// The multi-language editor lives on its own route; build the link once here.
-// `route.query` carries `friend-type` through so the editor can pick its title,
-// and the skill is forced to 3 so this row always opens the editor instead of
-// the tip that the stored Chinese-English skills would show.
+// The multi-language editor lives on its own route. Carry `friend-type` through
+// and the current multilingual engine (standard otherwise), so this row always
+// opens the editor instead of the Chinese-English tip.
 const multiTranslationLink = computed(() => {
   const isFriend = props.kind === 'friends'
+  const skill =
+    item.value && isMultiTranslationSkill(item.value.skill)
+      ? item.value.skill
+      : TRANSLATION_SKILL.multiStandard
   return {
     path: `/settings/${props.kind}/multi-translation`,
     query: {
       ...route.query,
       [isFriend ? 'friend-id' : 'group-id']: String(targetId.value ?? ''),
-      [isFriend ? 'friend-skill' : 'group-skill']: '3',
+      [isFriend ? 'friend-skill' : 'group-skill']: String(skill),
     },
     ...withContext(),
   }
@@ -98,18 +110,15 @@ async function retry(): Promise<void> {
 // pair lives on the multi-translation page.
 const isZhEn = computed(() => item.value?.state === 1 && item.value.skill === 2)
 
-// Skill 0 is the off row the mode pickers pass; `state` decides what is active.
-const modes = computed(() => [
-  { skill: 0 as const, label: t('translation.skills.off') },
-  { skill: 1 as const, label: t('translation.skills.basic') },
-  { skill: 2 as const, label: t('translation.skills.premiumZhEn') },
-  { skill: 3 as const, label: t('translation.skills.premiumMulti') },
-])
+// The off row is a state; the multi row covers both multilingual engines.
+const modes = computed(() =>
+  TRANSLATION_MODES.map((mode) => ({ ...mode, label: t(mode.labelKey) })),
+)
 
-function isSelected(skill: TranslationSkill | 0): boolean {
-  const current = item.value
-  if (!current) return false
-  return skill === 0 ? current.state === 0 : current.state === 1 && current.skill === skill
+function selectMode(mode: TranslationMode): void {
+  if (!item.value) return
+  const next = nextSettingForSkill(item.value, nextSkillForMode(mode, item.value), [])
+  if (next) save(next)
 }
 
 async function save(setting: TranslationSetting): Promise<void> {
@@ -175,12 +184,12 @@ function swapLanguages(): void {
 
           <div class="mt-4 card">
             <div class="space-y-2" role="group" :aria-label="t('translation.mode')">
-              <template v-for="mode in modes" :key="mode.skill">
+              <template v-for="mode in modes" :key="mode.id">
                 <RouterLink
-                  v-if="mode.skill === 3"
+                  v-if="mode.id === 'multi'"
                   :to="multiTranslationLink"
                   class="min-h-11 w-full flex items-center justify-between rounded-standard px-4 text-2nd-body bg-surface-muted text-text-secondary"
-                  :class="{ 'bg-surface-selected text-text-primary': isSelected(3) }"
+                  :class="{ 'bg-surface-selected text-text-primary': isModeSelected(item, mode) }"
                 >
                   {{ mode.label }}
                   <span class="row-chevron" aria-hidden="true" />
@@ -190,13 +199,13 @@ function swapLanguages(): void {
                   type="button"
                   class="min-h-11 w-full rounded-standard px-4 text-left text-2nd-body transition-colors"
                   :class="
-                    isSelected(mode.skill)
+                    isModeSelected(item, mode)
                       ? 'bg-surface-selected text-text-primary'
                       : 'bg-surface-muted text-text-secondary'
                   "
-                  :aria-pressed="isSelected(mode.skill)"
+                  :aria-pressed="isModeSelected(item, mode)"
                   :disabled="saving"
-                  @click="selectSkill(mode.skill)"
+                  @click="selectMode(mode)"
                 >
                   {{ mode.label }}
                 </button>

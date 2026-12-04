@@ -6,6 +6,10 @@ import {
   getTranslationLanguages,
   getTranslationTarget,
   getTranslationTargets,
+  parseTranslationSetting,
+  serializeTranslationSetting,
+  TRANSLATION_SKILL,
+  type TranslationSkill,
 } from './translation-api'
 
 const weilaFetch = vi.hoisted(() => vi.fn())
@@ -133,7 +137,17 @@ describe('translation API', () => {
       },
     })
     await expect(getTranslationLanguages()).resolves.toEqual(['zh-CN', 'en-US'])
-    expect(weilaFetch).toHaveBeenNthCalledWith(2, '/v2/account/translate/get-countries-lang')
+    expect(weilaFetch).toHaveBeenNthCalledWith(2, '/v2/account/translate/get-countries-lang', {
+      body: { skill: TRANSLATION_SKILL.multiStandard },
+    })
+
+    weilaFetch.mockResolvedValueOnce({ data: { langs: ['ja-JP'] } })
+    await expect(getTranslationLanguages(TRANSLATION_SKILL.multiContextual)).resolves.toEqual([
+      'ja-JP',
+    ])
+    expect(weilaFetch).toHaveBeenLastCalledWith('/v2/account/translate/get-countries-lang', {
+      body: { skill: TRANSLATION_SKILL.multiContextual },
+    })
   })
 
   it('sends member language overrides without a skill', async () => {
@@ -199,5 +213,73 @@ describe('translation API', () => {
     weilaFetch.mockResolvedValue({ data: { friend: null } })
 
     await expect(getTranslationTarget('friends', 441, 1)).resolves.toBeNull()
+  })
+})
+
+describe('translation setting wire mapping', () => {
+  const source = 'ja-JP'
+  const target = 'de-DE'
+  const states = [undefined, 0, 1] as const
+  const skills = [0, 1, 2, 3, 4, 5] as const
+  const normalizedSkill = {
+    0: TRANSLATION_SKILL.multiStandard,
+    1: TRANSLATION_SKILL.basicZhEn,
+    2: TRANSLATION_SKILL.premiumZhEn,
+    3: TRANSLATION_SKILL.multiStandard,
+    4: TRANSLATION_SKILL.multiContextual,
+    5: TRANSLATION_SKILL.multiStandard,
+  } satisfies Record<number, TranslationSkill>
+
+  it('parses every state and skill pair into the editor domain', () => {
+    for (const state of states) {
+      for (const skill of skills) {
+        const setting = parseTranslationSetting({ state, skill, source, target })
+
+        expect(setting.state).toBe(state ?? (skill === 0 ? 0 : 1))
+        expect(setting.skill).toBe(normalizedSkill[skill])
+        expect(setting.source).toBe(source)
+        expect(setting.target).toBe(target)
+      }
+    }
+  })
+
+  it('keeps a multilingual skill and the pair on an off row', () => {
+    expect(parseTranslationSetting({ state: 0, skill: 4, source, target })).toEqual({
+      state: 0,
+      skill: 4,
+      source,
+      target,
+    })
+    expect(parseTranslationSetting({ state: 0, skill: 3, source: '', target: '' })).toEqual({
+      state: 0,
+      skill: 3,
+      source: '',
+      target: '',
+    })
+  })
+
+  it('round-trips every parsed setting through serialization', () => {
+    for (const state of states) {
+      for (const skill of skills) {
+        const parsed = parseTranslationSetting({ state, skill, source, target })
+
+        expect(serializeTranslationSetting(parsed)).toEqual(parsed)
+      }
+    }
+  })
+
+  it('serializes state, skill and pair without change', () => {
+    expect(serializeTranslationSetting({ state: 1, skill: 4, source, target })).toEqual({
+      state: 1,
+      skill: 4,
+      source,
+      target,
+    })
+    expect(serializeTranslationSetting({ state: 0, skill: 4, source: '', target: '' })).toEqual({
+      state: 0,
+      skill: 4,
+      source: '',
+      target: '',
+    })
   })
 })
