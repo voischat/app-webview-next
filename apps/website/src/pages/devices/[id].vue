@@ -257,14 +257,15 @@ function onCropFailed(): void {
               <!-- The name owns the page axis; the pencil hangs to its right. -->
               <div class="relative inline-flex items-center">
                 <h2 class="text-title-compact font-semibold">{{ device.nick }}</h2>
-                <!-- Native's 48dp box around a 24dp glyph. -->
+                <!-- A mark on the name, not a second block: the glyph matches the
+                     avatar badge, and the box only sets the tap target. -->
                 <button
                   type="button"
-                  class="icon-button absolute left-full top-1/2 ml-2 h-12 w-12 -translate-y-1/2 p-3 focus-visible:ring-2 focus-visible:ring-primary/40"
+                  class="icon-button absolute left-full top-1/2 ml-2 h-9 w-9 -translate-y-1/2 focus-visible:ring-2 focus-visible:ring-primary/40"
                   :aria-label="t('device.editName')"
                   @click="startEditing"
                 >
-                  <IconEdit class="h-6 w-6 text-text-primary" />
+                  <IconEdit class="h-4 w-4 text-text-primary" />
                 </button>
               </div>
             </div>
