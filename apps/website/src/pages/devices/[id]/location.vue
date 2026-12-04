@@ -29,18 +29,25 @@ const router = useRouter()
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
-/** Fence + report mode + the day's last track point, all real endpoints. */
+/** Fence + the day's last track point, both real endpoints. */
 const { state, refetch: reload } = useQuery({
   key: () => ['device-management', 'device', 'location', deviceId.value],
   query: () => {
     if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
-    return Promise.all([
-      getDeviceFence(deviceId.value),
-      // Mode only feeds the fence warning; its failure must never blank the
-      // map, fence and points that already loaded.
-      getDeviceTrackMode(deviceId.value).catch(() => null),
-      getRecentTrackPoint(deviceId.value),
-    ])
+    return Promise.all([getDeviceFence(deviceId.value), getRecentTrackPoint(deviceId.value)])
+  },
+})
+
+/**
+ * Same key as the 轨迹上报设置 page, so its save invalidates this entry and the
+ * fence warning follows the new frequency. Keeping mode out of the page query
+ * also means a mode failure hides only the warning, never the map.
+ */
+const { state: modeState } = useQuery({
+  key: () => ['device-management', 'device', 'track-mode', deviceId.value],
+  query: () => {
+    if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
+    return getDeviceTrackMode(deviceId.value)
   },
 })
 
@@ -55,8 +62,8 @@ const { state: deviceState } = useQuery({
 const device = computed(() => deviceState.value.data ?? null)
 
 const fence = computed<DeviceFence | null>(() => state.value.data?.[0] ?? null)
-const reportFrequency = computed<TrackFrequency | null>(() => state.value.data?.[1] ?? null)
-const recentPoint = computed<TrackPoint | null>(() => state.value.data?.[2] ?? null)
+const reportFrequency = computed<TrackFrequency | null>(() => modeState.value.data ?? null)
+const recentPoint = computed<TrackPoint | null>(() => state.value.data?.[1] ?? null)
 
 const {
   address,
