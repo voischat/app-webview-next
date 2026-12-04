@@ -579,7 +579,7 @@ iOS 5.0.6 对未注册的 action 回 `{ "success": false, "message": "Unknown ac
 语义：
 
 1. 原生把 `session-id` 与 `session-type` 组成 `type_id` 会话键（Android `SessionKeyBuilder`），打开聊天页（Android `SessionActivity`，iOS 对应聊天页）。
-2. 打开会话后不要关闭承载 H5 的页面。H5 保留自己的历史；原生详情页会 `finish()` 自己，这一条只适用于原生页面。
+2. 会话打开后，H5 发送 `close-page` 关闭承载 WebView，和原生详情页 `finish()` 自己一致。原生的 `open-session` handler 不要自行关闭 H5 容器，等 H5 的 `close-page`。
 3. 原生应在 `startActivity` 前或同时发出应答，避免 H5 回调悬挂。
 4. 本协议只打开会话，不发送消息；消息内容由用户在聊天页输入。
 
@@ -735,7 +735,7 @@ let text = UIPasteboard.general.string ?? ""       // read-clipboard
 ### 5.7 打开会话
 
 - `open-session` 的 `session-type` 用第 3.10 节的整数契约值，不能换成 iOS 自有的枚举值。整数到 `WLSDKSessionType` 的映射待 iOS 实现时确认。
-- 打开的是 iOS 原生聊天页；应答 `0`，不要关闭承载 H5 的容器。
+- 打开的是 iOS 原生聊天页；应答 `0`。H5 会在应答后发送 `close-page`，iOS 按 3.1 关闭容器。
 - 5.0.3 归档的 `JSWebView` 有 `get-page-params`、`close-page` 和支付的处理符号，没看到打开会话的处理符号。Swift 的短字符串可能内联在指令流里，所以「没有」是推断，需要真机确认。iOS 原生 UI 已有「发送消息」文案（`device_smart_detail_send_message`、`user_info_send_message`），能力存在，桥接未接。
 
 ## 6. 一致性测试清单
