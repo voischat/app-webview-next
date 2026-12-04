@@ -12,9 +12,10 @@ navigation:
 
 | 标记 | 含义 |
 | --- | --- |
-| **已观测** | 从 Android APK（5.0.4 / 5.0.8）反编译确认，证据在对应版本文档 |
+| **已观测** | 从 Android APK（5.0.4 / 5.0.8 / 5.1.0）反编译确认，证据在对应版本文档 |
 | **H5 约定** | `@vois/webview-bridge@0.6.0` 的实际行为，改协议前先看这一层 |
 | **待验证** | 依据 H5 约定与平台能力推导，iOS 未确认 |
+| **待实现** | 契约已定义，原生尚未实现；当前构建会回 `Unsupported type: <type>` |
 
 字段名与 JSON 结构是协议的一部分，不能改名、不能省略必填字段。
 
@@ -120,6 +121,7 @@ H5 目前只对定位的 `permission request in progress` 做字符串匹配，�
 | `read-clipboard` | request | Android 5.0.8 / build 10201402 | 暂无 |
 | `wechat-app-prepay` | request | Android 5.0.4 | 暂无（H5 类型已声明） |
 | `ios-app-prepay` | request | iOS 待验证 | 暂无（H5 类型已声明） |
+| `open-session` | request | 待实现（Android 5.1.0+510 无此 type） | `devices/[id]` 底部「发起聊天」 |
 
 > iOS 运行时（2026-11-09，VoisChat 5.0.6）：`get-page-params` ✅、`close-page` ✅；
 > `get-permissions` / `get-location` / `write-clipboard` / `wechat-app-prepay` ❌ 返回
@@ -529,15 +531,70 @@ H5 包的类型只为该协议声明了 `errcode` / `errmsg`，是通用信封�
 
 接入前需要 iOS 确认：实际协议名、字段名、响应是否带 `data`、StoreKit 的交易完成/恢复/失败回调时机。在此之前不要把该协议写进验收标准。
 
+### 3.10 `open-session`（待实现）
+
+H5 用该协议请原生打开一个聊天会话。Android 5.1.0+510 的 `BridgeType` 只有八个类型，没有 `open-session`；当前构建会回框架级「不支持」，H5 据此提示升级 App。原生实现契约见
+[session-bridge.md](/native/android/v5.1.0+510/session-bridge)。
+
+请求：
+
+```json
+{
+  "type": "open-session",
+  "data": { "session-id": "10100464", "session-type": 1 }
+}
+```
+
+| 字段           | 类型    | 必填 | 说明                                                     |
+| -------------- | ------- | ---- | -------------------------------------------------------- |
+| `session-id`   | string  | 是   | 人或群的 id，十进制字符串；原生按 64 位整数解析          |
+| `session-type` | integer | 是   | 会话类型，见下表                                          |
+
+`session-id` 用字符串而不是 JSON 数字。原生会话 id 是 64 位整数，超过 `2^53` 后 JSON 数字会丢精度；H5 统一传 `String(id)`。
+
+会话类型与 Android `VIMConstants` 一致：
+
+| 类型                      | 值     | 会话         |
+| ------------------------- | ------ | ------------ |
+| `SESSION_SINGLE`          | `0x01` | 单人         |
+| `SESSION_GROUP`           | `0x02` | 群           |
+| `SESSION_SERVICE`         | `0x08` | 服务         |
+| `SESSION_CORP_SINGLE`     | `0x11` | 企业个人     |
+| `SESSION_CORP_GROUP`      | `0x12` | 企业正式群   |
+| `SESSION_CORP_GROUP_TMP`  | `0x13` | 企业临时群   |
+| `SESSION_CORP_DEPT`       | `0x14` | 企业部门     |
+
+`VIMConstants` 另有 `SESSION_BT_RF = 241`（蓝牙对讲），不属于本协议。
+
+响应：原生打开会话后回 `errcode: 0`、`errmsg: ""`、`data: {}`。原生必须应答；H5 等待 10 秒后按超时处理。
+
+| 场景                       | errcode | errmsg                          |
+| -------------------------- | ------- | ------------------------------- |
+| 旧构建不认识该 type        | `-1`    | `Unsupported type: open-session` |
+| `session-id` 缺失或非法    | `-1`    | `invalid session-id`            |
+| `session-type` 不在表内    | `-1`    | `invalid session-type`          |
+
+iOS 5.0.6 对未注册的 action 回 `{ "success": false, "message": "Unknown action" }`，没有 `errcode`。H5 把这一形状同样识别为「不支持」，提示升级 App。
+
+语义：
+
+1. 原生把 `session-id` 与 `session-type` 组成 `type_id` 会话键（Android `SessionKeyBuilder`），打开聊天页（Android `SessionActivity`，iOS 对应聊天页）。
+2. 打开会话后不要关闭承载 H5 的页面。H5 保留自己的历史；原生详情页会 `finish()` 自己，这一条只适用于原生页面。
+3. 原生应在 `startActivity` 前或同时发出应答，避免 H5 回调悬挂。
+4. 本协议只打开会话，不发送消息；消息内容由用户在聊天页输入。
+
+H5 调用方是设备详情页底部的「发起聊天」：`session-id` 取设备的 `userId`，`session-type` 为 `SESSION_SINGLE`。
+
 ## 4. 兼容与降级
 
 - **能力探测靠应答，不靠版本号。** 旧构建对不认识的 type 回 `-1 "Unsupported type: ..."`，H5 据此回落或显示错误。
 - 缺 `get-permissions`：H5 把权限状态当 `unknown`，只影响等待文案，不影响流程。
 - 缺剪贴板协议：H5 自动回落到浏览器剪贴板／临时选区。
 - 缺定位协议：位置页显示「我的位置未开始」或不可用状态，不影响轨迹、围栏和其余页面。
+- 缺 `open-session`：设备详情的「发起聊天」按钮保留，点击提示「当前 App 版本不支持发起聊天，请升级 App」，不影响其他页面。
 - 没有推送通道：不要为实时位置设计事件；H5 用 `start-location` + `get-location` 轮询。
 - 页面参数缺失：H5 保留 `pending`/错误态，不会用 URL query 冒充；生产环境不读 URL 里的 token。
-- iOS 旧版本若只实现了 `close-page` / `get-page-params`，其余协议按「不支持」处理即可，H5 会降级。
+- iOS 旧版本若只实现了 `close-page` / `get-page-params`，其余协议按「不支持」处理即可，H5 会降级。iOS 5.0.6 对未注册 action 的 `{ success: false, message: "Unknown action" }` 也会被 `open-session` 识别为「不支持」。
 
 ## 5. iOS 实现指引
 
@@ -675,6 +732,12 @@ let text = UIPasteboard.general.string ?? ""       // read-clipboard
 - 统一 UTF-8；不要手工拼接 JSON 字符串。
 - 浮点数不要输出 `NaN` / `Infinity`；无效值用 `null`。
 
+### 5.7 打开会话
+
+- `open-session` 的 `session-type` 用第 3.10 节的整数契约值，不能换成 iOS 自有的枚举值。整数到 `WLSDKSessionType` 的映射待 iOS 实现时确认。
+- 打开的是 iOS 原生聊天页；应答 `0`，不要关闭承载 H5 的容器。
+- 5.0.3 归档的 `JSWebView` 有 `get-page-params`、`close-page` 和支付的处理符号，没看到打开会话的处理符号。Swift 的短字符串可能内联在指令流里，所以「没有」是推断，需要真机确认。iOS 原生 UI 已有「发送消息」文案（`device_smart_detail_send_message`、`user_info_send_message`），能力存在，桥接未接。
+
 ## 6. 一致性测试清单
 
 ### 6.1 协议级测试向量
@@ -739,3 +802,18 @@ H5 侧实现与行为说明：[/engineering/bridge-5.0.8-additions](/engineering
 - `ios-app-prepay` 的真实字段与响应形状。
 - `device-type` / `pay-method` / `pkg-name` 的 iOS 取值需与后端确认。
 - H5 实时点未对 `wgs84` 做偏移；iOS 若返回 `wgs84` 需要先补 H5 或固定 `gcj02`。
+
+### 7.3 `open-session`（待原生实现）
+
+| 端      | 状态                                                                                   |
+| ------- | -------------------------------------------------------------------------------------- |
+| Android | 5.1.0+510 的 `BridgeType` 无此 type；契约与实现位置见 3.10                              |
+| iOS     | 5.0.3 归档无此动作；整数到 `WLSDKSessionType` 的映射待确认                             |
+| H5      | `apps/website/src/utils/bridge/session-bridge.ts`；调用方是设备详情底部「发起聊天」     |
+
+协议证据：
+
+- [/native/android/v5.1.0+510/session-bridge](/native/android/v5.1.0+510/session-bridge)
+- [/native/android/v5.1.0+510/readme](/native/android/v5.1.0+510/readme)
+
+旧构建点击「发起聊天」会收到 `Unsupported type: open-session`，H5 提示升级 App。原生实现后无需改 H5。

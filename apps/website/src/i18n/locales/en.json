@@ -366,7 +366,12 @@
     "realtimePendingPermission": "Location permission is off. Allow it in the dialog, or enable it in system settings",
     "realtimeDenied": "Location permission is off. Enable it in system settings, then tap here to retry.",
     "myLocationError": "Location did not start; a permission dialog may be pending. Tap to retry",
-    "fenceButton": "Fence"
+    "fenceButton": "Fence",
+    "startChat": "Send message",
+    "startChatUnavailable": "Open this page in the App.",
+    "startChatUnsupported": "This App version cannot start a chat. Please update the App.",
+    "startChatFailed": "Could not start the chat. Please try again.",
+    "startChatTimeout": "Starting the chat timed out. Please try again."
   },
   "profile": {
     "media": "Media, links, docs",
