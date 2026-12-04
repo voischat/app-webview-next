@@ -126,6 +126,35 @@
       "docs": ["android/v5.0.8+508/clipboard-bridge.md"]
     },
     {
+      "id": "android-5.1.0+510",
+      "platform": "android",
+      "app": {
+        "applicationId": "com.voistech.chat",
+        "versionName": "5.1.0",
+        "versionCode": 510,
+        "flavor": "baseCn",
+        "buildType": "debug",
+        "buildTime": "11281516",
+        "minSdk": 24,
+        "targetSdk": 36,
+        "compileSdk": 36,
+        "serverAddress": "https://api.voischat.cn"
+      },
+      "package": {
+        "filename": "WL_V5.1.0_Code510_11281516.apk",
+        "vendoredPath": "vender/WL_V5.1.0_Code510_11281516.apk",
+        "kind": "apk",
+        "size": 54343713,
+        "sha256": "c4cab440215e8f2bd9ec02abb597bc99fc3bd300a521a67b2a2270145e491203"
+      },
+      "analyzedAt": "2026-12-04",
+      "analysisScope": "session pass: BridgeType diff, session type constants, native chat CTA provenance; no open-session type present",
+      "tooling": [
+        { "name": "jadx", "version": "1.5.6", "role": "dex decompilation + resource decode" }
+      ],
+      "docs": ["android/v5.1.0+510/README.md", "android/v5.1.0+510/session-bridge.md"]
+    },
+    {
       "id": "ios-5.0.3+1",
       "platform": "ios",
       "app": {

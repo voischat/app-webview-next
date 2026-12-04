@@ -19,6 +19,7 @@ import rechargeIcon from '~/assets/icon_recharge.png'
 import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
 import { weilaUpload } from '~/utils/api'
 import { copyToClipboard } from '~/utils/bridge/clipboard-bridge'
+import { openSession, SESSION_TYPES, type OpenSessionFailure } from '~/utils/bridge/session-bridge'
 import {
   getDeviceDetail,
   getEmergencyContacts,
@@ -37,6 +38,7 @@ const { showToast } = useToast()
 const editing = shallowRef(false)
 const nick = shallowRef('')
 const unbindConfirm = shallowRef(false)
+const startingChat = shallowRef(false)
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
@@ -175,6 +177,25 @@ async function copyText(value: string): Promise<void> {
   else showToast(t('device.copyFailed'), { type: 'error' })
 }
 
+const START_CHAT_ERRORS = {
+  unavailable: 'device.startChatUnavailable',
+  unsupported: 'device.startChatUnsupported',
+  failed: 'device.startChatFailed',
+  timeout: 'device.startChatTimeout',
+} satisfies Record<OpenSessionFailure, string>
+
+async function startChat(): Promise<void> {
+  const current = device.value
+  if (!current || startingChat.value) return
+  startingChat.value = true
+  try {
+    const result = await openSession({ id: current.userId, type: SESSION_TYPES.single })
+    if (!result.ok) showToast(t(START_CHAT_ERRORS[result.reason]), { type: 'error' })
+  } finally {
+    startingChat.value = false
+  }
+}
+
 const avatarInput = useTemplateRef<HTMLInputElement>('avatarInput')
 const avatarFile = shallowRef<File | null>(null)
 const avatarUploading = shallowRef(false)
@@ -222,7 +243,7 @@ function onCropFailed(): void {
   <RouterView v-if="route.name !== '/devices/[id]'" />
   <div v-else class="page">
     <PageHeader :title="t('device.detailTitle')" size="compact" />
-    <main class="p-4">
+    <main class="p-4 pb-28">
       <QueryState
         :status="state.status"
         :error="state.error"
@@ -448,6 +469,15 @@ function onCropFailed(): void {
         </template>
       </QueryState>
     </main>
+
+    <footer
+      v-if="device"
+      class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-3"
+    >
+      <button type="button" class="btn-primary" :disabled="startingChat" @click="startChat">
+        {{ t('device.startChat') }}
+      </button>
+    </footer>
 
     <FieldEditModal
       v-if="editing"

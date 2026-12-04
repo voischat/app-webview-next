@@ -373,7 +373,12 @@
     "realtimePendingPermission": "定位权限未开启，请在弹窗中允许，或前往系统设置开启",
     "realtimeDenied": "定位权限未开启，请在系统设置中开启定位权限后，点此重试。",
     "myLocationError": "定位未启动，可能是定位权限弹窗未处理，点击重试",
-    "fenceButton": "围栏"
+    "fenceButton": "围栏",
+    "startChat": "发起聊天",
+    "startChatUnavailable": "请在 App 中打开本页面。",
+    "startChatUnsupported": "当前 App 版本不支持发起聊天，请升级 App。",
+    "startChatFailed": "发起聊天失败，请重试。",
+    "startChatTimeout": "发起聊天超时，请重试。"
   },
   "permissionTest": {
     "title": "权限测试",

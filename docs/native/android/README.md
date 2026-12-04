@@ -34,7 +34,9 @@ readable tree; treat the errors as normal and check `.tmp/rev/<id>/jadx-sources.
 3. **Bridge types** — `ui/web/bridge/BridgeType.java` lists every dispatch type.
    Diff this file first; it is the contract's front door. So far the only diff
    was 5.0.8 adding `start-location` / `get-location` —
-   see `docs/native/android/v5.0.8+508/location-bridge.md`.
+   see `docs/native/android/v5.0.8+508/location-bridge.md`. 5.1.0+510 keeps the
+   same eight types; it has no `open-session` —
+   see `docs/native/android/v5.1.0+510/session-bridge.md`.
 4. **Page params** — `ui/base/VoisActivity#getWebApiDefaultQueryParams` plus
    `getWebThemeMode` / `getWebLang` / `convertToStandardLang`; the handler in
    `ui/web/VoisWebActivity#registerBridgeHandlers`.
