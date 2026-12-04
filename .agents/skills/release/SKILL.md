@@ -35,6 +35,15 @@ node .pi/skills/release/scripts/release.mjs --skip-bump --skip-watch
 Rules that are not optional:
 
 - Run it from the repo root on `main`, with a clean tree. `--allow-dirty` exists but the release commit would then carry unrelated files.
+- The push goes over HTTPS and the repo only accepts the **kvoon9** GitHub account. The default active account, `kvoon3`, gets a 403. Switch before the release and back afterwards:
+
+  ```sh
+  gh auth switch --user kvoon9
+  # ... run the release ...
+  gh auth switch --user kvoon3
+  ```
+
+  `gh pr create` for a lane needs the same account.
 - Commit messages before the release must follow Conventional Commits; `changelogithub` groups them on the release page and drops `chore(release)` noise. A vague commit ("update") is what reviewers see.
 - Never edit `version` fields by hand: bumpp writes all six packages, and a half-bumped workspace breaks the build.
 
