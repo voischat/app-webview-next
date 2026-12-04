@@ -300,8 +300,8 @@ function drawOverlays(): void {
     nextOverlays.push(
       new amap.value.Polyline({
         path: props.track.map(pointValue),
-        // Native's track line is the same pure green as the fence.
-        strokeColor: '#00FF00',
+        // The track page paints the track line red; native drew it green like the fence.
+        strokeColor: '#FF0000',
         strokeWeight: 5,
         strokeOpacity: 0.95,
         lineJoin: 'round',
