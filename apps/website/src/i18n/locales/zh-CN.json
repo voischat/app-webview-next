@@ -15,6 +15,11 @@
     "title": "导航",
     "helpCenter": "帮助中心",
     "deviceManagement": "设备管理",
+    "testTools": "测试工具",
+    "version": "版本 {version}"
+  },
+  "testTools": {
+    "title": "测试工具",
     "permissionTest": "权限测试",
     "testGroupSession": "测试群会话",
     "urlInterceptTitle": "URL 导航测试",
@@ -23,8 +28,7 @@
     "urlInterceptHttpsLocation": "JavaScript location（https）",
     "urlInterceptScheme": "链接点击（自定义 scheme）",
     "urlInterceptTel": "链接点击（tel:）",
-    "urlInterceptIframe": "隐藏 iframe（子帧）",
-    "version": "版本 {version}"
+    "urlInterceptIframe": "隐藏 iframe（子帧）"
   },
   "login": {
     "title": "登录",
