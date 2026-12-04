@@ -101,7 +101,7 @@ async function addFriend(friendId: number): Promise<void> {
 
 <template>
   <div class="page">
-    <PageHeader :title="t('device.emergencyPickFriend')" size="compact" />
+    <PageHeader :title="t('device.emergencyPickFriend')" />
 
     <main class="p-4">
       <SearchField v-model="keyword" :placeholder="t('device.contactSearchPlaceholder')" />

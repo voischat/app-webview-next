@@ -99,7 +99,7 @@ async function confirmApply(): Promise<void> {
 
 <template>
   <div class="page">
-    <PageHeader :title="t('device.searchContacts')" size="compact" />
+    <PageHeader :title="t('device.searchContacts')" />
 
     <main class="p-4">
       <SearchField

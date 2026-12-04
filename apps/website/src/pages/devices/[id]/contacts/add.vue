@@ -152,7 +152,7 @@ async function submit(): Promise<void> {
 
 <template>
   <div class="page">
-    <PageHeader :title="t('device.addFromFriends')" size="compact" />
+    <PageHeader :title="t('device.addFromFriends')" />
 
     <main class="p-4 pb-28">
       <SearchField v-model="keyword" :placeholder="t('device.contactSearchPlaceholder')" />

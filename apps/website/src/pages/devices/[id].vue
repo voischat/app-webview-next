@@ -229,7 +229,7 @@ function onCropFailed(): void {
 <template>
   <RouterView v-if="route.name !== '/devices/[id]'" />
   <div v-else class="page">
-    <PageHeader :title="t('device.detailTitle')" size="compact" />
+    <PageHeader :title="t('device.detailTitle')" />
     <main class="p-4 pb-28">
       <QueryState
         :status="state.status"

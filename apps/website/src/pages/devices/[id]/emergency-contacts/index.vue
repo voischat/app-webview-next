@@ -106,7 +106,7 @@ async function removeContact(): Promise<void> {
 
 <template>
   <div class="page">
-    <PageHeader :title="t('device.emergencyContactSettings')" size="compact" />
+    <PageHeader :title="t('device.emergencyContactSettings')" />
 
     <main class="p-4">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">

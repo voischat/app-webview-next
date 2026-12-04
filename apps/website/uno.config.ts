@@ -174,7 +174,7 @@ input[type='search']::-webkit-search-cancel-button {
     // Square icon button used inside rows (copy, edit, clear).
     'icon-button':
       'flex-none flex items-center justify-center rounded-small text-text-secondary disabled:opacity-50',
-    'page-title': 'font-semibold text-text-primary',
+    'page-title': 'text-title-compact font-semibold text-text-primary',
     'section-title': 'text-subtitle font-semibold text-text-primary',
     // Text entry reset: no native border, ring, or outline. Focus shows as
     // opacity alone (75% at rest, full when focused), so keep `outline-none`.

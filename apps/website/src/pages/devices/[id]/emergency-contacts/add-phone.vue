@@ -60,7 +60,7 @@ async function save(): Promise<void> {
 
 <template>
   <div class="page">
-    <PageHeader :title="t('device.emergencyAddPhoneTitle')" size="compact" />
+    <PageHeader :title="t('device.emergencyAddPhoneTitle')" />
 
     <main class="p-4">
       <section class="flex justify-center py-6">
