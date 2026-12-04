@@ -1,5 +1,5 @@
 <script setup lang="ts">
-await navigateTo('/api/device-management-api-requirements', { redirectCode: 302 })
+await navigateTo('/api/device-management', { redirectCode: 302 })
 </script>
 
 <template>

@@ -129,5 +129,5 @@
 | `docs/uiux-alignment-plan.md` | 历史：2026-10-20 第一轮逐屏差异清单 |
 | `docs/device-management-feasibility.md` | 历史：动手前的可行性判断 |
 | `docs/device-management-verification.md` | 首轮验证记录与自测细节 |
-| `docs/api/device-management-api-requirements.md` | 历史：接口谈判记录 |
+| `docs/api/device-management.md` | 接口需求：当前待办与文档问题 |
 | `.pi/skills/verify-vois-webview/features/device-*.md` | 验证步骤（对着当前实现） |

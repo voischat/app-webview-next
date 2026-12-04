@@ -78,6 +78,8 @@ iOS 走内购（`ios-app-prepay`），而 v2 建单接口的返回字段（`amou
 
 这些都是同一类活：把安卓 socket 上的操作包装成 HTTP，模式和现有 44 个接口一致（query 四参数鉴权、errcode 信封）。按优先级排：
 
+A1–A11 的当前状态见 `docs/api/device-management.md`（2026-12-04 刷新）。
+
 | # | 接口 | 请求 | 返回 | 说明 | 优先级 |
 | --- | --- | --- | --- | --- | --- |
 | A1 | `simcard-create-renew-order` 响应加字段 | 不变 | wechat 时多返回 `pay: {appid, partnerid, prepay_id, noncestr, timestamp, sign}` | 对齐 v1 的 payreq 和桥的 WechatPrepay 类型，支付收尾就差这个 | P0 |
@@ -110,15 +112,14 @@ iOS 走内购（`ios-app-prepay`），而 v2 建单接口的返回字段（`amou
 | 两段代理合成一条 `/v2` 指向真实后端，删掉「Group management went real first…」那句过时注释 | `apps/website/vite.config.ts` 30–32、54–63、67–76 行附近 |
 | 同步删掉两个 target 变量的说明 | `apps/website/.env.example` |
 | 清理文档：AGENTS.md 里的 mock 后端提法、verify skill 的 Mode M 整节、各 feature 文档里的 mock 段落 | `AGENTS.md`、`.pi/skills/verify-vois-webview/` |
-| 历史文档标注已过时（可选） | `docs/api/device-management-api-requirements.md` |
 
 ## 6. 其他注意点
 
-- 提醒的 `delete-reminder` 有历史 bug（返回成功但不生效，`docs/api/device-management-api-requirements.md` 4.1 节记录过），迁移到 `reminder-delete` 后要回归；还不行就前端先过滤。
+- 提醒的 `delete-reminder` 有历史 bug（返回成功但不生效，`docs/api/device-management.md` 记录过），迁移到 `reminder-delete` 后要回归；还不行就前端先过滤。
 - 轨迹点带坐标系字段 `type`（0 是 gcj02，1 是 wgs84），画图前要判断，别混用。
 - 提醒的重复类型比现在 UI 的三档多一个「每月」（`repeated_type` 0 单次 / 1 每天 / 2 每周 / 3 每月），迁移时可以顺手支持。
 - 围栏必填 `name`；一个设备只有一个围栏，交互对齐安卓：没有就创建，有了可改可删。
-- 群审核两个接口的字段以 `_raw.json` 为准（md 表格有漏列和误抄）：`group-get-all-join-audit` 请求只有 `user_id`；审核 `status` 0 未处理 / 1 同意 / 2 拒绝。
+- 群审核两个接口的字段以 `api-reference/subuser.json` 为准（旧 Markdown 表格有漏列和误抄）：`group-get-all-join-audit` 请求只有 `user_id`；审核 `status` 0 未处理 / 1 同意 / 2 拒绝。
 
 ## 7. 建议的顺序
 

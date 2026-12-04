@@ -49,11 +49,13 @@ and is out of reach. The `api` tool takes any path and signs it like the page.
 - Uploads: `/v2/common/upload-file` wants a multipart body, which the tool cannot
   send, so uploads have to go through the page.
 
-Field-level contracts for `/v2/subuser/*` live in `api-reference/`, regenerated
-from the team's ApiPost share. That share still documents the superseded
-`/v2/subuser/reminder-*` endpoints (the app calls `/v2/ext/rmdr/*`) and has no
-pages for the account, QR-code, user or upload groups above; those contracts
-live in the app's `utils/*-api.ts` modules.
+Field-level contracts for `/v2/subuser/*` live in `api-reference/subuser.json`;
+translation, smart-device, and Bluetooth UUID endpoints live in
+`api-reference/account.json`. The snapshots keep only the fields the diff
+compares. The subuser share still documents the superseded
+`/v2/subuser/reminder-*` endpoints (the app calls `/v2/ext/rmdr/*`). The shares
+have no pages for the account, QR-code, user, upload, or `/v2/pay/*` groups
+above; those contracts live in the app's `utils/*-api.ts` modules.
 
 ## Finding the server
 

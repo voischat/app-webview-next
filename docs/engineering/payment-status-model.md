@@ -4,9 +4,9 @@ description: '流量卡充值记录的支付/续费状态模型：接口码表�
 
 # 流量卡充值记录的状态模型
 
-`POST /v2/subuser/simcard-get-all-renew-order` 的每条记录带两个数字状态。码表的唯一来源是提交的 apipost 快照：`api-reference/weila-webapi/webapi/v2/subuser/simcard/simcard-get-all-renew-order.md`。本文只记录代码如何消费它，以及哪些不变量有测试兜底。
+`POST /v2/subuser/simcard-get-all-renew-order` 的每条记录带两个数字状态。码表的唯一来源是提交的 apipost 快照 `api-reference/subuser.json`（用 `vp run docs:apipost:diff` 对照线上）。本文只记录代码如何消费它，以及哪些不变量有测试兜底。
 
-## 码表（2026-11-28 快照）
+## 码表（2026-12-04 快照）
 
 | 字段 | 码 | 含义 |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ description: '流量卡充值记录的支付/续费状态模型：接口码表�
 1. **两个字段独立渲染，页面不改写线上含义。** `charge_status = 1` 与任何支付状态组合都按原值显示：`(status 2, charge_status 1)` 渲染「已关闭」+「已充值」，与 `(status 1, charge_status 1)` 的「已支付」+「已充值」走同一条路径。
 2. **未知码不会静默变成未支付。** 反例：后端新增 `status = 6` 时，旧实现显示「未支付」；现在显示「未知状态 6」并标红。`charge_status` 的域外码同理，标红的是续费状态行。
 3. **解析对全部输入有定义。** 任意数字都不抛错，这是纯函数；边界只有 `toRenewOrderRecord` 一处。
-4. **码表与快照一致。** `device-api.test.ts` 的 `keeps the payment status parser tied to the apipost snapshot` 读提交的 Markdown 快照，抽出说明列里的码，既与字面量比对，也要求每个码解析成已知状态。快照新增码而代码没跟上时，先红的是这条测试。
+4. **码表与快照一致。** `device-api.test.ts` 的 `keeps the payment status parser tied to the apipost snapshot` 读 `api-reference/subuser.json` 里响应字段的说明，抽出码，既与字面量比对，也要求每个码解析成已知状态。快照新增码而代码没跟上时，先红的是这条测试。
 
 ## 复核方式
 

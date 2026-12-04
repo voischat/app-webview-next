@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "prepare": "vp config",
+    "apipost": "node packages/apipost/src/cli.ts",
     "dev:app": "vp run website#dev",
     "dev:docs": "vp run docs#dev",
     "build:app": "vp run website#build",

@@ -87,14 +87,14 @@ export default defineConfig({
   run: {
     cache: true,
     tasks: {
-      // 联网拉取最新文档，缓存会重放过期结果
+      // 联网拉取两个分享的快照，缓存会重放过期结果
       'docs:apipost': {
-        command: 'node scripts/apipost-doc-to-markdown.mjs',
+        command: 'node packages/apipost/src/cli.ts pull',
         cache: false,
       },
-      // 同样联网，缓存会重放过期结果
+      // 只比较，不写文件；0 无变化 / 1 有变化 / 2 失败
       'docs:apipost:diff': {
-        command: 'node scripts/apipost-doc-to-markdown.mjs --diff',
+        command: 'node packages/apipost/src/cli.ts diff',
         cache: false,
       },
     },
