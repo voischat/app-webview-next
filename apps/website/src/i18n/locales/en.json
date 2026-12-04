@@ -16,6 +16,13 @@
     "helpCenter": "Help center",
     "deviceManagement": "Device management",
     "permissionTest": "Permission test",
+    "urlInterceptTitle": "URL navigation test",
+    "urlInterceptHint": "Android only: every action starts a navigation the App intercepts in shouldOverrideUrlLoading. Native loads the target in place, so press Back to return here.",
+    "urlInterceptHttpsLink": "Link click (https)",
+    "urlInterceptHttpsLocation": "JavaScript location (https)",
+    "urlInterceptScheme": "Link click (custom scheme)",
+    "urlInterceptTel": "Link click (tel:)",
+    "urlInterceptIframe": "Hidden iframe (subframe)",
     "version": "Version {version}"
   },
   "login": {

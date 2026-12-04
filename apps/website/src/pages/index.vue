@@ -4,11 +4,12 @@ import { RouterLink } from 'vue-router'
 import PageHeader from '~/components/PageHeader.vue'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import SavedLoginAccounts from '~/components/login/SavedLoginAccounts.vue'
+import UrlInterceptTest from '~/components/UrlInterceptTest.vue'
 
 const { t } = useI18n({ useScope: 'global' })
 const loginEnabled = import.meta.env.DEV || isWebviewDebug()
-// Test tools ride the same gate: they talk to bridge protocols that only make
-// sense with the real App or the debug pipeline attached.
+// Test tools ride the same gate: permission callbacks and URL interception only
+// make sense with the real App or the debug pipeline attached.
 const testToolsEnabled = loginEnabled
 </script>
 
@@ -41,6 +42,7 @@ const testToolsEnabled = loginEnabled
           <span class="row-chevron" aria-hidden="true" />
         </RouterLink>
       </nav>
+      <UrlInterceptTest v-if="testToolsEnabled" class="mt-6" />
     </main>
   </div>
 </template>

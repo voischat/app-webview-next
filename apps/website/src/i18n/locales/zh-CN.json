@@ -16,6 +16,13 @@
     "helpCenter": "帮助中心",
     "deviceManagement": "设备管理",
     "permissionTest": "权限测试",
+    "urlInterceptTitle": "URL 导航测试",
+    "urlInterceptHint": "仅用于安卓：每个按钮都会发起一次由 App 的 shouldOverrideUrlLoading 拦截的导航。原生会原地加载目标地址，可用返回键回到本页。",
+    "urlInterceptHttpsLink": "链接点击（https）",
+    "urlInterceptHttpsLocation": "JavaScript location（https）",
+    "urlInterceptScheme": "链接点击（自定义 scheme）",
+    "urlInterceptTel": "链接点击（tel:）",
+    "urlInterceptIframe": "隐藏 iframe（子帧）",
     "version": "版本 {version}"
   },
   "login": {

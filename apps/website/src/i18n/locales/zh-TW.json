@@ -16,6 +16,13 @@
     "helpCenter": "說明中心",
     "deviceManagement": "裝置管理",
     "permissionTest": "權限測試",
+    "urlInterceptTitle": "URL 導覽測試",
+    "urlInterceptHint": "僅用於 Android：每個按鈕都會發起一次由 App 的 shouldOverrideUrlLoading 攔截的導覽。原生會原地載入目標網址，可用返回鍵回到本頁。",
+    "urlInterceptHttpsLink": "連結點擊（https）",
+    "urlInterceptHttpsLocation": "JavaScript location（https）",
+    "urlInterceptScheme": "連結點擊（自訂 scheme）",
+    "urlInterceptTel": "連結點擊（tel:）",
+    "urlInterceptIframe": "隱藏 iframe（子影格）",
     "version": "版本 {version}"
   },
   "login": {
