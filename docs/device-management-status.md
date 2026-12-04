@@ -16,7 +16,7 @@
 - 四张卡：信息卡 / 管理卡 / 位置卡（共享位置开关领行）/ 解除绑定卡；**卡间距 12**，信息行 **36**，菜单行 **56**。
 - 解除绑定是**红字行**，弹窗「提示 / 是否解除绑定设备？ / 取消 · 确定」。
 - 菜单能力门控已落地（详情口径）：按 `device-get-detail` 的 `location_support` / `reminder_support` 隐藏 共享位置 行与 提醒 行（缺字段视为支持）；`manager-get-all-device` 的相反值已无消费者。
-- 底部固定「发起聊天」CTA：48 高、全宽，调用 `open-session`，`session-id` = 设备 `userId`，`session-type` = 1。协议已定义，原生尚未实现；旧构建点击提示「当前 App 版本不支持发起聊天，请升级 App」。
+- 底部固定「发起聊天」CTA：48 高、全宽，调用 `open-session`，`session-id` = 设备 `userId`，`session-type` = 1。成功后发送 `close-page` 关闭 WebView；协议尚未在原生实现，旧构建点击提示「当前 App 版本不支持发起聊天，请升级 App」。
 - 返回键 44×44，`left: 28`（与全站一致，见「全局」）。
 
 ### 联系人管理
