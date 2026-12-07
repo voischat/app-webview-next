@@ -230,7 +230,8 @@ function onCropFailed(): void {
   <RouterView v-if="route.name !== '/devices/[id]'" />
   <div v-else class="page">
     <PageHeader :title="t('device.detailTitle')" />
-    <main class="p-4 pb-28">
+    <!-- 底部聊天 CTA 隐藏期间不再预留 footer 空间；放开时恢复 pb-28 -->
+    <main class="p-4">
       <QueryState
         :status="state.status"
         :error="state.error"
@@ -457,8 +458,9 @@ function onCropFailed(): void {
       </QueryState>
     </main>
 
+    <!-- 暂时隐藏：原生 open-session 尚未实现，放开时恢复 v-if="device" -->
     <footer
-      v-if="device"
+      v-if="false"
       class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[env(safe-area-inset-bottom,0px)]"
     >
       <button type="button" class="btn-primary" :disabled="startingChat" @click="openDeviceChat">
