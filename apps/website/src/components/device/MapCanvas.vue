@@ -134,9 +134,8 @@ const anchorStyle = computed(() => {
 /** Native renders the position marker as its MapUserAvatar view: a 63dp
  * frame centred on the anchor, holding a white ring (40.5dp) and a 36dp round
  * avatar. Its blue bearing droplet shows only while the fix has speed (native
- * hides it when the fix is missing or the speed is 0), and the track point
- * carries no speed, so the marker is the ring and avatar alone. The droplet
- * returns with a device realtime feed that carries speed and bearing. */
+ * hides it at speed 0), and the track point carries no speed, so the marker
+ * is the ring and avatar alone. */
 function deviceMarkerContent(): HTMLElement {
   const root = document.createElement('div')
   root.style.cssText = 'position:relative;width:63px;height:63px'
