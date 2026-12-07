@@ -121,11 +121,12 @@ async function previewSize(file: Blob): Promise<{ width: number; height: number 
  * its engine's own decode, which at worst is the old behavior.
  *
  * Only quarter-turn orientations (5-8) are corrected: they are the ones whose
- * two decodes announce the disagreement in their sizes. 2-4 leave the size
- * unchanged, so an engine that applies them to the preview but not the bitmap
- * cannot be told apart from one that applies neither; passing those through
- * keeps every measured engine consistent except that rare case on the same
- * Chrome 81-111 band.
+ * two decodes announce the disagreement in their sizes, except on square
+ * photos, where both decodes match either way. 2-4 leave the size unchanged,
+ * so an engine that applies them to the preview but not the bitmap cannot be
+ * told apart from one that applies neither; passing those through keeps every
+ * measured engine consistent except those rare cases on the same Chrome 81-111
+ * band.
  */
 export async function normalizeImageOrientation(file: File): Promise<File> {
   const orientation = await readExifOrientation(file).catch(() => 1)
