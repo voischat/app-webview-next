@@ -1,0 +1,169 @@
+import type {
+  AMapApi,
+  AMapControl,
+  AMapGeocoder,
+  AMapMap,
+  AMapMarker,
+  AMapOverlay,
+  AMapPixel,
+  AMapPoint,
+} from '~/composables/useAMap'
+
+/** What one FakeMarker did; the doubles below record into it as they run. */
+export interface MarkerCall {
+  title: string
+  position: [number, number]
+  content?: string | HTMLElement
+  bubble: boolean
+  setPosition: [number, number][]
+  markerRef: AMapMarker
+}
+
+/** Recorded AMap interactions, shared by the fakes in `createFakeAmap`. */
+export interface FakeAmapCalls {
+  maps: AMapMap[]
+  adds: AMapOverlay[][]
+  removes: AMapOverlay[][]
+  markers: MarkerCall[]
+  circles: number
+  polylines: number
+  /** Every camera move in order; tests read the last one after a tap. */
+  setCenters: [number, number][]
+}
+
+class FakePixel implements AMapPixel {
+  x: number
+  y: number
+  constructor(x: number, y: number) {
+    this.x = x
+    this.y = y
+  }
+  getX(): number {
+    return this.x
+  }
+  getY(): number {
+    return this.y
+  }
+}
+
+class FakeMap implements AMapMap {
+  on(): void {}
+  lngLatToContainer(): AMapPixel {
+    return new FakePixel(0, 0)
+  }
+  containerToLngLat(): AMapPoint {
+    return { lng: 0, lat: 0 }
+  }
+  addControl(_control: AMapControl): void {}
+  add(overlays: AMapOverlay | AMapOverlay[]): void {
+    activeCalls?.adds.push(Array.isArray(overlays) ? overlays : [overlays])
+  }
+  remove(overlays: AMapOverlay | AMapOverlay[]): void {
+    activeCalls?.removes.push(Array.isArray(overlays) ? overlays : [overlays])
+  }
+  setCenter(center: [number, number]): void {
+    activeCalls?.setCenters.push(center)
+  }
+  setFitView(): void {}
+  zoomIn(): void {}
+  zoomOut(): void {}
+  destroy(): void {}
+}
+
+class FakeMarker implements AMapMarker {
+  call: MarkerCall
+  constructor(options: {
+    title?: string
+    position: [number, number]
+    content?: string | HTMLElement
+    bubble?: boolean
+  }) {
+    this.call = {
+      title: options.title ?? '',
+      position: options.position,
+      content: options.content,
+      bubble: options.bubble ?? false,
+      setPosition: [],
+      markerRef: this,
+    }
+    activeCalls?.markers.push(this.call)
+  }
+  on(_event: 'click', _handler: () => void): void {}
+  setContent(_content: string): void {}
+  setOptions(_options: { zIndex?: number }): void {}
+  setPosition(position: [number, number]): void {
+    this.call.setPosition.push(position)
+  }
+  setMap(_map: AMapMap | null): void {}
+}
+
+/** Circle stand-in; only the count matters to the tests. */
+class FakeCircle implements AMapOverlay {
+  constructor(_options: ConstructorParameters<AMapApi['Circle']>[0]) {
+    if (activeCalls) activeCalls.circles += 1
+  }
+  setMap(_map: AMapMap | null): void {}
+}
+
+/** Polyline stand-in; only the count matters to the tests. */
+class FakePolyline implements AMapOverlay {
+  constructor(_options: ConstructorParameters<AMapApi['Polyline']>[0]) {
+    if (activeCalls) activeCalls.polylines += 1
+  }
+  setMap(_map: AMapMap | null): void {}
+}
+
+class FakeScale implements AMapControl {
+  addTo(_map: AMapMap): void {}
+}
+
+class FakeGeocoder implements AMapGeocoder {
+  getAddress(
+    _lnglat: [number, number],
+    _callback: (status: string, result: { regeocode?: { formattedAddress?: string } }) => void,
+  ): void {}
+}
+
+/** The log the constructor doubles above record into; set per test. */
+let activeCalls: FakeAmapCalls | null = null
+
+/**
+ * Builds an AMap namespace and the call log it records into, so a component
+ * test can drive the map without the real SDK. One fake is live at a time; a
+ * later call replaces the log older map instances were writing to.
+ */
+export function createFakeAmap() {
+  const calls: FakeAmapCalls = {
+    maps: [],
+    adds: [],
+    removes: [],
+    markers: [],
+    circles: 0,
+    polylines: 0,
+    setCenters: [],
+  }
+  activeCalls = calls
+
+  // The doubles are declared above the variable they use, so they read it at
+  // call time; only this function ever creates a fake.
+  const MapCtor: AMapApi['Map'] = class extends FakeMap {
+    constructor() {
+      super()
+      calls.maps.push(this)
+    }
+  }
+
+  return {
+    amap: {
+      Map: MapCtor,
+      Marker: FakeMarker,
+      Circle: FakeCircle,
+      Polyline: FakePolyline,
+      Pixel: FakePixel,
+      Scale: FakeScale,
+      ToolBar: FakeScale,
+      Geocoder: FakeGeocoder,
+    } satisfies AMapApi,
+    calls,
+  }
+}
