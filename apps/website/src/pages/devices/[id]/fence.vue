@@ -10,6 +10,7 @@ import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useAMap, type AMapPoint } from '~/composables/useAMap'
 import { usePageBack } from '~/composables/usePageBack'
+import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import { useToast } from '~/composables/useToast'
 import {
   deleteDeviceFence,
@@ -97,6 +98,20 @@ onMounted(() => {
 })
 
 const mapCenter = computed(() => center.value ?? recentPoint.value ?? DEFAULT_CENTER)
+
+/**
+ * The shared map chrome's locate-me button and viewer dot read the phone's own
+ * fix, so the editor must supply one even though its fence centre stays a free
+ * pick.
+ */
+const realtime = useRealtimeLocation({
+  source: createPageLocationSource(DEFAULT_CENTER),
+  immediate: true,
+})
+const myMarker = computed(() => {
+  const fix = realtime.point.value
+  return fix ? { lng: fix.longitude, lat: fix.latitude } : null
+})
 
 /** The point the map and the 围栏中心 row describe: the pick while pending. */
 const shownPoint = computed(() => pending.value ?? center.value)
@@ -253,6 +268,7 @@ async function removeFence(): Promise<void> {
           <MapCanvas
             picker
             :center="pending ?? mapCenter"
+            :me="myMarker"
             :fence="preview"
             :fence-from="fenceFrom"
             :anchor="pending"

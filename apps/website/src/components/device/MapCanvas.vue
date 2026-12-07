@@ -205,6 +205,8 @@ function syncMeMarker(me: AMapPoint | null | undefined): void {
       content:
         '<div style="width:14px;height:14px;border-radius:50%;background:#2f7bf6;border:3px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.4)"></div>',
       offset: [-10, -10],
+      // The editor picks the centre anywhere, so the viewer dot must not swallow map clicks.
+      bubble: true,
     })
     mapValue.add([meMarker])
     return
