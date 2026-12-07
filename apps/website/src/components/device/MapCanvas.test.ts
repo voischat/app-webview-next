@@ -346,8 +346,6 @@ describe('MapCanvas device marker', () => {
       content instanceof HTMLElement
         ? [...content.querySelectorAll('img')].map((image) => image.getAttribute('src') ?? '')
         : []
-    // Native's MapUserAvatar hides the droplet while the fix has no speed, and
-    // the track point carries none: the ring and the avatar stand alone.
     expect(srcs.filter((src) => src.includes('icon_user_share_location_circle'))).toHaveLength(1)
     expect(srcs.filter((src) => src.includes('icon_user_share_location_bearing'))).toHaveLength(0)
   })
@@ -358,7 +356,6 @@ function meMarkerCalls(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'My location')
 }
 
-/** The marker records whose title is the device-location string. */
 function deviceMarkerCalls(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'Device location')
 }
