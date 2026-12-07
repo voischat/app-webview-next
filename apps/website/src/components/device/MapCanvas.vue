@@ -9,7 +9,6 @@ import {
   type AMapOverlay,
   type AMapPoint,
 } from '~/composables/useAMap'
-import bearingUrl from '~/assets/map/icon_user_share_location_bearing.png'
 import ringUrl from '~/assets/map/icon_user_share_location_circle.png'
 import devicePinUrl from '~/assets/map/ic_location_marker.png'
 import compassUrl from '~/assets/map/ic_compass.png'
@@ -132,16 +131,16 @@ const anchorStyle = computed(() => {
   }
 })
 
-/** Native renders the position marker as its MapUserAvatar view: a blue
- * bearing droplet (63dp) behind a white ring (40.5dp) and a 36dp round avatar,
- * all concentric at the anchor. The avatar sits on the ring; the droplet body
- * shows around it and the tail points up. */
+/** Native renders the position marker as its MapUserAvatar view: a 63dp
+ * frame centred on the anchor, holding a white ring (40.5dp) and a 36dp round
+ * avatar. Its blue bearing droplet shows only while the fix has speed (native
+ * hides it when the fix is missing or the speed is 0), and the track point
+ * carries no speed, so the marker is the ring and avatar alone. The droplet
+ * returns with a device realtime feed that carries speed and bearing. */
 function deviceMarkerContent(): HTMLElement {
   const root = document.createElement('div')
   root.style.cssText = 'position:relative;width:63px;height:63px'
-  root.innerHTML =
-    `<img src="${bearingUrl}" alt="" style="position:absolute;inset:0;width:63px;height:63px">` +
-    `<img src="${ringUrl}" alt="" style="position:absolute;left:11.25px;top:11.75px;width:40.5px;height:39.5px">`
+  root.innerHTML = `<img src="${ringUrl}" alt="" style="position:absolute;left:11.25px;top:11.75px;width:40.5px;height:39.5px">`
   const well = document.createElement('span')
   well.style.cssText =
     'position:absolute;left:13.5px;top:13.5px;width:36px;height:36px;border-radius:50%;overflow:hidden'
