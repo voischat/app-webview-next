@@ -29,6 +29,7 @@ interface MarkerCall {
   title: string
   position: [number, number]
   content?: string | HTMLElement
+  bubble: boolean
   setPosition: [number, number][]
   markerRef: AMapMarker
 }
@@ -86,11 +87,13 @@ class FakeMarker implements AMapMarker {
     title?: string
     position: [number, number]
     content?: string | HTMLElement
+    bubble?: boolean
   }) {
     this.call = {
       title: options.title ?? '',
       position: options.position,
       content: options.content,
+      bubble: options.bubble ?? false,
       setPosition: [],
       markerRef: this,
     }
@@ -328,6 +331,15 @@ describe('MapCanvas me marker', () => {
     await nextTick()
 
     expect(fake.calls.removes.flat()).toContain(meMarker?.markerRef)
+  })
+
+  it('lets map clicks through the me marker so the editor can pick anywhere', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ me: { lng: 121.47, lat: 31.23 }, track })
+    await flush()
+
+    expect(meMarkerCalls(fake.calls)[0]?.bubble).toBe(true)
   })
 })
 
