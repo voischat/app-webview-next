@@ -1,22 +1,8 @@
 import { weilaFetch } from '~/utils/api'
 
-/** The `skill` values the translate endpoints use; `off` rides in `state`. */
-export const TRANSLATION_SKILL = {
-  off: 0,
-  basicZhEn: 1,
-  premiumZhEn: 2,
-  multiStandard: 3,
-  multiContextual: 4,
-} as const
-
 export type TranslationState = 0 | 1
-export type TranslationSkill = 1 | 2 | 3 | 4
-export type MultiTranslationSkill = 3 | 4
+export type TranslationSkill = 1 | 2 | 3
 export type TranslationTargetKind = 'friends' | 'groups'
-
-export function isMultiTranslationSkill(skill: number): skill is MultiTranslationSkill {
-  return skill === TRANSLATION_SKILL.multiStandard || skill === TRANSLATION_SKILL.multiContextual
-}
 
 export interface TranslationSetting {
   state: TranslationState
@@ -67,36 +53,6 @@ type ChangeTranslationBody = {
   target: string
 }
 
-/**
- * Parses one translate row. `state` owns the toggle: the backend keeps the
- * stored `skill` (often 3 or 4) while translation is off, so skill cannot be
- * read as the on/off signal. Skills 0 and unknown both mean the multilingual
- * standard editor, the only editor that ever writes a real skill.
- */
-export function parseTranslationSetting(dto: TranslationDto): TranslationSetting {
-  return {
-    state: dto.state ?? (dto.skill === TRANSLATION_SKILL.off ? 0 : 1),
-    skill:
-      dto.skill === TRANSLATION_SKILL.basicZhEn ||
-      dto.skill === TRANSLATION_SKILL.premiumZhEn ||
-      dto.skill === TRANSLATION_SKILL.multiContextual
-        ? dto.skill
-        : TRANSLATION_SKILL.multiStandard,
-    source: dto.source,
-    target: dto.target,
-  }
-}
-
-/** The wire shape of a setting, before the target ids are added. */
-export function serializeTranslationSetting(setting: TranslationSetting): TranslationSetting {
-  return {
-    state: setting.state,
-    skill: setting.skill,
-    source: setting.source,
-    target: setting.target,
-  }
-}
-
 type MemberDto = FriendDto
 
 export interface GroupMembers {
@@ -136,13 +92,8 @@ export async function getSmartDevices(): Promise<SmartDevice[]> {
   }))
 }
 
-export async function getTranslationLanguages(
-  skill: MultiTranslationSkill = TRANSLATION_SKILL.multiStandard,
-): Promise<string[]> {
-  const response = await weilaFetch<{ langs: string[] }>(
-    '/v2/account/translate/get-countries-lang',
-    { body: { skill } },
-  )
+export async function getTranslationLanguages(): Promise<string[]> {
+  const response = await weilaFetch<{ langs: string[] }>('/v2/account/translate/get-countries-lang')
   return response.data.langs
 }
 
@@ -196,7 +147,10 @@ export async function changeTranslationTarget(
   // row, so an off save that omits the languages wipes the user's selection.
   const body: ChangeTranslationBody = {
     user_id: userId,
-    ...serializeTranslationSetting(setting),
+    state: setting.state,
+    skill: setting.skill,
+    source: setting.source,
+    target: setting.target,
   }
 
   if (kind === 'friends') body.friend_id = targetId
@@ -265,13 +219,23 @@ export async function changeGroupMember(
   return toFriendTarget(response.data.member)
 }
 
+function toSetting(dto: TranslationDto): TranslationSetting {
+  return {
+    state: dto.state ?? (dto.skill === 0 ? 0 : 1),
+    // Legacy rows keep skill 0 while off; the editors only ever send a real skill.
+    skill: dto.skill === 1 || dto.skill === 2 ? dto.skill : 3,
+    source: dto.source,
+    target: dto.target,
+  }
+}
+
 function toFriendTarget(friend: FriendDto): TranslationTarget {
   return {
     id: friend.user_id,
     number: friend.user_num,
     name: friend.nick,
     avatar: friend.avatar,
-    ...parseTranslationSetting(friend),
+    ...toSetting(friend),
   }
 }
 
@@ -281,6 +245,6 @@ function toGroupTarget(group: GroupDto): TranslationTarget {
     number: '',
     name: group.name,
     avatar: group.avatar,
-    ...parseTranslationSetting(group),
+    ...toSetting(group),
   }
 }

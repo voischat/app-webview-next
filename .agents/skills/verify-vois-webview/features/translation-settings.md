@@ -10,7 +10,7 @@ Translation settings lists the friends, groups, and devices an account can trans
 - `groups-list` lists translation-enabled groups, or 暂无群组。
 - `group-members-settings` lists a group's members with their language pairs.
 - `devices-list` lists smart devices with their model and IMEI.
-- `multi-translation` edits a target's source/target languages in the multi-language mode, with a 翻译引擎 row (标准翻译 / 语境翻译) below the enable toggle; its 搜索语言 field filters the 全部语言 list as the user types, and Enter or the 搜索 action closes the keyboard so the result is visible.
+- `multi-translation` edits a target's source/target languages in the multi-language mode; its 搜索语言 field filters the 全部语言 list as the user types, and Enter or the 搜索 action closes the keyboard so the result is visible.
 
 ## How to get to it (user POV)
 
@@ -34,8 +34,7 @@ Preconditions:
 - **Group members.** Run `await page.goto("http://localhost:3021/#/settings/groups/<groupId>/members")`. The header reads 群成员翻译设置 and the capture gains `POST /v2/account/translate/get-group-members`; when the account does not own the group, `main` shows 您不是群主, which is the observed state.
 - **Devices.** Choose 设备翻译设置 (`POST /v2/account/get-smart-devices`); each row shows the device's model and IMEI.
 - **Multi-translation, unsupported target.** Run `await page.goto("http://localhost:3021/#/settings/friends/multi-translation")` with no query. `main` reads 未找到该会话。 with a 重试 action. With `?friend-id=<id>` but no `friend-skill`, it reads 暂不支持该翻译模式 — a missing param is not treated as `0`.
-- **Multi-translation, supported target.** Use a friend whose `user_id` came from the capture: `await page.goto("http://localhost:3021/#/settings/friends/multi-translation?friend-id=<user_id>&friend-type=2&friend-skill=3")`. The header reads 互译设置 (the AI-translator title; without `friend-type=2` it reads 翻译设置), the target's `nick` and 微喇号 render, and 源语言 / 目标语言 show the stored pair above the 全部语言 list. The 翻译引擎 row below the enable toggle shows 标准翻译 for skill 3 and 语境翻译 for skill 4. `friend-skill=0` opens the translation-off editor instead.
-- **Engine switch.** Open with `friend-skill=3`, choose 语境翻译, and confirm the capture gains `get-countries-lang` with body `{"skill":4}`. 完成 is disabled until that list arrives and the pair is valid, then saves `skill: 4` (not the old forced 3); turning the toggle off saves `state: 0` with the current 3/4 skill.
+- **Multi-translation, supported target.** Use a friend whose `user_id` came from the capture: `await page.goto("http://localhost:3021/#/settings/friends/multi-translation?friend-id=<user_id>&friend-type=2&friend-skill=3")`. The header reads 互译设置 (the AI-translator title; without `friend-type=2` it reads 翻译设置), the target's `nick` and 微喇号 render, and 源语言 / 目标语言 show the stored pair above the 全部语言 list. `friend-skill=0` opens the translation-off editor instead.
 - **Language search.** Fill the 搜索语言 field (`page.fill('loc=css:input[name="translation-language-search"]', "日语")`): the list narrows to the matching rows while the field keeps focus. Press Enter (`page.press(<the same selector>, "Enter")`) or choose 搜索 (`page.click('loc=role:button[name="搜索"]')`): `document.activeElement` becomes `body` and the narrowed list stays, which is what retracts the phone keyboard over the result.
 - **Proof.** Write `apps/website/.tmp/verify/translation-settings/mode-R/friends.aria.txt`, `.png`, `multi.aria.txt`, and `agreement.json` with `{ friends: N, apiFriends: N, userNum: "<num>", pair: "<src> → <tgt>" }`. Record which of groups/devices the run covered.
 
@@ -44,8 +43,8 @@ Preconditions:
 - **`friend-id` is the friend's `user_id` (194343), not the 微喇号 shown on screen (10300097).** The wrong id renders 权限受限, which reads like a permission problem and is really a wrong parameter. Same for groups: `group-id` is the `group_id`, not the 群号.
 - Rows on the friends list are buttons, not links; an `a[href]` assertion finds nothing.
 - 暂无群组。 is data-dependent: assert it only when the captured response returns zero groups, and assert rows when it does not.
-- Multi-translation is the one page native launches with parameters, so the params are part of the contract: a missing `friend-skill`, or any skill other than `0`, `3`, or `4`, renders 暂不支持该翻译模式. Test at least the supported and the unsupported case.
-- `friend-skill=3` and `friend-skill=4` are the multilingual engines (standard and contextual) and share this page; skills 1 and 2 (the Chinese-English editors) have their own page, so passing them here is a caller bug, not a page bug.
+- Multi-translation is the one page native launches with parameters, so the params are part of the contract: missing `friend-skill` and any skill other than `0` or `3` both render 暂不支持该翻译模式. Test at least the supported and the unsupported case.
+- `friend-skill=3` is the multilingual skill; skills 1 and 2 (the Chinese-English editors) have their own page, so passing them here is a caller bug, not a page bug.
 - Language names come from i18n and follow the app locale. The debug bridge returns `lang: zh-CN`, so the screens render Simplified Chinese.
 - The 全部语言 list is long and rendered from `get-countries-lang`; assert the current pair, not the list length.
 - A desktop run cannot show the phone keyboard, so the proof is focus: after Enter or 搜索, `document.activeElement` is `body` rather than the field. Every search field in the app behaves this way, so the same two commands prove the device-page filters too.
