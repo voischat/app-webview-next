@@ -28,6 +28,7 @@ vi.mock('~/composables/useAMap', async () => {
 interface MarkerCall {
   title: string
   position: [number, number]
+  content?: string | HTMLElement
   setPosition: [number, number][]
   markerRef: AMapMarker
 }
@@ -81,10 +82,15 @@ class FakeMap implements AMapMap {
 
 class FakeMarker implements AMapMarker {
   call: MarkerCall
-  constructor(options: { title?: string; position: [number, number] }) {
+  constructor(options: {
+    title?: string
+    position: [number, number]
+    content?: string | HTMLElement
+  }) {
     this.call = {
       title: options.title ?? '',
       position: options.position,
+      content: options.content,
       setPosition: [],
       markerRef: this,
     }
@@ -214,10 +220,12 @@ afterEach(() => {
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
 function mountMapCanvas(initial: {
+  marker?: AMapPoint | null
   me?: AMapPoint | null
   track?: TrackMapPoint[]
   center?: AMapPoint
 }) {
+  const marker = shallowRef<AMapPoint | null>(initial.marker ?? null)
   const me = shallowRef<AMapPoint | null>(initial.me ?? null)
   const trackPoints = shallowRef<TrackMapPoint[] | undefined>(initial.track)
   // A literal in the render function would be a new object every render and
@@ -229,6 +237,7 @@ function mountMapCanvas(initial: {
     render: () =>
       h(MapCanvas, {
         center: center.value,
+        marker: marker.value,
         me: me.value,
         track: trackPoints.value ?? [],
       }),
@@ -322,7 +331,34 @@ describe('MapCanvas me marker', () => {
   })
 })
 
+describe('MapCanvas device marker', () => {
+  it('draws the ring and avatar without the bearing arrow when the fix has no speed', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ marker: { lng: 121.47, lat: 31.23 }, track })
+    await flush()
+
+    const deviceMarker = deviceMarkerCalls(fake.calls)[0]
+    expect(deviceMarker).toBeDefined()
+    const content = deviceMarker?.content
+    expect(content).toBeInstanceOf(HTMLElement)
+    const srcs =
+      content instanceof HTMLElement
+        ? [...content.querySelectorAll('img')].map((image) => image.getAttribute('src') ?? '')
+        : []
+    // Native's MapUserAvatar hides the droplet while the fix has no speed, and
+    // the track point carries none: the ring and the avatar stand alone.
+    expect(srcs.filter((src) => src.includes('icon_user_share_location_circle'))).toHaveLength(1)
+    expect(srcs.filter((src) => src.includes('icon_user_share_location_bearing'))).toHaveLength(0)
+  })
+})
+
 /** The marker records whose title is the viewer-location string. */
 function meMarkerCalls(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'My location')
+}
+
+/** The marker records whose title is the device-location string. */
+function deviceMarkerCalls(calls: FakeAmapCalls): MarkerCall[] {
+  return calls.markers.filter((marker) => marker.title === 'Device location')
 }
