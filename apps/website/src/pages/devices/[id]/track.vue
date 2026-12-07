@@ -14,6 +14,7 @@ import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import type { AMapPoint } from '~/composables/useAMap'
 import { usePointAddress } from '~/composables/usePointAddress'
+import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import { getDeviceDetail, getDeviceTrack, getRecentTrackPoint } from '~/utils/device-api'
 import { buildDayTrack, toMapPoint } from '~/utils/track'
 
@@ -85,6 +86,21 @@ const dateLabel = computed(() => {
 const center = computed(
   () => trackPoints.value[trackPoints.value.length - 1] ?? recent.value ?? DEFAULT_CENTER,
 )
+
+/**
+ * The shared map chrome draws its locate-me button and viewer dot from the
+ * phone's own fix, so this page has to provide one; the device's dot stays the
+ * day's last track point.
+ */
+const realtime = useRealtimeLocation({
+  source: createPageLocationSource(DEFAULT_CENTER),
+  immediate: true,
+})
+
+const myMarker = computed(() => {
+  const fix = realtime.point.value
+  return fix ? { lng: fix.longitude, lat: fix.latitude } : null
+})
 
 function selectPoint(index: number): void {
   const point = trackPoints.value[index]
@@ -216,6 +232,7 @@ function confirmDate(date: string): void {
               :marker="recent"
               :marker-avatar="device?.avatar ?? null"
               :marker-name="device?.nick ?? ''"
+              :me="myMarker"
               :track="trackPoints"
               :selected-track-index="selectedIndex"
               :focus="focus"
