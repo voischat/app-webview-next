@@ -193,7 +193,9 @@ describe('ImageCropper', () => {
     buttonLabeled('Confirm').click()
     await flush()
 
-    expect(cropImageMock).toHaveBeenCalledWith(file, CROP, {
+    // The preview's object URL, not the File: the upload must decode through the
+    // same path the preview did or EXIF orientation splits the two.
+    expect(cropImageMock).toHaveBeenCalledWith('blob:test', CROP, {
       type: 'image/jpeg',
       quality: 0.85,
       width: 512,
@@ -214,7 +216,7 @@ describe('ImageCropper', () => {
     buttonLabeled('Confirm').click()
     await flush()
 
-    expect(cropImageMock).toHaveBeenCalledWith(file, CROP, {
+    expect(cropImageMock).toHaveBeenCalledWith('blob:test', CROP, {
       type: 'image/jpeg',
       quality: 0.85,
       width: 256,

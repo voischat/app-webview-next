@@ -11,6 +11,7 @@ import {
   type ImageCrop,
 } from '@ui-sdk/vue/image-cropper'
 import BaseModal from '~/components/BaseModal.vue'
+import { normalizeImageOrientation } from '~/utils/image-orientation'
 
 const props = withDefaults(
   defineProps<{
@@ -33,9 +34,18 @@ const MAX_ZOOM = 8
 
 const { t } = useI18n({ useScope: 'global' })
 const resolvedTitle = computed(() => props.title ?? t('device.cropAvatar'))
-const url = useObjectUrl(computed(() => props.file))
+/**
+ * The file the preview and the upload both decode: props.file, or its
+ * orientation-baked copy. Null until normalization settles, because swapping
+ * the source under a mounted cropper would reset a gesture already in progress.
+ */
+const sourceFile = shallowRef<File | null>(null)
+const url = useObjectUrl(sourceFile)
 const crop = shallowRef<ImageCrop>()
 const encoding = shallowRef(false)
+void normalizeImageOrientation(props.file).then((normalized) => {
+  sourceFile.value = normalized
+})
 const frameEl = useTemplateRef<HTMLDivElement>('frameEl')
 const { width: frameWidth } = useElementSize(frameEl)
 /** Height from the measured width squares the viewport; the SDK owns `position`. */
@@ -57,11 +67,14 @@ useMutationObserver(
 
 async function confirmCrop(): Promise<void> {
   const current = crop.value
+  const source = url.value
   // One encode at a time; a second tap while it runs would upload twice.
-  if (encoding.value || !current) return
+  if (encoding.value || !current || !source) return
   encoding.value = true
   try {
-    const file = await cropImage(props.file, current, {
+    // Encode the URL the preview rendered, not the File, so both use one decode
+    // path; see utils/image-orientation for the engines where they diverge.
+    const file = await cropImage(source, current, {
       type: 'image/jpeg',
       quality: 0.85,
       width: props.outputSize,
@@ -86,6 +99,7 @@ async function confirmCrop(): Promise<void> {
   >
     <div ref="frameEl" class="w-full">
       <ImageCropper
+        v-if="sourceFile"
         v-model:crop="crop"
         :src="url"
         mode="frame"
