@@ -40,8 +40,12 @@ watch(open, async (isOpen) => {
   <Drawer v-model:open="open">
     <DrawerBackdrop class="fixed inset-0 bg-black/35" />
 
+    <!--
+      The SDK renders this sheet without the SFC's scope id, so scoped CSS cannot
+      reach it: its height and safe-area padding have to stay utility classes.
+    -->
     <DrawerContent
-      class="track-drawer relative flex flex-col overflow-hidden rounded-t-[20px] bg-surface-elevated text-text-primary shadow-xl"
+      class="h-[70vh] max-h-[620px] relative flex flex-col overflow-hidden rounded-t-[20px] bg-surface-elevated pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] text-text-primary shadow-xl"
     >
       <div
         data-slot="grip"
@@ -100,11 +104,3 @@ watch(open, async (isOpen) => {
     </DrawerContent>
   </Drawer>
 </template>
-
-<style scoped>
-.track-drawer {
-  height: 70vh;
-  max-height: 620px;
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
-}
-</style>

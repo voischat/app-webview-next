@@ -55,6 +55,9 @@ const map = shallowRef<AMapMap | null>(null)
 const amap = shallowRef<AMapApi | null>(null)
 const overlays = shallowRef<AMapOverlay[]>([])
 let trackMarkerOverlays: AMapMarker[] = []
+/** The viewer's dot. Deliberately outside `overlays` so drawOverlays
+ * rebuilds leave it alive; fixes move it via setPosition instead. */
+let meMarker: AMapMarker | null = null
 let lastSelectedIndex: number | null = null
 const error = shallowRef<string | null>(null)
 /** The fence id the camera already framed; refits only when a new one loads. */
@@ -180,6 +183,37 @@ function markerContent(index: number, selected: boolean): string {
   )
 }
 
+/** Owns the viewer's dot: creates it on the first fix, repositions it on
+ * every later one, and removes it when the fix goes away. Never calls
+ * drawOverlays: a GPS poll must not rebuild the fence/track overlays or
+ * re-run the camera gates. */
+function syncMeMarker(me: AMapPoint | null | undefined): void {
+  const mapValue = map.value
+  const amapValue = amap.value
+  if (!mapValue || !amapValue) return
+  if (!me) {
+    if (meMarker) {
+      mapValue.remove([meMarker])
+      meMarker = null
+    }
+    return
+  }
+  if (!meMarker) {
+    meMarker = new amapValue.Marker({
+      position: pointValue(me),
+      title: t('device.myLocation'),
+      // Native shows the viewer through AMap's built-in my-location blue dot;
+      // the web stand-in is the same small dot with a white ring.
+      content:
+        '<div style="width:14px;height:14px;border-radius:50%;background:#2f7bf6;border:3px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.4)"></div>',
+      offset: [-10, -10],
+    })
+    mapValue.add([meMarker])
+    return
+  }
+  meMarker.setPosition(pointValue(me))
+}
+
 function removeOverlays(): void {
   if (map.value && overlays.value.length > 0) map.value.remove(overlays.value)
   overlays.value = []
@@ -222,19 +256,6 @@ function drawOverlays(): void {
     })
     marker.on('click', () => emit('device-marker-click'))
     nextOverlays.push(marker)
-  }
-  if (props.me) {
-    nextOverlays.push(
-      new amap.value.Marker({
-        position: pointValue(props.me),
-        title: t('device.myLocation'),
-        // Native shows the viewer through AMap's built-in my-location blue
-        // dot; the web stand-in is the same small dot with a white ring.
-        content:
-          '<div style="width:14px;height:14px;border-radius:50%;background:#2f7bf6;border:3px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.4)"></div>',
-        offset: [-10, -10],
-      }),
-    )
   }
   // A pending pick keeps the confirmed centre in view: dimmed pin plus a
   // dashed line to the preview circle.
@@ -330,6 +351,9 @@ function drawOverlays(): void {
 
   overlays.value = nextOverlays
   if (nextOverlays.length > 0) map.value.add(nextOverlays)
+  // Also runs on first mount, before the me watcher ever fires, so a fix that
+  // predates the map still gets its dot.
+  syncMeMarker(props.me)
   updateAnchorPosition()
 
   // Native frames the fence on entry. The viewer gates on fence id so user
@@ -418,6 +442,11 @@ watch(
 )
 
 watch(
+  () => props.me,
+  (me) => syncMeMarker(me),
+)
+
+watch(
   () => props.fitNonce,
   () => {
     if (!map.value || !props.picker || !fenceCircleForFit) return
@@ -450,6 +479,10 @@ watch(
 
 onUnmounted(() => {
   removeOverlays()
+  if (meMarker && map.value) {
+    map.value.remove([meMarker])
+    meMarker = null
+  }
   map.value?.destroy()
   map.value = null
 })

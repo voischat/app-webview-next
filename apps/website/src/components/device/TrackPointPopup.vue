@@ -45,7 +45,13 @@ const { t } = useI18n({ useScope: 'global' })
       aria-live="polite"
       :aria-busy="addressPending"
     >
-      {{ address || formatTrackPoint(point) }}
+      <!-- Skeleton: two bars sized like a typical two-line address, so the
+           panel does not jump when the resolved text lands. -->
+      <span v-if="addressPending" class="flex flex-col" data-address-skeleton aria-hidden="true">
+        <span class="h-3.5 w-[70%] rounded-standard bg-surface-muted animate-pulse" />
+        <span class="mt-2 h-3.5 w-[40%] rounded-standard bg-surface-muted animate-pulse" />
+      </span>
+      <template v-else>{{ address || formatTrackPoint(point) }}</template>
     </p>
 
     <dl class="mt-2 space-y-1 text-small">

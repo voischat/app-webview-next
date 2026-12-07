@@ -21,6 +21,8 @@ export interface AMapMarker extends AMapOverlay {
   setContent(content: string): void
   /** The constructor zIndex is frozen at creation; selection must reapply it. */
   setOptions(options: { zIndex?: number }): void
+  /** Moves the marker in place; GPS fixes reposition without recreating it. */
+  setPosition(position: [number, number]): void
 }
 
 export interface AMapMapEvent {
