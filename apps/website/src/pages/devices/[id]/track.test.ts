@@ -224,18 +224,20 @@ describe('track page location wiring', () => {
     expect(apiMocks.getDeviceFence).not.toHaveBeenCalled()
   })
 
-  it('collapses the panel when the map itself is tapped', async () => {
+  it('folds the sheet to its strip when the map is tapped', async () => {
     const fake = await mountTrack()
     fake.calls.markers
       .find((marker) => marker.title === '2026-12-07 10:00:00')
       ?.clickHandlers[0]?.()
     await flush()
-    expect(panelEl()).not.toBeNull()
+    expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(false)
 
     fake.calls.mapHandlers.click?.[0]?.()
     await flush()
 
-    expect(panelEl()).toBeNull()
+    // The sheet never closes: it folds until only the grabber strip is in view.
+    expect(panelEl()).not.toBeNull()
+    expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(true)
   })
 
   it('keeps only the navigate action on point tabs and none on My location', async () => {
@@ -254,12 +256,18 @@ describe('track page location wiring', () => {
     expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(0)
   })
 
-  it('opens the point list as a sheet that hides the rail and closes from the map', async () => {
+  it('opens the point list over the folded sheet, folds it from the map and packs it up from the rail', async () => {
     const fake = await mountTrack()
     const listButton = () =>
-      mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="Track points"]')
+      mounted?.host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
     const sheet = () =>
       mounted?.host.querySelector<HTMLElement>('[role="region"][aria-label="Track points"]')
+    const pointSheet = () =>
+      mounted?.host.querySelector<HTMLElement>('[role="region"][aria-label="Track location"]')
+
+    // The coordinate sheet starts as the strip, so the rail is in view.
+    expect(pointSheet()?.classList.contains('base-drawer-collapsed')).toBe(true)
+    expect(listButton()).not.toBeNull()
 
     listButton()?.click()
     await flush()
@@ -268,13 +276,24 @@ describe('track page location wiring', () => {
     expect(sheet()?.querySelector('h2')?.textContent).toContain('Track points')
     expect(sheet()?.querySelectorAll('[data-track-row]')).toHaveLength(2)
     expect(sheet()?.querySelector('.i-ph-x')).toBeNull()
+    expect(sheet()?.classList.contains('base-drawer-collapsed')).toBe(false)
     expect(listButton()).toBeNull()
+    // The coordinate sheet steps out of view while the list owns the map.
+    expect(pointSheet()?.classList.contains('base-drawer-hidden')).toBe(true)
 
     fake.calls.mapHandlers.click?.[0]?.()
     await flush()
 
-    expect(sheet()).toBeNull()
+    // The list folds to its strip; it never closes on its own.
+    expect(sheet()).not.toBeNull()
+    expect(sheet()?.classList.contains('base-drawer-collapsed')).toBe(true)
     expect(listButton()).not.toBeNull()
+
+    listButton()?.click()
+    await new Promise((resolve) => setTimeout(resolve, 80))
+
+    expect(sheet()).toBeNull()
+    expect(pointSheet()?.classList.contains('base-drawer-hidden')).toBe(false)
   })
 
   it('navigates to the open point with the fix as the start', async () => {

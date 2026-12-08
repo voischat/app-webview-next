@@ -14,11 +14,15 @@ const props = defineProps<{
   rows: { label: string; value: string }[]
   /** Where the subject sits in a multi-point type, e.g. SOS 2/5. */
   step?: { index: number; count: number } | null
+  /** Slides the sheet out of view while another sheet owns the map. */
+  hidden?: boolean
 }>()
+
+/** The sheet's strip state: a map interaction folds it down, the grabber opens it. */
+const collapsed = defineModel<boolean>('collapsed', { default: false })
 
 const emit = defineEmits<{
   select: [key: string]
-  close: []
   previous: []
   next: []
 }>()
@@ -67,8 +71,8 @@ watch(
 </script>
 
 <template>
-  <BaseDrawer :label="activeLabel" class="max-h-[60%]" @close="emit('close')">
-    <div class="map-point-body min-h-0 overflow-y-auto px-4 pb-4">
+  <BaseDrawer v-model:collapsed="collapsed" :label="activeLabel" :hidden="hidden">
+    <div class="px-4 pb-4">
       <div
         v-if="hasTabs"
         role="tablist"
@@ -159,13 +163,6 @@ watch(
 </template>
 
 <style scoped>
-/* The body still scrolls on a short screen; a scrollbar would run along the sheet's edge. */
-.map-point-body {
-  scrollbar-width: none;
-}
-.map-point-body::-webkit-scrollbar {
-  display: none;
-}
 /* The row still scrolls to the active chip; a scrollbar would run under the pills. */
 .map-point-tabs {
   scrollbar-width: none;

@@ -80,12 +80,7 @@ const fence = computed<DeviceFence | null>(() => state.value.data?.[0] ?? null)
 const reportFrequency = computed<TrackFrequency | null>(() => modeState.value.data ?? null)
 const recentPoint = computed<TrackPoint | null>(() => state.value.data?.[1] ?? null)
 
-const {
-  address,
-  pending: addressPending,
-  load: loadAddress,
-  clear: clearAddress,
-} = usePointAddress()
+const { address, pending: addressPending, load: loadAddress } = usePointAddress()
 
 /** The latest point converted for the panel; the map keeps its own marker. */
 const dayPoint = computed(() => {
@@ -157,7 +152,25 @@ const center = computed(
     },
 )
 
+/** The user's pick; null until a marker, a tab or a tool chooses one. */
 const selection = shallowRef<PanelSelection | null>(null)
+/**
+ * What the sheet shows before any pick, in the page's order of interest: the
+ * alert's first point, the device, the fence, then the phone.
+ */
+const defaultSelection = computed<PanelSelection | null>(() => {
+  if (sosSubjects.value.length > 0) return { key: 'sos', index: 0 }
+  if (deviceSubject.value) return { key: 'device' }
+  if (fenceSubject.value) return { key: 'fence' }
+  if (meSubject.value) return { key: 'me' }
+  return null
+})
+const active = computed(() => selection.value ?? defaultSelection.value)
+/**
+ * The sheet has no closed state: it starts as the strip at the map's bottom,
+ * and a map interaction folds it back down.
+ */
+const collapsed = shallowRef(true)
 
 const meSubject = computed<MapSubject | null>(() => {
   const fix = realtime.point.value
@@ -228,7 +241,7 @@ function subjectAt(selected: PanelSelection | null): MapSubject | null {
   }
 }
 
-const activeSubject = computed(() => subjectAt(selection.value))
+const activeSubject = computed(() => subjectAt(active.value))
 
 const tabs = computed(() => {
   const list: { key: PanelKey; label: string }[] = []
@@ -242,29 +255,47 @@ const tabs = computed(() => {
 const activeRows = computed(() => (activeSubject.value ? subjectRows(activeSubject.value, t) : []))
 
 const selectedSharedIndex = computed(() =>
-  selection.value?.key === 'sos' ? (selection.value.index ?? 0) : null,
+  active.value?.key === 'sos' ? (active.value.index ?? 0) : null,
 )
 
 function openSubject(next: PanelSelection): void {
   const subject = subjectAt(next)
   if (!subject) return
   selection.value = next
+  void loadAddress(subject.point)
+  if (collapsed.value) {
+    // Unfolding runs the watcher below, which measures and focuses the new subject.
+    collapsed.value = false
+    return
+  }
   // The focus band depends on the panel this subject renders, so measure it first.
-  void nextTick(() => {
-    focusInsets.value = { top: 64, bottom: panelHeight() }
-    focus.value = { lng: subject.point.lng, lat: subject.point.lat }
-    void loadAddress(subject.point)
-  })
+  void nextTick(focusSubject)
 }
+
+/** Puts the open subject mid-band; the sheet's height sets the band's bottom. */
+function focusSubject(): void {
+  const subject = activeSubject.value
+  if (!subject) return
+  focusInsets.value = { top: 64, bottom: panelHeight() }
+  focus.value = { lng: subject.point.lng, lat: subject.point.lat }
+}
+
+// Unfolding from the strip brings the shown subject back into the band.
+watch(collapsed, (value, was) => {
+  if (!was || value) return
+  void nextTick(focusSubject)
+  const subject = activeSubject.value
+  if (subject) void loadAddress(subject.point)
+})
 
 function selectTab(key: string): void {
   if (key !== 'me' && key !== 'device' && key !== 'sos' && key !== 'fence') return
-  if (selection.value?.key === key) return
+  if (active.value?.key === key) return
   openSubject({ key })
 }
 
 function stepSubject(delta: number): void {
-  const selected = selection.value
+  const selected = active.value
   if (selected?.key !== 'sos') return
   const next = (selected.index ?? 0) + delta
   openSubject({
@@ -288,17 +319,6 @@ function openSharedPanel(index: number): void {
 function openFencePanel(): void {
   openSubject({ key: 'fence' })
 }
-
-function closePanel(): void {
-  selection.value = null
-  clearAddress()
-}
-
-// A refetch may drop the active type (an SOS point, a fence, the day's point);
-// close the panel instead of leaving it without a subject.
-watch(activeSubject, (subject) => {
-  if (!subject && selection.value) closePanel()
-})
 
 const myTime = computed(() => {
   const fix = realtime.point.value
@@ -393,40 +413,42 @@ function startFence(): void {
           @select-point="openSharedPanel"
           @me-marker-click="openMePanel"
           @fence-click="openFencePanel"
-          @map-interaction="closePanel"
+          @map-interaction="collapsed = true"
         />
 
-        <MapPointPanel
-          v-if="activeSubject"
-          ref="panel"
-          :tabs="tabs"
-          :active="selection?.key ?? ''"
-          :title="activeSubject.time"
-          :address="address || formatTrackPoint(activeSubject.point)"
-          :address-pending="addressPending"
-          :rows="activeRows"
-          :step="activeSubject.step ?? null"
-          @select="selectTab"
-          @close="closePanel"
-          @previous="stepSubject(-1)"
-          @next="stepSubject(1)"
-        >
-          <template v-if="activeSubject.key !== 'me'" #actions>
-            <button
-              type="button"
-              class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
-              @click="navigateToPoint"
-            >
-              {{ t('device.navigateTo') }}
-            </button>
-          </template>
-        </MapPointPanel>
+        <Transition name="sheet">
+          <MapPointPanel
+            v-if="activeSubject"
+            ref="panel"
+            v-model:collapsed="collapsed"
+            :tabs="tabs"
+            :active="active?.key ?? ''"
+            :title="activeSubject.time"
+            :address="address || formatTrackPoint(activeSubject.point)"
+            :address-pending="addressPending"
+            :rows="activeRows"
+            :step="activeSubject.step ?? null"
+            @select="selectTab"
+            @previous="stepSubject(-1)"
+            @next="stepSubject(1)"
+          >
+            <template v-if="activeSubject.key !== 'me'" #actions>
+              <button
+                type="button"
+                class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+                @click="navigateToPoint"
+              >
+                {{ t('device.navigateTo') }}
+              </button>
+            </template>
+          </MapPointPanel>
+        </Transition>
 
         <!-- Native chrome: a vertical stack of white rounded squares on the
              right, icon over label. The SOS view swaps the fence tools for the
-             alert's two entries; a plain visit keeps fence and settings. The
+             alert's two entries; a plain visit keeps fence and settings. An
              open sheet owns the map bottom, so the rail steps aside. -->
-        <div v-if="!activeSubject" class="absolute right-4 top-4 z-20 flex flex-col space-y-3">
+        <div v-if="collapsed" class="absolute right-4 top-4 z-20 flex flex-col space-y-3">
           <template v-if="sharedView">
             <MapRailButton
               icon="i-ph-map-pin"
