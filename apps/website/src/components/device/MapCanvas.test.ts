@@ -89,6 +89,7 @@ function mountMapCanvas(initial: {
   center?: AMapPoint
   focus?: AMapPoint | AMapPoint[] | null
   focusInsets?: { top: number; bottom: number }
+  picker?: boolean
 }) {
   const marker = shallowRef<AMapPoint | null>(initial.marker ?? null)
   const focus = shallowRef<AMapPoint | AMapPoint[] | null>(initial.focus ?? null)
@@ -98,6 +99,8 @@ function mountMapCanvas(initial: {
   const fence = shallowRef<DeviceFence | null>(initial.fence ?? null)
   const selectedPointIndex = shallowRef<number | null>(initial.selectedPointIndex ?? null)
   const selected: number[] = []
+  const meClicks: number[] = []
+  const fenceClicks: number[] = []
   // A literal in the render function would be a new object every render and
   // trip MapCanvas's deep overlay watcher; real pages pass a stable computed.
   const center = shallowRef<AMapPoint>(initial.center ?? { lng: 116.39, lat: 39.9 })
@@ -115,13 +118,26 @@ function mountMapCanvas(initial: {
         selectedPointIndex: selectedPointIndex.value,
         focus: focus.value,
         focusInsets: initial.focusInsets,
+        picker: initial.picker,
         onSelectPoint: (index: number) => selected.push(index),
+        onMeMarkerClick: () => meClicks.push(0),
+        onFenceClick: () => fenceClicks.push(0),
       }),
   })
   app.use(createTestI18n())
   app.mount(host)
   active = { app, host }
-  return { me, trackPoints, points, selectedPointIndex, selected, center, focus }
+  return {
+    me,
+    trackPoints,
+    points,
+    selectedPointIndex,
+    selected,
+    meClicks,
+    fenceClicks,
+    center,
+    focus,
+  }
 }
 
 describe('MapCanvas me marker', () => {
@@ -209,10 +225,26 @@ describe('MapCanvas me marker', () => {
   it('lets map clicks through the me marker so the editor can pick anywhere', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ me: { lng: 121.47, lat: 31.23 }, track })
+    mountMapCanvas({ me: { lng: 121.47, lat: 31.23 }, track, picker: true })
     await flush()
 
-    expect(meMarkerCalls(fake.calls)[0]?.bubble).toBe(true)
+    const marker = meMarkerCalls(fake.calls)[0]
+    expect(marker?.bubble).toBe(true)
+    expect(marker?.clickHandlers).toHaveLength(0)
+  })
+
+  it('opens the me subject when the viewer taps the dot', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { meClicks } = mountMapCanvas({ me: { lng: 121.47, lat: 31.23 }, track })
+    await flush()
+
+    const marker = meMarkerCalls(fake.calls)[0]
+    // The viewer owns the tap, so the dot stops it instead of passing it through.
+    expect(marker?.bubble).toBe(false)
+    marker?.clickHandlers[0]?.()
+
+    expect(meClicks).toHaveLength(1)
   })
 })
 
@@ -470,6 +502,29 @@ describe('MapCanvas focus', () => {
     expect(fake.calls.setCenters).toHaveLength(centres)
     expect(fake.calls.zoomCenters).toHaveLength(0)
     expect(fake.calls.bounds).toHaveLength(0)
+  })
+})
+
+describe('MapCanvas viewer taps', () => {
+  it('opens the fence subject when the viewer taps the circle', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { fenceClicks } = mountMapCanvas({ fence: FENCE })
+    await flush()
+
+    const circle = fake.calls.circleCalls[0]
+    circle?.clickHandlers[0]?.()
+
+    expect(fenceClicks).toHaveLength(1)
+  })
+
+  it('leaves the fence circle to the editor picker', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: FENCE, picker: true })
+    await flush()
+
+    expect(fake.calls.circleCalls[0]?.clickHandlers).toHaveLength(0)
   })
 })
 

@@ -94,6 +94,16 @@ function meMarkers(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'My location')
 }
 
+function panelEl(): HTMLElement | null {
+  return mounted?.host.querySelector<HTMLElement>('[role="region"]') ?? null
+}
+
+function tabLabels(panel: HTMLElement | null): string[] {
+  return [...(panel?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])].map(
+    (tab) => tab.textContent?.trim() ?? '',
+  )
+}
+
 /** Mounts the page through the real router, query layer, and i18n messages. */
 async function mountTrack() {
   const fake = createFakeAmap()
@@ -147,5 +157,65 @@ describe('track page location wiring', () => {
     expect(pixel?.getX()).toBeCloseTo(0)
     expect(pixel?.getY()).toBeCloseTo(-150)
     expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
+  })
+
+  it('opens the track tab with its step range from a track point', async () => {
+    const fake = await mountTrack()
+
+    fake.calls.markers
+      .find((marker) => marker.title === '2026-12-07 10:00:00')
+      ?.clickHandlers[0]?.()
+    await flush()
+
+    const panel = panelEl()
+    expect(panel?.getAttribute('aria-label')).toBe('Track location')
+    expect(tabLabels(panel)).toEqual(['My location', 'Device location', 'Track location'])
+    expect(panel?.textContent).toContain('1/2')
+  })
+
+  it('opens the device tab from the device marker', async () => {
+    const fake = await mountTrack()
+
+    fake.calls.markers.find((marker) => marker.title === 'Device location')?.clickHandlers[0]?.()
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Device location')
+    expect(panelEl()?.textContent).toContain('10:05:00')
+  })
+
+  it('opens the My location tab from the viewer dot', async () => {
+    const fake = await mountTrack()
+
+    meMarkers(fake.calls)[0]?.clickHandlers[0]?.()
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
+    const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.061, 22.648])
+    expect(pixel?.getY()).toBeCloseTo(-150)
+  })
+
+  it('steps the day points from the track tab', async () => {
+    const fake = await mountTrack()
+
+    fake.calls.markers
+      .find((marker) => marker.title === '2026-12-07 10:00:00')
+      ?.clickHandlers[0]?.()
+    await flush()
+
+    const next = [...panelEl()!.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+      button.textContent?.includes('Next'),
+    )
+    next?.click()
+    await flush()
+
+    expect(panelEl()?.textContent).toContain('2/2')
+    const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.061, 22.648])
+    expect(pixel?.getY()).toBeCloseTo(-150)
+  })
+
+  it('never queries a fence', async () => {
+    await mountTrack()
+
+    expect(apiMocks.getDeviceFence).not.toHaveBeenCalled()
   })
 })

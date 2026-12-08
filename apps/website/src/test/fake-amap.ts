@@ -1,6 +1,7 @@
 import type {
   AMapApi,
   AMapBounds,
+  AMapCircle,
   AMapControl,
   AMapGeocoder,
   AMapMap,
@@ -26,12 +27,19 @@ export interface MarkerCall {
   markerRef: AMapMarker
 }
 
+/** What one FakeCircle did; tests invoke the handlers the component registered. */
+export interface CircleCall {
+  options: ConstructorParameters<AMapApi['Circle']>[0]
+  clickHandlers: (() => void)[]
+}
+
 /** Recorded AMap interactions, shared by the fakes in `createFakeAmap`. */
 export interface FakeAmapCalls {
   maps: AMapMap[]
   adds: AMapOverlay[][]
   removes: AMapOverlay[][]
   markers: MarkerCall[]
+  circleCalls: CircleCall[]
   /** Each `setFitView` call's overlay list, in call order. */
   fits: AMapOverlay[][]
   /** Each `setFitView` call's avoid padding, in call order. */
@@ -175,10 +183,18 @@ class FakeMarker implements AMapMarker {
   setMap(_map: AMapMap | null): void {}
 }
 
-/** Circle stand-in; only the count matters to the tests. */
-class FakeCircle implements AMapOverlay {
-  constructor(_options: ConstructorParameters<AMapApi['Circle']>[0]) {
-    if (activeCalls) activeCalls.circles += 1
+/** Circle stand-in; the call log keeps its options and click handlers. */
+class FakeCircle implements AMapCircle {
+  call: CircleCall
+  constructor(options: ConstructorParameters<AMapApi['Circle']>[0]) {
+    this.call = { options, clickHandlers: [] }
+    if (activeCalls) {
+      activeCalls.circles += 1
+      activeCalls.circleCalls.push(this.call)
+    }
+  }
+  on(_event: 'click', handler: () => void): void {
+    this.call.clickHandlers.push(handler)
   }
   setMap(_map: AMapMap | null): void {}
 }
@@ -216,6 +232,7 @@ export function createFakeAmap() {
     adds: [],
     removes: [],
     markers: [],
+    circleCalls: [],
     fits: [],
     fitAvoids: [],
     circles: 0,
