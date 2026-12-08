@@ -14,6 +14,8 @@ import devicePinUrl from '~/assets/map/ic_location_marker.png'
 import compassUrl from '~/assets/map/ic_compass.png'
 import myLocationUrl from '~/assets/map/ic_my_location.png'
 import type { DeviceFence } from '~/utils/device-api'
+import { boundsOf, distanceMeters } from '~/utils/coords'
+import { NEAR_ME_RADIUS_METERS } from '~/utils/map-subjects'
 import type { TrackMapPoint } from '~/utils/track'
 
 const props = withDefaults(
@@ -81,11 +83,18 @@ let meMarker: AMapMarker | null = null
 let lastSelectedIndex: number | null = null
 let lastSelectedPointIndex: number | null = null
 const error = shallowRef<string | null>(null)
-/** The fence id the camera already framed; refits only when a new one loads. */
-const fittedFenceId = shallowRef<number | null>(null)
-/** The shared-point positions the camera already framed; an equal list never refits. */
-let fittedPointsKey = ''
 let fenceCircleForFit: AMapOverlay | null = null
+let deviceMarkerForFit: AMapMarker | null = null
+/**
+ * The entry camera's gate. It covers the fence id, every point group, and
+ * whether me was included; the me coordinates never enter it, so a moving fix
+ * cannot refit.
+ */
+let fittedSignature: string | null = null
+/** A fix that arrives after an entry fit without me may refit exactly once. */
+let meFitPending = false
+/** Whether the last entry fit included me; fixes never change it. */
+let meFitIncluded = false
 /**
  * Fit padding in AMap's avoid order [top, bottom, left, right], which is not
  * CSS's [top, right, bottom, left]; setFitView silently misreads CSS order,
@@ -246,9 +255,10 @@ function syncMeMarker(me: AMapPoint | null | undefined): void {
     })
     if (!props.picker) meMarker.on('click', () => emit('me-marker-click'))
     mapValue.add([meMarker])
-    return
+  } else {
+    meMarker.setPosition(pointValue(me))
   }
-  meMarker.setPosition(pointValue(me))
+  maybeRefitForMe()
 }
 
 function removeOverlays(): void {
@@ -256,6 +266,69 @@ function removeOverlays(): void {
   overlays.value = []
   trackMarkerOverlays = []
   sharedPointOverlays = []
+}
+
+/** Every other coordinate the entry camera frames; the fence counts as its centre. */
+function otherPoints(): AMapPoint[] {
+  const points: AMapPoint[] = []
+  if (props.fence) points.push({ lng: props.fence.lng, lat: props.fence.lat })
+  if (props.marker) points.push(props.marker)
+  if (props.points) points.push(...props.points)
+  if (props.track) points.push(...props.track)
+  return points
+}
+
+/** The phone's fix joins the entry camera only when it sits near another coordinate. */
+function meIsNear(me: AMapPoint | null | undefined): boolean {
+  if (!me) return false
+  const others = otherPoints()
+  return (
+    others.length > 0 &&
+    Math.min(...others.map((point) => distanceMeters(me, point))) <= NEAR_ME_RADIUS_METERS
+  )
+}
+
+/** The entry camera's gate; it reads `meFitIncluded`, never a fix position. */
+function viewerFitSignature(): string {
+  return [
+    props.fence?.id ?? '',
+    (props.points ?? []).map(pointValue).join(';'),
+    props.marker ? pointValue(props.marker).join(',') : '',
+    (props.track ?? []).map(pointValue).join(';'),
+    meFitIncluded ? 'me' : '',
+  ].join('|')
+}
+
+function viewerFitTargets(includeMe: boolean): AMapOverlay[] {
+  const targets: AMapOverlay[] = []
+  if (fenceCircleForFit) targets.push(fenceCircleForFit)
+  if (deviceMarkerForFit) targets.push(deviceMarkerForFit)
+  targets.push(...sharedPointOverlays, ...trackMarkerOverlays)
+  if (includeMe && meMarker) targets.push(meMarker)
+  return targets
+}
+
+/** Fits the viewer's fence, device, shared and track points, and me when asked. */
+function fitViewer(includeMe: boolean): void {
+  const mapValue = map.value
+  if (!mapValue) return
+  const targets = viewerFitTargets(includeMe)
+  if (targets.length === 0) return
+  const hasPin =
+    deviceMarkerForFit != null ||
+    sharedPointOverlays.length > 0 ||
+    trackMarkerOverlays.length > 0 ||
+    (includeMe && meMarker != null)
+  mapValue.setFitView(targets, false, hasPin ? SHARED_FIT_AVOID : VIEWER_FIT_AVOID)
+}
+
+/** A later fix may refit the entry camera once, when me turns out to be near. */
+function maybeRefitForMe(): void {
+  if (!meFitPending || !meIsNear(props.me)) return
+  meFitPending = false
+  meFitIncluded = true
+  fittedSignature = viewerFitSignature()
+  fitViewer(true)
 }
 
 /** The centre the camera was last pointed at. A later draw whose centre has
@@ -282,6 +355,7 @@ function drawOverlays(): void {
     }
   }
   fenceCircleForFit = null
+  deviceMarkerForFit = null
 
   const nextOverlays: AMapOverlay[] = []
   if (props.marker) {
@@ -293,6 +367,7 @@ function drawOverlays(): void {
       offset: [-31.5, -31.5],
     })
     marker.on('click', () => emit('device-marker-click'))
+    deviceMarkerForFit = marker
     nextOverlays.push(marker)
   }
   // A pending pick keeps the confirmed centre in view: dimmed pin plus a
@@ -412,25 +487,16 @@ function drawOverlays(): void {
   syncMeMarker(props.me)
   updateAnchorPosition()
 
-  // The viewer camera fits the fence and the shared points once. The fence gate
-  // is its id and the points gate is their positions, so a later redraw (a GPS
-  // fix changes `center`, a same-URL navigation hands over an equal list) never
-  // refits. The editor keeps its geometry gate.
+  // The viewer camera fits the fence, the device marker, the shared and track
+  // points, and me when near, once per entry set. The gate reads the point
+  // groups and a one-way me flag, so a moving fix never refits by itself. The
+  // editor keeps its geometry gate.
   if (!props.picker) {
-    const fenceNeedsFit =
-      props.fence != null && fenceCircleForFit != null && props.fence.id !== fittedFenceId.value
-    const pointsKey = props.points?.map(pointValue).join(';') ?? ''
-    const pointsNeedFit = pointsKey !== '' && pointsKey !== fittedPointsKey
-    if (!fenceNeedsFit && !pointsNeedFit) return
-    if (fenceNeedsFit && props.fence) fittedFenceId.value = props.fence.id
-    if (pointsNeedFit) fittedPointsKey = pointsKey
-    const targets: AMapOverlay[] = [...sharedPointOverlays]
-    if (fenceCircleForFit) targets.unshift(fenceCircleForFit)
-    map.value.setFitView(
-      targets,
-      false,
-      sharedPointOverlays.length > 0 ? SHARED_FIT_AVOID : VIEWER_FIT_AVOID,
-    )
+    if (viewerFitSignature() === fittedSignature) return
+    meFitIncluded = meIsNear(props.me)
+    meFitPending = !meFitIncluded
+    fittedSignature = viewerFitSignature()
+    fitViewer(meFitIncluded)
     return
   }
   if (!props.fence || !fenceCircleForFit) return
@@ -490,10 +556,7 @@ function focusOn(points: AMapPoint | AMapPoint[]): void {
   const first = list[0]
   if (!first) return
 
-  const west = Math.min(...list.map((point) => point.lng))
-  const east = Math.max(...list.map((point) => point.lng))
-  const south = Math.min(...list.map((point) => point.lat))
-  const north = Math.max(...list.map((point) => point.lat))
+  const [west, south, east, north] = boundsOf(list)
   const { top, bottom } = props.focusInsets
 
   if (west === east && south === north) {
