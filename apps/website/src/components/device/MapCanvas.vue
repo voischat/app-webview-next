@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import {
   useAMap,
   type AMapApi,
+  type AMapCircle,
+  type AMapClickEvent,
   type AMapMap,
   type AMapMarker,
   type AMapOverlay,
@@ -144,6 +146,26 @@ function pointValue(point: AMapPoint): [number, number] {
   return [point.lng, point.lat]
 }
 
+/**
+ * AMap 2.0 skips `touchstart.preventDefault()` on custom-content markers
+ * (`markerContent`), so a touch that moves the marker away still gets a
+ * compatibility mousedown/mouseup at the old point. On the map that replays a
+ * tap, and a viewer tap collapses the drawer the marker tap just opened.
+ * Canceling the touchend drops the ghost click; a real mouse click is untouched.
+ */
+function suppressGhostMouseClick(event?: AMapClickEvent): void {
+  const origin = event?.originEvent
+  if (origin?.type === 'touchend' && origin.cancelable) origin.preventDefault()
+}
+
+/** Binds an overlay's tap and drops the ghost click a touch leaves behind. */
+function onOverlayTap(overlay: AMapMarker | AMapCircle, handler: () => void): void {
+  overlay.on('click', (event) => {
+    suppressGhostMouseClick(event)
+    handler()
+  })
+}
+
 /** Projection only answers after the map exists; recompute on every camera move. */
 function updateAnchorPosition(): void {
   const mapValue = map.value
@@ -258,7 +280,7 @@ function syncMeMarker(me: AMapPoint | null | undefined): void {
       // map clicks; the viewer route taps the dot to open its coordinate.
       bubble: props.picker,
     })
-    if (!props.picker) meMarker.on('click', () => emit('me-marker-click'))
+    if (!props.picker) onOverlayTap(meMarker, () => emit('me-marker-click'))
     mapValue.add([meMarker])
   } else {
     meMarker.setPosition(pointValue(me))
@@ -371,7 +393,7 @@ function drawOverlays(): void {
       // Native anchors the marker view at its centre (anchor 0.5, 0.5).
       offset: [-31.5, -31.5],
     })
-    marker.on('click', () => emit('device-marker-click'))
+    onOverlayTap(marker, () => emit('device-marker-click'))
     deviceMarkerForFit = marker
     nextOverlays.push(marker)
   }
@@ -419,7 +441,7 @@ function drawOverlays(): void {
       bubble: props.picker,
     })
     nextOverlays.push(fenceCircle)
-    if (!props.picker) fenceCircle.on('click', () => emit('fence-click'))
+    if (!props.picker) onOverlayTap(fenceCircle, () => emit('fence-click'))
     // Only the editor carries a centre marker: native's fence editor pins
     // the centre with the red location pin. The needle tip anchors the point
     // (the pin is 53px, tip 2px above its bottom edge) so the needle touches
@@ -448,7 +470,7 @@ function drawOverlays(): void {
         offset: [-18, -36],
         zIndex: index === selected ? 120 : 110,
       })
-      pin.on('click', () => emit('select-point', index))
+      onOverlayTap(pin, () => emit('select-point', index))
       sharedPointOverlays.push(pin)
       nextOverlays.push(pin)
     }
@@ -479,7 +501,7 @@ function drawOverlays(): void {
         offset: [-18, -18],
         zIndex: isSelected ? 120 : 110,
       })
-      trackMarker.on('click', () => emit('select-track-point', index))
+      onOverlayTap(trackMarker, () => emit('select-track-point', index))
       trackMarkerOverlays.push(trackMarker)
       nextOverlays.push(trackMarker)
     }
@@ -536,15 +558,19 @@ onMounted(async () => {
     })
     map.value.addControl(new amap.value.Scale())
     if (props.picker) {
-      map.value.on('click', (event) =>
-        emit('pick', { lng: event.lnglat.lng, lat: event.lnglat.lat }),
-      )
+      map.value.on('click', (event) => {
+        suppressGhostMouseClick(event)
+        emit('pick', { lng: event.lnglat.lng, lat: event.lnglat.lat })
+      })
       map.value.on('mapmove', updateAnchorPosition)
       map.value.on('zoomchange', updateAnchorPosition)
     } else {
       // The pages collapse their sheet when the map itself is tapped or dragged;
       // opening one from a marker never reaches here.
-      map.value.on('click', () => emit('map-interaction'))
+      map.value.on('click', (event) => {
+        suppressGhostMouseClick(event)
+        emit('map-interaction')
+      })
       map.value.on('dragstart', () => emit('map-interaction'))
     }
     drawOverlays()
