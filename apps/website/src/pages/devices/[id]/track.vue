@@ -73,7 +73,27 @@ const recent = computed(() => {
   return point ? toMapPoint(point) : null
 })
 const trackPoints = computed(() => buildDayTrack(trackState.value.data ?? []))
+/** The user's pick; null until a marker, a tab or the list chooses one. */
 const selection = shallowRef<{ key: 'me' | 'device' | 'track'; index?: number } | null>(null)
+/**
+ * What the sheet shows before any pick, in the page's order of interest: the
+ * day's last point, the device, then the phone.
+ */
+const defaultSelection = computed(() => {
+  if (trackPoints.value.length > 0)
+    return { key: 'track' as const, index: trackPoints.value.length - 1 }
+  if (recentState.value.data) return { key: 'device' as const }
+  if (realtime.point.value) return { key: 'me' as const }
+  return null
+})
+const active = computed(() => selection.value ?? defaultSelection.value)
+/**
+ * The two sheets have no closed state once a subject exists: the coordinate
+ * sheet starts as the strip at the map's bottom, and a map interaction folds
+ * whichever is open back down.
+ */
+const panelCollapsed = shallowRef(true)
+const listCollapsed = shallowRef(false)
 const focus = shallowRef<AMapPoint | null>(null)
 /**
  * What covers the map while a sheet is open: the rendered sheet, flush with the
@@ -180,7 +200,7 @@ function subjectAt(
   return trackSubjects.value[selected.index ?? trackSubjects.value.length - 1] ?? null
 }
 
-const activeSubject = computed(() => subjectAt(selection.value))
+const activeSubject = computed(() => subjectAt(active.value))
 
 const tabs = computed(() => {
   const list: { key: 'me' | 'device' | 'track'; label: string }[] = []
@@ -194,25 +214,52 @@ const activeRows = computed(() => (activeSubject.value ? subjectRows(activeSubje
 
 /** The track point the map and the drawer highlight; null on another tab. */
 const selectedTrackIndex = computed(() => {
-  if (selection.value?.key !== 'track' || trackPoints.value.length === 0) return null
-  return selection.value.index ?? trackPoints.value.length - 1
+  if (active.value?.key !== 'track' || trackPoints.value.length === 0) return null
+  return active.value.index ?? trackPoints.value.length - 1
+})
+
+/** An open sheet owns the map bottom; the rail waits until both are folded. */
+const sheetExpanded = computed(
+  () =>
+    (activeSubject.value != null && !panelCollapsed.value) ||
+    (listOpen.value && !listCollapsed.value),
+)
+
+/** Puts the shown subject mid-band; the sheet's height sets the band's bottom. */
+function focusSubject(): void {
+  const subject = activeSubject.value
+  if (!subject) return
+  focusInsets.value = { top: 0, bottom: panelHeight() }
+  focus.value = { lng: subject.point.lng, lat: subject.point.lat }
+}
+
+// Unfolding from the strip brings the shown subject back into the band.
+watch(panelCollapsed, (value, was) => {
+  if (!was || value) return
+  void nextTick(focusSubject)
+  const subject = activeSubject.value
+  if (subject) void loadPointAddress(subject.point)
 })
 
 function openSubject(next: { key: 'me' | 'device' | 'track'; index?: number }): void {
   const subject = subjectAt(next)
   if (!subject) return
   selection.value = next
-  // The focus band depends on the panel this subject renders, so measure it first.
-  void nextTick(() => {
-    focusInsets.value = { top: 0, bottom: panelHeight() }
-    focus.value = { lng: subject.point.lng, lat: subject.point.lat }
-    void loadPointAddress(subject.point)
-  })
+  // The coordinate sheet replaces the point list, which only opens while it is folded.
+  listOpen.value = false
+  void loadPointAddress(subject.point)
+  if (panelCollapsed.value) {
+    // Unfolding runs the watcher above, which measures and focuses the new subject.
+    panelCollapsed.value = false
+    return
+  }
+  // The focus band depends on the sheet this subject renders, so measure it first.
+  void nextTick(focusSubject)
 }
 
 function selectTab(key: string): void {
   if (key !== 'me' && key !== 'device' && key !== 'track') return
-  if (selection.value?.key === key) return
+  if (active.value?.key === key) return
   openSubject({ key })
 }
 
@@ -231,7 +278,18 @@ function stepPoint(delta: number): void {
 
 function selectFromList(index: number): void {
   listOpen.value = false
+  listCollapsed.value = false
   selectPoint(index)
+}
+
+/** The rail's 轨迹点 tool: the list opens over the folded sheet, or packs up. */
+function toggleList(): void {
+  if (listOpen.value) {
+    listOpen.value = false
+    return
+  }
+  listCollapsed.value = false
+  listOpen.value = true
 }
 
 function openDevicePanel(): void {
@@ -242,10 +300,10 @@ function openMePanel(): void {
   openSubject({ key: 'me' })
 }
 
-/** Both sheets step aside when the map itself is used. */
+/** Whichever sheet is open folds back down to its strip when the map is used. */
 function collapseSheets(): void {
-  closePoint()
-  listOpen.value = false
+  if (listOpen.value) listCollapsed.value = true
+  else panelCollapsed.value = true
 }
 
 /** 导航到 TA: opens AMap's route planner, with the phone's fix as the start when known. */
@@ -255,23 +313,16 @@ function navigateToPoint(): void {
   openExternalUrl(buildAmapNavigationUrl(point, myMarker.value))
 }
 
-function closePoint(): void {
-  selection.value = null
-  clearPointAddress()
-}
-
+/** A new day folds the sheet back to its strip and shows that day's last point. */
 function resetPointSelection(): void {
-  closePoint()
+  selection.value = null
+  panelCollapsed.value = true
+  listOpen.value = false
   focus.value = null
   clearPointAddressCache()
 }
 
 watch(selectedDate, resetPointSelection)
-
-// A refetch may drop the active type; close the panel instead of leaving it bare.
-watch(activeSubject, (subject) => {
-  if (!subject && selection.value) closePoint()
-})
 
 /**
  * An empty day reports through the bottom toast native uses, which times out on
@@ -297,7 +348,8 @@ watch(
   () => trackState.value.status,
   (status) => {
     if (status !== 'success') {
-      closePoint()
+      selection.value = null
+      panelCollapsed.value = true
       focus.value = null
       return
     }
@@ -344,10 +396,7 @@ function confirmDate(date: string): void {
         {{ dateLabel }}
       </span>
 
-      <div
-        v-if="!activeSubject && !listOpen"
-        class="absolute right-4 top-14 z-20 flex flex-col space-y-3"
-      >
+      <div v-if="!sheetExpanded" class="absolute right-4 top-14 z-20 flex flex-col space-y-3">
         <MapRailButton
           icon="i-ph-list-dashes"
           :label="t('device.trackPointsShort')"
@@ -355,7 +404,7 @@ function confirmDate(date: string): void {
           aria-haspopup="dialog"
           :aria-expanded="listOpen"
           :disabled="trackState.status !== 'success'"
-          @click="listOpen = true"
+          @click="toggleList"
         />
         <MapRailButton
           v-if="deviceId != null"
@@ -384,31 +433,34 @@ function confirmDate(date: string): void {
               @me-marker-click="openMePanel"
               @map-interaction="collapseSheets"
             />
-            <MapPointPanel
-              v-if="activeSubject"
-              ref="panel"
-              :tabs="tabs"
-              :active="selection?.key ?? ''"
-              :title="activeSubject.time"
-              :address="pointAddress || formatTrackPoint(activeSubject.point)"
-              :address-pending="pointAddressPending"
-              :rows="activeRows"
-              :step="activeSubject.step ?? null"
-              @select="selectTab"
-              @close="closePoint"
-              @previous="stepPoint(-1)"
-              @next="stepPoint(1)"
-            >
-              <template v-if="activeSubject.key !== 'me'" #actions>
-                <button
-                  type="button"
-                  class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
-                  @click="navigateToPoint"
-                >
-                  {{ t('device.navigateTo') }}
-                </button>
-              </template>
-            </MapPointPanel>
+            <Transition name="sheet">
+              <MapPointPanel
+                v-if="activeSubject"
+                ref="panel"
+                v-model:collapsed="panelCollapsed"
+                :hidden="listOpen"
+                :tabs="tabs"
+                :active="active?.key ?? ''"
+                :title="activeSubject.time"
+                :address="pointAddress || formatTrackPoint(activeSubject.point)"
+                :address-pending="pointAddressPending"
+                :rows="activeRows"
+                :step="activeSubject.step ?? null"
+                @select="selectTab"
+                @previous="stepPoint(-1)"
+                @next="stepPoint(1)"
+              >
+                <template v-if="activeSubject.key !== 'me'" #actions>
+                  <button
+                    type="button"
+                    class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+                    @click="navigateToPoint"
+                  >
+                    {{ t('device.navigateTo') }}
+                  </button>
+                </template>
+              </MapPointPanel>
+            </Transition>
             <p
               v-if="emptyToast"
               class="absolute bottom-6 left-4 right-4 z-10 mx-auto max-w-sm rounded-standard bg-surface-elevated px-4 py-3 text-center text-2nd-body text-text-secondary shadow-lg"
@@ -422,6 +474,7 @@ function confirmDate(date: string): void {
 
     <TrackPointDrawer
       v-model:open="listOpen"
+      v-model:collapsed="listCollapsed"
       :points="trackPoints"
       :selected-index="selectedTrackIndex"
       :date-label="dateLabel"

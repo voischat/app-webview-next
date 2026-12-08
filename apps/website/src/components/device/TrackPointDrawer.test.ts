@@ -64,6 +64,7 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
 function mountDrawer(options: { points: TrackMapPoint[]; selectedIndex?: number | null }) {
   const open = shallowRef(false)
+  const collapsed = shallowRef(false)
   const selections: number[] = []
   const host = document.createElement('div')
   document.body.append(host)
@@ -77,6 +78,10 @@ function mountDrawer(options: { points: TrackMapPoint[]; selectedIndex?: number 
         'onUpdate:open': (value: boolean) => {
           open.value = value
         },
+        collapsed: collapsed.value,
+        'onUpdate:collapsed': (value: boolean) => {
+          collapsed.value = value
+        },
         onSelect: (index: number) => {
           selections.push(index)
         },
@@ -85,7 +90,7 @@ function mountDrawer(options: { points: TrackMapPoint[]; selectedIndex?: number 
   app.use(createTestI18n())
   app.mount(host)
   active = { app, host }
-  return { open, selections }
+  return { open, collapsed, selections }
 }
 
 /** The shared drawer's sheet while the list is open. */
@@ -153,17 +158,29 @@ describe('TrackPointDrawer', () => {
     expect(status?.textContent).toContain('No track records')
   })
 
-  it('closes from the grabber and carries no close icon', async () => {
-    const { open } = mountDrawer({ points })
+  it('folds to its strip from the grabber and carries no close icon', async () => {
+    const { open, collapsed } = mountDrawer({ points })
     await openDrawer(open)
 
-    const grabber = sheet()?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')
+    const grabber = sheet()?.querySelector<HTMLButtonElement>('button[aria-expanded]')
     expect(grabber).not.toBeNull()
     expect(sheet()?.querySelector('.i-ph-x')).toBeNull()
     grabber?.click()
     await flush()
 
-    expect(open.value).toBe(false)
+    // The grabber never closes the list; the page's rail does.
+    expect(collapsed.value).toBe(true)
+    expect(open.value).toBe(true)
+    expect(sheet()?.classList.contains('base-drawer-collapsed')).toBe(true)
+  })
+
+  it('leaves the map when the page closes it', async () => {
+    const { open } = mountDrawer({ points })
+    await openDrawer(open)
+
+    open.value = false
+    await new Promise((resolve) => setTimeout(resolve, 80))
+
     expect(sheet()).toBeNull()
   })
 

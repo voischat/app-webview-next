@@ -321,16 +321,29 @@ describe('location page shared view', () => {
     expect(panel?.textContent).toContain('Navigate to them')
   })
 
-  it('collapses the panel when the map itself is tapped', async () => {
+  it('folds the sheet to its strip when the map is tapped and opens it from the grabber', async () => {
     const fake = await mountLocation({ url: SHARED_URL })
     clickRail('Location')
     await flush()
-    expect(panelEl()).not.toBeNull()
+    expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(false)
 
     fake.calls.mapHandlers.click?.[0]?.()
     await flush()
 
-    expect(panelEl()).toBeNull()
+    // The sheet never closes: it folds until only the grabber strip is in view.
+    expect(panelEl()).not.toBeNull()
+    expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(true)
+    expect(mounted?.host.querySelector('button[aria-label="Location"]')).not.toBeNull()
+
+    fake.calls.zoomCenters.length = 0
+    panelEl()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+    await flush()
+
+    expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(mounted?.host.querySelector('button[aria-label="Location"]')).toBeNull()
+    // Unfolding brings the shown point back into the band.
+    const pixel = offsetFromCentre(fake.calls, [114.0668, 22.6305])
+    expect(pixel?.getY()).toBeCloseTo(-137)
   })
 
   it('opens the matching shared point from a pin', async () => {
@@ -359,9 +372,10 @@ describe('location page shared view', () => {
     await flush()
 
     expect(panelEl()?.textContent).toContain('2/2')
-    // The second pin is raised, the first drops back to the idle layer.
+    // The second pin is raised; the first opened as the page's default at the
+    // raised layer, so stepping only lowers it.
     expect(pinAt(fake.calls, 114.07, 22.635)?.zIndexes).toEqual([120])
-    expect(pinAt(fake.calls, 114.0668, 22.6305)?.zIndexes).toEqual([120, 110])
+    expect(pinAt(fake.calls, 114.0668, 22.6305)?.zIndexes).toEqual([110])
     const pixel = offsetFromCentre(fake.calls, [114.07, 22.635])
     expect(pixel?.getY()).toBeCloseTo(-137)
   })

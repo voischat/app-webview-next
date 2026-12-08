@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vite-plus/test'
-import { createApp, h } from 'vue'
-import { createI18n } from 'vue-i18n'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { createApp, h, shallowRef } from 'vue'
 import BaseDrawer from './BaseDrawer.vue'
+
+/** The sheet's height while a drag follows the pointer; jsdom lays nothing out. */
+const SHEET_HEIGHT = 300
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
 
@@ -14,24 +16,28 @@ afterEach(() => {
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
-function mountDrawer(label = 'Coordinates') {
+function mountDrawer(options: { label?: string; hidden?: boolean } = {}) {
+  const collapsed = shallowRef(false)
   const host = document.createElement('div')
   document.body.append(host)
-  const closes: number[] = []
   const app = createApp({
     render: () =>
-      h(BaseDrawer, { label, onClose: () => closes.push(1) }, { default: () => h('p', 'Content') }),
+      h(
+        BaseDrawer,
+        {
+          label: options.label ?? 'Coordinates',
+          hidden: options.hidden,
+          collapsed: collapsed.value,
+          'onUpdate:collapsed': (value: boolean) => {
+            collapsed.value = value
+          },
+        },
+        { default: () => h('p', 'Content') },
+      ),
   })
-  app.use(
-    createI18n({
-      legacy: false,
-      locale: 'en',
-      messages: { en: { modal: { close: 'Close' } } },
-    }),
-  )
   app.mount(host)
   active = { app, host }
-  return { closes }
+  return { collapsed }
 }
 
 function drawerEl(): HTMLElement {
@@ -41,58 +47,93 @@ function drawerEl(): HTMLElement {
 }
 
 function grabber(): HTMLButtonElement {
-  const button = drawerEl().querySelector<HTMLButtonElement>('button[aria-label="Close"]')
+  const button = drawerEl().querySelector<HTMLButtonElement>('button[aria-expanded]')
   if (!button) throw new Error('grabber is missing')
   return button
 }
 
+const isFolded = () => drawerEl().classList.contains('base-drawer-collapsed')
+
+/** A pointer gesture on the grabber: down at 100, through each `moves` y, then up. */
+async function drag(moves: number[]): Promise<void> {
+  const button = grabber()
+  button.dispatchEvent(new MouseEvent('pointerdown', { clientY: 100, bubbles: true }))
+  for (const y of moves) {
+    window.dispatchEvent(new MouseEvent('pointermove', { clientY: y }))
+  }
+  window.dispatchEvent(new MouseEvent('pointerup'))
+  await flush()
+}
+
+/** jsdom lays nothing out, so a drag would read a zero height; give the sheet one. */
+function giveSheetHeight(): void {
+  // SAFETY: the drawer reads only `height` from the rect during a drag.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+    height: SHEET_HEIGHT,
+  } as DOMRect)
+}
+
 describe('BaseDrawer', () => {
-  it('names the sheet and renders its content', async () => {
+  it('names the sheet, renders its content and discloses itself from the grabber', async () => {
     mountDrawer()
     await flush()
 
     expect(drawerEl().getAttribute('aria-label')).toBe('Coordinates')
     expect(drawerEl().textContent).toContain('Content')
+    expect(grabber().getAttribute('aria-label')).toBe('Coordinates')
+    expect(grabber().getAttribute('aria-expanded')).toBe('true')
+    expect(drawerEl().querySelector('.i-ph-x')).toBeNull()
   })
 
-  it('closes from a tap on the grabber', async () => {
-    const { closes } = mountDrawer()
+  it('folds to its strip on a grabber tap and opens again on the next one', async () => {
+    const { collapsed } = mountDrawer()
     await flush()
 
     grabber().click()
+    await flush()
 
-    expect(closes).toHaveLength(1)
+    // No closed state: a tap only moves between open and the strip.
+    expect(collapsed.value).toBe(true)
+    expect(isFolded()).toBe(true)
+    expect(grabber().getAttribute('aria-expanded')).toBe('false')
+
+    grabber().click()
+    await flush()
+
+    expect(collapsed.value).toBe(false)
+    expect(isFolded()).toBe(false)
   })
 
-  it('dismisses on a long drag and snaps back on a short one', async () => {
-    const { closes } = mountDrawer()
+  it('folds on a downward drag and opens from the strip on an upward drag', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
     await flush()
-    const button = grabber()
-    const down = (y: number) =>
-      button.dispatchEvent(new MouseEvent('pointerdown', { clientY: y, bubbles: true }))
-    const move = (y: number) => window.dispatchEvent(new MouseEvent('pointermove', { clientY: y }))
-    const up = () => window.dispatchEvent(new MouseEvent('pointerup'))
 
-    down(100)
-    move(140)
-    await flush()
-    expect(drawerEl().style.transform).toBe('translateY(40px)')
+    await drag([130, 160])
+    expect(collapsed.value).toBe(true)
 
-    up()
+    // Upward: the pointer ends above where it went down.
+    await drag([60, 40])
+    expect(collapsed.value).toBe(false)
+  })
+
+  it('snaps back when the drag is only a wobble', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer({ hidden: false })
+    collapsed.value = true
     await flush()
+
+    await drag([110, 120])
+
+    expect(collapsed.value).toBe(true)
     expect(drawerEl().style.transform).toBe('')
-    expect(closes).toHaveLength(0)
-    // The click that follows the gesture must not close it as well.
-    button.click()
-    expect(closes).toHaveLength(0)
+  })
 
-    down(100)
-    button.click()
-    expect(closes).toHaveLength(1)
+  it('steps out of view while another sheet owns the map', async () => {
+    mountDrawer({ hidden: true })
+    await flush()
 
-    down(100)
-    move(220)
-    up()
-    expect(closes).toHaveLength(2)
+    expect(drawerEl().classList.contains('base-drawer-hidden')).toBe(true)
+    expect(grabber().tabIndex).toBe(-1)
   })
 })
