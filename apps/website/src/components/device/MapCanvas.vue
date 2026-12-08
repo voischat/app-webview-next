@@ -145,7 +145,7 @@ function deviceMarkerContent(): HTMLElement {
     'position:absolute;left:13.5px;top:13.5px;width:36px;height:36px;border-radius:50%;overflow:hidden'
   const fallback = document.createElement('span')
   fallback.style.cssText =
-    'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;color:#6b7280;background:#fff'
+    'position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;color:#6b7280;background:#fff'
   fallback.textContent = props.markerName?.trim().slice(0, 1) || '?'
   well.append(fallback)
 
@@ -154,7 +154,7 @@ function deviceMarkerContent(): HTMLElement {
     const image = document.createElement('img')
     image.alt = ''
     image.style.cssText =
-      'position:absolute;inset:0;width:36px;height:36px;border-radius:50%;object-fit:cover;opacity:0;transition:opacity 150ms'
+      'position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;object-fit:cover;opacity:0;transition:opacity 150ms'
     image.addEventListener('load', () => {
       image.style.opacity = '1'
     })
