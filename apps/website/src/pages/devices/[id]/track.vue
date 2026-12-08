@@ -5,10 +5,10 @@ import { computed, onUnmounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import MapCanvas from '~/components/device/MapCanvas.vue'
+import MapPointPanel from '~/components/device/MapPointPanel.vue'
 import MapRailButton from '~/components/device/MapRailButton.vue'
 import TrackCalendarModal from '~/components/device/TrackCalendarModal.vue'
 import TrackPointDrawer from '~/components/device/TrackPointDrawer.vue'
-import TrackPointPopup from '~/components/device/TrackPointPopup.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -16,7 +16,8 @@ import type { AMapPoint } from '~/composables/useAMap'
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import { getDeviceDetail, getDeviceTrack, getRecentTrackPoint } from '~/utils/device-api'
-import { buildDayTrack, toMapPoint } from '~/utils/track'
+import { subjectRows } from '~/utils/map-subjects'
+import { buildDayTrack, formatTrackPoint, formatTrackTime, toMapPoint } from '~/utils/track'
 
 /** Fallback center (Shenzhen) while there is no fix and no track point yet. */
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
@@ -76,6 +77,29 @@ const {
 const selectedPoint = computed(() =>
   selectedIndex.value == null ? null : (trackPoints.value[selectedIndex.value] ?? null),
 )
+
+const pointLabel = computed(() =>
+  selectedPoint.value?.time
+    ? t('device.trackPointAt', { time: formatTrackTime(selectedPoint.value.time) })
+    : t('device.sharedPoint'),
+)
+
+const pointRows = computed(() => {
+  const point = selectedPoint.value
+  if (!point) return []
+  return subjectRows(
+    {
+      key: 'track',
+      label: '',
+      point,
+      rawLng: point.rawLng,
+      rawLat: point.rawLat,
+      accuracy: point.radius,
+      coordType: point.coordType,
+    },
+    t,
+  )
+})
 
 /** The date the map shows, as native's `M/d` tag. */
 const dateLabel = computed(() => {
@@ -238,13 +262,15 @@ function confirmDate(date: string): void {
               :focus="focus"
               @select-track-point="selectPoint"
             />
-            <TrackPointPopup
+            <MapPointPanel
               v-if="selectedPoint"
-              :point="selectedPoint"
-              :index="selectedIndex ?? 0"
-              :count="trackPoints.length"
-              :address="pointAddress"
+              :tabs="[{ key: 'point', label: pointLabel }]"
+              active="point"
+              :title="formatTrackTime(selectedPoint.time)"
+              :address="pointAddress || formatTrackPoint(selectedPoint)"
               :address-pending="pointAddressPending"
+              :rows="pointRows"
+              :step="{ index: selectedIndex ?? 0, count: trackPoints.length }"
               @close="closePoint"
               @previous="stepPoint(-1)"
               @next="stepPoint(1)"

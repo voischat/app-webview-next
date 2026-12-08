@@ -5,8 +5,8 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import MapCanvas from '~/components/device/MapCanvas.vue'
+import MapPointPanel from '~/components/device/MapPointPanel.vue'
 import MapRailButton from '~/components/device/MapRailButton.vue'
-import TrackPointPopup from '~/components/device/TrackPointPopup.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -23,8 +23,9 @@ import {
   type TrackPoint,
 } from '~/utils/device-api'
 import { openExternalUrl } from '~/utils/external-navigation'
+import { subjectRows } from '~/utils/map-subjects'
 import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/shared-points'
-import { buildDayTrack, type TrackMapPoint } from '~/utils/track'
+import { buildDayTrack, formatTrackPoint, formatTrackTime, type TrackMapPoint } from '~/utils/track'
 
 /** The bottom panel's subject: the device's day point or one shared point. */
 type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
@@ -100,6 +101,29 @@ const popupPoint = computed<TrackMapPoint | null>(() => {
 const selectedSharedIndex = computed(() =>
   popup.value?.kind === 'shared' ? popup.value.index : null,
 )
+
+const popupLabel = computed(() =>
+  popupPoint.value?.time
+    ? t('device.trackPointAt', { time: formatTrackTime(popupPoint.value.time) })
+    : t('device.sharedPoint'),
+)
+
+const popupRows = computed(() => {
+  const point = popupPoint.value
+  if (!point) return []
+  return subjectRows(
+    {
+      key: popup.value?.kind === 'shared' ? 'sos' : 'device',
+      label: '',
+      point,
+      rawLng: point.rawLng,
+      rawLat: point.rawLat,
+      accuracy: point.radius,
+      coordType: point.coordType,
+    },
+    t,
+  )
+})
 
 /**
  * What covers the map while a panel is open: the status pill's band at the top
@@ -274,13 +298,15 @@ function startFence(): void {
           @select-point="openSharedPanel"
         />
 
-        <TrackPointPopup
+        <MapPointPanel
           v-if="popupPoint"
-          :point="popupPoint"
-          :index="0"
-          :count="1"
-          :address="address"
+          :tabs="[{ key: 'point', label: popupLabel }]"
+          active="point"
+          :title="formatTrackTime(popupPoint.time)"
+          :address="address || formatTrackPoint(popupPoint)"
           :address-pending="addressPending"
+          :rows="popupRows"
+          :step="{ index: 0, count: 1 }"
           @close="closePanel"
         >
           <template v-if="sharedView" #actions>
@@ -299,7 +325,7 @@ function startFence(): void {
               {{ t('device.navigateTo') }}
             </button>
           </template>
-        </TrackPointPopup>
+        </MapPointPanel>
 
         <!-- Native chrome: a vertical stack of white rounded squares on the
              right, icon over label. The SOS view swaps the fence tools for the
