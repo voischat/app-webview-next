@@ -16,34 +16,47 @@ import myLocationUrl from '~/assets/map/ic_my_location.png'
 import type { DeviceFence } from '~/utils/device-api'
 import type { TrackMapPoint } from '~/utils/track'
 
-const props = defineProps<{
-  center: AMapPoint
-  marker?: AMapPoint | null
-  /** The device's avatar, drawn inside the location pin's white window. */
-  markerAvatar?: string | null
-  /** The device's nick; its initial stands in when there is no avatar. */
-  markerName?: string
-  /** The viewer's own position (bridge GPS), drawn as the my-location dot. */
-  me?: AMapPoint | null
-  fence?: DeviceFence | null
-  /** The confirmed centre a pending pick would replace; drawn dimmed. */
-  fenceFrom?: AMapPoint | null
-  /** The pending centre the anchor popup points at. */
-  anchor?: AMapPoint | null
-  /** Bumped when a pick is confirmed; the editor animates a refit. */
-  fitNonce?: number
-  track?: TrackMapPoint[]
-  /** The point whose detail card is open; only its marker switches to primary. */
-  selectedTrackIndex?: number | null
-  /** App shared points drawn as red pins; never joined by a track line. */
-  points?: TrackMapPoint[]
-  /** The shared point whose panel is open; its pin rises above the rest. */
-  selectedPointIndex?: number | null
-  /** Replace with a new point object to pan the map there. */
-  focus?: AMapPoint | null
-  /** Let the map report taps, for picking a fence centre. */
-  picker?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    center: AMapPoint
+    marker?: AMapPoint | null
+    /** The device's avatar, drawn inside the location pin's white window. */
+    markerAvatar?: string | null
+    /** The device's nick; its initial stands in when there is no avatar. */
+    markerName?: string
+    /** The viewer's own position (bridge GPS), drawn as the my-location dot. */
+    me?: AMapPoint | null
+    fence?: DeviceFence | null
+    /** The confirmed centre a pending pick would replace; drawn dimmed. */
+    fenceFrom?: AMapPoint | null
+    /** The pending centre the anchor popup points at. */
+    anchor?: AMapPoint | null
+    /** Bumped when a pick is confirmed; the editor animates a refit. */
+    fitNonce?: number
+    track?: TrackMapPoint[]
+    /** The point whose detail card is open; only its marker switches to primary. */
+    selectedTrackIndex?: number | null
+    /** App shared points drawn as red pins; never joined by a track line. */
+    points?: TrackMapPoint[]
+    /** The shared point whose panel is open; its pin rises above the rest. */
+    selectedPointIndex?: number | null
+    /**
+     * Replace with a new point object to pan the map there. The point lands in the
+     * middle of the band a bottom panel leaves free, not in the map's centre.
+     */
+    focus?: AMapPoint | null
+    /**
+     * How far above the map's centre a focused point lands, in CSS pixels: half of
+     * what covers the map's bottom (a point panel) minus half of what covers its
+     * top (a status pill). The default suits the track page, whose card carries a
+     * prev/next row and has no pill.
+     */
+    focusLift?: number
+    /** Let the map report taps, for picking a fence centre. */
+    picker?: boolean
+  }>(),
+  { focusLift: 150 },
+)
 
 const emit = defineEmits<{
   pick: [point: AMapPoint]
@@ -447,11 +460,23 @@ onMounted(async () => {
       map.value.on('zoomchange', updateAnchorPosition)
     }
     drawOverlays()
-    if (props.focus) map.value?.setCenter(pointValue(props.focus))
+    if (props.focus) focusOn(props.focus)
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : String(reason)
   }
 })
+
+/** Centres the visible band on `point`, in one camera move. */
+function focusOn(point: AMapPoint): void {
+  const mapValue = map.value
+  const amapValue = amap.value
+  if (!mapValue || !amapValue) return
+  const pixel = mapValue.lngLatToContainer(pointValue(point))
+  const target = mapValue.containerToLngLat(
+    new amapValue.Pixel(pixel.getX(), pixel.getY() + props.focusLift),
+  )
+  mapValue.setCenter([target.lng, target.lat])
+}
 
 function centerOnMe(): void {
   if (map.value && props.me) map.value.setCenter(pointValue(props.me))
@@ -527,7 +552,7 @@ watch(
 watch(
   () => props.focus,
   (focus) => {
-    if (focus && map.value) map.value.setCenter(pointValue(focus))
+    if (focus) focusOn(focus)
   },
 )
 

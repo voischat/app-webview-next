@@ -87,8 +87,11 @@ function mountMapCanvas(initial: {
   fence?: DeviceFence | null
   selectedPointIndex?: number | null
   center?: AMapPoint
+  focus?: AMapPoint | null
+  focusLift?: number
 }) {
   const marker = shallowRef<AMapPoint | null>(initial.marker ?? null)
+  const focus = shallowRef<AMapPoint | null>(initial.focus ?? null)
   const me = shallowRef<AMapPoint | null>(initial.me ?? null)
   const trackPoints = shallowRef<TrackMapPoint[]>(initial.track ?? [])
   const points = shallowRef<TrackMapPoint[] | undefined>(initial.points)
@@ -110,13 +113,15 @@ function mountMapCanvas(initial: {
         points: points.value,
         fence: fence.value,
         selectedPointIndex: selectedPointIndex.value,
+        focus: focus.value,
+        focusLift: initial.focusLift,
         onSelectPoint: (index: number) => selected.push(index),
       }),
   })
   app.use(createTestI18n())
   app.mount(host)
   active = { app, host }
-  return { me, trackPoints, points, selectedPointIndex, selected, center }
+  return { me, trackPoints, points, selectedPointIndex, selected, center, focus }
 }
 
 describe('MapCanvas me marker', () => {
@@ -341,6 +346,38 @@ describe('MapCanvas shared points', () => {
     await nextTick()
 
     expect(fake.calls.fits).toHaveLength(fits)
+  })
+})
+
+describe('MapCanvas focus', () => {
+  it('lands a focused point above the centre, clear of a bottom panel', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focus } = mountMapCanvas({ focus: null })
+    await flush()
+
+    focus.value = { lng: 121.47, lat: 31.23 }
+    await flush()
+    await nextTick()
+
+    const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([121.47, 31.23])
+    expect(pixel?.getX()).toBeCloseTo(0)
+    expect(pixel?.getY()).toBeCloseTo(-150)
+  })
+
+  it('lands a focused point at the lift a page passes', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focus } = mountMapCanvas({ focus: null, focusLift: 116 })
+    await flush()
+
+    focus.value = { lng: 121.47, lat: 31.23 }
+    await flush()
+    await nextTick()
+
+    const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([121.47, 31.23])
+    expect(pixel?.getX()).toBeCloseTo(0)
+    expect(pixel?.getY()).toBeCloseTo(-116)
   })
 })
 

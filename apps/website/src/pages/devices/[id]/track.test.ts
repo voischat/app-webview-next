@@ -134,4 +134,17 @@ describe('track page location wiring', () => {
 
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
   })
+
+  it('lands a tapped track point above the centre, clear of its panel', async () => {
+    const fake = await mountTrack()
+
+    fake.calls.markers
+      .find((marker) => marker.title === '2026-12-07 10:00:00')
+      ?.clickHandlers[0]?.()
+    await flush()
+
+    const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.0605, 22.6475])
+    expect(pixel?.getX()).toBeCloseTo(0)
+    expect(pixel?.getY()).toBeCloseTo(-150)
+  })
 })

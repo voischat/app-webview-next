@@ -167,6 +167,11 @@ function clickRail(label: string): void {
   mounted?.host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.click()
 }
 
+/** Where `point` sits after the last camera move, in pixels from the map's centre. */
+function offsetFromCentre(calls: FakeAmapCalls, point: [number, number]) {
+  return calls.maps.at(-1)?.lngLatToContainer(point)
+}
+
 /** Clicks one of the panel's action buttons by its visible label. */
 function clickAction(panel: HTMLElement | null, label: string): void {
   const button = [...(panel?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
@@ -301,11 +306,13 @@ describe('location page shared view', () => {
     clickRail('Location')
     await flush()
 
-    fake.calls.setCenters.length = 0
     clickAction(panelEl(), 'My location')
     await flush()
 
-    expect(fake.calls.setCenters.at(-1)).toEqual([114.05, 22.66])
+    // The open panel covers the map's bottom and the pill its top, so the fix lands between them.
+    const pixel = offsetFromCentre(fake.calls, [114.05, 22.66])
+    expect(pixel?.getX()).toBeCloseTo(0)
+    expect(pixel?.getY()).toBeCloseTo(-116)
   })
 
   it('navigates to the panel point with the phone fix as the start', async () => {
@@ -360,11 +367,12 @@ describe('location page shared view', () => {
 
   it('centres the device point when the device panel opens', async () => {
     const fake = await mountLocation({ url: SHARED_URL })
-    fake.calls.setCenters.length = 0
 
     clickRail('Share')
     await flush()
 
-    expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
+    const pixel = offsetFromCentre(fake.calls, [114.061, 22.648])
+    expect(pixel?.getX()).toBeCloseTo(0)
+    expect(pixel?.getY()).toBeCloseTo(-116)
   })
 })

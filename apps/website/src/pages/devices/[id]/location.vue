@@ -101,6 +101,13 @@ const selectedSharedIndex = computed(() =>
   popup.value?.kind === 'shared' ? popup.value.index : null,
 )
 
+/**
+ * How far above the map's centre a focused point lands. This page's visible
+ * band runs from the status pill (about 64px of the map's top) to the point
+ * panel (about 280px plus its 16px gap), so half the difference lands mid-band.
+ */
+const FOCUS_LIFT = 116
+
 /** A new point object pans the map, the way the track page's selection does. */
 const focus = shallowRef<AMapPoint | null>(null)
 
@@ -262,6 +269,7 @@ function startFence(): void {
           :points="sharedPoints"
           :selected-point-index="selectedSharedIndex"
           :focus="focus"
+          :focus-lift="FOCUS_LIFT"
           @device-marker-click="openDevicePanel"
           @select-point="openSharedPanel"
         />
