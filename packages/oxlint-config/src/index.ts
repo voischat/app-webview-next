@@ -7,6 +7,7 @@ import { noModuleMockingRule } from "./rules/no-module-mocking.ts";
 import { noObjectParametersRule } from "./rules/no-object-parameters.ts";
 import { noReflectApplyRule } from "./rules/no-reflect-apply.ts";
 import { noReflectGetRule } from "./rules/no-reflect-get.ts";
+import { noRuntimeInsetRule } from "./rules/no-runtime-inset.ts";
 import { noRuntimeTypeofRule } from "./rules/no-runtime-typeof.ts";
 import { noForbiddenTermInSymbolNamesRule } from "./rules/no-shape-in-symbol-names.ts";
 import { noUnknownParametersRule } from "./rules/no-unknown-parameters.ts";
@@ -27,6 +28,7 @@ const antiSlopPlugin = eslintCompatPlugin({
 		"no-object-parameters": noObjectParametersRule,
 		"no-reflect-apply": noReflectApplyRule,
 		"no-reflect-get": noReflectGetRule,
+		"no-runtime-inset": noRuntimeInsetRule,
 		"no-runtime-typeof": noRuntimeTypeofRule,
 		"no-unsafe-dictionary-type": noUnsafeDictionaryTypeRule,
 		"no-shape-in-symbol-names": noForbiddenTermInSymbolNamesRule,
@@ -47,6 +49,7 @@ export const customRules = {
 	"anti-slop/no-object-parameters": "error",
 	"anti-slop/no-reflect-apply": "error",
 	"anti-slop/no-reflect-get": "error",
+	"anti-slop/no-runtime-inset": "error",
 	"anti-slop/no-runtime-typeof": "error",
 	"anti-slop/no-shape-in-symbol-names": "error",
 	"anti-slop/no-unknown-parameters": "error",
