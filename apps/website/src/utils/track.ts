@@ -1,5 +1,5 @@
 import type { AMapPoint } from '~/composables/useAMap'
-import { wgs84ToGcj02 } from '~/utils/coords'
+import { distanceMeters, wgs84ToGcj02 } from '~/utils/coords'
 import type { TrackPoint } from '~/utils/device-api'
 
 /** One day point ready for AMap: the wire fields plus the GCJ-02 map position. */
@@ -20,23 +20,13 @@ export function toMapPoint(point: TrackPoint): AMapPoint {
   return { lng: point.lng, lat: point.lat }
 }
 
-function distance(a: TrackMapPoint, b: TrackMapPoint): number {
-  const rad = Math.PI / 180
-  const dLat = (b.lat - a.lat) * rad
-  const dLng = (b.lng - a.lng) * rad
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2
-  return 2 * 6371000 * Math.asin(Math.sqrt(h))
-}
-
 function timeOf(point: TrackMapPoint): number {
   return Date.parse(point.time.replace(' ', 'T'))
 }
 
 function speed(a: TrackMapPoint, b: TrackMapPoint): number {
   const seconds = (timeOf(b) - timeOf(a)) / 1000
-  return seconds > 0 ? distance(a, b) / seconds : 0
+  return seconds > 0 ? distanceMeters(a, b) / seconds : 0
 }
 
 /**

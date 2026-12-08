@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { wgs84ToGcj02 } from './coords'
+import { boundsOf, distanceMeters, wgs84ToGcj02 } from './coords'
 
 /**
  * Characterization goldens: today's track.vue output for mainland cities,
@@ -38,5 +38,32 @@ describe('wgs84ToGcj02', () => {
     const meters = 2 * 6371000 * Math.asin(Math.sqrt(h))
     expect(meters).toBeGreaterThan(100)
     expect(meters).toBeLessThan(700)
+  })
+})
+
+describe('distanceMeters', () => {
+  it('is zero for one point and roughly 111 km for a degree of latitude', () => {
+    expect(distanceMeters({ lng: 114, lat: 22 }, { lng: 114, lat: 22 })).toBe(0)
+    const degree = distanceMeters({ lng: 0, lat: 0 }, { lng: 0, lat: 1 })
+    expect(degree).toBeGreaterThan(111_000)
+    expect(degree).toBeLessThan(111_400)
+  })
+
+  it('measures the Shenzhen to Shanghai hop in meters', () => {
+    const meters = distanceMeters({ lng: 114.0668, lat: 22.6305 }, { lng: 121.4, lat: 31.2 })
+    expect(meters).toBeGreaterThan(1_100_000)
+    expect(meters).toBeLessThan(1_300_000)
+  })
+})
+
+describe('boundsOf', () => {
+  it('returns west, south, east, north in AMap order', () => {
+    expect(
+      boundsOf([
+        { lng: 114.07, lat: 22.635 },
+        { lng: 114.061, lat: 22.648 },
+        { lng: 114.0668, lat: 22.6305 },
+      ]),
+    ).toEqual([114.061, 22.6305, 114.07, 22.648])
   })
 })

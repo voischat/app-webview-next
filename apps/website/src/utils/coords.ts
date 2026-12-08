@@ -1,5 +1,23 @@
+import bbox from '@turf/bbox'
+import distance from '@turf/distance'
+import { featureCollection, point } from '@turf/helpers'
+import type { AMapPoint } from '~/composables/useAMap'
+
 const WGS84_SEMI_MAJOR = 6378245
 const WGS84_ECC_SQUARED = 0.006693421622965943
+
+/** Great-circle distance in meters between two GCJ-02 map points. */
+export function distanceMeters(a: AMapPoint, b: AMapPoint): number {
+  return distance(point([a.lng, a.lat]), point([b.lng, b.lat]), { units: 'meters' })
+}
+
+/** [west, south, east, north] over a non-empty point set, AMap's `Bounds` order. */
+export function boundsOf(points: AMapPoint[]): [number, number, number, number] {
+  const [west, south, east, north] = bbox(
+    featureCollection(points.map((one) => point([one.lng, one.lat]))),
+  )
+  return [west!, south!, east!, north!]
+}
 
 /** Latitude offset term of the standard WGS-84 to GCJ-02 approximation. */
 function transformLat(x: number, y: number): number {
