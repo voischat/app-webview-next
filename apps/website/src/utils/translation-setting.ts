@@ -1,20 +1,84 @@
-import type { TranslationSetting, TranslationSkill } from '~/utils/translation-api'
+import {
+  isMultiTranslationSkill,
+  TRANSLATION_SKILL,
+  type MultiTranslationSkill,
+  type TranslationSetting,
+  type TranslationSkill,
+} from '~/utils/translation-api'
 import { translationLanguageSubtag } from '~/utils/translation-language'
 
-/** The two fixed languages available when the user is in the Chinese-English skill (skill=2). */
-export const ZH_EN_LANGUAGES: readonly string[] = ['zh-CN', 'en-US']
+export const ZH_EN_LANGUAGES: readonly [string, string] = ['zh-CN', 'en-US']
+
+function distinctLanguages(languages: readonly string[]): string[] {
+  return [...new Set(languages.filter(Boolean))]
+}
 
 /**
- * Seed the multi-language editor from a stored setting. The backend clears the
- * pair while translation is off, so source/target need a fallback before the
- * user picks. `state` survives the seed because the page derives its enable
- * toggle from it.
+ * The pair an off row or a fresh enable starts from. A skill that supports the
+ * Chinese-English pair uses it; a shrinking language list (Qwen) falls back to
+ * its first two codes so the selection stays valid.
  */
-export function initialLanguagePair(setting: TranslationSetting): TranslationSetting {
-  const from = setting.source || ZH_EN_LANGUAGES[0]
-  const to = setting.target || ZH_EN_LANGUAGES[1]
-  if (from !== to) return { ...setting, source: from, target: to }
-  return { ...setting, source: from, target: from === 'zh-CN' ? 'en-US' : 'zh-CN' }
+function defaultLanguagePair(languages: readonly string[]) {
+  const codes = distinctLanguages(languages)
+  const supportsDefault = codes.includes('zh-CN') && codes.includes('en-US')
+  if (codes.length >= 2 && !supportsDefault) return { source: codes[0], target: codes[1] }
+  return { source: ZH_EN_LANGUAGES[0], target: ZH_EN_LANGUAGES[1] }
+}
+
+function breakApartPair(source: string, target: string) {
+  if (source !== target) return { source, target }
+  return { source, target: source === 'zh-CN' ? 'en-US' : 'zh-CN' }
+}
+
+/**
+ * Keeps a stored pair only where both codes survive the skill's language list.
+ */
+function normalizeLanguagePair(source: string, target: string, languages: readonly string[]) {
+  const pair = breakApartPair(source || ZH_EN_LANGUAGES[0], target || ZH_EN_LANGUAGES[1])
+  const codes = distinctLanguages(languages)
+  if (codes.length < 2) return pair
+
+  const fallback = defaultLanguagePair(codes)
+  const nextSource = codes.includes(pair.source) ? pair.source : fallback.source
+  const fallbackTarget =
+    [fallback.target, fallback.source, ...codes].find((code) => code !== nextSource) ?? nextSource
+  const nextTarget =
+    codes.includes(pair.target) && pair.target !== nextSource ? pair.target : fallbackTarget
+  return { source: nextSource, target: nextTarget }
+}
+
+/**
+ * Seed the editor from a stored setting. An off row never restores its stored
+ * pair: turning translation back on must start from the Chinese-English default,
+ * so the stale pair is ignored. `state` survives the seed because the page
+ * derives its enable toggle from it.
+ */
+export function initialLanguagePair(
+  setting: TranslationSetting,
+  skill: MultiTranslationSkill = TRANSLATION_SKILL.google,
+  languages: readonly string[] = [],
+): TranslationSetting {
+  if (setting.state === 0) {
+    return { state: 0, skill, ...defaultLanguagePair(languages) }
+  }
+  return { state: 1, skill, ...normalizeLanguagePair(setting.source, setting.target, languages) }
+}
+
+/**
+ * The inline toggle on the multi-language page. Off keeps the skill for the
+ * next enable but drops the pair from view; on always starts from the default
+ * Chinese-English direction, so a previous selection is never restored.
+ */
+export function toggleMultiTranslationState(
+  current: TranslationSetting,
+  skill: MultiTranslationSkill,
+  languages: readonly string[] = [],
+): TranslationSetting {
+  return {
+    state: current.state === 0 ? 1 : 0,
+    skill,
+    ...defaultLanguagePair(languages),
+  }
 }
 
 /**
@@ -24,8 +88,7 @@ export function initialLanguagePair(setting: TranslationSetting): TranslationSet
  * here instead of duplicating the if/else ladder in each component.
  *
  * `nextSkill` 0 is the editors' off mode: off is a `state`, not a skill, and an
- * off row keeps both the skill the editor would switch back on with and the
- * language pair, so turning translation off does not lose the selection.
+ * off write carries no language pair.
  */
 export function nextSettingForSkill(
   current: TranslationSetting,
@@ -34,28 +97,40 @@ export function nextSettingForSkill(
 ): TranslationSetting | null {
   if (nextSkill === 0) {
     if (current.state === 0) return null
-    return { state: 0, skill: 3, source: current.source, target: current.target }
+    return {
+      state: 0,
+      skill: isMultiTranslationSkill(current.skill) ? current.skill : TRANSLATION_SKILL.google,
+      source: '',
+      target: '',
+    }
   }
   if (current.state === 1 && current.skill === nextSkill) return null
 
-  let { source, target } = current
+  if (nextSkill === TRANSLATION_SKILL.basicZhEn) {
+    return { state: 1, skill: nextSkill, source: 'zh-CN', target: 'en-US' }
+  }
+  if (nextSkill === TRANSLATION_SKILL.premiumZhEn) {
+    if (current.state === 0) {
+      return { state: 1, skill: nextSkill, source: 'zh-CN', target: 'en-US' }
+    }
+    const fromEnglish = translationLanguageSubtag(current.source) === 'en'
+    return {
+      state: 1,
+      skill: nextSkill,
+      source: fromEnglish ? 'en-US' : 'zh-CN',
+      target: fromEnglish ? 'zh-CN' : 'en-US',
+    }
+  }
 
-  if (nextSkill === 1) {
-    return { state: 1, skill: 1, source: 'zh-CN', target: 'en-US' }
+  const codes = distinctLanguages(languageOptions)
+  if (codes.length < 2) return null
+  return {
+    state: 1,
+    skill: nextSkill,
+    ...(current.state === 0
+      ? defaultLanguagePair(codes)
+      : normalizeLanguagePair(current.source, current.target, codes)),
   }
-  if (nextSkill === 2) {
-    source = translationLanguageSubtag(source) === 'en' ? 'en-US' : 'zh-CN'
-    target = source === 'zh-CN' ? 'en-US' : 'zh-CN'
-    return { state: 1, skill: 2, source, target }
-  }
-
-  const options = languageOptions.filter(Boolean)
-  if (!options.includes(source)) source = options[0] ?? ''
-  if (!options.includes(target) || target === source) {
-    target = options.find((code) => code !== source) ?? ''
-  }
-  if (!source || !target) return null
-  return { state: 1, skill: 3, source, target }
 }
 
 /**

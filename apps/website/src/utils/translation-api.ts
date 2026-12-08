@@ -1,8 +1,26 @@
 import { weilaFetch } from '~/utils/api'
 
+export const TRANSLATION_SKILL = {
+  off: 0,
+  basicZhEn: 1,
+  premiumZhEn: 2,
+  google: 3,
+  qwen: 4,
+} as const
+
 export type TranslationState = 0 | 1
-export type TranslationSkill = 1 | 2 | 3
+export type TranslationSkill = 1 | 2 | 3 | 4
+export type MultiTranslationSkill = 3 | 4
 export type TranslationTargetKind = 'friends' | 'groups'
+
+export interface TranslationMembership {
+  skill: MultiTranslationSkill | null
+}
+
+/** The multi-language editor only runs for the membership skills; 1 and 2 use their own editor. */
+export function isMultiTranslationSkill(skill: number): skill is MultiTranslationSkill {
+  return skill === TRANSLATION_SKILL.google || skill === TRANSLATION_SKILL.qwen
+}
 
 export interface TranslationSetting {
   state: TranslationState
@@ -20,7 +38,7 @@ export interface TranslationTarget extends TranslationSetting {
 
 /**
  * What the translate endpoints return. `state` owns the toggle: the backend
- * keeps the stored `skill` (often 3) while translation is off, so skill cannot
+ * keeps the stored `skill` (3 or 4) while translation is off, so skill cannot
  * be read as the on/off signal. Groups don't send it yet, hence the fallback.
  */
 interface TranslationDto {
@@ -49,8 +67,8 @@ type ChangeTranslationBody = {
   group_id?: number
   state: TranslationState
   skill: TranslationSkill
-  source: string
-  target: string
+  source?: string
+  target?: string
 }
 
 type MemberDto = FriendDto
@@ -92,8 +110,21 @@ export async function getSmartDevices(): Promise<SmartDevice[]> {
   }))
 }
 
-export async function getTranslationLanguages(): Promise<string[]> {
-  const response = await weilaFetch<{ langs: string[] }>('/v2/account/translate/get-countries-lang')
+export async function getTranslationMembership(): Promise<TranslationMembership> {
+  const response = await weilaFetch<{ membership?: { skill?: number } | null }>(
+    '/v2/account/translate/get-membership',
+  )
+  const skill = response.data.membership?.skill
+  return { skill: skill != null && isMultiTranslationSkill(skill) ? skill : null }
+}
+
+export async function getTranslationLanguages(
+  skill: MultiTranslationSkill = TRANSLATION_SKILL.google,
+): Promise<string[]> {
+  const response = await weilaFetch<{ langs: string[] }>(
+    '/v2/account/translate/get-countries-lang',
+    { body: { skill } },
+  )
   return response.data.langs
 }
 
@@ -137,20 +168,24 @@ export async function getTranslationTarget(
   return items.find((item) => item.id === targetId) ?? null
 }
 
+/**
+ * The backend rewrites the whole row, so an off save omits the language pair to
+ * clear it instead of caching the last selection. An on save carries the pair.
+ */
 export async function changeTranslationTarget(
   kind: TranslationTargetKind,
   userId: number,
   targetId: number,
   setting: TranslationSetting,
 ): Promise<TranslationTarget> {
-  // The pair always rides along, even while off: the backend rewrites the whole
-  // row, so an off save that omits the languages wipes the user's selection.
   const body: ChangeTranslationBody = {
     user_id: userId,
     state: setting.state,
     skill: setting.skill,
-    source: setting.source,
-    target: setting.target,
+  }
+  if (setting.state === 1) {
+    body.source = setting.source
+    body.target = setting.target
   }
 
   if (kind === 'friends') body.friend_id = targetId
@@ -219,11 +254,18 @@ export async function changeGroupMember(
   return toFriendTarget(response.data.member)
 }
 
+/** Legacy rows keep skill 0 while off; the editors only ever send a real skill. */
+function toSkill(skill: number): TranslationSkill {
+  if (skill === TRANSLATION_SKILL.basicZhEn) return TRANSLATION_SKILL.basicZhEn
+  if (skill === TRANSLATION_SKILL.premiumZhEn) return TRANSLATION_SKILL.premiumZhEn
+  if (skill === TRANSLATION_SKILL.qwen) return TRANSLATION_SKILL.qwen
+  return TRANSLATION_SKILL.google
+}
+
 function toSetting(dto: TranslationDto): TranslationSetting {
   return {
-    state: dto.state ?? (dto.skill === 0 ? 0 : 1),
-    // Legacy rows keep skill 0 while off; the editors only ever send a real skill.
-    skill: dto.skill === 1 || dto.skill === 2 ? dto.skill : 3,
+    state: dto.state ?? (dto.skill === TRANSLATION_SKILL.off ? 0 : 1),
+    skill: toSkill(dto.skill),
     source: dto.source,
     target: dto.target,
   }

@@ -289,6 +289,67 @@
     },
     "POST /v2/account/translate/get-groups": {
       "name": "获取群组翻译设置"
+    },
+    "POST /v2/account/translate/get-membership": {
+      "name": "获取用户翻译权益",
+      "responses": {
+        "成功": [
+          [
+            "friend",
+            "object",
+            "",
+            1
+          ],
+          [
+            "friend.avatar",
+            "string",
+            "头像URL",
+            1
+          ],
+          [
+            "friend.nick",
+            "string",
+            "",
+            1
+          ],
+          [
+            "friend.skill",
+            "number",
+            "技能类型",
+            1
+          ],
+          [
+            "friend.source",
+            "string",
+            "",
+            1
+          ],
+          [
+            "friend.state",
+            "number",
+            "翻译开关 0 关闭 1 开启",
+            1
+          ],
+          [
+            "friend.target",
+            "string",
+            "",
+            1
+          ],
+          [
+            "friend.user_id",
+            "number",
+            "用户ID",
+            1
+          ],
+          [
+            "friend.user_num",
+            "string",
+            "",
+            1
+          ]
+        ]
+      }
     }
   }
 }

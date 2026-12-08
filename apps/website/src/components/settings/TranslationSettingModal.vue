@@ -4,11 +4,13 @@ import { useI18n } from 'vue-i18n'
 import BaseModal from '~/components/BaseModal.vue'
 import LanguagePickerDrawer from '~/components/settings/LanguagePickerDrawer.vue'
 import { nextSettingForSkill, swapLanguagePair, ZH_EN_LANGUAGES } from '~/utils/translation-setting'
-import type {
-  TranslationSetting,
-  TranslationSkill,
-  TranslationState,
-  TranslationTarget,
+import {
+  isMultiTranslationSkill,
+  TRANSLATION_SKILL,
+  type TranslationSetting,
+  type TranslationSkill,
+  type TranslationState,
+  type TranslationTarget,
 } from '~/utils/translation-api'
 
 const props = withDefaults(
@@ -32,15 +34,30 @@ const emit = defineEmits<{
 const { t } = useI18n({ useScope: 'global' })
 const state = shallowRef<TranslationState>(props.item.state)
 const skill = shallowRef<TranslationSkill>(props.item.skill)
-const source = shallowRef(props.item.source || 'zh-CN')
-const target = shallowRef(props.item.target || 'en-US')
+// An off row must not restore the pair the backend kept from before: enabling
+// starts from the Chinese-English default. Member overrides keep their pair.
+const startsOff = props.item.state === 0 && !props.memberOnly
+const source = shallowRef(startsOff ? 'zh-CN' : props.item.source || 'zh-CN')
+const target = shallowRef(startsOff ? 'en-US' : props.item.target || 'en-US')
 
 const modes = computed(() => [
-  { state: 0 as const, skill: 3 as const, label: t('translation.skills.off') },
-  { state: 1 as const, skill: 1 as const, label: t('translation.skills.basic') },
-  { state: 1 as const, skill: 2 as const, label: t('translation.skills.premiumZhEn') },
-  { state: 1 as const, skill: 3 as const, label: t('translation.skills.premiumMulti') },
+  { id: 'off', state: 0 as const, skill: 3 as const, label: t('translation.skills.off') },
+  { id: 'basic', state: 1 as const, skill: 1 as const, label: t('translation.skills.basic') },
+  {
+    id: 'premiumZhEn',
+    state: 1 as const,
+    skill: 2 as const,
+    label: t('translation.skills.premiumZhEn'),
+  },
+  {
+    id: 'multi',
+    state: 1 as const,
+    skill: 3 as const,
+    label: t('translation.skills.premiumMulti'),
+  },
 ])
+
+type TranslationMode = (typeof modes.value)[number]
 
 const languageOptions = computed(() => {
   if (skill.value === 2) return [...ZH_EN_LANGUAGES]
@@ -58,11 +75,13 @@ const canConfirm = computed(
         source.value !== target.value)),
 )
 
-function isSelected(mode: { state: TranslationState; skill: TranslationSkill }): boolean {
+function isSelected(mode: TranslationMode): boolean {
+  if (mode.id === 'off') return state.value === 0
+  if (mode.id === 'multi') return state.value === 1 && isMultiTranslationSkill(skill.value)
   return state.value === mode.state && skill.value === mode.skill
 }
 
-function selectMode(mode: { state: TranslationState; skill: TranslationSkill }): void {
+function selectMode(mode: TranslationMode): void {
   const current = {
     state: state.value,
     skill: skill.value,
@@ -77,12 +96,13 @@ function selectMode(mode: { state: TranslationState; skill: TranslationSkill }):
     languageOptions.value,
   )
   if (next) {
+    skill.value = next.skill
     source.value = next.source
     target.value = next.target
   }
 }
 
-if (!props.memberOnly && (state.value === 0 || skill.value !== 3)) {
+if (!props.memberOnly && (state.value === 0 || !isMultiTranslationSkill(skill.value))) {
   selectMode({ state: state.value, skill: skill.value })
 }
 
@@ -100,10 +120,14 @@ function swapLanguages(): void {
 function confirm(): void {
   if (!canConfirm.value) return
 
-  // Off keeps the pair, so turning translation back on restores the languages
-  const keepsPair = state.value === 0 || props.memberOnly || showsLanguages.value
-  const nextSource = keepsPair ? source.value : 'zh-CN'
-  const nextTarget = keepsPair ? target.value : 'en-US'
+  // An off write carries no pair, so the backend caches none.
+  const clearsPair = state.value === 0 && !props.memberOnly
+  const keepsPair =
+    props.memberOnly ||
+    skill.value === TRANSLATION_SKILL.premiumZhEn ||
+    isMultiTranslationSkill(skill.value)
+  const nextSource = clearsPair ? '' : keepsPair ? source.value : 'zh-CN'
+  const nextTarget = clearsPair ? '' : keepsPair ? target.value : 'en-US'
 
   emit('confirm', {
     state: state.value,

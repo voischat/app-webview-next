@@ -16,6 +16,7 @@ import {
   initialLanguagePair,
   pickLanguagePair,
   swapLanguagePair,
+  toggleMultiTranslationState,
 } from '~/utils/translation-setting'
 import {
   createTranslationLanguageOptions,
@@ -24,7 +25,10 @@ import {
 import {
   changeTranslationTarget,
   getTranslationLanguages,
+  getTranslationMembership,
   getTranslationTarget,
+  TRANSLATION_SKILL,
+  type MultiTranslationSkill,
   type TranslationSetting,
   type TranslationTarget,
   type TranslationTargetKind,
@@ -48,17 +52,10 @@ const prefix = props.kind === 'friends' ? 'friend' : 'group'
 const idQuery = useRouteQuery<string | null>(`${prefix}-id`)
 const targetId = computed(() => parseAccountId(idQuery.value))
 
-// Native sends the target's type and skill. Only skill 3 (multilingual) and
-// skill 0 (translation off) are edited here; the Chinese-English skills have
-// their own editor. A missing param is not treated as 0, so callers that
-// ignore this contract get the tip.
+// Native sends the target's type through the query string. The translation
+// engine is not a page param: it comes from the account's membership, so any
+// legacy `*-skill` query is ignored.
 const typeQuery = useRouteQuery<string | null>(`${prefix}-type`)
-const skillQuery = useRouteQuery<string | null>(`${prefix}-skill`)
-const supported = computed(() => {
-  if (skillQuery.value == null) return false
-  const skill = Number(skillQuery.value)
-  return skill === 0 || skill === 3
-})
 // Type 2 is the AI translator, which has no on/off toggle here.
 const isAiType = computed(() => Number(typeQuery.value) === 2)
 const title = computed(() => (isAiType.value ? t('translation.aiTitle') : t('settings.title')))
@@ -72,10 +69,18 @@ const inputError = computed<Error | null>(() => {
   return null
 })
 const inputsReady = computed(() => accountStatus.value !== 'pending' && inputError.value == null)
-// Pending account keeps loading; a settled entry without a supported skill is the tip.
-const unsupported = computed(
-  () => accountStatus.value !== 'pending' && inputError.value == null && !supported.value,
+
+const membershipQuery = useQuery({
+  key: () => ['translation-membership', accountId.value],
+  query: getTranslationMembership,
+  enabled: inputsReady,
+})
+const membershipSkill = computed(() => membershipQuery.state.value.data?.skill ?? null)
+const membershipReady = computed(
+  () => inputsReady.value && membershipQuery.state.value.status === 'success',
 )
+const supported = computed(() => membershipReady.value && membershipSkill.value !== null)
+const unsupported = computed(() => membershipReady.value && membershipSkill.value === null)
 
 const step = shallowRef<'source' | 'target'>('source')
 const search = shallowRef('')
@@ -83,13 +88,14 @@ const saving = shallowRef(false)
 const resultError = shallowRef<string | null>(null)
 const draft = shallowRef<TranslationSetting>({
   state: 1,
-  skill: 3,
+  skill: TRANSLATION_SKILL.google,
   source: 'zh-CN',
   target: 'en-US',
 })
 
-// The toggle is the stored `state`; the backend keeps skill 3 on an off row, so
-// deriving the toggle from skill would show every reopened page as on.
+// The toggle is the stored `state`; the backend keeps a multi skill (3 or 4)
+// on an off row, so deriving the toggle from skill would show a reopened page
+// as on.
 const enabled = computed(() => draft.value.state === 1)
 
 // The language list runs past 100 rows, so a tap beats a long flick back. The
@@ -103,53 +109,72 @@ function backToTop(): void {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-async function load(): Promise<{ item: TranslationTarget; languages: string[] }> {
+async function load(): Promise<{
+  item: TranslationTarget
+  languages: string[]
+  skill: MultiTranslationSkill
+}> {
   if (accountId.value == null) throw new Error(t('translation.invalidLoginId'))
   if (targetId.value == null) throw new Error(t('profile.notFound'))
+  const skill = membershipSkill.value
+  if (skill === null) throw new Error(t('translation.unsupported'))
 
   const [item, languages] = await Promise.all([
     getTranslationTarget(props.kind, accountId.value, targetId.value),
-    getTranslationLanguages(),
+    getTranslationLanguages(skill),
   ])
   if (!item) throw new Error(t('profile.notFound'))
-  return { item, languages }
+  return { item, languages, skill }
 }
 
-const { state, refetch } = useQuery({
-  key: () => ['translation', 'multi', props.kind, accountId.value, targetId.value],
+const editorQuery = useQuery({
+  key: () => [
+    'translation',
+    'multi',
+    props.kind,
+    accountId.value,
+    targetId.value,
+    membershipSkill.value,
+  ],
   query: load,
-  enabled: computed(() => inputsReady.value && supported.value),
+  enabled: supported,
 })
 
-const item = computed(() => state.value.data?.item ?? null)
-const viewStatus = computed(() => (inputError.value ? 'error' : state.value.status))
-const viewError = computed(() => inputError.value ?? state.value.error)
+const editorData = computed(() => editorQuery.state.value.data ?? null)
+const item = computed(() => editorData.value?.item ?? null)
+const languages = computed(() => editorData.value?.languages ?? [])
+const viewStatus = computed(() => {
+  if (inputError.value) return 'error'
+  if (!inputsReady.value) return 'pending'
+  if (membershipQuery.state.value.status !== 'success') return membershipQuery.state.value.status
+  return editorQuery.state.value.status
+})
+const viewError = computed(
+  () => inputError.value ?? membershipQuery.state.value.error ?? editorQuery.state.value.error,
+)
 
 async function retry(): Promise<void> {
   if (accountStatus.value === 'error' || inputError.value) await reloadAccount()
-  else await refetch()
+  else if (membershipQuery.state.value.status === 'error') await membershipQuery.refetch()
+  else await editorQuery.refetch()
 }
-// The backend clears source/target while translation is off, so seed a usable
-// pair. Seeding is keyed by target, not one-shot: changing the route query to
-// another friend reuses this component, and a background refetch of the same
-// target must not discard the user's edit.
-let seededFor: number | null = null
+let seededFor: string | null = null
 watch(
-  item,
-  (value) => {
+  editorData,
+  (data) => {
     const id = targetId.value
-    if (!value || id == null || seededFor === id) return
-    seededFor = id
-    draft.value = initialLanguagePair(value)
+    if (!data || id == null || data.item.id !== id) return
+    const key = `${props.kind}:${accountId.value}:${data.item.id}:${data.skill}`
+    if (seededFor === key) return
+    seededFor = key
+    draft.value = initialLanguagePair(data.item, data.skill, data.languages)
     step.value = 'source'
     search.value = ''
   },
   { immediate: true },
 )
 
-const options = computed(() =>
-  createTranslationLanguageOptions(state.value.data?.languages ?? [], locale.value),
-)
+const options = computed(() => createTranslationLanguageOptions(languages.value, locale.value))
 const visibleOptions = computed(() => filterTranslationLanguageOptions(options.value, search.value))
 // The pair doubles as the tab list, so render both sides from one shape.
 const sides = computed(() => [
@@ -182,23 +207,19 @@ function swapLanguages(): void {
   draft.value = swapLanguagePair(draft.value)
 }
 
-// This page only edits the multilingual skill, whatever the stored row had.
-function settingForDraft(draft: TranslationSetting): TranslationSetting {
-  return { ...draft, skill: 3 }
-}
-
-async function save(draft: TranslationSetting): Promise<boolean> {
-  if (accountId.value == null || !item.value || saving.value) return false
+// This page edits whichever multi-language engine the membership grants; the
+// save always stamps that engine, never the row's possibly stale skill.
+async function save(nextDraft: TranslationSetting): Promise<boolean> {
+  const skill = membershipSkill.value
+  if (accountId.value == null || !item.value || skill == null || saving.value) return false
 
   saving.value = true
   resultError.value = null
   try {
-    await changeTranslationTarget(
-      props.kind,
-      accountId.value,
-      item.value.id,
-      settingForDraft(draft),
-    )
+    await changeTranslationTarget(props.kind, accountId.value, item.value.id, {
+      ...nextDraft,
+      skill,
+    })
     await queryCache.invalidateQueries({ key: ['translation'] })
     return true
   } catch (error) {
@@ -212,9 +233,14 @@ async function save(draft: TranslationSetting): Promise<boolean> {
 // The toggle is a setting of its own, so it persists on the spot instead of
 // waiting for the footer button.
 async function toggleEnabledAndSave(): Promise<void> {
-  const next = { ...draft.value, state: enabled.value ? 0 : 1 }
+  const skill = membershipSkill.value
+  if (skill == null || saving.value) return
+
+  const previous = draft.value
+  const next = toggleMultiTranslationState(previous, skill, languages.value)
   draft.value = next
-  await save(next)
+  if (next.state === 1) step.value = 'source'
+  if (!(await save(next))) draft.value = previous
 }
 
 async function done(): Promise<void> {
