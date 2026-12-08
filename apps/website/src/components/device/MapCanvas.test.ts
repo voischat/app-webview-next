@@ -505,6 +505,73 @@ describe('MapCanvas focus', () => {
   })
 })
 
+describe('MapCanvas viewer entry fit', () => {
+  const NEAR_ME = { lng: 116.405, lat: 39.915 }
+  const FAR_ME = { lng: 121.47, lat: 31.23 }
+  const DEVICE = { lng: 116.4, lat: 39.91 }
+
+  function mountFullEntry(me: AMapPoint | null) {
+    return mountMapCanvas({
+      marker: DEVICE,
+      points: SHARED,
+      fence: FENCE,
+      track,
+      me,
+    })
+  }
+
+  it('fits the fence, device, shared, track and a near me together', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountFullEntry(NEAR_ME)
+    await flush()
+
+    // One fence circle, one device marker, two shared pins, two track dots, me.
+    expect(fake.calls.fits).toHaveLength(1)
+    expect(fake.calls.fits[0]).toHaveLength(7)
+    expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 104])
+  })
+
+  it('leaves a far me out and never refits on later far fixes', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { me } = mountFullEntry(FAR_ME)
+    await flush()
+
+    expect(fake.calls.fits[0]).toHaveLength(6)
+
+    me.value = { lng: 121.48, lat: 31.24 }
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(1)
+  })
+
+  it('refits exactly once with a near fix that lands after the entry fit', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { me } = mountFullEntry(null)
+    await flush()
+
+    expect(fake.calls.fits).toHaveLength(1)
+    expect(fake.calls.fits[0]).toHaveLength(6)
+
+    me.value = NEAR_ME
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(2)
+    expect(fake.calls.fits[1]).toHaveLength(7)
+
+    // The me coordinates never enter the gate: a later fix does not refit.
+    me.value = { lng: 116.406, lat: 39.916 }
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(2)
+  })
+})
+
 describe('MapCanvas viewer taps', () => {
   it('opens the fence subject when the viewer taps the circle', async () => {
     const fake = createFakeAmap()
