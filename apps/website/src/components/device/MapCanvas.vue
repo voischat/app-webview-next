@@ -41,21 +41,21 @@ const props = withDefaults(
     /** The shared point whose panel is open; its pin rises above the rest. */
     selectedPointIndex?: number | null
     /**
-     * Replace with a new point object to pan the map there. The point lands in the
-     * middle of the band a bottom panel leaves free, not in the map's centre.
+     * Replace with a new point, or a new array of points, to bring them into view.
+     * One point lands mid-way between what covers the map's top and bottom; several
+     * are fitted into that band at the zoom they need.
      */
-    focus?: AMapPoint | null
+    focus?: AMapPoint | AMapPoint[] | null
     /**
-     * How far above the map's centre a focused point lands, in CSS pixels: half of
-     * what covers the map's bottom (a point panel) minus half of what covers its
-     * top (a status pill). The default suits the track page, whose card carries a
-     * prev/next row and has no pill.
+     * What covers the map when a focus lands, in CSS pixels: the page's top band
+     * (a status pill) and bottom band (the point panel plus its gap). A single
+     * point lands between them; a fitted set of points stays inside.
      */
-    focusLift?: number
+    focusInsets?: { top: number; bottom: number }
     /** Let the map report taps, for picking a fence centre. */
     picker?: boolean
   }>(),
-  { focusLift: 150 },
+  { focusInsets: () => ({ top: 0, bottom: 300 }) },
 )
 
 const emit = defineEmits<{
@@ -97,6 +97,12 @@ const VIEWER_FIT_AVOID = [80, 120, 80, 80]
  * point; the extra 24px keep it clear of the 56px rail.
  */
 const SHARED_FIT_AVOID = [80, 120, 80, 104]
+/** Street-level zoom a single focused point reaches when the map is further out. */
+const FOCUS_ZOOM = 16
+/** Breathing room between a fitted focus and the page's insets, in CSS pixels. */
+const FOCUS_MARGIN = 16
+/** Side clearance for a fitted focus, [left, right]; the right clears the tool rail. */
+const FOCUS_FIT_SIDES = [80, 104]
 /** Editor fit padding [top, bottom, left, right]; clears the fence editor's
  * radius strip overlaying the map top. */
 const EDITOR_FIT_AVOID: [number, number, number, number] = [80, 40, 40, 40]
@@ -466,16 +472,42 @@ onMounted(async () => {
   }
 })
 
-/** Centres the visible band on `point`, in one camera move. */
-function focusOn(point: AMapPoint): void {
+/**
+ * Brings `points` into view. One point lands mid-way through the band
+ * `focusInsets` leaves, at `FOCUS_ZOOM` unless the map is already closer;
+ * several are fitted into that band and AMap picks the zoom.
+ */
+function focusOn(points: AMapPoint | AMapPoint[]): void {
   const mapValue = map.value
   const amapValue = amap.value
   if (!mapValue || !amapValue) return
-  const pixel = mapValue.lngLatToContainer(pointValue(point))
-  const target = mapValue.containerToLngLat(
-    new amapValue.Pixel(pixel.getX(), pixel.getY() + props.focusLift),
-  )
-  mapValue.setCenter([target.lng, target.lat])
+  const list = Array.isArray(points) ? points : [points]
+  const first = list[0]
+  if (!first) return
+
+  const west = Math.min(...list.map((point) => point.lng))
+  const east = Math.max(...list.map((point) => point.lng))
+  const south = Math.min(...list.map((point) => point.lat))
+  const north = Math.max(...list.map((point) => point.lat))
+  const { top, bottom } = props.focusInsets
+
+  if (west === east && south === north) {
+    const zoom = Math.max(mapValue.getZoom(), FOCUS_ZOOM)
+    const pixel = mapValue.lngLatToContainer(pointValue(first))
+    // The lift is a target-zoom distance; the map may be further out right now.
+    const shift = ((bottom - top) / 2) * 2 ** (mapValue.getZoom() - zoom)
+    const target = mapValue.containerToLngLat(
+      new amapValue.Pixel(pixel.getX(), pixel.getY() + shift),
+    )
+    mapValue.setZoomAndCenter(zoom, [target.lng, target.lat])
+    return
+  }
+
+  mapValue.setBounds(new amapValue.Bounds([west, south], [east, north]), false, [
+    top + FOCUS_MARGIN,
+    bottom + FOCUS_MARGIN,
+    ...FOCUS_FIT_SIDES,
+  ])
 }
 
 function centerOnMe(): void {

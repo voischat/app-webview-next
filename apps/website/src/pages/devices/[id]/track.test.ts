@@ -146,5 +146,6 @@ describe('track page location wiring', () => {
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.0605, 22.6475])
     expect(pixel?.getX()).toBeCloseTo(0)
     expect(pixel?.getY()).toBeCloseTo(-150)
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 })

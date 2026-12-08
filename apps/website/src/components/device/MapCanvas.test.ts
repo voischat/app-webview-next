@@ -87,11 +87,11 @@ function mountMapCanvas(initial: {
   fence?: DeviceFence | null
   selectedPointIndex?: number | null
   center?: AMapPoint
-  focus?: AMapPoint | null
-  focusLift?: number
+  focus?: AMapPoint | AMapPoint[] | null
+  focusInsets?: { top: number; bottom: number }
 }) {
   const marker = shallowRef<AMapPoint | null>(initial.marker ?? null)
-  const focus = shallowRef<AMapPoint | null>(initial.focus ?? null)
+  const focus = shallowRef<AMapPoint | AMapPoint[] | null>(initial.focus ?? null)
   const me = shallowRef<AMapPoint | null>(initial.me ?? null)
   const trackPoints = shallowRef<TrackMapPoint[]>(initial.track ?? [])
   const points = shallowRef<TrackMapPoint[] | undefined>(initial.points)
@@ -114,7 +114,7 @@ function mountMapCanvas(initial: {
         fence: fence.value,
         selectedPointIndex: selectedPointIndex.value,
         focus: focus.value,
-        focusLift: initial.focusLift,
+        focusInsets: initial.focusInsets,
         onSelectPoint: (index: number) => selected.push(index),
       }),
   })
@@ -350,7 +350,7 @@ describe('MapCanvas shared points', () => {
 })
 
 describe('MapCanvas focus', () => {
-  it('lands a focused point above the centre, clear of a bottom panel', async () => {
+  it('zooms a single point to street level and lifts it above the centre', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { focus } = mountMapCanvas({ focus: null })
@@ -363,12 +363,48 @@ describe('MapCanvas focus', () => {
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([121.47, 31.23])
     expect(pixel?.getX()).toBeCloseTo(0)
     expect(pixel?.getY()).toBeCloseTo(-150)
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 
-  it('lands a focused point at the lift a page passes', async () => {
+  it('keeps a zoom that is already closer than street level', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { focus } = mountMapCanvas({ focus: null, focusLift: 116 })
+    const { focus } = mountMapCanvas({ focus: null })
+    await flush()
+    const map = fake.calls.maps.at(-1)
+    map?.setZoomAndCenter(18, [121.47, 31.23])
+    fake.calls.zoomCenters.length = 0
+
+    focus.value = { lng: 121.47, lat: 31.23 }
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(18)
+  })
+
+  it('lands the point at the lift after zooming in from a further view', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focus } = mountMapCanvas({ focus: null })
+    await flush()
+    const map = fake.calls.maps.at(-1)
+    map?.setZoomAndCenter(13, [121.47, 31.23])
+    fake.calls.zoomCenters.length = 0
+
+    focus.value = { lng: 121.47, lat: 31.23 }
+    await flush()
+    await nextTick()
+
+    // The lift belongs to the zoom the point lands at, not the view it leaves.
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
+    const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([121.47, 31.23])
+    expect(pixel?.getY()).toBeCloseTo(-150)
+  })
+
+  it('lands a focused point between the insets a page passes', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focus } = mountMapCanvas({ focus: null, focusInsets: { top: 64, bottom: 296 } })
     await flush()
 
     focus.value = { lng: 121.47, lat: 31.23 }
@@ -378,6 +414,62 @@ describe('MapCanvas focus', () => {
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([121.47, 31.23])
     expect(pixel?.getX()).toBeCloseTo(0)
     expect(pixel?.getY()).toBeCloseTo(-116)
+  })
+
+  it('fits several points inside the band and lets AMap pick the zoom', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focus } = mountMapCanvas({ focus: null })
+    await flush()
+
+    focus.value = [
+      { lng: 116.39, lat: 39.9 },
+      { lng: 116.41, lat: 39.92 },
+    ]
+    await flush()
+    await nextTick()
+
+    // The default insets leave 300px of the map's bottom; the fit stays inside
+    // that band plus the sides' breathing room.
+    expect(fake.calls.bounds).toEqual([
+      { southWest: [116.39, 39.9], northEast: [116.41, 39.92], avoid: [16, 316, 80, 104] },
+    ])
+    expect(fake.calls.zoomCenters).toHaveLength(0)
+  })
+
+  it('treats a set on one spot as a single point', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focus } = mountMapCanvas({ focus: null })
+    await flush()
+
+    focus.value = [
+      { lng: 121.47, lat: 31.23 },
+      { lng: 121.47, lat: 31.23 },
+    ]
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.bounds).toHaveLength(0)
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
+    const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([121.47, 31.23])
+    expect(pixel?.getY()).toBeCloseTo(-150)
+  })
+
+  it('does nothing for an empty set', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focus } = mountMapCanvas({ focus: null })
+    await flush()
+    const centres = fake.calls.setCenters.length
+
+    focus.value = []
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.setCenters).toHaveLength(centres)
+    expect(fake.calls.zoomCenters).toHaveLength(0)
+    expect(fake.calls.bounds).toHaveLength(0)
   })
 })
 
