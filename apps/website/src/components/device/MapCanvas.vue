@@ -71,6 +71,7 @@ const emit = defineEmits<{
   'device-marker-click': []
   'me-marker-click': []
   'fence-click': []
+  'map-interaction': []
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
@@ -413,8 +414,9 @@ function drawOverlays(): void {
       fillColor: '#000000',
       fillOpacity: 0.08,
       // The editor picks the centre anywhere on the map; without bubble the
-      // circle swallows clicks inside the disc.
-      bubble: true,
+      // circle swallows clicks inside the disc. The viewer owns the circle's
+      // tap, which opens the fence coordinate.
+      bubble: props.picker,
     })
     nextOverlays.push(fenceCircle)
     if (!props.picker) fenceCircle.on('click', () => emit('fence-click'))
@@ -539,6 +541,11 @@ onMounted(async () => {
       )
       map.value.on('mapmove', updateAnchorPosition)
       map.value.on('zoomchange', updateAnchorPosition)
+    } else {
+      // The pages collapse their sheet when the map itself is tapped or dragged;
+      // opening one from a marker never reaches here.
+      map.value.on('click', () => emit('map-interaction'))
+      map.value.on('dragstart', () => emit('map-interaction'))
     }
     drawOverlays()
     if (props.focus) focusOn(props.focus)

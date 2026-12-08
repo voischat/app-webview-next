@@ -349,7 +349,7 @@ function confirmDate(date: string): void {
         {{ dateLabel }}
       </span>
 
-      <div class="absolute right-4 top-14 z-20 flex flex-col space-y-3">
+      <div v-if="!activeSubject" class="absolute right-4 top-14 z-20 flex flex-col space-y-3">
         <MapRailButton
           icon="i-ph-list-dashes"
           :label="t('device.trackPointsShort')"
@@ -384,6 +384,7 @@ function confirmDate(date: string): void {
               @select-track-point="selectPoint"
               @device-marker-click="openDevicePanel"
               @me-marker-click="openMePanel"
+              @map-interaction="closePoint"
             />
             <MapPointPanel
               v-if="activeSubject"
