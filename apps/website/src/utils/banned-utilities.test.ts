@@ -3,7 +3,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vite-plus/test'
 import { createGenerator } from 'unocss'
-import unoConfig from '../../uno.config'
+import { BLOCKED_UTILITIES, default as unoConfig } from '../../uno.config'
 
 /**
  * `blocklist` in uno.config.ts drops banned utilities from the output CSS, but
@@ -60,16 +60,19 @@ describe('banned utilities', () => {
       const source = readFileSync(file, 'utf8')
       for (const match of source.matchAll(CLASS_ATTRIBUTE)) {
         for (const token of classNamesIn(match[3], match[2] !== 'class')) {
-          if (uno.isBlocked(normalizeClass(token))) {
-            offenses.push(`${relative(SRC, file)}: ${token}`)
-          }
+          const normalized = normalizeClass(token)
+          if (!uno.isBlocked(normalized)) continue
+          const entry = BLOCKED_UTILITIES.find(([pattern]) => pattern.test(normalized))
+          offenses.push(
+            `${relative(SRC, file)}: ${token}. ${entry?.[1].message ?? 'No entry matched.'}`,
+          )
         }
       }
     }
 
     expect(
       offenses,
-      'Use flex and space-*/margin instead of grid/gap. Use vh/screen instead of svh/dvh/lvh viewport units. Use the text scale (text-small and up) instead of text-xs. The legacy target is Chrome 83.',
+      'Each class above emits no CSS on any browser. Use the replacement its rule names. The legacy target is Chrome 70.',
     ).toEqual([])
   })
 
