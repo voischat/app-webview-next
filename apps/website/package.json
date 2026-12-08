@@ -41,12 +41,11 @@
     "@types/md5": "^2.3.6",
     "@types/qrcode": "^1.5.6",
     "@ui-sdk/core": "catalog:vue",
-    "@unocss/eslint-plugin": "catalog:build",
     "@unocss/reset": "catalog:build",
     "@vitejs/plugin-legacy": "catalog:build",
     "@vitejs/plugin-vue": "catalog:build",
     "eslint": "catalog:build",
-    "eslint-ts-parser": "workspace:*",
+    "eslint-config": "workspace:*",
     "jsdom": "catalog:",
     "terser": "catalog:build",
     "tsrs": "catalog:tooling",
@@ -54,7 +53,6 @@
     "unocss": "catalog:build",
     "vite": "catalog:build",
     "vite-plugin-vue-devtools": "catalog:build",
-    "vite-plus": "catalog:tooling",
-    "vue-eslint-parser": "catalog:build"
+    "vite-plus": "catalog:tooling"
   }
 }

@@ -80,7 +80,7 @@ export default defineConfig({
       {
         files: [
           'packages/oxlint-config/tests/no-runtime-inset.test.ts',
-          'apps/website/eslint/template-rules.test.mjs',
+          'packages/eslint-config/tests/template-rules.test.mjs',
         ],
         rules: { 'anti-slop/no-runtime-inset': 'off' },
       },
