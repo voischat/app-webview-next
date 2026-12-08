@@ -56,13 +56,27 @@ class FakePixel implements AMapPixel {
   }
 }
 
+/** The fake map's flat scale: one degree of longitude or latitude spans this many pixels. */
+export const PIXELS_PER_DEGREE = 1000
+
+/** A flat map around its latest centre, so pixel shifts turn into camera targets. */
 class FakeMap implements AMapMap {
-  on(): void {}
-  lngLatToContainer(): AMapPixel {
-    return new FakePixel(0, 0)
+  private center: [number, number]
+  constructor(_container?: HTMLElement, options?: { center?: [number, number] }) {
+    this.center = options?.center ?? [0, 0]
   }
-  containerToLngLat(): AMapPoint {
-    return { lng: 0, lat: 0 }
+  on(): void {}
+  lngLatToContainer(lnglat: [number, number]): AMapPixel {
+    return new FakePixel(
+      (lnglat[0] - this.center[0]) * PIXELS_PER_DEGREE,
+      (this.center[1] - lnglat[1]) * PIXELS_PER_DEGREE,
+    )
+  }
+  containerToLngLat(pixel: AMapPixel): AMapPoint {
+    return {
+      lng: this.center[0] + pixel.getX() / PIXELS_PER_DEGREE,
+      lat: this.center[1] - pixel.getY() / PIXELS_PER_DEGREE,
+    }
   }
   addControl(_control: AMapControl): void {}
   add(overlays: AMapOverlay | AMapOverlay[]): void {
@@ -72,6 +86,7 @@ class FakeMap implements AMapMap {
     activeCalls?.removes.push(Array.isArray(overlays) ? overlays : [overlays])
   }
   setCenter(center: [number, number]): void {
+    this.center = center
     activeCalls?.setCenters.push(center)
   }
   setFitView(overlays?: AMapOverlay[], _immediately?: boolean, avoid?: number[]): void {
@@ -170,8 +185,8 @@ export function createFakeAmap() {
   // The doubles are declared above the variable they use, so they read it at
   // call time; only this function ever creates a fake.
   const MapCtor: AMapApi['Map'] = class extends FakeMap {
-    constructor() {
-      super()
+    constructor(...args: ConstructorParameters<AMapApi['Map']>) {
+      super(...args)
       calls.maps.push(this)
     }
   }
