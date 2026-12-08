@@ -131,12 +131,15 @@ async function mountLocation(
     url?: string
     recent?: TrackPoint | null
     source?: RealtimeLocationSource
+    /** Fails the fence + last-point query, as for a device this account cannot read. */
+    deviceDataError?: boolean
   } = {},
 ) {
   const fake = createFakeAmap()
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
-  apiMocks.getDeviceFence.mockResolvedValue(null)
+  if (options.deviceDataError) apiMocks.getDeviceFence.mockRejectedValue(new Error('权限受限'))
+  else apiMocks.getDeviceFence.mockResolvedValue(null)
   apiMocks.getDeviceTrackMode.mockResolvedValue(options.mode ?? 'high')
   apiMocks.getRecentTrackPoint.mockResolvedValue(
     options.recent === undefined ? RECENT : options.recent,
@@ -211,6 +214,24 @@ describe('location page plain view', () => {
     expect(mounted?.host.textContent).toContain(
       'Track reporting is off, so the electronic fence cannot take effect.',
     )
+  })
+
+  it('leaves the camera still when the device panel opens', async () => {
+    const fake = await mountLocation()
+    fake.calls.setCenters.length = 0
+
+    deviceMarker(fake.calls)?.clickHandlers[0]?.()
+    await flush()
+
+    expect(panelEl()).not.toBeNull()
+    expect(fake.calls.setCenters).toHaveLength(0)
+  })
+
+  it('reports a failed device query instead of the map', async () => {
+    await mountLocation({ deviceDataError: true })
+
+    expect(mounted?.host.textContent).toContain('权限受限')
+    expect(mounted?.host.textContent).toContain('Try again')
   })
 })
 
@@ -311,5 +332,28 @@ describe('location page shared view', () => {
     await mountLocation({ url: SHARED_URL, mode: 'off' })
 
     expect(mounted?.host.textContent).not.toContain('Track reporting is off')
+  })
+
+  it('draws the pins although the device data fails', async () => {
+    const fake = await mountLocation({ url: SHARED_URL, deviceDataError: true })
+
+    // An SOS recipient may not manage the device; the pins ride in the URL.
+    expect(pinAt(fake.calls, 114.0668, 22.6305)).toBeDefined()
+    expect(pinAt(fake.calls, 114.07, 22.635)).toBeDefined()
+    expect(mounted?.host.textContent).not.toContain('权限受限')
+    expect(mounted?.host.querySelector('button[aria-label="Location"]')).not.toBeNull()
+    expect(
+      mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="Share"]')?.disabled,
+    ).toBe(true)
+  })
+
+  it('centres the device point when the device panel opens', async () => {
+    const fake = await mountLocation({ url: SHARED_URL })
+    fake.calls.setCenters.length = 0
+
+    clickRail('Share')
+    await flush()
+
+    expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
   })
 })

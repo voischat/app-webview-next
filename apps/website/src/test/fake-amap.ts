@@ -33,6 +33,8 @@ export interface FakeAmapCalls {
   markers: MarkerCall[]
   /** Each `setFitView` call's overlay list, in call order. */
   fits: AMapOverlay[][]
+  /** Each `setFitView` call's avoid padding, in call order. */
+  fitAvoids: number[][]
   circles: number
   polylines: number
   /** Every camera move in order; tests read the last one after a tap. */
@@ -72,8 +74,9 @@ class FakeMap implements AMapMap {
   setCenter(center: [number, number]): void {
     activeCalls?.setCenters.push(center)
   }
-  setFitView(overlays?: AMapOverlay[]): void {
+  setFitView(overlays?: AMapOverlay[], _immediately?: boolean, avoid?: number[]): void {
     activeCalls?.fits.push(overlays ?? [])
+    activeCalls?.fitAvoids.push(avoid ?? [])
   }
   zoomIn(): void {}
   zoomOut(): void {}
@@ -157,6 +160,7 @@ export function createFakeAmap() {
     removes: [],
     markers: [],
     fits: [],
+    fitAvoids: [],
     circles: 0,
     polylines: 0,
     setCenters: [],

@@ -88,6 +88,9 @@ const dayPoint = computed(() => {
 const sharedPoints = computed(() => parseSharedPoints(route.query))
 const sharedView = computed(() => sharedPoints.value.length > 0)
 
+/** The SOS view's pins come from the URL, so there the device data is optional and never gates the map. */
+const mapStatus = computed(() => (sharedView.value ? 'success' : state.value.status))
+
 const popup = shallowRef<PopupTarget | null>(null)
 
 const popupPoint = computed<TrackMapPoint | null>(() => {
@@ -109,18 +112,16 @@ function openPanel(target: PopupTarget): void {
   if (!point) return
   popup.value = target
   void loadAddress(point)
+  // The fitted view can leave the subject off-screen. The plain page keeps its still camera.
+  if (sharedView.value) focus.value = { lng: point.lng, lat: point.lat }
 }
 
 function openDevicePanel(): void {
   openPanel({ kind: 'device' })
 }
 
-/** Shared pins also centre the camera, since the fitted view can hold far points. */
 function openSharedPanel(index: number): void {
-  const point = sharedPoints.value[index]
-  if (!point) return
   openPanel({ kind: 'shared', index })
-  focus.value = { lng: point.lng, lat: point.lat }
 }
 
 function closePanel(): void {
@@ -155,8 +156,10 @@ const deviceMarker = computed(() =>
   recentPoint.value ? { lng: recentPoint.value.lng, lat: recentPoint.value.lat } : null,
 )
 
+/** The SOS point leads its view; a plain visit starts on the device, then the phone. */
 const center = computed(
   () =>
+    sharedPoints.value[0] ??
     deviceMarker.value ??
     myMarker.value ?? {
       lng: fence.value?.lng ?? 114.0668,
@@ -246,7 +249,7 @@ function startFence(): void {
   <div class="page">
     <PageHeader :title="t('device.locationAndFence')" />
     <main class="map-viewport">
-      <QueryState :status="state.status" :error="state.error" @retry="reload()">
+      <QueryState :status="mapStatus" :error="state.error" @retry="reload()">
         <MapCanvas
           :center="center"
           :marker="deviceMarker"
