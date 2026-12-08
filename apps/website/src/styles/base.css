@@ -59,3 +59,19 @@ html {
   color-scheme: light;
   font-size: 18px;
 }
+
+/*
+ * The UI SDK writes the popup viewport's box as an inline `inset` shorthand,
+ * which Chrome below 87 drops outright. Without offsets the fixed viewport
+ * shrink-wraps at the end of the page, so a drawer's sheet opens below the
+ * screen while its full-screen backdrop stays on top. These longhands mirror
+ * the shorthand (bottom follows the keyboard inset the SDK sets inline) and
+ * are inert where the shorthand exists, because inline styles win.
+ */
+[data-slot='dialog-viewport'],
+[data-slot='drawer-viewport'] {
+  top: 0;
+  right: 0;
+  bottom: var(--keyboard-inset, 0px);
+  left: 0;
+}
