@@ -16,6 +16,8 @@ export interface MarkerCall {
   content?: string | HTMLElement
   bubble: boolean
   setPosition: [number, number][]
+  /** Tap handlers the component registered, invokable from a test. */
+  clickHandlers: (() => void)[]
   markerRef: AMapMarker
 }
 
@@ -84,11 +86,14 @@ class FakeMarker implements AMapMarker {
       content: options.content,
       bubble: options.bubble ?? false,
       setPosition: [],
+      clickHandlers: [],
       markerRef: this,
     }
     activeCalls?.markers.push(this.call)
   }
-  on(_event: 'click', _handler: () => void): void {}
+  on(_event: 'click', handler: () => void): void {
+    this.call.clickHandlers.push(handler)
+  }
   setContent(_content: string): void {}
   setOptions(_options: { zIndex?: number }): void {}
   setPosition(position: [number, number]): void {
