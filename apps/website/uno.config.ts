@@ -1,8 +1,10 @@
 import { defineConfig } from 'unocss'
 import { presetAttributify, presetIcons, presetWind3 } from 'unocss'
-import type { BlocklistRule } from 'unocss'
 
-export const BLOCKED_UTILITIES: BlocklistRule[] = [
+/** UnoCSS never shows a rule's message. banned-utilities.test.ts prints it, so every entry carries one. */
+type BlocklistEntry = [pattern: RegExp, meta: { message: string }]
+
+export const BLOCKED_UTILITIES: BlocklistEntry[] = [
   [/^(inline-)?grid(-|$)/, { message: 'Use flex instead of grid.' }],
   [/^gap(-|$)/, { message: 'Use space-* or margin instead of gap.' }],
   [
