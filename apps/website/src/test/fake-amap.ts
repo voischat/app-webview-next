@@ -15,6 +15,10 @@ export interface MarkerCall {
   position: [number, number]
   content?: string | HTMLElement
   bubble: boolean
+  /** The constructor zIndex, frozen until `setOptions` replaces it. */
+  zIndex?: number
+  /** Every zIndex handed to `setOptions`, in call order. */
+  zIndexes: number[]
   setPosition: [number, number][]
   /** Tap handlers the component registered, invokable from a test. */
   clickHandlers: (() => void)[]
@@ -27,6 +31,8 @@ export interface FakeAmapCalls {
   adds: AMapOverlay[][]
   removes: AMapOverlay[][]
   markers: MarkerCall[]
+  /** Each `setFitView` call's overlay list, in call order. */
+  fits: AMapOverlay[][]
   circles: number
   polylines: number
   /** Every camera move in order; tests read the last one after a tap. */
@@ -66,7 +72,9 @@ class FakeMap implements AMapMap {
   setCenter(center: [number, number]): void {
     activeCalls?.setCenters.push(center)
   }
-  setFitView(): void {}
+  setFitView(overlays?: AMapOverlay[]): void {
+    activeCalls?.fits.push(overlays ?? [])
+  }
   zoomIn(): void {}
   zoomOut(): void {}
   destroy(): void {}
@@ -79,12 +87,15 @@ class FakeMarker implements AMapMarker {
     position: [number, number]
     content?: string | HTMLElement
     bubble?: boolean
+    zIndex?: number
   }) {
     this.call = {
       title: options.title ?? '',
       position: options.position,
       content: options.content,
       bubble: options.bubble ?? false,
+      zIndex: options.zIndex,
+      zIndexes: [],
       setPosition: [],
       clickHandlers: [],
       markerRef: this,
@@ -95,7 +106,9 @@ class FakeMarker implements AMapMarker {
     this.call.clickHandlers.push(handler)
   }
   setContent(_content: string): void {}
-  setOptions(_options: { zIndex?: number }): void {}
+  setOptions(options: { zIndex?: number }): void {
+    if (options.zIndex !== undefined) this.call.zIndexes.push(options.zIndex)
+  }
   setPosition(position: [number, number]): void {
     this.call.setPosition.push(position)
   }
@@ -143,6 +156,7 @@ export function createFakeAmap() {
     adds: [],
     removes: [],
     markers: [],
+    fits: [],
     circles: 0,
     polylines: 0,
     setCenters: [],
