@@ -27,7 +27,11 @@ function createTestI18n() {
     messages: {
       en: {
         modal: { close: 'Close' },
-        device: { previousPoint: 'Previous', nextPoint: 'Next' },
+        device: {
+          previousPoint: 'Previous',
+          nextPoint: 'Next',
+          coordinateTypes: 'Coordinate types',
+        },
       },
     },
   })
@@ -152,6 +156,48 @@ describe('MapPointPanel tabs', () => {
 
     tabs[0]?.click()
     expect(emits.select).toEqual(['me'])
+  })
+
+  it('wires the active tab to the tabpanel and roves the tabindex', async () => {
+    mountPanel({
+      tabs: [
+        { key: 'me', label: 'My location' },
+        { key: 'device', label: 'Device location' },
+      ],
+      active: 'device',
+    })
+    await flush()
+
+    const tabs = [...panelEl().querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+    const tabpanel = panelEl().querySelector<HTMLElement>('[role="tabpanel"]')
+    expect(tabpanel).not.toBeNull()
+    expect(tabs.map((tab) => tab.getAttribute('aria-controls'))).toEqual([
+      tabpanel?.id,
+      tabpanel?.id,
+    ])
+    expect(tabpanel?.getAttribute('aria-labelledby')).toBe(tabs[1]?.id)
+    expect(tabs.map((tab) => tab.getAttribute('tabindex'))).toEqual(['-1', '0'])
+    expect(panelEl().querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe(
+      'Coordinate types',
+    )
+  })
+
+  it('moves the selection with the arrow keys and focuses the next tab', async () => {
+    const { emits } = mountPanel({
+      tabs: [
+        { key: 'me', label: 'My location' },
+        { key: 'device', label: 'Device location' },
+      ],
+      active: 'me',
+    })
+    await flush()
+
+    const tabs = [...panelEl().querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+    tabs[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await flush()
+
+    expect(emits.select).toEqual(['device'])
+    expect(document.activeElement?.id).toBe(tabs[1]?.id)
   })
 })
 

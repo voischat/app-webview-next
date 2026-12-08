@@ -249,6 +249,7 @@
     "trackLocation": "Track location",
     "sosLocation": "SOS location",
     "fenceLocation": "Fence location",
+    "coordinateTypes": "Coordinate types",
     "mapUnavailable": "The map could not be loaded. Check the network or map configuration.",
     "fenceDisabledTip": "Track reporting is off, so the electronic fence cannot take effect. Tap to change the reporting frequency.",
     "fenceLowFrequencyTip": "Track reporting frequency is low, so the electronic fence cannot take effect. Tap to change it.",

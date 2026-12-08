@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { getLocalTimeZone, parseDate, today } from '@internationalized/date'
 import { useQuery } from '@pinia/colada'
-import { computed, onUnmounted, shallowRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onUnmounted,
+  shallowRef,
+  useTemplateRef,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import MapCanvas from '~/components/device/MapCanvas.vue'
@@ -16,7 +24,9 @@ import type { AMapPoint } from '~/composables/useAMap'
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import { getDeviceDetail, getDeviceTrack, getRecentTrackPoint } from '~/utils/device-api'
+import { openExternalUrl } from '~/utils/external-navigation'
 import { subjectRows, type MapSubject } from '~/utils/map-subjects'
+import { buildAmapNavigationUrl } from '~/utils/shared-points'
 import { buildDayTrack, formatTrackPoint, formatTrackTime, toMapPoint } from '~/utils/track'
 
 /** Fallback center (Shenzhen) while there is no fix and no track point yet. */
@@ -65,6 +75,23 @@ const recent = computed(() => {
 const trackPoints = computed(() => buildDayTrack(trackState.value.data ?? []))
 const selection = shallowRef<{ key: 'me' | 'device' | 'track'; index?: number } | null>(null)
 const focus = shallowRef<AMapPoint | null>(null)
+/**
+ * What covers the map while the panel is open: the rendered panel plus its gap.
+ * It grows with the tab, step and action rows, so it is measured after each
+ * change; jsdom has no layout, hence the fallback.
+ */
+const FALLBACK_PANEL_HEIGHT = 404
+const PANEL_GAP = 18
+const focusInsets = shallowRef({ top: 0, bottom: FALLBACK_PANEL_HEIGHT + PANEL_GAP })
+const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
+
+/** The panel's rendered height, or the fallback when it has not painted yet. */
+function panelHeight(): number {
+  const element = panelRef.value?.$el
+  if (!(element instanceof HTMLElement)) return FALLBACK_PANEL_HEIGHT
+  const { height } = element.getBoundingClientRect()
+  return height > 0 ? height : FALLBACK_PANEL_HEIGHT
+}
 const listOpen = shallowRef(false)
 const {
   address: pointAddress,
@@ -176,8 +203,12 @@ function openSubject(next: { key: 'me' | 'device' | 'track'; index?: number }): 
   const subject = subjectAt(next)
   if (!subject) return
   selection.value = next
-  focus.value = { lng: subject.point.lng, lat: subject.point.lat }
-  void loadPointAddress(subject.point)
+  // The focus band depends on the panel this subject renders, so measure it first.
+  void nextTick(() => {
+    focusInsets.value = { top: 0, bottom: panelHeight() + PANEL_GAP }
+    focus.value = { lng: subject.point.lng, lat: subject.point.lat }
+    void loadPointAddress(subject.point)
+  })
 }
 
 function selectTab(key: string): void {
@@ -210,6 +241,23 @@ function openDevicePanel(): void {
 
 function openMePanel(): void {
   openSubject({ key: 'me' })
+}
+
+/** 用户位置: centre on the phone's fix, or ask the loop for one. */
+function showMyLocation(): void {
+  const fix = realtime.point.value
+  if (!fix) {
+    realtime.start()
+    return
+  }
+  focus.value = { lng: fix.longitude, lat: fix.latitude }
+}
+
+/** 导航到 TA: opens AMap's route planner, with the phone's fix as the start when known. */
+function navigateToPoint(): void {
+  const point = activeSubject.value?.point
+  if (!point) return
+  openExternalUrl(buildAmapNavigationUrl(point, myMarker.value))
 }
 
 function closePoint(): void {
@@ -332,12 +380,14 @@ function confirmDate(date: string): void {
               :track="trackPoints"
               :selected-track-index="selectedTrackIndex"
               :focus="focus"
+              :focus-insets="focusInsets"
               @select-track-point="selectPoint"
               @device-marker-click="openDevicePanel"
               @me-marker-click="openMePanel"
             />
             <MapPointPanel
               v-if="activeSubject"
+              ref="panel"
               :tabs="tabs"
               :active="selection?.key ?? ''"
               :title="activeSubject.time"
@@ -349,7 +399,24 @@ function confirmDate(date: string): void {
               @close="closePoint"
               @previous="stepPoint(-1)"
               @next="stepPoint(1)"
-            />
+            >
+              <template v-if="activeSubject.key !== 'me'" #actions>
+                <button
+                  type="button"
+                  class="modal-action bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+                  @click="showMyLocation"
+                >
+                  {{ t('device.userLocation') }}
+                </button>
+                <button
+                  type="button"
+                  class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+                  @click="navigateToPoint"
+                >
+                  {{ t('device.navigateTo') }}
+                </button>
+              </template>
+            </MapPointPanel>
             <p
               v-if="emptyToast"
               class="absolute bottom-6 left-4 right-4 z-10 mx-auto max-w-sm rounded-standard bg-surface-elevated px-4 py-3 text-center text-2nd-body text-text-secondary shadow-lg"

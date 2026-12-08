@@ -249,6 +249,7 @@
     "trackLocation": "軌跡位置",
     "sosLocation": "SOS 位置",
     "fenceLocation": "圍欄位置",
+    "coordinateTypes": "座標類型",
     "mapUnavailable": "地圖暫時無法載入，請檢查網路或地圖設定。",
     "fenceDisabledTip": "目前軌跡上報已關閉，電子圍欄無法生效，可點擊修改軌跡上報頻率",
     "fenceLowFrequencyTip": "目前軌跡上報頻率低，電子圍欄無法生效，可點擊修改軌跡上報頻率",
