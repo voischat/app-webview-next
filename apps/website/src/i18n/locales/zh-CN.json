@@ -382,7 +382,6 @@
     "realtimePendingPermission": "定位权限未开启，请在弹窗中允许，或前往系统设置开启",
     "realtimeDenied": "定位权限未开启，请在系统设置中开启定位权限后，点此重试。",
     "myLocationError": "定位未启动，可能是定位权限弹窗未处理，点击重试",
-    "userLocation": "用户位置",
     "locationTool": "位置",
     "shareTool": "共享",
     "navigateTo": "导航到 TA",

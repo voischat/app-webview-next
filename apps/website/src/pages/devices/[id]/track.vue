@@ -76,13 +76,12 @@ const trackPoints = computed(() => buildDayTrack(trackState.value.data ?? []))
 const selection = shallowRef<{ key: 'me' | 'device' | 'track'; index?: number } | null>(null)
 const focus = shallowRef<AMapPoint | null>(null)
 /**
- * What covers the map while the panel is open: the rendered panel plus its gap.
- * It grows with the tab, step and action rows, so it is measured after each
- * change; jsdom has no layout, hence the fallback.
+ * What covers the map while a sheet is open: the rendered sheet, flush with the
+ * map's bottom edge. It grows with the tab, step and action rows, so it is
+ * measured after each change; jsdom has no layout, hence the fallback.
  */
 const FALLBACK_PANEL_HEIGHT = 404
-const PANEL_GAP = 18
-const focusInsets = shallowRef({ top: 0, bottom: FALLBACK_PANEL_HEIGHT + PANEL_GAP })
+const focusInsets = shallowRef({ top: 0, bottom: FALLBACK_PANEL_HEIGHT })
 const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
 
 /** The panel's rendered height, or the fallback when it has not painted yet. */
@@ -205,7 +204,7 @@ function openSubject(next: { key: 'me' | 'device' | 'track'; index?: number }): 
   selection.value = next
   // The focus band depends on the panel this subject renders, so measure it first.
   void nextTick(() => {
-    focusInsets.value = { top: 0, bottom: panelHeight() + PANEL_GAP }
+    focusInsets.value = { top: 0, bottom: panelHeight() }
     focus.value = { lng: subject.point.lng, lat: subject.point.lat }
     void loadPointAddress(subject.point)
   })
@@ -243,14 +242,10 @@ function openMePanel(): void {
   openSubject({ key: 'me' })
 }
 
-/** 用户位置: centre on the phone's fix, or ask the loop for one. */
-function showMyLocation(): void {
-  const fix = realtime.point.value
-  if (!fix) {
-    realtime.start()
-    return
-  }
-  focus.value = { lng: fix.longitude, lat: fix.latitude }
+/** Both sheets step aside when the map itself is used. */
+function collapseSheets(): void {
+  closePoint()
+  listOpen.value = false
 }
 
 /** 导航到 TA: opens AMap's route planner, with the phone's fix as the start when known. */
@@ -349,7 +344,10 @@ function confirmDate(date: string): void {
         {{ dateLabel }}
       </span>
 
-      <div v-if="!activeSubject" class="absolute right-4 top-14 z-20 flex flex-col space-y-3">
+      <div
+        v-if="!activeSubject && !listOpen"
+        class="absolute right-4 top-14 z-20 flex flex-col space-y-3"
+      >
         <MapRailButton
           icon="i-ph-list-dashes"
           :label="t('device.trackPointsShort')"
@@ -384,7 +382,7 @@ function confirmDate(date: string): void {
               @select-track-point="selectPoint"
               @device-marker-click="openDevicePanel"
               @me-marker-click="openMePanel"
-              @map-interaction="closePoint"
+              @map-interaction="collapseSheets"
             />
             <MapPointPanel
               v-if="activeSubject"
@@ -402,13 +400,6 @@ function confirmDate(date: string): void {
               @next="stepPoint(1)"
             >
               <template v-if="activeSubject.key !== 'me'" #actions>
-                <button
-                  type="button"
-                  class="modal-action bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
-                  @click="showMyLocation"
-                >
-                  {{ t('device.userLocation') }}
-                </button>
                 <button
                   type="button"
                   class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
