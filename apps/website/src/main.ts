@@ -12,6 +12,7 @@ import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { markSessionStart } from '~/composables/usePageBack'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
 import { deviceEntryTarget } from '~/utils/device-entry'
+import { installPopupStacking } from '~/utils/popup-stacking'
 import '@unocss/reset/tailwind.css'
 import 'virtual:uno.css'
 import '~/styles/base.css'
@@ -48,6 +49,7 @@ app.config.errorHandler = (err) => {
 async function mount(): Promise<void> {
   if (isWebviewDebug()) enableDebugBridge()
   void whenWebviewBridge()
+  installPopupStacking()
 
   try {
     if (needsIntlPolyfill(SUPPORTED_LOCALES)) await import('~/i18n/intl-polyfill')

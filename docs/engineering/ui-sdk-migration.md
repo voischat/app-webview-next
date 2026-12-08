@@ -103,6 +103,15 @@
 - 裁剪器的确认上传：会真实修改设备头像，未执行；编码路径由 8 条契约测试（mock 边界）覆盖。
 - 夹具操作：为可达性临时把测试好友的翻译模式切换过，结束后已用 API 恢复到原始 skill=2。
 
+## 低版本弹层修复（2026-12-08）
+
+Chrome 114 以下没有 popover top layer。SDK 的反向兜底把 backdrop 与 content 都设成 `z-index: 2147483000`，再按 DOM 顺序绘制；弹层以切换方式打开（而非挂载即开）时，SDK 把 backdrop 追加在 content 之后，灰色遮罩盖住面板，所有点击都落在遮罩上并关闭弹层（轨迹点抽屉每次打开、日期日历重开均复现）。抽屉视口的内联 `inset` 简写在 Chrome 87 以下被丢弃，`position: fixed` 的视口收缩到页面末尾，面板整个落在屏幕下方，只剩遮罩可见。
+
+- `src/utils/popup-stacking.ts`：无 popover top layer 的引擎上保持 backdrop 在 content 之前，`main.ts` 在挂载前安装；现代引擎由 top layer 排序，shim 不启动。
+- `src/styles/base.css`：用 `top` / `right` / `bottom` / `left` 长写复现 SDK 的 inset 简写；内联简写存在时，长写不生效。
+
+真实引擎证据（Chromium 70 / 83，`.tmp/verify/overlay-repro/`）：日历二次打开点击日期不再关闭，抽屉视口 375×812，行点击后抽屉关闭并选中轨迹点。Chrome 64 另有 SDK `Element.toggleAttribute` 缺口，与本修复无关，未纳入。
+
 ## 未做（明确出范围）
 
 - Custom Parts（createParts/usePrimitive/usePart）手写零件：本轮盘点后没有适用场景，全部行为都有现成组件覆盖。若后续出现 SDK 缺零件的交互再启用，方法论已存于记忆（ui-sdk-contract-testing）。
