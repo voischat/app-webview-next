@@ -13,7 +13,7 @@ A utility the Chrome 70 target cannot support is blocked in three places.
 | ESLint        | `apps/website/eslint.config.mjs`                         | a blocked utility in a `.vue` template             | `vp run lint:template` names the class and rule |
 | Matcher tests | `apps/website/src/utils/banned-utilities.test.ts`        | a broken blocklist pattern                         | `vp test`                                       |
 
-`@unocss/blocklist` checks static `class` attributes and valueless attributes, and prints the entry's message. `vois/no-dynamic-blocked-utility` (in `apps/website/eslint/template-rules.mjs`) checks string literals inside bound `:class`, with the same message. UnoCSS's own tooling never shows a blocklist message: the generator skips the class and the editor extension only drops it from autocomplete. The ESLint rules are the only place a reason appears.
+`@unocss/blocklist` checks static `class` attributes and valueless attributes, and prints the entry's message. `vois/no-dynamic-blocked-utility` (in `packages/eslint-config/src/template-rules.mjs`) checks string literals inside bound `:class`, with the same message. The UnoCSS generator skips a blocked class and the editor extension only drops it from autocomplete, so no message appears there. The ESLint rules are the only place a reason appears.
 
 Oxlint handles script-level rules. Its JavaScript plugins receive only script nodes for a `.vue` file, and its built-in `vue/*` rules are all script-level, so template checks must live in ESLint. `anti-slop/no-runtime-inset` bans `inset` in styles written by script; `vois/no-template-inset` covers `style` and `:style` in templates.
 
@@ -32,13 +32,14 @@ A missing JavaScript API is not a blocklist rule. Add or extend a polyfill in `a
 
 Some properties pass the build and still vanish on old engines. `cssTarget` lowers `inset-0` to `top`, `right`, `bottom`, and `left` in CSS files, so the utility is safe. Nothing lowers a style that script or a template writes, so those are rule targets, not blocklist entries.
 
-- The property arrives as a CSS string, a `style` object, or a `style.inset` write. Script shapes go in an Oxlint rule (`packages/oxlint-config/src/rules/`). Template shapes go in `apps/website/eslint/template-rules.mjs`.
+- The property arrives as a CSS string, a `style` object, or a `style.inset` write. Script shapes go in an Oxlint rule (`packages/oxlint-config/src/rules/`). Template shapes go in `packages/eslint-config/src/template-rules.mjs`.
 - Do not add the utility to the blocklist. The class would emit no CSS on every browser while the unsafe inline form stayed unguarded.
 
 ## Toolchain
 
 - `vp run lint:template` runs ESLint over `apps/website/src/**/*.vue`. `vp run ready`, `verify:fast`, CI, and the staged pre-commit check all include it.
-- ESLint parses `<script setup lang="ts">` with the TypeScript 6 API because typescript-eslint rejects TypeScript 7. `packages/eslint-ts-parser` pins TypeScript 6 next to the parser so the app keeps TypeScript 7 everywhere else.
+- The rules, the Vue parser wiring, and the preset live in `packages/eslint-config`. `apps/website/eslint.config.mjs` only supplies `uno.blocklist.json` and the UnoCSS config path.
+- ESLint parses `<script setup lang="ts">` with the TypeScript 6 API because typescript-eslint rejects TypeScript 7. `packages/eslint-config` pins TypeScript 6 next to the parser so the app keeps TypeScript 7 everywhere else.
 - The editor runs Oxlint for scripts and files through the OXC extension, and ESLint for `.vue` templates through `dbaeumer.vscode-eslint` with `eslint.validate: ["vue"]`.
 
 ## Gotchas

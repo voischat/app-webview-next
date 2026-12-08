@@ -1,13 +1,19 @@
 import { RuleTester } from 'eslint'
-import { tsParser } from 'eslint-ts-parser'
 import { describe, expect, it } from 'vite-plus/test'
 import vueParser from 'vue-eslint-parser'
-import { templateRules } from './template-rules.mjs'
+import { tsParser } from '../parser.mjs'
+import { templateRules } from '../src/template-rules.mjs'
 
 RuleTester.describe = describe
 RuleTester.it = it
 
-const FILE = 'Template.vue'
+const BLOCKLIST = [
+  [/^(inline-)?grid(-|$)/, 'Use flex instead of grid.'],
+  [/^gap(-|$)/, 'Use space-* or margin instead of gap.'],
+  [/(?:s|d|l)v(?:h|w|min|max)(?![a-z])/, 'Use vh/screen instead of these viewport units.'],
+  [/^text-xs(\/|$)/, 'Use the text scale instead of text-xs.'],
+]
+
 const tester = new RuleTester({
   languageOptions: {
     parser: vueParser,
@@ -20,7 +26,11 @@ const tester = new RuleTester({
   },
 })
 
-const sfc = (template) => ({ code: `<template>${template}</template>`, filename: FILE })
+const sfc = (template) => ({
+  code: `<template>${template}</template>`,
+  filename: 'Template.vue',
+  settings: { vois: { blocklist: BLOCKLIST } },
+})
 
 const inset = templateRules.rules['no-template-inset']
 const dynamic = templateRules.rules['no-dynamic-blocked-utility']
@@ -69,7 +79,7 @@ tester.run('no-template-inset', inset, {
   ],
 })
 
-it('labels both rules under the vois plugin', () => {
+it('registers both template rules', () => {
   expect(Object.keys(templateRules.rules).sort()).toEqual([
     'no-dynamic-blocked-utility',
     'no-template-inset',

@@ -1,9 +1,7 @@
-import blocklist from '../uno.blocklist.json' with { type: 'json' }
-
 const INSET =
   /(?:^|[;{,\s])['"]?inset(?:-(?:inline|block)(?:-(?:start|end))?|(?:Inline|Block)(?:Start|End)?)?['"]?\s*:/
 
-const BLOCKED = blocklist.map(({ pattern, message }) => [new RegExp(pattern), message])
+const STRINGS = /'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`/g
 
 /** Undo wrapper syntax so `md:!grid` is tested as `grid`, the way the engine sees it. */
 function normalizeClass(token) {
@@ -18,22 +16,24 @@ function normalizeClass(token) {
   return (variantEnd >= 0 ? token.slice(variantEnd + 1) : token).replace(/^!/, '')
 }
 
-function blockedIn(value) {
+function stringsIn(text) {
+  const found = []
+  for (const match of text.matchAll(STRINGS)) found.push(match[1] ?? match[2] ?? match[3] ?? '')
+  return found
+}
+
+function blockedIn(value, blocklist) {
   const found = []
   for (const token of value.split(/\s+/).filter(Boolean)) {
     const name = normalizeClass(token)
-    const hit = BLOCKED.find(([pattern]) => pattern.test(name))
+    const hit = blocklist.find(([pattern]) => pattern.test(name))
     if (hit) found.push({ name, reason: hit[1] })
   }
   return found
 }
 
-const STRINGS = /'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`/g
-
-function stringsIn(text) {
-  const found = []
-  for (const match of text.matchAll(STRINGS)) found.push(match[1] ?? match[2] ?? match[3] ?? '')
-  return found
+function configuredBlocklist(context) {
+  return context.settings.vois?.blocklist ?? []
 }
 
 function attributeName(node) {
@@ -86,13 +86,14 @@ export const templateRules = {
         messages: { inBlocklist: '"{{name}}" is in blocklist: {{reason}}' },
       },
       create(context) {
+        const blocklist = configuredBlocklist(context)
         return templateBodyVisitor(context, {
           VAttribute(node) {
             if (attributeName(node) !== 'bind:class') return
             const value = node.value
             if (!value || value.type !== 'VExpressionContainer') return
             for (const text of stringsIn(context.sourceCode.getText(value.expression))) {
-              for (const { name, reason } of blockedIn(text)) {
+              for (const { name, reason } of blockedIn(text, blocklist)) {
                 context.report({ node, messageId: 'inBlocklist', data: { name, reason } })
               }
             }
