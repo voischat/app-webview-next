@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, useId, watch } from 'vue'
+import { computed, nextTick, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDrawer from '~/components/BaseDrawer.vue'
 
@@ -33,6 +33,7 @@ const activeLabel = computed(() => props.tabs.find((tab) => tab.key === props.ac
 const hasTabs = computed(() => props.tabs.length > 1)
 
 const panelId = useId()
+const tablist = useTemplateRef<HTMLElement>('tablist')
 
 function tabId(key: string): string {
   return `${panelId}-tab-${key}`
@@ -61,10 +62,12 @@ watch(
   async () => {
     if (!hasTabs.value) return
     await nextTick()
-    // jsdom ships no scrollIntoView, hence the optional call.
-    document
-      .getElementById(tabId(props.active))
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+    const list = tablist.value
+    const tab = document.getElementById(tabId(props.active))
+    if (!list || !tab) return
+    // Scroll the tab strip directly so an off-screen collapsed sheet cannot
+    // scroll its overflow-hidden map viewport.
+    list.scrollLeft = Math.max(0, tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2)
   },
   { immediate: true },
 )
@@ -75,9 +78,10 @@ watch(
     <div class="px-4 pb-4">
       <div
         v-if="hasTabs"
+        ref="tablist"
         role="tablist"
         :aria-label="t('device.coordinateTypes')"
-        class="map-point-tabs mb-3 flex space-x-2 overflow-x-auto"
+        class="map-point-tabs relative mb-3 flex space-x-2 overflow-x-auto"
         @keydown="onTablistKeydown"
       >
         <button

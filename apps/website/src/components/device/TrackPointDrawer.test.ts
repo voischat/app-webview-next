@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { TrackMapPoint } from '~/utils/track'
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import TrackPointDrawer from './TrackPointDrawer.vue'
@@ -45,14 +45,6 @@ const points: TrackMapPoint[] = [
 ]
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
-let scrollCalls: Element[] = []
-
-beforeEach(() => {
-  scrollCalls = []
-  Element.prototype.scrollIntoView = function (this: Element) {
-    scrollCalls.push(this)
-  }
-})
 
 afterEach(() => {
   active?.app.unmount()
@@ -184,23 +176,43 @@ describe('TrackPointDrawer', () => {
     expect(sheet()).toBeNull()
   })
 
-  it('scrolls the selected row into view when opened', async () => {
+  it('centres the selected row inside the list scroller without scrolling ancestors', async () => {
+    let ancestorScrollIntoView = 0
+    Element.prototype.scrollIntoView = () => {
+      ancestorScrollIntoView += 1
+    }
     const { open } = mountDrawer({ points, selectedIndex: 1 })
 
-    await openDrawer(open)
-
+    // Give the scroller and rows layout geometry before the watcher measures them.
+    open.value = true
+    await nextTick()
+    const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')
     const rows = trackRows()
+    expect(scroller).not.toBeNull()
     expect(rows).toHaveLength(2)
-    expect(scrollCalls).toContain(rows[1])
-    expect(scrollCalls).not.toContain(rows[0])
+    Object.defineProperty(scroller!, 'clientHeight', { value: 100, configurable: true })
+    Object.defineProperty(rows[0]!, 'offsetTop', { value: 0, configurable: true })
+    Object.defineProperty(rows[0]!, 'offsetHeight', { value: 56, configurable: true })
+    Object.defineProperty(rows[1]!, 'offsetTop', { value: 220, configurable: true })
+    Object.defineProperty(rows[1]!, 'offsetHeight', { value: 56, configurable: true })
+    await flush()
+
+    expect(scroller?.scrollTop).toBe(198)
+    expect(ancestorScrollIntoView).toBe(0)
   })
 
-  it('scrolls the last row into view when nothing is selected', async () => {
+  it('centres the last row inside the list scroller when nothing is selected', async () => {
     const { open } = mountDrawer({ points })
 
-    await openDrawer(open)
-
+    open.value = true
+    await nextTick()
+    const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')
     const rows = trackRows()
-    expect(scrollCalls).toContain(rows[1])
+    Object.defineProperty(scroller!, 'clientHeight', { value: 100, configurable: true })
+    Object.defineProperty(rows[1]!, 'offsetTop', { value: 300, configurable: true })
+    Object.defineProperty(rows[1]!, 'offsetHeight', { value: 56, configurable: true })
+    await flush()
+
+    expect(scroller?.scrollTop).toBe(278)
   })
 })

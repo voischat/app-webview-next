@@ -19,15 +19,20 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
-const viewport = useTemplateRef<HTMLElement>('viewport')
+const scroller = useTemplateRef<HTMLElement>('scroller')
 
 watch(open, async (isOpen) => {
   if (!isOpen) return
   await nextTick()
-  const rows = viewport.value?.querySelectorAll<HTMLElement>('[data-track-row]')
-  if (!rows || rows.length === 0) return
+  const box = scroller.value
+  if (!box) return
+  const rows = box.querySelectorAll<HTMLElement>('[data-track-row]')
+  if (rows.length === 0) return
   const target = props.selectedIndex == null ? rows[rows.length - 1] : rows[props.selectedIndex]
-  target?.scrollIntoView?.({ block: 'center' })
+  if (!target) return
+  // Scroll the list container directly: scrollIntoView walks up into the
+  // overflow-hidden map viewport and pulls hidden sheets onto screen.
+  box.scrollTop = Math.max(0, target.offsetTop - (box.clientHeight - target.offsetHeight) / 2)
 })
 </script>
 
@@ -47,8 +52,8 @@ watch(open, async (isOpen) => {
         <p class="sr-only">{{ t('device.trackPointListDescription') }}</p>
       </header>
 
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div ref="viewport">
+      <div ref="scroller" class="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div>
           <ul v-if="points.length">
             <li v-for="(point, index) in points" :key="`${point.time}-${index}`">
               <button
