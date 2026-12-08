@@ -42,6 +42,10 @@ const apiMocks = vi.hoisted(() => ({
 
 vi.mock('~/utils/device-api', () => apiMocks)
 
+const openExternalUrlMock = vi.hoisted(() => vi.fn())
+
+vi.mock('~/utils/external-navigation', () => ({ openExternalUrl: openExternalUrlMock }))
+
 /** The phone's own fix, near the last track point. */
 const FIX: BridgeLocation = {
   latitude: 22.648,
@@ -86,6 +90,7 @@ afterEach(() => {
   mounted = null
   loadAMapMock.mockReset()
   locationSource.current = null
+  openExternalUrlMock.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
 
@@ -155,7 +160,7 @@ describe('track page location wiring', () => {
 
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.0605, 22.6475])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-150)
+    expect(pixel?.getY()).toBeCloseTo(-211)
     expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 
@@ -191,7 +196,7 @@ describe('track page location wiring', () => {
 
     expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.061, 22.648])
-    expect(pixel?.getY()).toBeCloseTo(-150)
+    expect(pixel?.getY()).toBeCloseTo(-211)
   })
 
   it('steps the day points from the track tab', async () => {
@@ -210,12 +215,45 @@ describe('track page location wiring', () => {
 
     expect(panelEl()?.textContent).toContain('2/2')
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.061, 22.648])
-    expect(pixel?.getY()).toBeCloseTo(-150)
+    expect(pixel?.getY()).toBeCloseTo(-211)
   })
 
   it('never queries a fence', async () => {
     await mountTrack()
 
     expect(apiMocks.getDeviceFence).not.toHaveBeenCalled()
+  })
+
+  it('keeps the two actions on point tabs and none on My location', async () => {
+    const fake = await mountTrack()
+    fake.calls.markers
+      .find((marker) => marker.title === '2026-12-07 10:00:00')
+      ?.clickHandlers[0]?.()
+    await flush()
+
+    expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(2)
+
+    panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[0]?.click()
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
+    expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(0)
+  })
+
+  it('navigates to the open point with the fix as the start', async () => {
+    const fake = await mountTrack()
+    fake.calls.markers
+      .find((marker) => marker.title === '2026-12-07 10:00:00')
+      ?.clickHandlers[0]?.()
+    await flush()
+
+    const navigate = [
+      ...(panelEl()?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? []),
+    ].find((button) => button.textContent?.includes('Navigate to them'))
+    navigate?.click()
+
+    expect(openExternalUrlMock).toHaveBeenCalledWith(
+      'https://uri.amap.com/navigation?to=114.060500,22.647500&from=114.061000,22.648000&mode=car&policy=0&src=vois-webview&callnative=0',
+    )
   })
 })

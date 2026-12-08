@@ -58,8 +58,8 @@ const props = withDefaults(
     picker?: boolean
   }>(),
   {
-    // The track page relies on this default: a 150px single-point lift. The
-    // point panel's tab row changed the covered band, so re-measure this with it.
+    // A bare consumer's single-point focus keeps clear of a nominal panel; the
+    // pages that open the point panel pass their rendered panel's height instead.
     focusInsets: () => ({ top: 0, bottom: 300 }),
   },
 )

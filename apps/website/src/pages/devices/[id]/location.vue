@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { useQuery } from '@pinia/colada'
-import { computed, shallowRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  shallowRef,
+  useTemplateRef,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
@@ -92,11 +99,22 @@ const sharedView = computed(() => sharedPoints.value.length > 0)
 
 /**
  * What covers the map while a panel is open: the status pill's band at the top
- * and the point panel plus its gap at the bottom. A focused point lands between
- * them; a fitted set of points stays inside. Re-measure these numbers with the
- * panel's tab row before trusting them.
+ * and the rendered panel plus its gap at the bottom. A focused point lands
+ * between them. The panel grows with its tab, step and action rows, so its
+ * height is measured after each change; jsdom has no layout, hence the fallback.
  */
-const FOCUS_INSETS = { top: 64, bottom: 296 }
+const FALLBACK_PANEL_HEIGHT = 338
+const PANEL_GAP = 18
+const focusInsets = shallowRef({ top: 64, bottom: FALLBACK_PANEL_HEIGHT + PANEL_GAP })
+const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
+
+/** The panel's rendered height, or the fallback when it has not painted yet. */
+function panelHeight(): number {
+  const element = panelRef.value?.$el
+  if (!(element instanceof HTMLElement)) return FALLBACK_PANEL_HEIGHT
+  const { height } = element.getBoundingClientRect()
+  return height > 0 ? height : FALLBACK_PANEL_HEIGHT
+}
 
 /** A new point object pans the map, the way the track page's selection does. */
 const focus = shallowRef<AMapPoint | null>(null)
@@ -231,8 +249,12 @@ function openSubject(next: PanelSelection): void {
   const subject = subjectAt(next)
   if (!subject) return
   selection.value = next
-  focus.value = { lng: subject.point.lng, lat: subject.point.lat }
-  void loadAddress(subject.point)
+  // The focus band depends on the panel this subject renders, so measure it first.
+  void nextTick(() => {
+    focusInsets.value = { top: 64, bottom: panelHeight() + PANEL_GAP }
+    focus.value = { lng: subject.point.lng, lat: subject.point.lat }
+    void loadAddress(subject.point)
+  })
 }
 
 function selectTab(key: string): void {
@@ -376,7 +398,7 @@ function startFence(): void {
           :points="sharedPoints"
           :selected-point-index="selectedSharedIndex"
           :focus="focus"
-          :focus-insets="FOCUS_INSETS"
+          :focus-insets="focusInsets"
           @device-marker-click="openDevicePanel"
           @select-point="openSharedPanel"
           @me-marker-click="openMePanel"
@@ -385,6 +407,7 @@ function startFence(): void {
 
         <MapPointPanel
           v-if="activeSubject"
+          ref="panel"
           :tabs="tabs"
           :active="selection?.key ?? ''"
           :title="activeSubject.time"
@@ -397,7 +420,7 @@ function startFence(): void {
           @previous="stepSubject(-1)"
           @next="stepSubject(1)"
         >
-          <template v-if="sharedView && activeSubject.key !== 'me'" #actions>
+          <template v-if="activeSubject.key !== 'me'" #actions>
             <button
               type="button"
               class="modal-action bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"

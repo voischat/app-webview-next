@@ -211,7 +211,7 @@ describe('location page plain view', () => {
     expect(mounted?.host.querySelector('[aria-label="Share"]')).toBeNull()
   })
 
-  it('opens the device panel from the device marker with no action buttons', async () => {
+  it('opens the device panel with its actions from the device marker', async () => {
     const fake = await mountLocation()
     const marker = deviceMarker(fake.calls)
     expect(marker).toBeDefined()
@@ -224,9 +224,8 @@ describe('location page plain view', () => {
     expect(panel?.getAttribute('aria-label')).toBe('Device location')
     expect(tabLabels(panel)).toEqual(['My location', 'Device location'])
     expect(panel?.textContent).toContain('10:05:00')
-    // The plain device panel carries no actions: no icon-action row at all.
-    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(0)
-    expect(panel?.textContent).not.toContain('Navigate to them')
+    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(2)
+    expect(panel?.textContent).toContain('Navigate to them')
   })
 
   it('shows the fence warning while reporting is off', async () => {
@@ -247,7 +246,7 @@ describe('location page plain view', () => {
     expect(panelEl()).not.toBeNull()
     const pixel = offsetFromCentre(fake.calls, [114.061, 22.648])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-116)
+    expect(pixel?.getY()).toBeCloseTo(-146)
     expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 
@@ -263,7 +262,7 @@ describe('location page plain view', () => {
     expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(0)
     const pixel = offsetFromCentre(fake.calls, [114.05, 22.66])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-116)
+    expect(pixel?.getY()).toBeCloseTo(-146)
   })
 
   it('opens the fence tab from the fence circle and shows its radius', async () => {
@@ -278,7 +277,7 @@ describe('location page plain view', () => {
     expect(tabLabels(panel)).toEqual(['My location', 'Device location', 'Fence location'])
     expect(panel?.textContent).toContain('Fence radius')
     expect(panel?.textContent).toContain('300 m')
-    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(0)
+    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(2)
   })
 
   it('opens the My location tab from the viewer dot', async () => {
@@ -352,7 +351,7 @@ describe('location page shared view', () => {
     expect(pinAt(fake.calls, 114.07, 22.635)?.zIndexes).toEqual([120])
     expect(pinAt(fake.calls, 114.0668, 22.6305)?.zIndexes).toEqual([120, 110])
     const pixel = offsetFromCentre(fake.calls, [114.07, 22.635])
-    expect(pixel?.getY()).toBeCloseTo(-116)
+    expect(pixel?.getY()).toBeCloseTo(-146)
   })
 
   it('opens the device panel from the device marker and from the Share tool', async () => {
@@ -387,7 +386,7 @@ describe('location page shared view', () => {
     // The open panel covers the map's bottom and the pill its top, so the fix lands between them.
     const pixel = offsetFromCentre(fake.calls, [114.05, 22.66])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-116)
+    expect(pixel?.getY()).toBeCloseTo(-146)
     expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 
@@ -449,6 +448,6 @@ describe('location page shared view', () => {
 
     const pixel = offsetFromCentre(fake.calls, [114.061, 22.648])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-116)
+    expect(pixel?.getY()).toBeCloseTo(-146)
   })
 })
