@@ -5,39 +5,6 @@ import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import TrackPointDrawer from './TrackPointDrawer.vue'
 
-function createAnimationStub() {
-  return {
-    cancel() {},
-    pause() {},
-    commitStyles() {},
-    currentTime: 0,
-    startTime: 0,
-    onfinish: null,
-  }
-}
-
-if (!('getAnimations' in Element.prototype)) {
-  Object.defineProperty(Element.prototype, 'getAnimations', {
-    configurable: true,
-    value: () => [],
-  })
-}
-
-if (!('animate' in Element.prototype)) {
-  Object.defineProperty(Element.prototype, 'animate', {
-    configurable: true,
-    value: () => createAnimationStub(),
-  })
-}
-
-class ResizeObserverStub implements ResizeObserver {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-}
-
-window.ResizeObserver = ResizeObserverStub
-
 function createTestI18n() {
   return createI18n({
     legacy: false,
@@ -121,12 +88,13 @@ function mountDrawer(options: { points: TrackMapPoint[]; selectedIndex?: number 
   return { open, selections }
 }
 
-function drawerContent(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('[data-slot="drawer-content"]')
+/** The shared drawer's sheet while the list is open. */
+function sheet(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[role="region"][aria-label="Track points"]')
 }
 
 function trackRows(): HTMLButtonElement[] {
-  const content = drawerContent()
+  const content = sheet()
   if (!content) return []
   return Array.from(content.querySelectorAll<HTMLButtonElement>('[data-track-row]'))
 }
@@ -142,11 +110,9 @@ describe('TrackPointDrawer', () => {
 
     await openDrawer(open)
 
-    const content = drawerContent()
+    const content = sheet()
     expect(content).not.toBeNull()
-    expect(content?.querySelector('[data-slot="drawer-title"]')?.textContent).toContain(
-      'Track points',
-    )
+    expect(content?.querySelector('h2')?.textContent).toContain('Track points')
     expect(content?.textContent).toContain('2026-11-16 · 2 points')
 
     const rows = trackRows()
@@ -183,21 +149,22 @@ describe('TrackPointDrawer', () => {
     await openDrawer(open)
 
     expect(trackRows()).toHaveLength(0)
-    const status = drawerContent()?.querySelector('[role="status"]')
+    const status = sheet()?.querySelector('[role="status"]')
     expect(status?.textContent).toContain('No track records')
   })
 
-  it('closes from the close button', async () => {
+  it('closes from the grabber and carries no close icon', async () => {
     const { open } = mountDrawer({ points })
     await openDrawer(open)
 
-    const close = drawerContent()?.querySelector<HTMLButtonElement>('[data-slot="drawer-close"]')
-    expect(close?.getAttribute('aria-label')).toBe('Close')
-    close?.click()
+    const grabber = sheet()?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')
+    expect(grabber).not.toBeNull()
+    expect(sheet()?.querySelector('.i-ph-x')).toBeNull()
+    grabber?.click()
     await flush()
 
     expect(open.value).toBe(false)
-    expect(drawerContent()).toBeNull()
+    expect(sheet()).toBeNull()
   })
 
   it('scrolls the selected row into view when opened', async () => {

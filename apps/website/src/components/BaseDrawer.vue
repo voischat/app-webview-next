@@ -3,9 +3,10 @@ import { computed, onUnmounted, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 /**
- * The map's bottom sheet: a card with a grabber, capped at 60% of its parent
- * and scrollable inside. The grabber taps or drags down to dismiss; the parent
- * owns whether the sheet exists and what closing means.
+ * The map pages' bottom sheet: full width, with a grabber that taps or drags
+ * down to dismiss. The parent owns whether the sheet exists and its height cap
+ * (a `max-h-*` class from the consumer); the slot brings its own scroll area
+ * (`min-h-0 overflow-y-auto`).
  */
 defineProps<{
   /** The sheet's accessible name, normally the active tab's label. */
@@ -78,30 +79,27 @@ onUnmounted(endDrag)
 
 <template>
   <section
-    class="base-drawer max-h-[60%] flex flex-col absolute left-4 right-4 z-20 rounded-large bg-surface-elevated shadow-xl"
+    class="base-drawer flex flex-col absolute inset-x-0 bottom-0 z-20 rounded-t-[20px] bg-surface-elevated pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] shadow-xl"
     :style="sheetStyle"
     role="region"
     :aria-label="label"
   >
     <button
       type="button"
-      class="mb-1 h-6 w-full flex flex-none touch-none items-center justify-center"
+      class="mt-1 h-7 w-full flex flex-none touch-none items-center justify-center"
       :aria-label="t('modal.close')"
       @pointerdown="onGrabberPointerDown"
       @click="onGrabberClick"
     >
-      <span class="h-1 w-10 rounded-full bg-fill" aria-hidden="true" />
+      <span class="h-1 w-8 rounded-full bg-fill" aria-hidden="true" />
     </button>
 
-    <div class="min-h-0 overflow-y-auto px-4 pb-4">
-      <slot />
-    </div>
+    <slot />
   </section>
 </template>
 
 <style scoped>
 .base-drawer {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
   transition: transform 180ms ease-out;
 }
 </style>

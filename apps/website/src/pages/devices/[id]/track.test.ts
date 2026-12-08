@@ -160,7 +160,7 @@ describe('track page location wiring', () => {
 
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.0605, 22.6475])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-211)
+    expect(pixel?.getY()).toBeCloseTo(-202)
     expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 
@@ -196,7 +196,7 @@ describe('track page location wiring', () => {
 
     expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.061, 22.648])
-    expect(pixel?.getY()).toBeCloseTo(-211)
+    expect(pixel?.getY()).toBeCloseTo(-202)
   })
 
   it('steps the day points from the track tab', async () => {
@@ -215,7 +215,7 @@ describe('track page location wiring', () => {
 
     expect(panelEl()?.textContent).toContain('2/2')
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.061, 22.648])
-    expect(pixel?.getY()).toBeCloseTo(-211)
+    expect(pixel?.getY()).toBeCloseTo(-202)
   })
 
   it('never queries a fence', async () => {
@@ -238,20 +238,43 @@ describe('track page location wiring', () => {
     expect(panelEl()).toBeNull()
   })
 
-  it('keeps the two actions on point tabs and none on My location', async () => {
+  it('keeps only the navigate action on point tabs and none on My location', async () => {
     const fake = await mountTrack()
     fake.calls.markers
       .find((marker) => marker.title === '2026-12-07 10:00:00')
       ?.clickHandlers[0]?.()
     await flush()
 
-    expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(2)
+    expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(1)
 
     panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[0]?.click()
     await flush()
 
     expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
     expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(0)
+  })
+
+  it('opens the point list as a sheet that hides the rail and closes from the map', async () => {
+    const fake = await mountTrack()
+    const listButton = () =>
+      mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="Track points"]')
+    const sheet = () =>
+      mounted?.host.querySelector<HTMLElement>('[role="region"][aria-label="Track points"]')
+
+    listButton()?.click()
+    await flush()
+
+    expect(sheet()).not.toBeNull()
+    expect(sheet()?.querySelector('h2')?.textContent).toContain('Track points')
+    expect(sheet()?.querySelectorAll('[data-track-row]')).toHaveLength(2)
+    expect(sheet()?.querySelector('.i-ph-x')).toBeNull()
+    expect(listButton()).toBeNull()
+
+    fake.calls.mapHandlers.click?.[0]?.()
+    await flush()
+
+    expect(sheet()).toBeNull()
+    expect(listButton()).not.toBeNull()
   })
 
   it('navigates to the open point with the fix as the start', async () => {

@@ -98,14 +98,14 @@ const sharedPoints = computed(() => parseSharedPoints(route.query))
 const sharedView = computed(() => sharedPoints.value.length > 0)
 
 /**
- * What covers the map while a panel is open: the status pill's band at the top
- * and the rendered panel plus its gap at the bottom. A focused point lands
- * between them. The panel grows with its tab, step and action rows, so its
- * height is measured after each change; jsdom has no layout, hence the fallback.
+ * What covers the map while a sheet is open: the status pill's band at the top
+ * and the rendered sheet at the bottom, flush with the map's edge. A focused
+ * point lands between them. The sheet grows with its tab, step and action rows,
+ * so its height is measured after each change; jsdom has no layout, hence the
+ * fallback.
  */
 const FALLBACK_PANEL_HEIGHT = 338
-const PANEL_GAP = 18
-const focusInsets = shallowRef({ top: 64, bottom: FALLBACK_PANEL_HEIGHT + PANEL_GAP })
+const focusInsets = shallowRef({ top: 64, bottom: FALLBACK_PANEL_HEIGHT })
 const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
 
 /** The panel's rendered height, or the fallback when it has not painted yet. */
@@ -251,7 +251,7 @@ function openSubject(next: PanelSelection): void {
   selection.value = next
   // The focus band depends on the panel this subject renders, so measure it first.
   void nextTick(() => {
-    focusInsets.value = { top: 64, bottom: panelHeight() + PANEL_GAP }
+    focusInsets.value = { top: 64, bottom: panelHeight() }
     focus.value = { lng: subject.point.lng, lat: subject.point.lat }
     void loadAddress(subject.point)
   })
@@ -340,17 +340,7 @@ const myStatus = computed(() => {
   }
 })
 
-/** The SOS panel's 用户位置: centre on the phone's fix, or retry the loop for one. */
-function showMyLocation(): void {
-  const fix = realtime.point.value
-  if (fix) {
-    focus.value = { lng: fix.longitude, lat: fix.latitude }
-    return
-  }
-  if (canRetryRealtime.value) realtime.start()
-}
-
-/** The SOS panel's 导航到 TA; `from` rides along only once the phone has a fix. */
+/** The sheet's 导航到 TA; `from` rides along only once the phone has a fix. */
 function navigateToPoint(): void {
   const point = activeSubject.value?.point
   if (!point) return
@@ -422,13 +412,6 @@ function startFence(): void {
           @next="stepSubject(1)"
         >
           <template v-if="activeSubject.key !== 'me'" #actions>
-            <button
-              type="button"
-              class="modal-action bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
-              @click="showMyLocation"
-            >
-              {{ t('device.userLocation') }}
-            </button>
             <button
               type="button"
               class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
