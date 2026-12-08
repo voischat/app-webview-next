@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
-import type { AMapPoint } from '~/composables/useAMap'
+import type { AMapClickEvent, AMapPoint } from '~/composables/useAMap'
 import type { DeviceFence } from '~/utils/device-api'
 import type { TrackMapPoint } from '~/utils/track'
 import MapCanvas from './MapCanvas.vue'
@@ -101,6 +101,9 @@ function mountMapCanvas(initial: {
   const selected: number[] = []
   const meClicks: number[] = []
   const fenceClicks: number[] = []
+  const deviceClicks: number[] = []
+  const trackSelections: number[] = []
+  const picks: AMapPoint[] = []
   const interactions: number[] = []
   // A literal in the render function would be a new object every render and
   // trip MapCanvas's deep overlay watcher; real pages pass a stable computed.
@@ -121,8 +124,11 @@ function mountMapCanvas(initial: {
         focusInsets: initial.focusInsets,
         picker: initial.picker,
         onSelectPoint: (index: number) => selected.push(index),
+        onSelectTrackPoint: (index: number) => trackSelections.push(index),
         onMeMarkerClick: () => meClicks.push(0),
+        onDeviceMarkerClick: () => deviceClicks.push(0),
         onFenceClick: () => fenceClicks.push(0),
+        onPick: (point: AMapPoint) => picks.push(point),
         onMapInteraction: () => interactions.push(0),
       }),
   })
@@ -137,6 +143,9 @@ function mountMapCanvas(initial: {
     selected,
     meClicks,
     fenceClicks,
+    deviceClicks,
+    trackSelections,
+    picks,
     interactions,
     center,
     focus,
@@ -610,6 +619,111 @@ describe('MapCanvas viewer taps', () => {
 
     expect(fake.calls.circleCalls[0]?.options.bubble).toBe(true)
     expect(fake.calls.circleCalls[0]?.clickHandlers).toHaveLength(0)
+  })
+})
+
+/** The native event AMap hands a tap handler; AMap's custom-content markers
+ * skip `touchstart.preventDefault`, so a touch also yields a ghost mouse event. */
+function tap(type: 'touchend' | 'mouseup'): AMapClickEvent {
+  return { originEvent: new Event(type, { cancelable: true }) }
+}
+
+describe('MapCanvas ghost clicks', () => {
+  const DEVICE = { lng: 116.4, lat: 39.91 }
+
+  it('cancels the touchend ghost click on the device marker', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { deviceClicks } = mountMapCanvas({ marker: DEVICE })
+    await flush()
+
+    const event = tap('touchend')
+    deviceMarkerCalls(fake.calls)[0]?.clickHandlers[0]?.(event)
+
+    expect(event.originEvent?.defaultPrevented).toBe(true)
+    expect(deviceClicks).toHaveLength(1)
+  })
+
+  it('cancels the touchend ghost click on the me dot', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { meClicks } = mountMapCanvas({ me: { lng: 121.47, lat: 31.23 } })
+    await flush()
+
+    const event = tap('touchend')
+    meMarkerCalls(fake.calls)[0]?.clickHandlers[0]?.(event)
+
+    expect(event.originEvent?.defaultPrevented).toBe(true)
+    expect(meClicks).toHaveLength(1)
+  })
+
+  it('cancels the touchend ghost click on the fence circle', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { fenceClicks } = mountMapCanvas({ fence: FENCE })
+    await flush()
+
+    const event = tap('touchend')
+    fake.calls.circleCalls[0]?.clickHandlers[0]?.(event)
+
+    expect(event.originEvent?.defaultPrevented).toBe(true)
+    expect(fenceClicks).toHaveLength(1)
+  })
+
+  it('cancels the touchend ghost click on a shared point pin', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { selected } = mountMapCanvas({ points: SHARED })
+    await flush()
+
+    const event = tap('touchend')
+    sharedPinCalls(fake.calls)[1]?.clickHandlers[0]?.(event)
+
+    expect(event.originEvent?.defaultPrevented).toBe(true)
+    expect(selected).toEqual([1])
+  })
+
+  it('cancels the touchend ghost click on a track dot', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { trackSelections } = mountMapCanvas({ track })
+    await flush()
+
+    const event = tap('touchend')
+    fake.calls.markers[1]?.clickHandlers[0]?.(event)
+
+    expect(event.originEvent?.defaultPrevented).toBe(true)
+    expect(trackSelections).toEqual([1])
+  })
+
+  it('cancels the touchend ghost click on a picker map tap', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { picks } = mountMapCanvas({ picker: true })
+    await flush()
+
+    const event = tap('touchend')
+    fake.calls.mapHandlers.click?.[0]?.(event)
+
+    expect(event.originEvent?.defaultPrevented).toBe(true)
+    expect(picks).toEqual([{ lng: 0, lat: 0 }])
+  })
+
+  it('leaves a real mouseup click untouched', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { deviceClicks, picks } = mountMapCanvas({ marker: DEVICE, picker: true })
+    await flush()
+
+    const markerEvent = tap('mouseup')
+    deviceMarkerCalls(fake.calls)[0]?.clickHandlers[0]?.(markerEvent)
+    const mapEvent = tap('mouseup')
+    fake.calls.mapHandlers.click?.[0]?.(mapEvent)
+
+    expect(markerEvent.originEvent?.defaultPrevented).toBe(false)
+    expect(mapEvent.originEvent?.defaultPrevented).toBe(false)
+    expect(deviceClicks).toHaveLength(1)
+    expect(picks).toHaveLength(1)
   })
 })
 
