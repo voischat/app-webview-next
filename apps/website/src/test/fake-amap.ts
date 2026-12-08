@@ -5,6 +5,7 @@ import type {
   AMapControl,
   AMapGeocoder,
   AMapMap,
+  AMapMapEvent,
   AMapMarker,
   AMapOverlay,
   AMapPixel,
@@ -52,6 +53,8 @@ export interface FakeAmapCalls {
   zoomCenters: { zoom: number; center: [number, number] }[]
   /** Every bounds fit, in call order. */
   bounds: { southWest: [number, number]; northEast: [number, number]; avoid: number[] }[]
+  /** Handlers registered on the map itself, by event name. */
+  mapHandlers: Record<string, (() => void)[]>
 }
 
 class FakePixel implements AMapPixel {
@@ -85,7 +88,13 @@ class FakeMap implements AMapMap {
   private get scale(): number {
     return PIXELS_PER_DEGREE * 2 ** (this.zoom - BASE_ZOOM)
   }
-  on(): void {}
+  on(
+    event: 'click' | 'mapmove' | 'zoomchange' | 'dragstart',
+    handler: (event: AMapMapEvent) => void,
+  ): void {
+    if (!activeCalls) return
+    ;(activeCalls.mapHandlers[event] ??= []).push(() => handler({ lnglat: { lng: 0, lat: 0 } }))
+  }
   lngLatToContainer(lnglat: [number, number]): AMapPixel {
     return new FakePixel(
       (lnglat[0] - this.center[0]) * this.scale,
@@ -240,6 +249,7 @@ export function createFakeAmap() {
     setCenters: [],
     zoomCenters: [],
     bounds: [],
+    mapHandlers: {},
   }
   activeCalls = calls
 

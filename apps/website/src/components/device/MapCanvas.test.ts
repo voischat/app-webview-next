@@ -101,6 +101,7 @@ function mountMapCanvas(initial: {
   const selected: number[] = []
   const meClicks: number[] = []
   const fenceClicks: number[] = []
+  const interactions: number[] = []
   // A literal in the render function would be a new object every render and
   // trip MapCanvas's deep overlay watcher; real pages pass a stable computed.
   const center = shallowRef<AMapPoint>(initial.center ?? { lng: 116.39, lat: 39.9 })
@@ -122,6 +123,7 @@ function mountMapCanvas(initial: {
         onSelectPoint: (index: number) => selected.push(index),
         onMeMarkerClick: () => meClicks.push(0),
         onFenceClick: () => fenceClicks.push(0),
+        onMapInteraction: () => interactions.push(0),
       }),
   })
   app.use(createTestI18n())
@@ -135,6 +137,7 @@ function mountMapCanvas(initial: {
     selected,
     meClicks,
     fenceClicks,
+    interactions,
     center,
     focus,
   }
@@ -573,6 +576,18 @@ describe('MapCanvas viewer entry fit', () => {
 })
 
 describe('MapCanvas viewer taps', () => {
+  it('reports a map tap and a drag as map interaction in the viewer', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { interactions } = mountMapCanvas({})
+    await flush()
+
+    fake.calls.mapHandlers.click?.[0]?.()
+    fake.calls.mapHandlers.dragstart?.[0]?.()
+
+    expect(interactions).toHaveLength(2)
+  })
+
   it('opens the fence subject when the viewer taps the circle', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
@@ -582,6 +597,8 @@ describe('MapCanvas viewer taps', () => {
     const circle = fake.calls.circleCalls[0]
     circle?.clickHandlers[0]?.()
 
+    // The viewer owns the circle tap; a bubbling click would also collapse the sheet.
+    expect(circle?.options.bubble).toBeFalsy()
     expect(fenceClicks).toHaveLength(1)
   })
 
@@ -591,6 +608,7 @@ describe('MapCanvas viewer taps', () => {
     mountMapCanvas({ fence: FENCE, picker: true })
     await flush()
 
+    expect(fake.calls.circleCalls[0]?.options.bubble).toBe(true)
     expect(fake.calls.circleCalls[0]?.clickHandlers).toHaveLength(0)
   })
 })

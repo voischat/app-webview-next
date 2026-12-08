@@ -224,6 +224,20 @@ describe('track page location wiring', () => {
     expect(apiMocks.getDeviceFence).not.toHaveBeenCalled()
   })
 
+  it('collapses the panel when the map itself is tapped', async () => {
+    const fake = await mountTrack()
+    fake.calls.markers
+      .find((marker) => marker.title === '2026-12-07 10:00:00')
+      ?.clickHandlers[0]?.()
+    await flush()
+    expect(panelEl()).not.toBeNull()
+
+    fake.calls.mapHandlers.click?.[0]?.()
+    await flush()
+
+    expect(panelEl()).toBeNull()
+  })
+
   it('keeps the two actions on point tabs and none on My location', async () => {
     const fake = await mountTrack()
     fake.calls.markers

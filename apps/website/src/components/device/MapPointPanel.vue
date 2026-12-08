@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, useId } from 'vue'
+import { computed, nextTick, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import BaseDrawer from '~/components/BaseDrawer.vue'
 
 const props = defineProps<{
   /** Coordinate types this panel can switch between; one hides the chip row. */
@@ -49,14 +50,24 @@ function onTablistKeydown(event: KeyboardEvent): void {
   emit('select', key)
   void nextTick(() => document.getElementById(tabId(key))?.focus())
 }
+
+// The chip row scrolls on a narrow phone; keep the selected type in view.
+watch(
+  () => props.active,
+  async () => {
+    if (!hasTabs.value) return
+    await nextTick()
+    // jsdom ships no scrollIntoView, hence the optional call.
+    document
+      .getElementById(tabId(props.active))
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
-  <section
-    class="map-point-panel max-h-[60%] absolute left-4 right-4 z-20 overflow-y-auto rounded-large bg-surface-elevated p-4 shadow-xl"
-    role="region"
-    :aria-label="activeLabel"
-  >
+  <BaseDrawer :label="activeLabel" @close="emit('close')">
     <div
       v-if="hasTabs"
       role="tablist"
@@ -86,20 +97,10 @@ function onTablistKeydown(event: KeyboardEvent): void {
       :role="hasTabs ? 'tabpanel' : undefined"
       :aria-labelledby="hasTabs ? tabId(active) : undefined"
     >
-      <div class="flex items-center">
-        <p class="min-w-0 flex-1 text-small text-text-secondary">
-          <span v-if="title">{{ title }}</span>
-          <span v-if="step" class="ml-2">{{ step.index + 1 }}/{{ step.count }}</span>
-        </p>
-        <button
-          type="button"
-          class="h-11 w-11 flex flex-none items-center justify-center rounded-full text-text-secondary focus-visible:ring-2 focus-visible:ring-primary/40"
-          :aria-label="t('modal.close')"
-          @click="emit('close')"
-        >
-          <span class="i-ph-x text-lg" aria-hidden="true" />
-        </button>
-      </div>
+      <p class="min-h-6 flex items-center text-small text-text-secondary">
+        <span v-if="title">{{ title }}</span>
+        <span v-if="step" class="ml-2">{{ step.index + 1 }}/{{ step.count }}</span>
+      </p>
 
       <p
         class="min-h-6 break-words text-body font-medium"
@@ -147,11 +148,5 @@ function onTablistKeydown(event: KeyboardEvent): void {
         <slot name="actions" />
       </div>
     </div>
-  </section>
+  </BaseDrawer>
 </template>
-
-<style scoped>
-.map-point-panel {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
-}
-</style>

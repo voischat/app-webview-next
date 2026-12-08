@@ -321,6 +321,18 @@ describe('location page shared view', () => {
     expect(panel?.textContent).toContain('Navigate to them')
   })
 
+  it('collapses the panel when the map itself is tapped', async () => {
+    const fake = await mountLocation({ url: SHARED_URL })
+    clickRail('Location')
+    await flush()
+    expect(panelEl()).not.toBeNull()
+
+    fake.calls.mapHandlers.click?.[0]?.()
+    await flush()
+
+    expect(panelEl()).toBeNull()
+  })
+
   it('opens the matching shared point from a pin', async () => {
     const fake = await mountLocation({ url: SHARED_URL })
     pinAt(fake.calls, 114.07, 22.635)?.clickHandlers[0]?.()

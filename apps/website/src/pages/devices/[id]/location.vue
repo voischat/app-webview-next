@@ -403,6 +403,7 @@ function startFence(): void {
           @select-point="openSharedPanel"
           @me-marker-click="openMePanel"
           @fence-click="openFencePanel"
+          @map-interaction="closePanel"
         />
 
         <MapPointPanel
@@ -440,8 +441,9 @@ function startFence(): void {
 
         <!-- Native chrome: a vertical stack of white rounded squares on the
              right, icon over label. The SOS view swaps the fence tools for the
-             alert's two entries; a plain visit keeps fence and settings. -->
-        <div class="absolute right-4 top-4 z-20 flex flex-col space-y-3">
+             alert's two entries; a plain visit keeps fence and settings. The
+             open sheet owns the map bottom, so the rail steps aside. -->
+        <div v-if="!activeSubject" class="absolute right-4 top-4 z-20 flex flex-col space-y-3">
           <template v-if="sharedView">
             <MapRailButton
               icon="i-ph-map-pin"
