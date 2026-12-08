@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { TrackMapPoint } from '~/utils/track'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
-import { createApp, h } from 'vue'
+import { createApp, h, type VNode } from 'vue'
 import { createI18n } from 'vue-i18n'
 import TrackPointPopup from './TrackPointPopup.vue'
 
@@ -29,6 +29,7 @@ function createTestI18n() {
           accuracyValue: '±{meters} m',
           accuracyUnknown: 'Not reported',
           coordinateSystem: 'Coordinate system',
+          sharedPoint: 'Shared location',
         },
       },
     },
@@ -55,7 +56,7 @@ afterEach(() => {
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
-function mountPopup(overrides: Partial<PopupProps>) {
+function mountPopup(overrides: Partial<PopupProps>, slots?: { actions?: () => VNode }) {
   const props: PopupProps = {
     point,
     index: 0,
@@ -66,7 +67,7 @@ function mountPopup(overrides: Partial<PopupProps>) {
   }
   const host = document.createElement('div')
   document.body.append(host)
-  const app = createApp({ render: () => h(TrackPointPopup, props) })
+  const app = createApp({ render: () => h(TrackPointPopup, props, slots) })
   app.use(createTestI18n())
   app.mount(host)
   active = { app, host }
@@ -124,5 +125,34 @@ describe('TrackPointPopup address line', () => {
       (dt) => dt.textContent,
     )
     expect(labels).toEqual(['Coordinates', 'Accuracy', 'Coordinate system'])
+  })
+})
+
+describe('TrackPointPopup slots and shared points', () => {
+  it('renders no actions container without the slot', async () => {
+    mountPopup({})
+    await flush()
+
+    expect(document.querySelectorAll('button')).toHaveLength(1)
+  })
+
+  it('renders the actions slot when supplied', async () => {
+    mountPopup({}, { actions: () => h('button', { type: 'button' }, 'Act') })
+    await flush()
+
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('button')].map((button) =>
+      button.textContent?.trim(),
+    )
+    expect(buttons).toContain('Act')
+  })
+
+  it('hides the time and labels the region for an untimed shared point', async () => {
+    mountPopup({ point: { ...point, time: '' } })
+    await flush()
+
+    const panel = document.querySelector<HTMLElement>('[role="region"]')
+    expect(panel?.getAttribute('aria-label')).toBe('Shared location')
+    expect(panel?.textContent).not.toContain('08:35:12')
+    expect(panel?.textContent).toContain('1/1')
   })
 })

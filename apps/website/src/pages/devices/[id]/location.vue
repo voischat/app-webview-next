@@ -10,6 +10,7 @@ import TrackPointPopup from '~/components/device/TrackPointPopup.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
+import type { AMapPoint } from '~/composables/useAMap'
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import {
@@ -21,7 +22,12 @@ import {
   type TrackFrequency,
   type TrackPoint,
 } from '~/utils/device-api'
+import { openExternalUrl } from '~/utils/external-navigation'
+import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/shared-points'
 import { buildDayTrack, type TrackMapPoint } from '~/utils/track'
+
+/** The bottom panel's subject: the device's day point or one shared point. */
+type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
@@ -77,17 +83,48 @@ const dayPoint = computed(() => {
   const point = recentPoint.value
   return point ? (buildDayTrack([point])[0] ?? null) : null
 })
-const selectedPoint = shallowRef<TrackMapPoint | null>(null)
 
-function openPanel(): void {
-  const point = dayPoint.value
+/** The App's SOS points from the URL; an empty list is the plain page. */
+const sharedPoints = computed(() => parseSharedPoints(route.query))
+const sharedView = computed(() => sharedPoints.value.length > 0)
+
+const popup = shallowRef<PopupTarget | null>(null)
+
+const popupPoint = computed<TrackMapPoint | null>(() => {
+  const target = popup.value
+  if (!target) return null
+  if (target.kind === 'device') return dayPoint.value
+  return sharedPoints.value[target.index] ?? null
+})
+
+const selectedSharedIndex = computed(() =>
+  popup.value?.kind === 'shared' ? popup.value.index : null,
+)
+
+/** A new point object pans the map, the way the track page's selection does. */
+const focus = shallowRef<AMapPoint | null>(null)
+
+function openPanel(target: PopupTarget): void {
+  const point = target.kind === 'device' ? dayPoint.value : sharedPoints.value[target.index]
   if (!point) return
-  selectedPoint.value = point
+  popup.value = target
   void loadAddress(point)
 }
 
+function openDevicePanel(): void {
+  openPanel({ kind: 'device' })
+}
+
+/** Shared pins also centre the camera, since the fitted view can hold far points. */
+function openSharedPanel(index: number): void {
+  const point = sharedPoints.value[index]
+  if (!point) return
+  openPanel({ kind: 'shared', index })
+  focus.value = { lng: point.lng, lat: point.lat }
+}
+
 function closePanel(): void {
-  selectedPoint.value = null
+  popup.value = null
   clearAddress()
 }
 
@@ -167,6 +204,23 @@ const myStatus = computed(() => {
   }
 })
 
+/** The SOS panel's 用户位置: centre on the phone's fix, or retry the loop for one. */
+function showMyLocation(): void {
+  const fix = realtime.point.value
+  if (fix) {
+    focus.value = { lng: fix.longitude, lat: fix.latitude }
+    return
+  }
+  if (canRetryRealtime.value) realtime.start()
+}
+
+/** The SOS panel's 导航到 TA; `from` rides along only once the phone has a fix. */
+function navigateToPoint(): void {
+  const point = popupPoint.value
+  if (!point) return
+  openExternalUrl(buildAmapNavigationUrl(point, myMarker.value))
+}
+
 /** Native's 围栏 shortcut: explain the gesture first, then open the editor. */
 const addConfirmation = shallowRef(false)
 
@@ -200,36 +254,72 @@ function startFence(): void {
           :marker-name="device?.nick ?? ''"
           :me="myMarker"
           :fence="fence"
-          @device-marker-click="openPanel"
+          :points="sharedPoints"
+          :selected-point-index="selectedSharedIndex"
+          :focus="focus"
+          @device-marker-click="openDevicePanel"
+          @select-point="openSharedPanel"
         />
 
         <TrackPointPopup
-          v-if="selectedPoint"
-          :point="selectedPoint"
+          v-if="popupPoint"
+          :point="popupPoint"
           :index="0"
           :count="1"
           :address="address"
           :address-pending="addressPending"
           @close="closePanel"
-        />
+        >
+          <template v-if="sharedView" #actions>
+            <button
+              type="button"
+              class="modal-action bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+              @click="showMyLocation"
+            >
+              {{ t('device.userLocation') }}
+            </button>
+            <button
+              type="button"
+              class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+              @click="navigateToPoint"
+            >
+              {{ t('device.navigateTo') }}
+            </button>
+          </template>
+        </TrackPointPopup>
 
         <!-- Native chrome: a vertical stack of white rounded squares on the
-             right, icon over label. Sharing has no bridge call behind it, so
-             it stays out. -->
+             right, icon over label. The SOS view swaps the fence tools for the
+             alert's two entries; a plain visit keeps fence and settings. -->
         <div class="absolute right-4 top-4 z-20 flex flex-col space-y-3">
-          <MapRailButton
-            icon="i-ph-crosshair"
-            :label="t('device.fenceButton')"
-            :aria-label="fence ? t('device.fenceEdit') : t('device.fenceAdd')"
-            @click="openFence"
-          />
-          <MapRailButton
-            v-if="deviceId != null"
-            icon="i-ph-sliders-horizontal"
-            :label="t('device.trackSettingShort')"
-            :aria-label="t('device.trackSetting')"
-            :to="`/devices/${deviceId}/track-setting`"
-          />
+          <template v-if="sharedView">
+            <MapRailButton
+              icon="i-ph-map-pin"
+              :label="t('device.locationTool')"
+              @click="openSharedPanel(0)"
+            />
+            <MapRailButton
+              icon="i-ph-share-network"
+              :label="t('device.shareTool')"
+              :disabled="dayPoint == null"
+              @click="openDevicePanel"
+            />
+          </template>
+          <template v-else>
+            <MapRailButton
+              icon="i-ph-crosshair"
+              :label="t('device.fenceButton')"
+              :aria-label="fence ? t('device.fenceEdit') : t('device.fenceAdd')"
+              @click="openFence"
+            />
+            <MapRailButton
+              v-if="deviceId != null"
+              icon="i-ph-sliders-horizontal"
+              :label="t('device.trackSettingShort')"
+              :aria-label="t('device.trackSetting')"
+              :to="`/devices/${deviceId}/track-setting`"
+            />
+          </template>
         </div>
 
         <!-- The live location runs in the background, so it reports as one
@@ -256,7 +346,7 @@ function startFence(): void {
 
         <div class="bottom-36 left-4 right-4 z-2 absolute">
           <RouterLink
-            v-if="fenceWarning && deviceId != null"
+            v-if="fenceWarning && deviceId != null && !sharedView"
             :to="`/devices/${deviceId}/track-setting`"
             class="block w-full rounded-large bg-surface-elevated px-4 py-3 text-2nd-body shadow-lg"
           >
