@@ -15,7 +15,7 @@ Translation settings lists the friends, groups, and devices an account can trans
 ## How to get to it (user POV)
 
 - Home → 翻译设置 (`#/settings`), then one of the three rows (in-app links).
-- Native launch URL: `/settings/friends/multi-translation` with `friend-id`, `friend-type`, and `friend-skill` — the only entry point in `docs/native/android/v5.0.4+504/entry-points.md` with an observed release value. A group variant exists at `/settings/groups/multi-translation` with `group-*` params.
+- Native launch URL: `/settings/friends/multi-translation` with `friend-id` and `friend-type` — the only entry point in `docs/native/android/v5.0.4+504/entry-points.md` with an observed release value. Native may still send `friend-skill`, but the page ignores it and reads the engine from the account's membership. A group variant exists at `/settings/groups/multi-translation` with `group-*` params.
 - Open `#/settings/friends`, `#/settings/groups`, `#/settings/devices` directly.
 
 ## Driving it with ego-browser
@@ -33,8 +33,9 @@ Preconditions:
 - **Groups.** Return to `#/settings` and choose 群组翻译设置 (`POST /v2/account/translate/get-groups`). `main` reads 暂无群组。 when the response holds zero groups, and rows otherwise.
 - **Group members.** Run `await page.goto("http://localhost:3021/#/settings/groups/<groupId>/members")`. The header reads 群成员翻译设置 and the capture gains `POST /v2/account/translate/get-group-members`; when the account does not own the group, `main` shows 您不是群主, which is the observed state.
 - **Devices.** Choose 设备翻译设置 (`POST /v2/account/get-smart-devices`); each row shows the device's model and IMEI.
-- **Multi-translation, unsupported target.** Run `await page.goto("http://localhost:3021/#/settings/friends/multi-translation")` with no query. `main` reads 未找到该会话。 with a 重试 action. With `?friend-id=<id>` but no `friend-skill`, it reads 暂不支持该翻译模式 — a missing param is not treated as `0`.
-- **Multi-translation, supported target.** Use a friend whose `user_id` came from the capture: `await page.goto("http://localhost:3021/#/settings/friends/multi-translation?friend-id=<user_id>&friend-type=2&friend-skill=3")`. The header reads 互译设置 (the AI-translator title; without `friend-type=2` it reads 翻译设置), the target's `nick` and 微喇号 render, and 源语言 / 目标语言 show the stored pair above the 全部语言 list. `friend-skill=0` opens the translation-off editor instead.
+- **Multi-translation, unsupported account.** Run `await page.goto("http://localhost:3021/#/settings/friends/multi-translation?friend-id=<id>")` as an account whose `POST /v2/account/translate/get-membership` returns `data.membership.skill` of `null` or a value other than `3`/`4`. `main` reads 暂不支持该翻译模式, the footer is hidden, and no `get-friend` or `get-countries-lang` call is made. With no `friend-id`, it reads 未找到该会话。 with a 重试 action.
+- **Multi-translation, supported target.** Use an account whose membership returns `3` (Google) or `4` (Qwen): `await page.goto("http://localhost:3021/#/settings/friends/multi-translation?friend-id=<user_id>&friend-type=2")`. The capture gains `POST /v2/account/translate/get-membership`, then `get-countries-lang` with `body: { skill: 3 }` or `{ skill: 4 }`. The header reads 互译设置 (the AI-translator title; without `friend-type=2` it reads 翻译设置), the target's `nick` and 微喇号 render, and 源语言 / 目标语言 show the stored pair above the 全部语言 list. A legacy `friend-skill` query changes nothing.
+- **Enable from off.** On a target whose stored `state` is `0`, press 启用翻译. The capture's `change-friend` body holds `state: 1`, the membership `skill`, `source: "zh-CN"`, and `target: "en-US"`. It never restores the pair stored on the off row. Pressing 启用翻译 again sends `state: 0` with no `source`/`target`.
 - **Language search.** Fill the 搜索语言 field (`page.fill('loc=css:input[name="translation-language-search"]', "日语")`): the list narrows to the matching rows while the field keeps focus. Press Enter (`page.press(<the same selector>, "Enter")`) or choose 搜索 (`page.click('loc=role:button[name="搜索"]')`): `document.activeElement` becomes `body` and the narrowed list stays, which is what retracts the phone keyboard over the result.
 - **Proof.** Write `apps/website/.tmp/verify/translation-settings/mode-R/friends.aria.txt`, `.png`, `multi.aria.txt`, and `agreement.json` with `{ friends: N, apiFriends: N, userNum: "<num>", pair: "<src> → <tgt>" }`. Record which of groups/devices the run covered.
 
@@ -43,8 +44,9 @@ Preconditions:
 - **`friend-id` is the friend's `user_id` (194343), not the 微喇号 shown on screen (10300097).** The wrong id renders 权限受限, which reads like a permission problem and is really a wrong parameter. Same for groups: `group-id` is the `group_id`, not the 群号.
 - Rows on the friends list are buttons, not links; an `a[href]` assertion finds nothing.
 - 暂无群组。 is data-dependent: assert it only when the captured response returns zero groups, and assert rows when it does not.
-- Multi-translation is the one page native launches with parameters, so the params are part of the contract: missing `friend-skill` and any skill other than `0` or `3` both render 暂不支持该翻译模式. Test at least the supported and the unsupported case.
-- `friend-skill=3` is the multilingual skill; skills 1 and 2 (the Chinese-English editors) have their own page, so passing them here is a caller bug, not a page bug.
+- Multi-translation is the one page native launches with parameters, so `friend-id` and `friend-type` are part of the contract; `friend-skill`, still sent by older native builds, is ignored.
+- The translation engine comes from `get-membership` (`3` Google, `4` Qwen), not from page params. An account with no multi-language entitlement renders 暂不支持该翻译模式; the target and language calls are skipped.
+- Turning translation off writes `state: 0` without `source`/`target`, and turning it back on saves 中译英 (`zh-CN` -> `en-US`). The previous pair is never cached across an off/on cycle.
 - Language names come from i18n and follow the app locale. The debug bridge returns `lang: zh-CN`, so the screens render Simplified Chinese.
 - The 全部语言 list is long and rendered from `get-countries-lang`; assert the current pair, not the list length.
 - A desktop run cannot show the phone keyboard, so the proof is focus: after Enter or 搜索, `document.activeElement` is `body` rather than the field. Every search field in the app behaves this way, so the same two commands prove the device-page filters too.

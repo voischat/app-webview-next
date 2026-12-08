@@ -4,6 +4,7 @@ import {
   changeTranslationTarget,
   getGroupMembers,
   getTranslationLanguages,
+  getTranslationMembership,
   getTranslationTarget,
   getTranslationTargets,
 } from './translation-api'
@@ -57,7 +58,7 @@ describe('translation API', () => {
     })
   })
 
-  it('toggles with state and keeps the stored skill on an off write', async () => {
+  it('omits the language pair on an off write and keeps it on an on write', async () => {
     weilaFetch.mockResolvedValue({ data: { friend } })
 
     await changeTranslationTarget('friends', 441, 2, {
@@ -73,16 +74,14 @@ describe('translation API', () => {
         friend_id: 2,
         state: 0,
         skill: 3,
-        source: 'zh-CN',
-        target: 'en-US',
       },
     })
 
     await changeTranslationTarget('friends', 441, 2, {
       state: 1,
-      skill: 2,
-      source: 'zh-CN',
-      target: 'en-US',
+      skill: 4,
+      source: 'ja-JP',
+      target: 'de-DE',
     })
 
     expect(weilaFetch).toHaveBeenLastCalledWith('/v2/account/translate/change-friend', {
@@ -90,9 +89,9 @@ describe('translation API', () => {
         user_id: 441,
         friend_id: 2,
         state: 1,
-        skill: 2,
-        source: 'zh-CN',
-        target: 'en-US',
+        skill: 4,
+        source: 'ja-JP',
+        target: 'de-DE',
       },
     })
   })
@@ -133,7 +132,52 @@ describe('translation API', () => {
       },
     })
     await expect(getTranslationLanguages()).resolves.toEqual(['zh-CN', 'en-US'])
-    expect(weilaFetch).toHaveBeenNthCalledWith(2, '/v2/account/translate/get-countries-lang')
+    expect(weilaFetch).toHaveBeenNthCalledWith(2, '/v2/account/translate/get-countries-lang', {
+      body: { skill: 3 },
+    })
+  })
+
+  it('asks for the Qwen language list when the membership skill is 4', async () => {
+    weilaFetch.mockResolvedValue({ data: { langs: ['zh-CN', 'en-US'] } })
+
+    await getTranslationLanguages(4)
+
+    expect(weilaFetch).toHaveBeenCalledWith('/v2/account/translate/get-countries-lang', {
+      body: { skill: 4 },
+    })
+  })
+
+  it.each([3, 4])('reads membership skill %i as a multi-language entitlement', async (skill) => {
+    weilaFetch.mockResolvedValue({ data: { membership: { skill } } })
+
+    await expect(getTranslationMembership()).resolves.toEqual({ skill })
+    expect(weilaFetch).toHaveBeenCalledWith('/v2/account/translate/get-membership')
+  })
+
+  it('maps an unsupported or missing membership skill to no entitlement', async () => {
+    weilaFetch
+      .mockResolvedValueOnce({ data: { membership: { skill: 1 } } })
+      .mockResolvedValueOnce({ data: { membership: { skill: 99 } } })
+      .mockResolvedValueOnce({ data: { membership: null } })
+      .mockResolvedValueOnce({ data: {} })
+
+    await expect(getTranslationMembership()).resolves.toEqual({ skill: null })
+    await expect(getTranslationMembership()).resolves.toEqual({ skill: null })
+    await expect(getTranslationMembership()).resolves.toEqual({ skill: null })
+    await expect(getTranslationMembership()).resolves.toEqual({ skill: null })
+  })
+
+  it('preserves the Qwen skill on a stored target', async () => {
+    weilaFetch.mockResolvedValue({
+      data: {
+        friend: { ...friend, state: 1, skill: 4, source: 'zh-CN', target: 'en-US' },
+      },
+    })
+
+    await expect(getTranslationTarget('friends', 441, 2)).resolves.toMatchObject({
+      state: 1,
+      skill: 4,
+    })
   })
 
   it('sends member language overrides without a skill', async () => {

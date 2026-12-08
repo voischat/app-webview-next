@@ -14,6 +14,7 @@ import { nextSettingForSkill, swapLanguagePair, ZH_EN_LANGUAGES } from '~/utils/
 import {
   changeTranslationTarget,
   getTranslationTarget,
+  isMultiTranslationSkill,
   type TranslationSetting,
   type TranslationSkill,
   type TranslationTarget,
@@ -53,18 +54,18 @@ const inputError = computed<Error | null>(() => {
 const inputsReady = computed(() => accountStatus.value !== 'pending' && inputError.value == null)
 
 // The multi-language editor lives on its own route; build the link once here.
-// `route.query` carries `friend-type` through so the editor can pick its title,
-// and the skill is forced to 3 so this row always opens the editor instead of
-// the tip that the stored Chinese-English skills would show.
+// `route.query` carries `friend-type` through so the editor can pick its title.
+// No skill rides along: the editor reads the account's membership instead, and a
+// legacy `*-skill` copied from native's launch URL is stripped.
 const multiTranslationLink = computed(() => {
   const isFriend = props.kind === 'friends'
+  const query = { ...route.query }
+  delete query['friend-skill']
+  delete query['group-skill']
+  query[isFriend ? 'friend-id' : 'group-id'] = String(targetId.value ?? '')
   return {
     path: `/settings/${props.kind}/multi-translation`,
-    query: {
-      ...route.query,
-      [isFriend ? 'friend-id' : 'group-id']: String(targetId.value ?? ''),
-      [isFriend ? 'friend-skill' : 'group-skill']: '3',
-    },
+    query,
     ...withContext(),
   }
 })
@@ -99,17 +100,22 @@ async function retry(): Promise<void> {
 const isZhEn = computed(() => item.value?.state === 1 && item.value.skill === 2)
 
 // Skill 0 is the off row the mode pickers pass; `state` decides what is active.
+// The multi row is one editor for both engines (3 and 4).
 const modes = computed(() => [
-  { skill: 0 as const, label: t('translation.skills.off') },
-  { skill: 1 as const, label: t('translation.skills.basic') },
-  { skill: 2 as const, label: t('translation.skills.premiumZhEn') },
-  { skill: 3 as const, label: t('translation.skills.premiumMulti') },
+  { id: 'off', skill: 0 as const, label: t('translation.skills.off') },
+  { id: 'basic', skill: 1 as const, label: t('translation.skills.basic') },
+  { id: 'premiumZhEn', skill: 2 as const, label: t('translation.skills.premiumZhEn') },
+  { id: 'multi', skill: 3 as const, label: t('translation.skills.premiumMulti') },
 ])
 
-function isSelected(skill: TranslationSkill | 0): boolean {
+type TranslationMode = (typeof modes.value)[number]
+
+function isSelected(mode: TranslationMode): boolean {
   const current = item.value
   if (!current) return false
-  return skill === 0 ? current.state === 0 : current.state === 1 && current.skill === skill
+  if (mode.id === 'off') return current.state === 0
+  if (mode.id === 'multi') return current.state === 1 && isMultiTranslationSkill(current.skill)
+  return current.state === 1 && current.skill === mode.skill
 }
 
 async function save(setting: TranslationSetting): Promise<void> {
@@ -175,12 +181,12 @@ function swapLanguages(): void {
 
           <div class="mt-4 card">
             <div class="space-y-2" role="group" :aria-label="t('translation.mode')">
-              <template v-for="mode in modes" :key="mode.skill">
+              <template v-for="mode in modes" :key="mode.id">
                 <RouterLink
-                  v-if="mode.skill === 3"
+                  v-if="mode.id === 'multi'"
                   :to="multiTranslationLink"
                   class="min-h-11 w-full flex items-center justify-between rounded-standard px-4 text-2nd-body bg-surface-muted text-text-secondary"
-                  :class="{ 'bg-surface-selected text-text-primary': isSelected(3) }"
+                  :class="{ 'bg-surface-selected text-text-primary': isSelected(mode) }"
                 >
                   {{ mode.label }}
                   <span class="row-chevron" aria-hidden="true" />
@@ -190,11 +196,11 @@ function swapLanguages(): void {
                   type="button"
                   class="min-h-11 w-full rounded-standard px-4 text-left text-2nd-body transition-colors"
                   :class="
-                    isSelected(mode.skill)
+                    isSelected(mode)
                       ? 'bg-surface-selected text-text-primary'
                       : 'bg-surface-muted text-text-secondary'
                   "
-                  :aria-pressed="isSelected(mode.skill)"
+                  :aria-pressed="isSelected(mode)"
                   :disabled="saving"
                   @click="selectSkill(mode.skill)"
                 >

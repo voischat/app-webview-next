@@ -4,6 +4,7 @@ import {
   nextSettingForSkill,
   pickLanguagePair,
   swapLanguagePair,
+  toggleMultiTranslationState,
   ZH_EN_LANGUAGES,
 } from './translation-setting'
 
@@ -20,10 +21,13 @@ describe('nextSettingForSkill', () => {
     expect(nextSettingForSkill({ state: 0, skill: 3, source: '', target: '' }, 0, en)).toBeNull()
   })
 
-  it('keeps the multilingual skill and the pair while turning off', () => {
+  it('clears the pair while turning off and keeps the multi skill', () => {
     expect(
       nextSettingForSkill({ state: 1, skill: 2, source: 'zh-CN', target: 'en-US' }, 0, en),
-    ).toEqual({ state: 0, skill: 3, source: 'zh-CN', target: 'en-US' })
+    ).toEqual({ state: 0, skill: 3, source: '', target: '' })
+    expect(
+      nextSettingForSkill({ state: 1, skill: 4, source: 'ja-JP', target: 'de-DE' }, 0, en),
+    ).toEqual({ state: 0, skill: 4, source: '', target: '' })
   })
 
   it('turns a stored off row on with the picked skill', () => {
@@ -33,6 +37,17 @@ describe('nextSettingForSkill', () => {
       source: 'zh-CN',
       target: 'en-US',
     })
+  })
+
+  it('turns a stale off row on as Chinese-English instead of restoring its pair', () => {
+    expect(
+      nextSettingForSkill({ state: 0, skill: 4, source: 'ja-JP', target: 'de-DE' }, 4, [
+        'zh-CN',
+        'en-US',
+        'ja-JP',
+        'de-DE',
+      ]),
+    ).toEqual({ state: 1, skill: 4, source: 'zh-CN', target: 'en-US' })
   })
 
   it('forces zh-CN <-> en-US for the basic skill', () => {
@@ -64,6 +79,38 @@ describe('nextSettingForSkill', () => {
         'de-DE',
       ]),
     ).toEqual({ state: 1, skill: 3, source: 'fr-FR', target: 'de-DE' })
+  })
+
+  it('normalizes a stored pair against the shrinking Qwen list', () => {
+    expect(
+      nextSettingForSkill({ state: 1, skill: 3, source: 'ja-JP', target: 'de-DE' }, 4, [
+        'zh-CN',
+        'en-US',
+        'ja-JP',
+      ]),
+    ).toEqual({ state: 1, skill: 4, source: 'ja-JP', target: 'en-US' })
+  })
+
+  it('falls back to Chinese-English rather than the first alphabetical code when supported', () => {
+    expect(
+      initialLanguagePair({ state: 1, skill: 3, source: 'xx-XX', target: 'yy-YY' }, 3, [
+        'af-ZA',
+        'am-ET',
+        'en-US',
+        'zh-CN',
+      ]),
+    ).toEqual({ state: 1, skill: 3, source: 'zh-CN', target: 'en-US' })
+  })
+
+  it('keeps a pair both skills support when switching engines', () => {
+    expect(
+      nextSettingForSkill({ state: 1, skill: 4, source: 'ja-JP', target: 'de-DE' }, 3, [
+        'zh-CN',
+        'en-US',
+        'ja-JP',
+        'de-DE',
+      ]),
+    ).toEqual({ state: 1, skill: 3, source: 'ja-JP', target: 'de-DE' })
   })
 
   it('returns null when no second language is available for the multi skill', () => {
@@ -129,13 +176,14 @@ describe('initialLanguagePair', () => {
     })
   })
 
-  it('restores the stored pair on an off row instead of falling back to zh-en', () => {
-    expect(initialLanguagePair({ state: 0, skill: 3, source: 'ar-JO', target: 'am-ET' })).toEqual({
-      state: 0,
-      skill: 3,
-      source: 'ar-JO',
-      target: 'am-ET',
-    })
+  it('ignores a stale stored pair on an off row', () => {
+    expect(
+      initialLanguagePair({ state: 0, skill: 4, source: 'ar-JO', target: 'am-ET' }, 4, [
+        'zh-CN',
+        'en-US',
+        'ar-JO',
+      ]),
+    ).toEqual({ state: 0, skill: 4, source: 'zh-CN', target: 'en-US' })
   })
 
   it('breaks a duplicate pair apart instead of leaving it equal', () => {
@@ -151,5 +199,61 @@ describe('initialLanguagePair', () => {
       source: 'zh-CN',
       target: 'en-US',
     })
+  })
+
+  it('normalizes an active pair the membership language list no longer supports', () => {
+    expect(
+      initialLanguagePair({ state: 1, skill: 3, source: 'ja-JP', target: 'de-DE' }, 4, [
+        'zh-CN',
+        'en-US',
+      ]),
+    ).toEqual({ state: 1, skill: 4, source: 'zh-CN', target: 'en-US' })
+  })
+
+  it('keeps an active pair both engines support', () => {
+    expect(
+      initialLanguagePair({ state: 1, skill: 4, source: 'ja-JP', target: 'de-DE' }, 4, [
+        'zh-CN',
+        'en-US',
+        'ja-JP',
+        'de-DE',
+      ]),
+    ).toEqual({ state: 1, skill: 4, source: 'ja-JP', target: 'de-DE' })
+  })
+})
+
+describe('toggleMultiTranslationState', () => {
+  it('enables with the Chinese-English default', () => {
+    expect(
+      toggleMultiTranslationState({ state: 0, skill: 4, source: 'ja-JP', target: 'de-DE' }, 4, [
+        'zh-CN',
+        'en-US',
+        'ja-JP',
+        'de-DE',
+      ]),
+    ).toEqual({ state: 1, skill: 4, source: 'zh-CN', target: 'en-US' })
+  })
+
+  it('disables and drops the pair immediately', () => {
+    expect(
+      toggleMultiTranslationState({ state: 1, skill: 3, source: 'ja-JP', target: 'de-DE' }, 3, [
+        'zh-CN',
+        'en-US',
+        'ja-JP',
+        'de-DE',
+      ]),
+    ).toEqual({ state: 0, skill: 3, source: 'zh-CN', target: 'en-US' })
+  })
+
+  it('never restores the previous pair across an off then on cycle', () => {
+    const languages = ['zh-CN', 'en-US', 'ja-JP', 'de-DE']
+    const off = toggleMultiTranslationState(
+      { state: 1, skill: 3, source: 'ja-JP', target: 'de-DE' },
+      3,
+      languages,
+    )
+    const on = toggleMultiTranslationState(off, 3, languages)
+
+    expect(on).toEqual({ state: 1, skill: 3, source: 'zh-CN', target: 'en-US' })
   })
 })
