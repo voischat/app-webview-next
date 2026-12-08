@@ -72,7 +72,7 @@ watch(
       v-if="hasTabs"
       role="tablist"
       :aria-label="t('device.coordinateTypes')"
-      class="mb-3 flex space-x-2 overflow-x-auto"
+      class="map-point-tabs mb-3 flex space-x-2 overflow-x-auto"
       @keydown="onTablistKeydown"
     >
       <button
@@ -150,3 +150,13 @@ watch(
     </div>
   </BaseDrawer>
 </template>
+
+<style scoped>
+/* The row still scrolls to the active chip; a scrollbar would run under the pills. */
+.map-point-tabs {
+  scrollbar-width: none;
+}
+.map-point-tabs::-webkit-scrollbar {
+  display: none;
+}
+</style>
