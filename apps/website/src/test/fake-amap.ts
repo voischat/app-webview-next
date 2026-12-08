@@ -1,5 +1,6 @@
 import type {
   AMapApi,
+  AMapBounds,
   AMapControl,
   AMapGeocoder,
   AMapMap,
@@ -39,6 +40,10 @@ export interface FakeAmapCalls {
   polylines: number
   /** Every camera move in order; tests read the last one after a tap. */
   setCenters: [number, number][]
+  /** Every zoom-and-centre move, in call order. */
+  zoomCenters: { zoom: number; center: [number, number] }[]
+  /** Every bounds fit, in call order. */
+  bounds: { southWest: [number, number]; northEast: [number, number]; avoid: number[] }[]
 }
 
 class FakePixel implements AMapPixel {
@@ -56,26 +61,33 @@ class FakePixel implements AMapPixel {
   }
 }
 
-/** The fake map's flat scale: one degree of longitude or latitude spans this many pixels. */
+/** The fake map's flat scale: one degree of longitude or latitude spans this many pixels at `BASE_ZOOM`. */
 export const PIXELS_PER_DEGREE = 1000
+/** The zoom the fake map's projection is calibrated at; each level doubles the scale. */
+const BASE_ZOOM = 14
 
 /** A flat map around its latest centre, so pixel shifts turn into camera targets. */
 class FakeMap implements AMapMap {
   private center: [number, number]
-  constructor(_container?: HTMLElement, options?: { center?: [number, number] }) {
+  private zoom: number
+  constructor(_container?: HTMLElement, options?: { center?: [number, number]; zoom?: number }) {
     this.center = options?.center ?? [0, 0]
+    this.zoom = options?.zoom ?? BASE_ZOOM
+  }
+  private get scale(): number {
+    return PIXELS_PER_DEGREE * 2 ** (this.zoom - BASE_ZOOM)
   }
   on(): void {}
   lngLatToContainer(lnglat: [number, number]): AMapPixel {
     return new FakePixel(
-      (lnglat[0] - this.center[0]) * PIXELS_PER_DEGREE,
-      (this.center[1] - lnglat[1]) * PIXELS_PER_DEGREE,
+      (lnglat[0] - this.center[0]) * this.scale,
+      (this.center[1] - lnglat[1]) * this.scale,
     )
   }
   containerToLngLat(pixel: AMapPixel): AMapPoint {
     return {
-      lng: this.center[0] + pixel.getX() / PIXELS_PER_DEGREE,
-      lat: this.center[1] - pixel.getY() / PIXELS_PER_DEGREE,
+      lng: this.center[0] + pixel.getX() / this.scale,
+      lat: this.center[1] - pixel.getY() / this.scale,
     }
   }
   addControl(_control: AMapControl): void {}
@@ -89,6 +101,21 @@ class FakeMap implements AMapMap {
     this.center = center
     activeCalls?.setCenters.push(center)
   }
+  getZoom(): number {
+    return this.zoom
+  }
+  setZoomAndCenter(zoom: number, center: [number, number]): void {
+    this.zoom = zoom
+    this.center = center
+    activeCalls?.zoomCenters.push({ zoom, center })
+  }
+  setBounds(bounds: AMapBounds, _immediately?: boolean, avoid?: number[]): void {
+    activeCalls?.bounds.push({
+      southWest: bounds.getSouthWest(),
+      northEast: bounds.getNorthEast(),
+      avoid: avoid ?? [],
+    })
+  }
   setFitView(overlays?: AMapOverlay[], _immediately?: boolean, avoid?: number[]): void {
     activeCalls?.fits.push(overlays ?? [])
     activeCalls?.fitAvoids.push(avoid ?? [])
@@ -96,6 +123,21 @@ class FakeMap implements AMapMap {
   zoomIn(): void {}
   zoomOut(): void {}
   destroy(): void {}
+}
+
+class FakeBounds implements AMapBounds {
+  private southWest: [number, number]
+  private northEast: [number, number]
+  constructor(southWest: [number, number], northEast: [number, number]) {
+    this.southWest = southWest
+    this.northEast = northEast
+  }
+  getSouthWest(): [number, number] {
+    return this.southWest
+  }
+  getNorthEast(): [number, number] {
+    return this.northEast
+  }
 }
 
 class FakeMarker implements AMapMarker {
@@ -179,6 +221,8 @@ export function createFakeAmap() {
     circles: 0,
     polylines: 0,
     setCenters: [],
+    zoomCenters: [],
+    bounds: [],
   }
   activeCalls = calls
 
@@ -198,6 +242,7 @@ export function createFakeAmap() {
       Circle: FakeCircle,
       Polyline: FakePolyline,
       Pixel: FakePixel,
+      Bounds: FakeBounds,
       Scale: FakeScale,
       ToolBar: FakeScale,
       Geocoder: FakeGeocoder,

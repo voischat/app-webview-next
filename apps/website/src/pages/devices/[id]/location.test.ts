@@ -313,6 +313,7 @@ describe('location page shared view', () => {
     const pixel = offsetFromCentre(fake.calls, [114.05, 22.66])
     expect(pixel?.getX()).toBeCloseTo(0)
     expect(pixel?.getY()).toBeCloseTo(-116)
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 
   it('navigates to the panel point with the phone fix as the start', async () => {
