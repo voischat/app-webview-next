@@ -556,7 +556,9 @@ onMounted(async () => {
       // closest built-in AMap style (grey renders dark).
       mapStyle: 'amap://styles/whitesmoke',
     })
-    map.value.addControl(new amap.value.Scale())
+    // The viewer's sheet owns the map bottom and hides the scale bar; the fence
+    // editor reads it as its zoom evidence.
+    if (props.picker) map.value.addControl(new amap.value.Scale())
     if (props.picker) {
       map.value.on('click', (event) => {
         suppressGhostMouseClick(event)
@@ -728,7 +730,10 @@ onUnmounted(() => {
     >
       <img :src="myLocationUrl" alt="" class="h-6 w-6" />
     </button>
-    <div class="bottom-4 right-4 absolute flex flex-col space-y-1.5">
+    <div
+      class="right-4 absolute flex flex-col space-y-1.5"
+      :class="picker ? 'bottom-4' : 'bottom-16'"
+    >
       <button
         type="button"
         class="h-11 w-11 flex items-center justify-center rounded-lg border border-fill bg-surface-elevated text-header text-text-primary shadow-sm"
