@@ -40,6 +40,10 @@ const apiMocks = vi.hoisted(() => ({
 
 vi.mock('~/utils/device-api', () => apiMocks)
 
+const openExternalUrlMock = vi.hoisted(() => vi.fn())
+
+vi.mock('~/utils/external-navigation', () => ({ openExternalUrl: openExternalUrlMock }))
+
 /** The phone's own fix, near the device's last track point. */
 const FIX: BridgeLocation = {
   latitude: 22.648,
@@ -80,6 +84,10 @@ const RECENT: TrackPoint = {
   coordType: 0,
 }
 
+const SHARED_MARKERS = '114.0668,22.6305;114.07,22.635'
+const SHARED_TIME = new Date(2026, 11, 8, 10, 0, 0).getTime()
+const SHARED_URL = `/devices/1848581/location?markers=${SHARED_MARKERS}&time=${SHARED_TIME}&coord=gcj02`
+
 let mounted: MountedPage | null = null
 
 afterEach(() => {
@@ -87,6 +95,7 @@ afterEach(() => {
   mounted = null
   loadAMapMock.mockReset()
   locationSource.current = null
+  openExternalUrlMock.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
 
@@ -95,22 +104,69 @@ function deviceMarker(calls: FakeAmapCalls): MarkerCall | undefined {
   return calls.markers.find((marker) => marker.title === 'Device location')
 }
 
+/** One shared pin, found by the position the App sent. */
+function pinAt(calls: FakeAmapCalls, lng: number, lat: number): MarkerCall | undefined {
+  return calls.markers.find((marker) => marker.position[0] === lng && marker.position[1] === lat)
+}
+
+/** The loop opens a session but never reports a fix, like the debug bridge. */
+function createEmptyLocationSource(): RealtimeLocationSource {
+  return {
+    async permissions() {
+      return { granted: true }
+    },
+    async start() {
+      return { errcode: 0, errmsg: 'ok', data: { interval: 5_000, time: 30_000 } }
+    },
+    async get() {
+      return { errcode: 0, errmsg: 'ok', data: { coordType: 'gcj02', location: null } }
+    },
+  }
+}
+
 /** Mounts the page through the real router, query layer, and i18n messages. */
-async function mountLocation(options: { mode?: TrackFrequency } = {}) {
+async function mountLocation(
+  options: {
+    mode?: TrackFrequency
+    url?: string
+    recent?: TrackPoint | null
+    source?: RealtimeLocationSource
+  } = {},
+) {
   const fake = createFakeAmap()
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
   apiMocks.getDeviceFence.mockResolvedValue(null)
   apiMocks.getDeviceTrackMode.mockResolvedValue(options.mode ?? 'high')
-  apiMocks.getRecentTrackPoint.mockResolvedValue(RECENT)
-  locationSource.current = createFakeLocationSource(FIX)
+  apiMocks.getRecentTrackPoint.mockResolvedValue(
+    options.recent === undefined ? RECENT : options.recent,
+  )
+  locationSource.current = options.source ?? createFakeLocationSource(FIX)
   mounted = await mountPage(LocationPage, {
     path: '/devices/:id/location',
-    url: '/devices/1848581/location',
+    url: options.url ?? '/devices/1848581/location',
   })
   await flush()
   await flush()
   return fake
+}
+
+/** The open point panel, if any. */
+function panelEl(): HTMLElement | null {
+  return mounted?.host.querySelector<HTMLElement>('[role="region"]') ?? null
+}
+
+function clickRail(label: string): void {
+  mounted?.host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.click()
+}
+
+/** Clicks one of the panel's action buttons by its visible label. */
+function clickAction(panel: HTMLElement | null, label: string): void {
+  const button = [...(panel?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+    (candidate) => candidate.textContent?.trim() === label,
+  )
+  if (!button) throw new Error(`action "${label}" is missing`)
+  button.click()
 }
 
 describe('location page plain view', () => {
@@ -155,5 +211,105 @@ describe('location page plain view', () => {
     expect(mounted?.host.textContent).toContain(
       'Track reporting is off, so the electronic fence cannot take effect.',
     )
+  })
+})
+
+describe('location page shared view', () => {
+  it('swaps the rail for Location and Share and draws the pins', async () => {
+    const fake = await mountLocation({ url: SHARED_URL })
+
+    expect(mounted?.host.querySelector('button[aria-label="Location"]')).not.toBeNull()
+    expect(mounted?.host.querySelector('button[aria-label="Share"]')).not.toBeNull()
+    expect(mounted?.host.querySelector('button[aria-label="Add fence"]')).toBeNull()
+    expect(mounted?.host.querySelector('a[aria-label="Track reporting settings"]')).toBeNull()
+
+    expect(pinAt(fake.calls, 114.0668, 22.6305)).toBeDefined()
+    expect(pinAt(fake.calls, 114.07, 22.635)).toBeDefined()
+  })
+
+  it('opens the first shared point from the Location tool', async () => {
+    await mountLocation({ url: SHARED_URL })
+    clickRail('Location')
+    await flush()
+
+    const panel = panelEl()
+    expect(panel?.getAttribute('aria-label')).toBe('Track point at 10:00:00')
+    expect(panel?.textContent).toContain('My location')
+    expect(panel?.textContent).toContain('Navigate to them')
+  })
+
+  it('opens the matching shared point from a pin', async () => {
+    const fake = await mountLocation({ url: SHARED_URL })
+    pinAt(fake.calls, 114.07, 22.635)?.clickHandlers[0]?.()
+    await flush()
+
+    const panel = panelEl()
+    // Only the first point carries the App's time, so this one is unlabelled.
+    expect(panel?.getAttribute('aria-label')).toBe('Shared location')
+    expect(panel?.textContent).toContain('My location')
+    expect(panel?.textContent).toContain('Navigate to them')
+  })
+
+  it('opens the device panel from the device marker and from the Share tool', async () => {
+    const fake = await mountLocation({ url: SHARED_URL })
+    deviceMarker(fake.calls)?.clickHandlers[0]?.()
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Track point at 10:05:00')
+    expect(panelEl()?.textContent).toContain('My location')
+    expect(panelEl()?.textContent).toContain('Navigate to them')
+
+    clickRail('Share')
+    await flush()
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Track point at 10:05:00')
+  })
+
+  it('disables Share when the device has no point today', async () => {
+    await mountLocation({ url: SHARED_URL, recent: null })
+
+    const share = mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="Share"]')
+    expect(share?.disabled).toBe(true)
+  })
+
+  it('moves the camera to the phone fix from My location', async () => {
+    const fake = await mountLocation({ url: SHARED_URL })
+    clickRail('Location')
+    await flush()
+
+    fake.calls.setCenters.length = 0
+    clickAction(panelEl(), 'My location')
+    await flush()
+
+    expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
+  })
+
+  it('navigates to the panel point with the phone fix as the start', async () => {
+    await mountLocation({ url: SHARED_URL })
+    clickRail('Location')
+    await flush()
+
+    clickAction(panelEl(), 'Navigate to them')
+
+    expect(openExternalUrlMock).toHaveBeenCalledWith(
+      'https://uri.amap.com/navigation?to=114.066800,22.630500&from=114.061000,22.648000&mode=car&policy=0&src=vois-webview&callnative=0',
+    )
+  })
+
+  it('omits the start point without a phone fix', async () => {
+    await mountLocation({ url: SHARED_URL, source: createEmptyLocationSource() })
+    clickRail('Location')
+    await flush()
+
+    clickAction(panelEl(), 'Navigate to them')
+
+    expect(openExternalUrlMock).toHaveBeenCalledWith(
+      'https://uri.amap.com/navigation?to=114.066800,22.630500&mode=car&policy=0&src=vois-webview&callnative=0',
+    )
+  })
+
+  it('hides the fence warning in the shared view', async () => {
+    await mountLocation({ url: SHARED_URL, mode: 'off' })
+
+    expect(mounted?.host.textContent).not.toContain('Track reporting is off')
   })
 })

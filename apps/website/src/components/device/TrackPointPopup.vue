@@ -23,11 +23,15 @@ const { t } = useI18n({ useScope: 'global' })
   <section
     class="track-point-popup absolute left-4 right-4 z-20 rounded-large bg-surface-elevated p-4 shadow-xl"
     role="region"
-    :aria-label="t('device.trackPointAt', { time: formatTrackTime(point.time) })"
+    :aria-label="
+      point.time
+        ? t('device.trackPointAt', { time: formatTrackTime(point.time) })
+        : t('device.sharedPoint')
+    "
   >
     <div class="flex items-center">
       <p class="min-w-0 flex-1 text-small text-text-secondary">
-        <span>{{ formatTrackTime(point.time) }}</span>
+        <span v-if="point.time">{{ formatTrackTime(point.time) }}</span>
         <span class="ml-2">{{ index + 1 }}/{{ count }}</span>
       </p>
       <button
@@ -98,6 +102,10 @@ const { t } = useI18n({ useScope: 'global' })
         <span class="ml-1">{{ t('device.nextPoint') }}</span>
         <span class="i-ph-caret-right text-lg" aria-hidden="true" />
       </button>
+    </div>
+
+    <div v-if="$slots.actions" class="mt-3 flex space-x-3">
+      <slot name="actions" />
     </div>
   </section>
 </template>
