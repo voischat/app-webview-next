@@ -35,6 +35,10 @@ const props = defineProps<{
   track?: TrackMapPoint[]
   /** The point whose detail card is open; only its marker switches to primary. */
   selectedTrackIndex?: number | null
+  /** App shared points drawn as red pins; never joined by a track line. */
+  points?: TrackMapPoint[]
+  /** The shared point whose panel is open; its pin rises above the rest. */
+  selectedPointIndex?: number | null
   /** Replace with a new point object to pan the map there. */
   focus?: AMapPoint | null
   /** Let the map report taps, for picking a fence centre. */
@@ -44,6 +48,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   pick: [point: AMapPoint]
   'select-track-point': [index: number]
+  'select-point': [index: number]
   'device-marker-click': []
 }>()
 
@@ -54,13 +59,17 @@ const map = shallowRef<AMapMap | null>(null)
 const amap = shallowRef<AMapApi | null>(null)
 const overlays = shallowRef<AMapOverlay[]>([])
 let trackMarkerOverlays: AMapMarker[] = []
+let sharedPointOverlays: AMapMarker[] = []
 /** The viewer's dot. Deliberately outside `overlays` so drawOverlays
  * rebuilds leave it alive; fixes move it via setPosition instead. */
 let meMarker: AMapMarker | null = null
 let lastSelectedIndex: number | null = null
+let lastSelectedPointIndex: number | null = null
 const error = shallowRef<string | null>(null)
 /** The fence id the camera already framed; refits only when a new one loads. */
 const fittedFenceId = shallowRef<number | null>(null)
+/** The shared points array the camera already framed; same-array redraws skip it. */
+let fittedPoints: TrackMapPoint[] | null = null
 let fenceCircleForFit: AMapOverlay | null = null
 /**
  * Fit padding in AMap's avoid order [top, bottom, left, right], which is not
@@ -218,6 +227,7 @@ function removeOverlays(): void {
   if (map.value && overlays.value.length > 0) map.value.remove(overlays.value)
   overlays.value = []
   trackMarkerOverlays = []
+  sharedPointOverlays = []
 }
 
 /** The centre the camera was last pointed at. A later draw whose centre has
@@ -317,6 +327,23 @@ function drawOverlays(): void {
     }
     fenceCircleForFit = fenceCircle
   }
+  if (props.points) {
+    const selected = props.selectedPointIndex ?? null
+    for (let index = 0; index < props.points.length; index++) {
+      const point = props.points[index]!
+      const pin = new amap.value.Marker({
+        position: pointValue(point),
+        title: point.time,
+        content: `<img src="${devicePinUrl}" alt="" style="width:36px;height:36px">`,
+        offset: [-18, -36],
+        zIndex: index === selected ? 120 : 110,
+      })
+      pin.on('click', () => emit('select-point', index))
+      sharedPointOverlays.push(pin)
+      nextOverlays.push(pin)
+    }
+    lastSelectedPointIndex = selected
+  }
   if (props.track && props.track.length > 1) {
     nextOverlays.push(
       new amap.value.Polyline({
@@ -356,17 +383,23 @@ function drawOverlays(): void {
   syncMeMarker(props.me)
   updateAnchorPosition()
 
-  // Native frames the fence on entry. The viewer gates on fence id so user
-  // panning stays put; the editor gates on geometry, since its preview id is
-  // constant (0 for a new fence) while geometry is what changes.
-  if (!props.fence || !fenceCircleForFit) return
+  // The viewer camera fits the fence and the shared points once. The fence gate
+  // is its id and the points gate is the array itself, so a later redraw (a GPS
+  // fix changes `center`) never refits. The editor keeps its geometry gate.
   if (!props.picker) {
-    if (props.fence.id !== fittedFenceId.value) {
-      fittedFenceId.value = props.fence.id
-      map.value.setFitView([fenceCircleForFit], false, VIEWER_FIT_AVOID)
-    }
+    const fenceNeedsFit =
+      props.fence != null && fenceCircleForFit != null && props.fence.id !== fittedFenceId.value
+    const pointsNeedFit =
+      props.points != null && props.points.length > 0 && props.points !== fittedPoints
+    if (!fenceNeedsFit && !pointsNeedFit) return
+    if (fenceNeedsFit && props.fence) fittedFenceId.value = props.fence.id
+    if (pointsNeedFit && props.points) fittedPoints = props.points
+    const targets: AMapOverlay[] = [...sharedPointOverlays]
+    if (fenceCircleForFit) targets.unshift(fenceCircleForFit)
+    map.value.setFitView(targets, false, VIEWER_FIT_AVOID)
     return
   }
+  if (!props.fence || !fenceCircleForFit) return
   // Name is outside the gate: typing it must not move the camera. A
   // centre-only change does not refit either: the setCenter follow above
   // already moves the camera, so the user's manual zoom survives precise
@@ -431,6 +464,7 @@ watch(
     props.fence,
     props.fenceFrom,
     props.track,
+    props.points,
   ],
   () => drawOverlays(),
   { deep: true },
@@ -467,6 +501,16 @@ watch(
       trackMarkerOverlays[next]?.setContent(markerContent(next, true))
       trackMarkerOverlays[next]?.setOptions({ zIndex: 120 })
     }
+  },
+)
+
+watch(
+  () => props.selectedPointIndex,
+  (next) => {
+    const previous = lastSelectedPointIndex
+    lastSelectedPointIndex = next ?? null
+    if (previous != null) sharedPointOverlays[previous]?.setOptions({ zIndex: 110 })
+    if (next != null) sharedPointOverlays[next]?.setOptions({ zIndex: 120 })
   },
 )
 

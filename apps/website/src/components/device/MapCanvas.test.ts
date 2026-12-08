@@ -4,6 +4,7 @@ import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import type { AMapPoint } from '~/composables/useAMap'
+import type { DeviceFence } from '~/utils/device-api'
 import type { TrackMapPoint } from '~/utils/track'
 import MapCanvas from './MapCanvas.vue'
 
@@ -54,6 +55,19 @@ const track: TrackMapPoint[] = [
   },
 ]
 
+function sharedPoint(lng: number, lat: number, time: string): TrackMapPoint {
+  return { lng, lat, rawLng: lng, rawLat: lat, radius: 0, coordType: 0, time }
+}
+
+const SHARED: TrackMapPoint[] = [
+  sharedPoint(116.39, 39.9, '2026-12-08 10:00:00'),
+  sharedPoint(116.41, 39.92, ''),
+]
+
+const SHARED_POSITIONS = new Set(SHARED.map((point) => `${point.lng},${point.lat}`))
+
+const FENCE: DeviceFence = { id: 7, name: 'Home', lng: 116.4, lat: 39.91, radius: 300 }
+
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
 
 afterEach(() => {
@@ -69,11 +83,18 @@ function mountMapCanvas(initial: {
   marker?: AMapPoint | null
   me?: AMapPoint | null
   track?: TrackMapPoint[]
+  points?: TrackMapPoint[]
+  fence?: DeviceFence | null
+  selectedPointIndex?: number | null
   center?: AMapPoint
 }) {
   const marker = shallowRef<AMapPoint | null>(initial.marker ?? null)
   const me = shallowRef<AMapPoint | null>(initial.me ?? null)
-  const trackPoints = shallowRef<TrackMapPoint[] | undefined>(initial.track)
+  const trackPoints = shallowRef<TrackMapPoint[]>(initial.track ?? [])
+  const points = shallowRef<TrackMapPoint[] | undefined>(initial.points)
+  const fence = shallowRef<DeviceFence | null>(initial.fence ?? null)
+  const selectedPointIndex = shallowRef<number | null>(initial.selectedPointIndex ?? null)
+  const selected: number[] = []
   // A literal in the render function would be a new object every render and
   // trip MapCanvas's deep overlay watcher; real pages pass a stable computed.
   const center = shallowRef<AMapPoint>(initial.center ?? { lng: 116.39, lat: 39.9 })
@@ -85,13 +106,17 @@ function mountMapCanvas(initial: {
         center: center.value,
         marker: marker.value,
         me: me.value,
-        track: trackPoints.value ?? [],
+        track: trackPoints.value,
+        points: points.value,
+        fence: fence.value,
+        selectedPointIndex: selectedPointIndex.value,
+        onSelectPoint: (index: number) => selected.push(index),
       }),
   })
   app.use(createTestI18n())
   app.mount(host)
   active = { app, host }
-  return { me, trackPoints }
+  return { me, trackPoints, points, selectedPointIndex, selected, center }
 }
 
 describe('MapCanvas me marker', () => {
@@ -205,6 +230,98 @@ describe('MapCanvas device marker', () => {
     expect(srcs.filter((src) => src.includes('icon_user_share_location_bearing'))).toHaveLength(0)
   })
 })
+
+describe('MapCanvas shared points', () => {
+  it('draws each point as a pin without a connecting line', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ points: SHARED })
+    await flush()
+
+    const pins = sharedPinCalls(fake.calls)
+    expect(pins).toHaveLength(2)
+    expect(pins[0]?.title).toBe('2026-12-08 10:00:00')
+    expect(pins[0]?.position).toEqual([116.39, 39.9])
+    expect(pins[1]?.position).toEqual([116.41, 39.92])
+    // Points arrive as pins, never as a route: no polyline joins them.
+    expect(fake.calls.polylines).toBe(0)
+    expect(pins[0]?.zIndex).toBe(110)
+  })
+
+  it('emits select-point with the tapped pin index', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { selected } = mountMapCanvas({ points: SHARED })
+    await flush()
+
+    sharedPinCalls(fake.calls)[1]?.clickHandlers[0]?.()
+
+    expect(selected).toEqual([1])
+  })
+
+  it('fits the points alone when there is no fence', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ points: SHARED })
+    await flush()
+
+    expect(fake.calls.fits).toHaveLength(1)
+    expect(fake.calls.fits[0]).toHaveLength(2)
+  })
+
+  it('fits the fence and the points together', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ points: SHARED, fence: FENCE })
+    await flush()
+
+    expect(fake.calls.fits).toHaveLength(1)
+    // The fence circle plus both pins.
+    expect(fake.calls.fits[0]).toHaveLength(3)
+  })
+
+  it('raises the selected point and lowers the previous one', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { selectedPointIndex } = mountMapCanvas({ points: SHARED })
+    await flush()
+    const pins = sharedPinCalls(fake.calls)
+
+    selectedPointIndex.value = 1
+    await nextTick()
+
+    expect(pins[1]?.zIndexes).toEqual([120])
+    expect(pins[0]?.zIndexes).toEqual([])
+
+    selectedPointIndex.value = 0
+    await nextTick()
+
+    expect(pins[0]?.zIndexes).toEqual([120])
+    expect(pins[1]?.zIndexes).toEqual([120, 110])
+  })
+
+  it('does not refit when a later redraw changes the centre', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { center } = mountMapCanvas({ points: SHARED })
+    await flush()
+    const fits = fake.calls.fits.length
+    expect(fits).toBeGreaterThan(0)
+
+    center.value = { lng: 116.5, lat: 39.95 }
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(fits)
+  })
+})
+
+/** The shared point pins, told apart from other markers by their position. */
+function sharedPinCalls(calls: FakeAmapCalls): MarkerCall[] {
+  return calls.markers.filter((marker) =>
+    SHARED_POSITIONS.has(`${marker.position[0]},${marker.position[1]}`),
+  )
+}
 
 /** The marker records whose title is the viewer-location string. */
 function meMarkerCalls(calls: FakeAmapCalls): MarkerCall[] {
