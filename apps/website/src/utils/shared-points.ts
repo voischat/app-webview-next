@@ -3,7 +3,7 @@ import type { AMapPoint } from '~/composables/useAMap'
 import { wgs84ToGcj02 } from '~/utils/coords'
 import type { TrackMapPoint } from '~/utils/track'
 
-/** The App caps one SOS message at 20 points; parsing drops the rest. */
+/** The most points one entry draws; parsing drops the rest. */
 export const MAX_SHARED_POINTS = 20
 
 /** The first value of a query key; vue-router repeats a key as an array. */
@@ -36,7 +36,7 @@ function parsePair(text: string): RawPair | null {
 
 /** Unix milliseconds as local `YYYY-MM-DD HH:mm:ss`; '' for a missing or invalid value. */
 function formatSharedTime(value: string | null): string {
-  if (value === null || value.trim() === '') return ''
+  // A missing value reads as 0, so the positive check covers it too.
   const millis = Number(value)
   if (!Number.isInteger(millis) || millis <= 0) return ''
   const date = new Date(millis)

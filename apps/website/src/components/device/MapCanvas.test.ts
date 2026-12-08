@@ -267,6 +267,18 @@ describe('MapCanvas shared points', () => {
 
     expect(fake.calls.fits).toHaveLength(1)
     expect(fake.calls.fits[0]).toHaveLength(2)
+    // Pins hang past their tip, so the right rail gets more room than for a centred dot.
+    expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 104])
+  })
+
+  it('keeps the viewer clearance for a fence with no pins', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: FENCE })
+    await flush()
+
+    expect(fake.calls.fits).toHaveLength(1)
+    expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 80])
   })
 
   it('fits the fence and the points together', async () => {
@@ -309,6 +321,22 @@ describe('MapCanvas shared points', () => {
     expect(fits).toBeGreaterThan(0)
 
     center.value = { lng: 116.5, lat: 39.95 }
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(fits)
+  })
+
+  it('does not refit when an equal point list arrives in a new array', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { points } = mountMapCanvas({ points: SHARED })
+    await flush()
+    const fits = fake.calls.fits.length
+    expect(fits).toBeGreaterThan(0)
+
+    // A same-URL navigation re-parses the query into a fresh array with the same points.
+    points.value = SHARED.map((point) => ({ ...point }))
     await flush()
     await nextTick()
 

@@ -68,8 +68,8 @@ let lastSelectedPointIndex: number | null = null
 const error = shallowRef<string | null>(null)
 /** The fence id the camera already framed; refits only when a new one loads. */
 const fittedFenceId = shallowRef<number | null>(null)
-/** The shared points array the camera already framed; same-array redraws skip it. */
-let fittedPoints: TrackMapPoint[] | null = null
+/** The shared-point positions the camera already framed; an equal list never refits. */
+let fittedPointsKey = ''
 let fenceCircleForFit: AMapOverlay | null = null
 /**
  * Fit padding in AMap's avoid order [top, bottom, left, right], which is not
@@ -79,6 +79,8 @@ let fenceCircleForFit: AMapOverlay | null = null
  * at the bottom.
  */
 const VIEWER_FIT_AVOID = [80, 120, 80, 80]
+/** A pin hangs 18px either side of its tip, so the shared view keeps more room for the rail. */
+const SHARED_FIT_AVOID = [80, 120, 80, 104]
 /** Editor fit padding [top, bottom, left, right]; clears the fence editor's
  * radius strip overlaying the map top. */
 const EDITOR_FIT_AVOID: [number, number, number, number] = [80, 40, 40, 40]
@@ -384,19 +386,24 @@ function drawOverlays(): void {
   updateAnchorPosition()
 
   // The viewer camera fits the fence and the shared points once. The fence gate
-  // is its id and the points gate is the array itself, so a later redraw (a GPS
-  // fix changes `center`) never refits. The editor keeps its geometry gate.
+  // is its id and the points gate is their positions, so a later redraw (a GPS
+  // fix changes `center`, a same-URL navigation hands over an equal list) never
+  // refits. The editor keeps its geometry gate.
   if (!props.picker) {
     const fenceNeedsFit =
       props.fence != null && fenceCircleForFit != null && props.fence.id !== fittedFenceId.value
-    const pointsNeedFit =
-      props.points != null && props.points.length > 0 && props.points !== fittedPoints
+    const pointsKey = props.points?.map(pointValue).join(';') ?? ''
+    const pointsNeedFit = pointsKey !== '' && pointsKey !== fittedPointsKey
     if (!fenceNeedsFit && !pointsNeedFit) return
     if (fenceNeedsFit && props.fence) fittedFenceId.value = props.fence.id
-    if (pointsNeedFit && props.points) fittedPoints = props.points
+    if (pointsNeedFit) fittedPointsKey = pointsKey
     const targets: AMapOverlay[] = [...sharedPointOverlays]
     if (fenceCircleForFit) targets.unshift(fenceCircleForFit)
-    map.value.setFitView(targets, false, VIEWER_FIT_AVOID)
+    map.value.setFitView(
+      targets,
+      false,
+      sharedPointOverlays.length > 0 ? SHARED_FIT_AVOID : VIEWER_FIT_AVOID,
+    )
     return
   }
   if (!props.fence || !fenceCircleForFit) return

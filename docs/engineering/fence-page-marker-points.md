@@ -87,6 +87,7 @@ type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
 - 传入的每个点画一个红色定位针（现有 `ic_location_marker.png`），点与点之间不连线。选中的点层级抬高。
 - 设备标记、围栏、我的位置沿用现有绘制。
 - 相机：围栏和传入点一起 fit，保证主点不被围栏挤出屏幕。没有围栏时 fit 到传入点。
+- 标记来自 URL，所以共享位置模式下设备查询在 pending 或失败时都不挡地图。SOS 接收人未必管理这台设备，`geofence-get` 和 `track-get` 可能回 `errcode 27`；此时没有围栏和设备标记，「共享」禁用，不显示错误页。
 
 ### 工具与面板
 
