@@ -25,6 +25,10 @@ export interface AMapMarker extends AMapOverlay {
   setPosition(position: [number, number]): void
 }
 
+export interface AMapCircle extends AMapOverlay {
+  on(event: 'click', handler: () => void): void
+}
+
 export interface AMapMapEvent {
   lnglat: { lng: number; lat: number }
 }
@@ -121,7 +125,7 @@ interface AMapLineOptions {
 export interface AMapApi {
   Map: new (container: HTMLElement, options: AMapConstructorOptions) => AMapMap
   Marker: new (options: AMapMarkerOptions) => AMapMarker
-  Circle: new (options: AMapCircleOptions) => AMapOverlay
+  Circle: new (options: AMapCircleOptions) => AMapCircle
   Polyline: new (options: AMapLineOptions) => AMapOverlay
   Pixel: new (x: number, y: number) => AMapPixel
   Bounds: new (southWest: [number, number], northEast: [number, number]) => AMapBounds

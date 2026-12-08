@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@pinia/colada'
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
@@ -23,12 +23,13 @@ import {
   type TrackPoint,
 } from '~/utils/device-api'
 import { openExternalUrl } from '~/utils/external-navigation'
-import { subjectRows } from '~/utils/map-subjects'
+import { subjectRows, type MapSubject } from '~/utils/map-subjects'
 import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/shared-points'
-import { buildDayTrack, formatTrackPoint, formatTrackTime, type TrackMapPoint } from '~/utils/track'
+import { buildDayTrack, formatTrackPoint, formatTrackTime } from '~/utils/track'
 
-/** The bottom panel's subject: the device's day point or one shared point. */
-type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
+/** The panel's active coordinate type. `index` picks one point of a multi type. */
+type PanelKey = 'me' | 'device' | 'sos' | 'fence'
+type PanelSelection = { key: PanelKey; index?: number }
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
@@ -89,73 +90,16 @@ const dayPoint = computed(() => {
 const sharedPoints = computed(() => parseSharedPoints(route.query))
 const sharedView = computed(() => sharedPoints.value.length > 0)
 
-const popup = shallowRef<PopupTarget | null>(null)
-
-const popupPoint = computed<TrackMapPoint | null>(() => {
-  const target = popup.value
-  if (!target) return null
-  if (target.kind === 'device') return dayPoint.value
-  return sharedPoints.value[target.index] ?? null
-})
-
-const selectedSharedIndex = computed(() =>
-  popup.value?.kind === 'shared' ? popup.value.index : null,
-)
-
-const popupLabel = computed(() =>
-  popupPoint.value?.time
-    ? t('device.trackPointAt', { time: formatTrackTime(popupPoint.value.time) })
-    : t('device.sharedPoint'),
-)
-
-const popupRows = computed(() => {
-  const point = popupPoint.value
-  if (!point) return []
-  return subjectRows(
-    {
-      key: popup.value?.kind === 'shared' ? 'sos' : 'device',
-      label: '',
-      point,
-      rawLng: point.rawLng,
-      rawLat: point.rawLat,
-      accuracy: point.radius,
-      coordType: point.coordType,
-    },
-    t,
-  )
-})
-
 /**
  * What covers the map while a panel is open: the status pill's band at the top
  * and the point panel plus its gap at the bottom. A focused point lands between
- * them; a fitted set of points stays inside.
+ * them; a fitted set of points stays inside. Re-measure these numbers with the
+ * panel's tab row before trusting them.
  */
 const FOCUS_INSETS = { top: 64, bottom: 296 }
 
 /** A new point object pans the map, the way the track page's selection does. */
 const focus = shallowRef<AMapPoint | null>(null)
-
-function openPanel(target: PopupTarget): void {
-  const point = target.kind === 'device' ? dayPoint.value : sharedPoints.value[target.index]
-  if (!point) return
-  popup.value = target
-  void loadAddress(point)
-  // The fitted view can leave the subject off-screen. The plain page keeps its still camera.
-  if (sharedView.value) focus.value = { lng: point.lng, lat: point.lat }
-}
-
-function openDevicePanel(): void {
-  openPanel({ kind: 'device' })
-}
-
-function openSharedPanel(index: number): void {
-  openPanel({ kind: 'shared', index })
-}
-
-function closePanel(): void {
-  popup.value = null
-  clearAddress()
-}
 
 /** Native warns on both `off` and `low`: the fence cannot fire either way. */
 const fenceWarning = computed(() => {
@@ -194,6 +138,145 @@ const center = computed(
       lat: fence.value?.lat ?? 22.6305,
     },
 )
+
+const selection = shallowRef<PanelSelection | null>(null)
+
+const meSubject = computed<MapSubject | null>(() => {
+  const fix = realtime.point.value
+  if (!fix) return null
+  return {
+    key: 'me',
+    label: t('device.myLocation'),
+    point: { lng: fix.longitude, lat: fix.latitude },
+    rawLng: fix.longitude,
+    rawLat: fix.latitude,
+    accuracy: fix.accuracy,
+    coordType: realtime.coordType.value === 'wgs84' ? 1 : 0,
+  }
+})
+
+const deviceSubject = computed<MapSubject | null>(() => {
+  const point = dayPoint.value
+  if (!point) return null
+  return {
+    key: 'device',
+    label: t('device.deviceLocation'),
+    point,
+    time: point.time ? formatTrackTime(point.time) : undefined,
+    rawLng: point.rawLng,
+    rawLat: point.rawLat,
+    accuracy: point.radius,
+    coordType: point.coordType,
+  }
+})
+
+const sosSubjects = computed<MapSubject[]>(() =>
+  sharedPoints.value.map((point, index, all) => ({
+    key: 'sos',
+    label: t('device.sosLocation'),
+    point,
+    time: point.time ? formatTrackTime(point.time) : undefined,
+    rawLng: point.rawLng,
+    rawLat: point.rawLat,
+    accuracy: point.radius,
+    coordType: point.coordType,
+    step: { index, count: all.length },
+  })),
+)
+
+const fenceSubject = computed<MapSubject | null>(() => {
+  const current = fence.value
+  if (!current) return null
+  return {
+    key: 'fence',
+    label: t('device.fenceLocation'),
+    point: { lng: current.lng, lat: current.lat },
+    radius: current.radius,
+    coordType: 0,
+  }
+})
+
+function subjectAt(selected: PanelSelection | null): MapSubject | null {
+  if (!selected) return null
+  switch (selected.key) {
+    case 'me':
+      return meSubject.value
+    case 'device':
+      return deviceSubject.value
+    case 'sos':
+      return sosSubjects.value[selected.index ?? 0] ?? null
+    case 'fence':
+      return fenceSubject.value
+  }
+}
+
+const activeSubject = computed(() => subjectAt(selection.value))
+
+const tabs = computed(() => {
+  const list: { key: PanelKey; label: string }[] = []
+  if (meSubject.value) list.push({ key: 'me', label: meSubject.value.label })
+  if (deviceSubject.value) list.push({ key: 'device', label: deviceSubject.value.label })
+  if (sosSubjects.value.length > 0) list.push({ key: 'sos', label: t('device.sosLocation') })
+  if (fenceSubject.value) list.push({ key: 'fence', label: fenceSubject.value.label })
+  return list
+})
+
+const activeRows = computed(() => (activeSubject.value ? subjectRows(activeSubject.value, t) : []))
+
+const selectedSharedIndex = computed(() =>
+  selection.value?.key === 'sos' ? (selection.value.index ?? 0) : null,
+)
+
+function openSubject(next: PanelSelection): void {
+  const subject = subjectAt(next)
+  if (!subject) return
+  selection.value = next
+  focus.value = { lng: subject.point.lng, lat: subject.point.lat }
+  void loadAddress(subject.point)
+}
+
+function selectTab(key: string): void {
+  if (key !== 'me' && key !== 'device' && key !== 'sos' && key !== 'fence') return
+  if (selection.value?.key === key) return
+  openSubject({ key })
+}
+
+function stepSubject(delta: number): void {
+  const selected = selection.value
+  if (selected?.key !== 'sos') return
+  const next = (selected.index ?? 0) + delta
+  openSubject({
+    key: 'sos',
+    index: Math.min(Math.max(next, 0), sosSubjects.value.length - 1),
+  })
+}
+
+function openMePanel(): void {
+  openSubject({ key: 'me' })
+}
+
+function openDevicePanel(): void {
+  openSubject({ key: 'device' })
+}
+
+function openSharedPanel(index: number): void {
+  openSubject({ key: 'sos', index })
+}
+
+function openFencePanel(): void {
+  openSubject({ key: 'fence' })
+}
+
+function closePanel(): void {
+  selection.value = null
+  clearAddress()
+}
+
+// A refetch may drop the active type (an SOS point, a fence, the day's point);
+// close the panel instead of leaving it without a subject.
+watch(activeSubject, (subject) => {
+  if (!subject && selection.value) closePanel()
+})
 
 const myTime = computed(() => {
   const fix = realtime.point.value
@@ -247,7 +330,7 @@ function showMyLocation(): void {
 
 /** The SOS panel's 导航到 TA; `from` rides along only once the phone has a fix. */
 function navigateToPoint(): void {
-  const point = popupPoint.value
+  const point = activeSubject.value?.point
   if (!point) return
   openExternalUrl(buildAmapNavigationUrl(point, myMarker.value))
 }
@@ -296,20 +379,25 @@ function startFence(): void {
           :focus-insets="FOCUS_INSETS"
           @device-marker-click="openDevicePanel"
           @select-point="openSharedPanel"
+          @me-marker-click="openMePanel"
+          @fence-click="openFencePanel"
         />
 
         <MapPointPanel
-          v-if="popupPoint"
-          :tabs="[{ key: 'point', label: popupLabel }]"
-          active="point"
-          :title="formatTrackTime(popupPoint.time)"
-          :address="address || formatTrackPoint(popupPoint)"
+          v-if="activeSubject"
+          :tabs="tabs"
+          :active="selection?.key ?? ''"
+          :title="activeSubject.time"
+          :address="address || formatTrackPoint(activeSubject.point)"
           :address-pending="addressPending"
-          :rows="popupRows"
-          :step="{ index: 0, count: 1 }"
+          :rows="activeRows"
+          :step="activeSubject.step ?? null"
+          @select="selectTab"
           @close="closePanel"
+          @previous="stepSubject(-1)"
+          @next="stepSubject(1)"
         >
-          <template v-if="sharedView" #actions>
+          <template v-if="sharedView && activeSubject.key !== 'me'" #actions>
             <button
               type="button"
               class="modal-action bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"

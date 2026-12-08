@@ -63,6 +63,8 @@ const emit = defineEmits<{
   'select-track-point': [index: number]
   'select-point': [index: number]
   'device-marker-click': []
+  'me-marker-click': []
+  'fence-click': []
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
@@ -238,9 +240,11 @@ function syncMeMarker(me: AMapPoint | null | undefined): void {
       content:
         '<div style="width:14px;height:14px;border-radius:50%;background:#2f7bf6;border:3px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.4)"></div>',
       offset: [-10, -10],
-      // The editor picks the centre anywhere, so the viewer dot must not swallow map clicks.
-      bubble: true,
+      // The editor picks the centre anywhere, so the viewer dot must not swallow
+      // map clicks; the viewer route taps the dot to open its coordinate.
+      bubble: props.picker,
     })
+    if (!props.picker) meMarker.on('click', () => emit('me-marker-click'))
     mapValue.add([meMarker])
     return
   }
@@ -334,6 +338,7 @@ function drawOverlays(): void {
       bubble: true,
     })
     nextOverlays.push(fenceCircle)
+    if (!props.picker) fenceCircle.on('click', () => emit('fence-click'))
     // Only the editor carries a centre marker: native's fence editor pins
     // the centre with the red location pin. The needle tip anchors the point
     // (the pin is 53px, tip 2px above its bottom edge) so the needle touches

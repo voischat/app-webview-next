@@ -5,7 +5,7 @@ import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { BridgeLocation } from '~/utils/bridge/location-bridge'
-import type { Device, TrackFrequency, TrackPoint } from '~/utils/device-api'
+import type { Device, DeviceFence, TrackFrequency, TrackPoint } from '~/utils/device-api'
 import LocationPage from './location.vue'
 
 // MapCanvas only needs the loader to resolve; the real SDK (and its script
@@ -99,14 +99,16 @@ afterEach(() => {
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
 
-/** The marker recorded with the device-location title. */
+/** The current device marker: a redraw replaces the earlier generation. */
 function deviceMarker(calls: FakeAmapCalls): MarkerCall | undefined {
-  return calls.markers.find((marker) => marker.title === 'Device location')
+  return calls.markers.filter((marker) => marker.title === 'Device location').at(-1)
 }
 
-/** One shared pin, found by the position the App sent. */
+/** One shared pin, found by the position the App sent; the latest draw wins. */
 function pinAt(calls: FakeAmapCalls, lng: number, lat: number): MarkerCall | undefined {
-  return calls.markers.find((marker) => marker.position[0] === lng && marker.position[1] === lat)
+  return calls.markers
+    .filter((marker) => marker.position[0] === lng && marker.position[1] === lat)
+    .at(-1)
 }
 
 /** The loop opens a session but never reports a fix, like the debug bridge. */
@@ -135,6 +137,8 @@ async function mountLocation(
     deviceDataError?: boolean
     /** Leaves the fence + last-point query pending forever. */
     deviceDataPending?: boolean
+    /** The device's fence; null by default. */
+    fence?: DeviceFence | null
   } = {},
 ) {
   const fake = createFakeAmap()
@@ -143,7 +147,7 @@ async function mountLocation(
   if (options.deviceDataError) apiMocks.getDeviceFence.mockRejectedValue(new Error('权限受限'))
   else if (options.deviceDataPending) {
     apiMocks.getDeviceFence.mockReturnValue(new Promise(() => {}))
-  } else apiMocks.getDeviceFence.mockResolvedValue(null)
+  } else apiMocks.getDeviceFence.mockResolvedValue(options.fence ?? null)
   apiMocks.getDeviceTrackMode.mockResolvedValue(options.mode ?? 'high')
   apiMocks.getRecentTrackPoint.mockResolvedValue(
     options.recent === undefined ? RECENT : options.recent,
@@ -172,13 +176,20 @@ function offsetFromCentre(calls: FakeAmapCalls, point: [number, number]) {
   return calls.maps.at(-1)?.lngLatToContainer(point)
 }
 
-/** Clicks one of the panel's action buttons by its visible label. */
+/** Clicks one of the panel's action buttons; the tab chips may share its label. */
 function clickAction(panel: HTMLElement | null, label: string): void {
-  const button = [...(panel?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+  const button = [...(panel?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
     (candidate) => candidate.textContent?.trim() === label,
   )
   if (!button) throw new Error(`action "${label}" is missing`)
   button.click()
+}
+
+/** The panel's tab labels, in order. */
+function tabLabels(panel: HTMLElement | null): string[] {
+  return [...(panel?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])].map(
+    (tab) => tab.textContent?.trim() ?? '',
+  )
 }
 
 describe('location page plain view', () => {
@@ -208,12 +219,13 @@ describe('location page plain view', () => {
     for (const handler of marker?.clickHandlers ?? []) handler()
     await flush()
 
-    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    const panel = panelEl()
     expect(panel).not.toBeNull()
-    expect(panel?.getAttribute('aria-label')).toBe('Track point at 10:05:00')
-    // Only the close button: the plain device panel carries no actions.
-    expect(panel?.querySelectorAll('button')).toHaveLength(1)
-    expect(panel?.textContent).not.toContain('My location')
+    expect(panel?.getAttribute('aria-label')).toBe('Device location')
+    expect(tabLabels(panel)).toEqual(['My location', 'Device location'])
+    expect(panel?.textContent).toContain('10:05:00')
+    // The plain device panel carries no actions: no icon-action row at all.
+    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(0)
     expect(panel?.textContent).not.toContain('Navigate to them')
   })
 
@@ -225,15 +237,56 @@ describe('location page plain view', () => {
     )
   })
 
-  it('leaves the camera still when the device panel opens', async () => {
+  it('focuses the device point above the panel when its panel opens', async () => {
     const fake = await mountLocation()
-    fake.calls.setCenters.length = 0
+    fake.calls.zoomCenters.length = 0
 
     deviceMarker(fake.calls)?.clickHandlers[0]?.()
     await flush()
 
     expect(panelEl()).not.toBeNull()
-    expect(fake.calls.setCenters).toHaveLength(0)
+    const pixel = offsetFromCentre(fake.calls, [114.061, 22.648])
+    expect(pixel?.getX()).toBeCloseTo(0)
+    expect(pixel?.getY()).toBeCloseTo(-116)
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
+  })
+
+  it('switches to the phone fix from the My location tab without actions', async () => {
+    const fake = await mountLocation()
+    deviceMarker(fake.calls)?.clickHandlers[0]?.()
+    await flush()
+
+    panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[0]?.click()
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
+    expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(0)
+    const pixel = offsetFromCentre(fake.calls, [114.05, 22.66])
+    expect(pixel?.getX()).toBeCloseTo(0)
+    expect(pixel?.getY()).toBeCloseTo(-116)
+  })
+
+  it('opens the fence tab from the fence circle and shows its radius', async () => {
+    const fence: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+    const fake = await mountLocation({ fence })
+
+    fake.calls.circleCalls.at(-1)?.clickHandlers[0]?.()
+    await flush()
+
+    const panel = panelEl()
+    expect(panel?.getAttribute('aria-label')).toBe('Fence location')
+    expect(tabLabels(panel)).toEqual(['My location', 'Device location', 'Fence location'])
+    expect(panel?.textContent).toContain('Fence radius')
+    expect(panel?.textContent).toContain('300 m')
+    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(0)
+  })
+
+  it('opens the My location tab from the viewer dot', async () => {
+    const fake = await mountLocation()
+    fake.calls.markers.find((marker) => marker.title === 'My location')?.clickHandlers[0]?.()
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
   })
 
   it('reports a failed device query instead of the map', async () => {
@@ -263,7 +316,8 @@ describe('location page shared view', () => {
     await flush()
 
     const panel = panelEl()
-    expect(panel?.getAttribute('aria-label')).toBe('Track point at 10:00:00')
+    expect(panel?.getAttribute('aria-label')).toBe('SOS location')
+    expect(tabLabels(panel)).toEqual(['My location', 'Device location', 'SOS location'])
     expect(panel?.textContent).toContain('My location')
     expect(panel?.textContent).toContain('Navigate to them')
   })
@@ -274,10 +328,31 @@ describe('location page shared view', () => {
     await flush()
 
     const panel = panelEl()
-    // Only the first point carries the App's time, so this one is unlabelled.
-    expect(panel?.getAttribute('aria-label')).toBe('Shared location')
-    expect(panel?.textContent).toContain('My location')
+    // Only the first point carries the App's time, so this one has no time line.
+    expect(panel?.getAttribute('aria-label')).toBe('SOS location')
+    expect(panel?.textContent).not.toContain('10:00:00')
+    expect(panel?.textContent).toContain('2/2')
     expect(panel?.textContent).toContain('Navigate to them')
+  })
+
+  it('steps the SOS points and keeps the pin and camera in sync', async () => {
+    const fake = await mountLocation({ url: SHARED_URL })
+    clickRail('Location')
+    await flush()
+
+    const next = [...panelEl()!.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+      button.textContent?.includes('Next'),
+    )
+    expect(panelEl()?.textContent).toContain('1/2')
+    next?.click()
+    await flush()
+
+    expect(panelEl()?.textContent).toContain('2/2')
+    // The second pin is raised, the first drops back to the idle layer.
+    expect(pinAt(fake.calls, 114.07, 22.635)?.zIndexes).toEqual([120])
+    expect(pinAt(fake.calls, 114.0668, 22.6305)?.zIndexes).toEqual([120, 110])
+    const pixel = offsetFromCentre(fake.calls, [114.07, 22.635])
+    expect(pixel?.getY()).toBeCloseTo(-116)
   })
 
   it('opens the device panel from the device marker and from the Share tool', async () => {
@@ -285,13 +360,13 @@ describe('location page shared view', () => {
     deviceMarker(fake.calls)?.clickHandlers[0]?.()
     await flush()
 
-    expect(panelEl()?.getAttribute('aria-label')).toBe('Track point at 10:05:00')
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Device location')
     expect(panelEl()?.textContent).toContain('My location')
     expect(panelEl()?.textContent).toContain('Navigate to them')
 
     clickRail('Share')
     await flush()
-    expect(panelEl()?.getAttribute('aria-label')).toBe('Track point at 10:05:00')
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Device location')
   })
 
   it('disables Share when the device has no point today', async () => {

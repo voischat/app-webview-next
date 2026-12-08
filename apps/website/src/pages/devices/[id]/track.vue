@@ -16,7 +16,7 @@ import type { AMapPoint } from '~/composables/useAMap'
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import { getDeviceDetail, getDeviceTrack, getRecentTrackPoint } from '~/utils/device-api'
-import { subjectRows } from '~/utils/map-subjects'
+import { subjectRows, type MapSubject } from '~/utils/map-subjects'
 import { buildDayTrack, formatTrackPoint, formatTrackTime, toMapPoint } from '~/utils/track'
 
 /** Fallback center (Shenzhen) while there is no fix and no track point yet. */
@@ -63,7 +63,7 @@ const recent = computed(() => {
   return point ? toMapPoint(point) : null
 })
 const trackPoints = computed(() => buildDayTrack(trackState.value.data ?? []))
-const selectedIndex = shallowRef<number | null>(null)
+const selection = shallowRef<{ key: 'me' | 'device' | 'track'; index?: number } | null>(null)
 const focus = shallowRef<AMapPoint | null>(null)
 const listOpen = shallowRef(false)
 const {
@@ -73,33 +73,6 @@ const {
   clear: clearPointAddress,
   clearCache: clearPointAddressCache,
 } = usePointAddress()
-
-const selectedPoint = computed(() =>
-  selectedIndex.value == null ? null : (trackPoints.value[selectedIndex.value] ?? null),
-)
-
-const pointLabel = computed(() =>
-  selectedPoint.value?.time
-    ? t('device.trackPointAt', { time: formatTrackTime(selectedPoint.value.time) })
-    : t('device.sharedPoint'),
-)
-
-const pointRows = computed(() => {
-  const point = selectedPoint.value
-  if (!point) return []
-  return subjectRows(
-    {
-      key: 'track',
-      label: '',
-      point,
-      rawLng: point.rawLng,
-      rawLat: point.rawLat,
-      accuracy: point.radius,
-      coordType: point.coordType,
-    },
-    t,
-  )
-})
 
 /** The date the map shows, as native's `M/d` tag. */
 const dateLabel = computed(() => {
@@ -126,18 +99,104 @@ const myMarker = computed(() => {
   return fix ? { lng: fix.longitude, lat: fix.latitude } : null
 })
 
+const deviceSubject = computed<MapSubject | null>(() => {
+  const point = recentState.value.data
+  if (!point) return null
+  return {
+    key: 'device',
+    label: t('device.deviceLocation'),
+    point: toMapPoint(point),
+    time: point.time ? formatTrackTime(point.time) : undefined,
+    rawLng: point.lng,
+    rawLat: point.lat,
+    accuracy: point.radius,
+    coordType: point.coordType,
+  }
+})
+
+const meSubject = computed<MapSubject | null>(() => {
+  const fix = realtime.point.value
+  if (!fix) return null
+  return {
+    key: 'me',
+    label: t('device.myLocation'),
+    point: { lng: fix.longitude, lat: fix.latitude },
+    rawLng: fix.longitude,
+    rawLat: fix.latitude,
+    accuracy: fix.accuracy,
+    coordType: realtime.coordType.value === 'wgs84' ? 1 : 0,
+  }
+})
+
+const trackSubjects = computed<MapSubject[]>(() =>
+  trackPoints.value.map((point, index, all) => ({
+    key: 'track',
+    label: t('device.trackLocation'),
+    point,
+    time: point.time ? formatTrackTime(point.time) : undefined,
+    rawLng: point.rawLng,
+    rawLat: point.rawLat,
+    accuracy: point.radius,
+    coordType: point.coordType,
+    step: { index, count: all.length },
+  })),
+)
+
+function subjectAt(
+  selected: {
+    key: 'me' | 'device' | 'track'
+    index?: number
+  } | null,
+): MapSubject | null {
+  if (!selected) return null
+  if (selected.key === 'me') return meSubject.value
+  if (selected.key === 'device') return deviceSubject.value
+  return trackSubjects.value[selected.index ?? trackSubjects.value.length - 1] ?? null
+}
+
+const activeSubject = computed(() => subjectAt(selection.value))
+
+const tabs = computed(() => {
+  const list: { key: 'me' | 'device' | 'track'; label: string }[] = []
+  if (meSubject.value) list.push({ key: 'me', label: meSubject.value.label })
+  if (deviceSubject.value) list.push({ key: 'device', label: deviceSubject.value.label })
+  if (trackSubjects.value.length > 0) list.push({ key: 'track', label: t('device.trackLocation') })
+  return list
+})
+
+const activeRows = computed(() => (activeSubject.value ? subjectRows(activeSubject.value, t) : []))
+
+/** The track point the map and the drawer highlight; null on another tab. */
+const selectedTrackIndex = computed(() => {
+  if (selection.value?.key !== 'track' || trackPoints.value.length === 0) return null
+  return selection.value.index ?? trackPoints.value.length - 1
+})
+
+function openSubject(next: { key: 'me' | 'device' | 'track'; index?: number }): void {
+  const subject = subjectAt(next)
+  if (!subject) return
+  selection.value = next
+  focus.value = { lng: subject.point.lng, lat: subject.point.lat }
+  void loadPointAddress(subject.point)
+}
+
+function selectTab(key: string): void {
+  if (key !== 'me' && key !== 'device' && key !== 'track') return
+  if (selection.value?.key === key) return
+  openSubject({ key })
+}
+
 function selectPoint(index: number): void {
-  const point = trackPoints.value[index]
-  if (!point) return
-  selectedIndex.value = index
-  focus.value = { lng: point.lng, lat: point.lat }
-  void loadPointAddress(point)
+  openSubject({ key: 'track', index })
 }
 
 function stepPoint(delta: number): void {
-  const current = selectedIndex.value
+  const current = selectedTrackIndex.value
   if (current == null) return
-  selectPoint(Math.min(Math.max(current + delta, 0), trackPoints.value.length - 1))
+  openSubject({
+    key: 'track',
+    index: Math.min(Math.max(current + delta, 0), trackPoints.value.length - 1),
+  })
 }
 
 function selectFromList(index: number): void {
@@ -145,8 +204,16 @@ function selectFromList(index: number): void {
   selectPoint(index)
 }
 
+function openDevicePanel(): void {
+  openSubject({ key: 'device' })
+}
+
+function openMePanel(): void {
+  openSubject({ key: 'me' })
+}
+
 function closePoint(): void {
-  selectedIndex.value = null
+  selection.value = null
   clearPointAddress()
 }
 
@@ -157,6 +224,11 @@ function resetPointSelection(): void {
 }
 
 watch(selectedDate, resetPointSelection)
+
+// A refetch may drop the active type; close the panel instead of leaving it bare.
+watch(activeSubject, (subject) => {
+  if (!subject && selection.value) closePoint()
+})
 
 /**
  * An empty day reports through the bottom toast native uses, which times out on
@@ -258,19 +330,22 @@ function confirmDate(date: string): void {
               :marker-name="device?.nick ?? ''"
               :me="myMarker"
               :track="trackPoints"
-              :selected-track-index="selectedIndex"
+              :selected-track-index="selectedTrackIndex"
               :focus="focus"
               @select-track-point="selectPoint"
+              @device-marker-click="openDevicePanel"
+              @me-marker-click="openMePanel"
             />
             <MapPointPanel
-              v-if="selectedPoint"
-              :tabs="[{ key: 'point', label: pointLabel }]"
-              active="point"
-              :title="formatTrackTime(selectedPoint.time)"
-              :address="pointAddress || formatTrackPoint(selectedPoint)"
+              v-if="activeSubject"
+              :tabs="tabs"
+              :active="selection?.key ?? ''"
+              :title="activeSubject.time"
+              :address="pointAddress || formatTrackPoint(activeSubject.point)"
               :address-pending="pointAddressPending"
-              :rows="pointRows"
-              :step="{ index: selectedIndex ?? 0, count: trackPoints.length }"
+              :rows="activeRows"
+              :step="activeSubject.step ?? null"
+              @select="selectTab"
               @close="closePoint"
               @previous="stepPoint(-1)"
               @next="stepPoint(1)"
@@ -289,7 +364,7 @@ function confirmDate(date: string): void {
     <TrackPointDrawer
       v-model:open="listOpen"
       :points="trackPoints"
-      :selected-index="selectedIndex"
+      :selected-index="selectedTrackIndex"
       :date-label="dateLabel"
       @select="selectFromList"
     />
