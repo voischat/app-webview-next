@@ -470,16 +470,16 @@ function confirmDate(date: string): void {
           </QueryState>
         </template>
       </QueryState>
-    </main>
 
-    <TrackPointDrawer
-      v-model:open="listOpen"
-      v-model:collapsed="listCollapsed"
-      :points="trackPoints"
-      :selected-index="selectedTrackIndex"
-      :date-label="dateLabel"
-      @select="selectFromList"
-    />
+      <TrackPointDrawer
+        v-model:open="listOpen"
+        v-model:collapsed="listCollapsed"
+        :points="trackPoints"
+        :selected-index="selectedTrackIndex"
+        :date-label="dateLabel"
+        @select="selectFromList"
+      />
+    </main>
 
     <TrackCalendarModal
       :open="calendarOpen"
