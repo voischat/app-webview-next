@@ -88,9 +88,6 @@ const dayPoint = computed(() => {
 const sharedPoints = computed(() => parseSharedPoints(route.query))
 const sharedView = computed(() => sharedPoints.value.length > 0)
 
-/** The SOS view's pins come from the URL, so there the device data is optional and never gates the map. */
-const mapStatus = computed(() => (sharedView.value ? 'success' : state.value.status))
-
 const popup = shallowRef<PopupTarget | null>(null)
 
 const popupPoint = computed<TrackMapPoint | null>(() => {
@@ -249,7 +246,12 @@ function startFence(): void {
   <div class="page">
     <PageHeader :title="t('device.locationAndFence')" />
     <main class="map-viewport">
-      <QueryState :status="mapStatus" :error="state.error" @retry="reload()">
+      <QueryState
+        :status="state.status"
+        :error="state.error"
+        :optional="sharedView"
+        @retry="reload()"
+      >
         <MapCanvas
           :center="center"
           :marker="deviceMarker"

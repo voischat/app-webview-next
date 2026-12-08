@@ -7,6 +7,11 @@ const { t } = useI18n()
 const props = defineProps<{
   status: 'pending' | 'error' | 'success'
   error?: Error | null
+  /**
+   * The content stands on its own, so it renders before the data lands and after
+   * the query fails instead of the loading or error state.
+   */
+  optional?: boolean
   empty?: boolean
   emptyText?: string
 }>()
@@ -19,11 +24,14 @@ const errorMessage = computed(() => props.error?.message ?? '')
 </script>
 
 <template>
-  <div v-if="status === 'pending'" class="py-12 text-center text-body text-text-secondary">
+  <div
+    v-if="!optional && status === 'pending'"
+    class="py-12 text-center text-body text-text-secondary"
+  >
     {{ t('translation.loading') }}
   </div>
 
-  <div v-else-if="status === 'error'" class="py-12 text-center">
+  <div v-else-if="!optional && status === 'error'" class="py-12 text-center">
     <p class="text-body text-danger">{{ errorMessage }}</p>
     <button
       type="button"
