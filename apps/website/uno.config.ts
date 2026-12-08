@@ -1,24 +1,14 @@
 import { defineConfig } from 'unocss'
 import { presetAttributify, presetIcons, presetWind3 } from 'unocss'
+import blocklist from './uno.blocklist.json' with { type: 'json' }
 
-/** UnoCSS never shows a rule's message. banned-utilities.test.ts prints it, so every entry carries one. */
+/** Every entry carries a message. The ESLint template rules print it; the generator only drops the class. */
 type BlocklistEntry = [pattern: RegExp, meta: { message: string }]
 
-export const BLOCKED_UTILITIES: BlocklistEntry[] = [
-  [/^(inline-)?grid(-|$)/, { message: 'Use flex instead of grid.' }],
-  [/^gap(-|$)/, { message: 'Use space-* or margin instead of gap.' }],
-  [
-    /(?:s|d|l)v(?:h|w|min|max)(?![a-z])/,
-    {
-      message:
-        'Use vh/screen or a pinned fixed layout; WebViews older than Chrome 108 drop these units.',
-    },
-  ],
-  [
-    /^text-xs(\/|$)/,
-    { message: 'Use the text scale (text-small and up); text-xs is not part of it.' },
-  ],
-]
+export const BLOCKED_UTILITIES: BlocklistEntry[] = blocklist.map(({ pattern, message }) => [
+  new RegExp(pattern),
+  { message },
+])
 
 /**
  * Borderless UI: the Figma source barely uses borders. Separate surfaces with

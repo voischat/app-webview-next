@@ -19,6 +19,7 @@ export default defineConfig({
   },
   staged: {
     '*': 'vp check --fix',
+    'apps/website/src/**/*.vue': () => 'pnpm --filter website run lint:template',
   },
   fmt: {
     semi: false,
@@ -77,7 +78,10 @@ export default defineConfig({
         rules: { 'no-restricted-properties': 'off' },
       },
       {
-        files: ['packages/oxlint-config/tests/no-runtime-inset.test.ts'],
+        files: [
+          'packages/oxlint-config/tests/no-runtime-inset.test.ts',
+          'apps/website/eslint/template-rules.test.mjs',
+        ],
         rules: { 'anti-slop/no-runtime-inset': 'off' },
       },
     ],

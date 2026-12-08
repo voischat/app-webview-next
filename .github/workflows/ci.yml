@@ -15,4 +15,4 @@ jobs:
         with:
           node-version: lts/*
       - run: corepack enable && pnpm install --frozen-lockfile
-      - run: pnpm exec vp check && pnpm exec vp test
+      - run: pnpm exec vp check && pnpm exec vp run lint:template && pnpm exec vp test

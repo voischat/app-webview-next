@@ -19,13 +19,16 @@ catalogs:
     vue-i18n: ^11.4.20
     vue-router: ^5.5.1
   build:
+    '@unocss/eslint-plugin': ^66.13.0
     '@unocss/reset': ^66.13.0
     '@vitejs/plugin-legacy': ^8.2.4
     '@vitejs/plugin-vue': ^6.0.11
+    eslint: ^9.39.5
     terser: ^5.51.2
     unocss: ^66.13.0
     vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
     vite-plugin-vue-devtools: ^8.2.1
+    vue-eslint-parser: ^10.5.1
   tooling:
     '@commitlint/config-conventional': ^21.2.4
     commitlint: ^21.2.4
@@ -84,6 +87,17 @@ minimumReleaseAgeExclude:
   - '@voidzero-dev/vite-plus-win32-arm64-msvc@1.7.0'
   - '@voidzero-dev/vite-plus-win32-x64-msvc@1.7.0'
   - vite-plus@1.7.0
+  - '@typescript-eslint/eslint-plugin@8.75.0'
+  - '@typescript-eslint/parser@8.75.0'
+  - '@typescript-eslint/project-service@8.75.0'
+  - '@typescript-eslint/scope-manager@8.75.0'
+  - '@typescript-eslint/tsconfig-utils@8.75.0'
+  - '@typescript-eslint/type-utils@8.75.0'
+  - '@typescript-eslint/types@8.75.0'
+  - '@typescript-eslint/typescript-estree@8.75.0'
+  - '@typescript-eslint/utils@8.75.0'
+  - '@typescript-eslint/visitor-keys@8.75.0'
+  - typescript-eslint@8.75.0
 catalog:
   '@amap/amap-jsapi-loader': ^1.0.1
   '@formatjs/intl-displaynames': ^8.0.3

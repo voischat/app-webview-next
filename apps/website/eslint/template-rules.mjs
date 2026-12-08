@@ -1,0 +1,104 @@
+import blocklist from '../uno.blocklist.json' with { type: 'json' }
+
+const INSET =
+  /(?:^|[;{,\s])['"]?inset(?:-(?:inline|block)(?:-(?:start|end))?|(?:Inline|Block)(?:Start|End)?)?['"]?\s*:/
+
+const BLOCKED = blocklist.map(({ pattern, message }) => [new RegExp(pattern), message])
+
+/** Undo wrapper syntax so `md:!grid` is tested as `grid`, the way the engine sees it. */
+function normalizeClass(token) {
+  let depth = 0
+  let variantEnd = -1
+  for (let i = 0; i < token.length; i++) {
+    const char = token[i]
+    if (char === '[') depth++
+    else if (char === ']') depth--
+    else if (char === ':' && depth === 0) variantEnd = i
+  }
+  return (variantEnd >= 0 ? token.slice(variantEnd + 1) : token).replace(/^!/, '')
+}
+
+function blockedIn(value) {
+  const found = []
+  for (const token of value.split(/\s+/).filter(Boolean)) {
+    const name = normalizeClass(token)
+    const hit = BLOCKED.find(([pattern]) => pattern.test(name))
+    if (hit) found.push({ name, reason: hit[1] })
+  }
+  return found
+}
+
+const STRINGS = /'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`/g
+
+function stringsIn(text) {
+  const found = []
+  for (const match of text.matchAll(STRINGS)) found.push(match[1] ?? match[2] ?? match[3] ?? '')
+  return found
+}
+
+function attributeName(node) {
+  if (node.key.type === 'VIdentifier') return node.key.name
+  if (node.key.type === 'VDirectiveKey' && node.key.argument?.type === 'VIdentifier') {
+    return `${node.key.name.name}:${node.key.argument.name}`
+  }
+  return ''
+}
+
+function templateBodyVisitor(context, visitor) {
+  const services = context.sourceCode.parserServices
+  return services.defineTemplateBodyVisitor ? services.defineTemplateBodyVisitor(visitor) : {}
+}
+
+export const templateRules = {
+  meta: { name: 'vois-template' },
+  rules: {
+    'no-template-inset': {
+      meta: {
+        type: 'problem',
+        docs: { description: 'Disallow inline inset in template styles.' },
+        schema: [],
+        messages: {
+          runtimeInset:
+            'Chrome below 87 drops an inline `inset`, and no build step rewrites inline styles. Write `top`, `right`, `bottom`, and `left` instead.',
+        },
+      },
+      create(context) {
+        return templateBodyVisitor(context, {
+          VAttribute(node) {
+            const name = attributeName(node)
+            const value = node.value
+            if (!value) return
+            let text = ''
+            if (name === 'style' && value.type === 'VLiteral') text = value.value
+            if (name === 'bind:style' && value.type === 'VExpressionContainer') {
+              text = context.sourceCode.getText(value.expression)
+            }
+            if (text && INSET.test(text)) context.report({ node, messageId: 'runtimeInset' })
+          },
+        })
+      },
+    },
+    'no-dynamic-blocked-utility': {
+      meta: {
+        type: 'problem',
+        docs: { description: 'Disallow blocked UnoCSS utilities in bound class attributes.' },
+        schema: [],
+        messages: { inBlocklist: '"{{name}}" is in blocklist: {{reason}}' },
+      },
+      create(context) {
+        return templateBodyVisitor(context, {
+          VAttribute(node) {
+            if (attributeName(node) !== 'bind:class') return
+            const value = node.value
+            if (!value || value.type !== 'VExpressionContainer') return
+            for (const text of stringsIn(context.sourceCode.getText(value.expression))) {
+              for (const { name, reason } of blockedIn(text)) {
+                context.report({ node, messageId: 'inBlocklist', data: { name, reason } })
+              }
+            }
+          },
+        })
+      },
+    },
+  },
+}
