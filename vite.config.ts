@@ -76,6 +76,10 @@ export default defineConfig({
         files: ['apps/website/src/composables/usePageBack.ts'],
         rules: { 'no-restricted-properties': 'off' },
       },
+      {
+        files: ['packages/oxlint-config/tests/no-runtime-inset.test.ts'],
+        rules: { 'anti-slop/no-runtime-inset': 'off' },
+      },
     ],
     ignorePatterns: [
       'apps/docs/**',
