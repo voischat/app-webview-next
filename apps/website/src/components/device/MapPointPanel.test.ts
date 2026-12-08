@@ -1,0 +1,196 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { createApp, h, type VNode } from 'vue'
+import { createI18n } from 'vue-i18n'
+import MapPointPanel from './MapPointPanel.vue'
+
+type PanelProps = {
+  tabs: { key: string; label: string }[]
+  active: string
+  title?: string
+  address: string
+  addressPending: boolean
+  rows: { label: string; value: string }[]
+  step?: { index: number; count: number } | null
+}
+
+const ROWS = [
+  { label: 'Coordinates', value: '114.066800, 22.630500' },
+  { label: 'Accuracy', value: '±12 m' },
+  { label: 'Coordinate system', value: 'GCJ-02' },
+]
+
+function createTestI18n() {
+  return createI18n({
+    legacy: false,
+    locale: 'en',
+    messages: {
+      en: {
+        modal: { close: 'Close' },
+        device: { previousPoint: 'Previous', nextPoint: 'Next' },
+      },
+    },
+  })
+}
+
+let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
+
+afterEach(() => {
+  active?.app.unmount()
+  active?.host.remove()
+  active = null
+})
+
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
+
+function mountPanel(overrides: Partial<PanelProps>, slots?: { actions?: () => VNode }) {
+  const props: PanelProps = {
+    tabs: [{ key: 'point', label: 'Track point' }],
+    active: 'point',
+    address: '',
+    addressPending: false,
+    rows: ROWS,
+    ...overrides,
+  }
+  const host = document.createElement('div')
+  document.body.append(host)
+  const select: string[] = []
+  const emits = { select, previous: 0, next: 0, close: 0 }
+  const app = createApp({
+    render: () =>
+      h(
+        MapPointPanel,
+        {
+          ...props,
+          onSelect: (key: string) => emits.select.push(key),
+          onPrevious: () => emits.previous++,
+          onNext: () => emits.next++,
+          onClose: () => emits.close++,
+        },
+        slots,
+      ),
+  })
+  app.use(createTestI18n())
+  app.mount(host)
+  active = { app, host }
+  return { emits }
+}
+
+function panelEl(): HTMLElement {
+  const panel = document.querySelector<HTMLElement>('[role="region"]')
+  if (!panel) throw new Error('panel is missing')
+  return panel
+}
+
+function addressLine(): HTMLElement {
+  const line = document.querySelector<HTMLElement>('[aria-live="polite"]')
+  if (!line) throw new Error('address line is missing')
+  return line
+}
+
+function buttonLabels(): string[] {
+  return [...panelEl().querySelectorAll<HTMLButtonElement>('button')].map(
+    (button) => button.textContent?.trim() ?? '',
+  )
+}
+
+describe('MapPointPanel address line', () => {
+  it('shows the skeleton, not the address, while the lookup is pending', async () => {
+    mountPanel({ addressPending: true })
+    await flush()
+
+    const line = addressLine()
+    expect(line.querySelector('[data-address-skeleton]')).not.toBeNull()
+    expect(line.textContent?.trim()).toBe('')
+    expect(line.getAttribute('aria-busy')).toBe('true')
+  })
+
+  it('announces the address once it is resolved', async () => {
+    mountPanel({ address: '88 Century Avenue, Pudong' })
+    await flush()
+
+    const line = addressLine()
+    expect(line.querySelector('[data-address-skeleton]')).toBeNull()
+    expect(line.textContent?.trim()).toContain('88 Century Avenue')
+    expect(line.getAttribute('aria-busy')).toBe('false')
+  })
+})
+
+describe('MapPointPanel rows', () => {
+  it('renders the rows the page passes, in order', async () => {
+    mountPanel({})
+    await flush()
+
+    const labels = [...panelEl().querySelectorAll('dt')].map((dt) => dt.textContent)
+    expect(labels).toEqual(['Coordinates', 'Accuracy', 'Coordinate system'])
+  })
+})
+
+describe('MapPointPanel tabs', () => {
+  it('labels the region with the active tab and shows no chip row for one tab', async () => {
+    mountPanel({})
+    await flush()
+
+    expect(panelEl().getAttribute('aria-label')).toBe('Track point')
+    expect(panelEl().querySelector('[role="tablist"]')).toBeNull()
+  })
+
+  it('shows every tab, marks the active one, and emits the tapped key', async () => {
+    const { emits } = mountPanel({
+      tabs: [
+        { key: 'me', label: 'My location' },
+        { key: 'device', label: 'Device location' },
+      ],
+      active: 'device',
+    })
+    await flush()
+
+    const tabs = [...panelEl().querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['My location', 'Device location'])
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'true'])
+    expect(panelEl().getAttribute('aria-label')).toBe('Device location')
+
+    tabs[0]?.click()
+    expect(emits.select).toEqual(['me'])
+  })
+})
+
+describe('MapPointPanel stepping', () => {
+  it('hides the previous/next row for a single point', async () => {
+    mountPanel({ step: { index: 0, count: 1 } })
+    await flush()
+
+    expect(buttonLabels()).not.toContain('Previous')
+    expect(buttonLabels()).not.toContain('Next')
+  })
+
+  it('steps through a multi-point type and disables the ends', async () => {
+    const { emits } = mountPanel({ step: { index: 0, count: 3 } })
+    await flush()
+
+    const buttons = [...panelEl().querySelectorAll<HTMLButtonElement>('button')]
+    const previous = buttons.find((button) => button.textContent?.includes('Previous'))
+    const next = buttons.find((button) => button.textContent?.includes('Next'))
+    expect(previous?.disabled).toBe(true)
+    expect(next?.disabled).toBe(false)
+
+    next?.click()
+    expect(emits.next).toBe(1)
+  })
+})
+
+describe('MapPointPanel actions', () => {
+  it('renders no actions container without the slot', async () => {
+    mountPanel({})
+    await flush()
+
+    expect(buttonLabels()).toEqual([''])
+  })
+
+  it('renders the actions slot when supplied', async () => {
+    mountPanel({}, { actions: () => h('button', { type: 'button' }, 'Act') })
+    await flush()
+
+    expect(buttonLabels()).toContain('Act')
+  })
+})
