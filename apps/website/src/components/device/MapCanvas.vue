@@ -57,7 +57,11 @@ const props = withDefaults(
     /** Let the map report taps, for picking a fence centre. */
     picker?: boolean
   }>(),
-  { focusInsets: () => ({ top: 0, bottom: 300 }) },
+  {
+    // The track page relies on this default: a 150px single-point lift. The
+    // point panel's tab row changed the covered band, so re-measure this with it.
+    focusInsets: () => ({ top: 0, bottom: 300 }),
+  },
 )
 
 const emit = defineEmits<{
