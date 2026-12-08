@@ -79,7 +79,10 @@ let fenceCircleForFit: AMapOverlay | null = null
  * at the bottom.
  */
 const VIEWER_FIT_AVOID = [80, 120, 80, 80]
-/** A pin hangs 18px either side of its tip, so the shared view keeps more room for the rail. */
+/**
+ * A pin is 36px wide and anchored at its tip, so it reaches 18px past the fitted
+ * point; the extra 24px keep it clear of the 56px rail.
+ */
 const SHARED_FIT_AVOID = [80, 120, 80, 104]
 /** Editor fit padding [top, bottom, left, right]; clears the fence editor's
  * radius strip overlaying the map top. */

@@ -15,7 +15,7 @@ export interface MarkerCall {
   position: [number, number]
   content?: string | HTMLElement
   bubble: boolean
-  /** The constructor zIndex, frozen until `setOptions` replaces it. */
+  /** The constructor zIndex; later changes land in `zIndexes`. */
   zIndex?: number
   /** Every zIndex handed to `setOptions`, in call order. */
   zIndexes: number[]

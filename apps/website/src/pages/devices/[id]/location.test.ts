@@ -44,10 +44,10 @@ const openExternalUrlMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/utils/external-navigation', () => ({ openExternalUrl: openExternalUrlMock }))
 
-/** The phone's own fix, near the device's last track point. */
+/** The phone's own fix, a few kilometres from the device's last track point. */
 const FIX: BridgeLocation = {
-  latitude: 22.648,
-  longitude: 114.061,
+  latitude: 22.66,
+  longitude: 114.05,
   accuracy: 15,
   altitude: null,
   speed: null,
@@ -133,13 +133,17 @@ async function mountLocation(
     source?: RealtimeLocationSource
     /** Fails the fence + last-point query, as for a device this account cannot read. */
     deviceDataError?: boolean
+    /** Leaves the fence + last-point query pending forever. */
+    deviceDataPending?: boolean
   } = {},
 ) {
   const fake = createFakeAmap()
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
   if (options.deviceDataError) apiMocks.getDeviceFence.mockRejectedValue(new Error('权限受限'))
-  else apiMocks.getDeviceFence.mockResolvedValue(null)
+  else if (options.deviceDataPending) {
+    apiMocks.getDeviceFence.mockReturnValue(new Promise(() => {}))
+  } else apiMocks.getDeviceFence.mockResolvedValue(null)
   apiMocks.getDeviceTrackMode.mockResolvedValue(options.mode ?? 'high')
   apiMocks.getRecentTrackPoint.mockResolvedValue(
     options.recent === undefined ? RECENT : options.recent,
@@ -301,7 +305,7 @@ describe('location page shared view', () => {
     clickAction(panelEl(), 'My location')
     await flush()
 
-    expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
+    expect(fake.calls.setCenters.at(-1)).toEqual([114.05, 22.66])
   })
 
   it('navigates to the panel point with the phone fix as the start', async () => {
@@ -312,7 +316,7 @@ describe('location page shared view', () => {
     clickAction(panelEl(), 'Navigate to them')
 
     expect(openExternalUrlMock).toHaveBeenCalledWith(
-      'https://uri.amap.com/navigation?to=114.066800,22.630500&from=114.061000,22.648000&mode=car&policy=0&src=vois-webview&callnative=0',
+      'https://uri.amap.com/navigation?to=114.066800,22.630500&from=114.050000,22.660000&mode=car&policy=0&src=vois-webview&callnative=0',
     )
   })
 
@@ -345,6 +349,13 @@ describe('location page shared view', () => {
     expect(
       mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="Share"]')?.disabled,
     ).toBe(true)
+  })
+
+  it('draws the pins before the device data lands', async () => {
+    const fake = await mountLocation({ url: SHARED_URL, deviceDataPending: true })
+
+    expect(pinAt(fake.calls, 114.0668, 22.6305)).toBeDefined()
+    expect(mounted?.host.textContent).not.toContain('Loading…')
   })
 
   it('centres the device point when the device panel opens', async () => {
