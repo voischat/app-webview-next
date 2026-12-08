@@ -16,8 +16,13 @@ export interface AMapOverlay {
   setMap(map: AMapMap | null): void
 }
 
+/** The native event AMap wrapped; absent for programmatic dispatches. */
+export interface AMapClickEvent {
+  originEvent?: Event
+}
+
 export interface AMapMarker extends AMapOverlay {
-  on(event: 'click', handler: () => void): void
+  on(event: 'click', handler: (event?: AMapClickEvent) => void): void
   setContent(content: string): void
   /** The constructor zIndex is frozen at creation; selection must reapply it. */
   setOptions(options: { zIndex?: number }): void
@@ -26,10 +31,10 @@ export interface AMapMarker extends AMapOverlay {
 }
 
 export interface AMapCircle extends AMapOverlay {
-  on(event: 'click', handler: () => void): void
+  on(event: 'click', handler: (event?: AMapClickEvent) => void): void
 }
 
-export interface AMapMapEvent {
+export interface AMapMapEvent extends AMapClickEvent {
   lnglat: { lng: number; lat: number }
 }
 

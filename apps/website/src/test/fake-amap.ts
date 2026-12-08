@@ -2,6 +2,7 @@ import type {
   AMapApi,
   AMapBounds,
   AMapCircle,
+  AMapClickEvent,
   AMapControl,
   AMapGeocoder,
   AMapMap,
@@ -24,14 +25,14 @@ export interface MarkerCall {
   zIndexes: number[]
   setPosition: [number, number][]
   /** Tap handlers the component registered, invokable from a test. */
-  clickHandlers: (() => void)[]
+  clickHandlers: ((event?: AMapClickEvent) => void)[]
   markerRef: AMapMarker
 }
 
 /** What one FakeCircle did; tests invoke the handlers the component registered. */
 export interface CircleCall {
   options: ConstructorParameters<AMapApi['Circle']>[0]
-  clickHandlers: (() => void)[]
+  clickHandlers: ((event?: AMapClickEvent) => void)[]
 }
 
 /** Recorded AMap interactions, shared by the fakes in `createFakeAmap`. */
@@ -54,7 +55,7 @@ export interface FakeAmapCalls {
   /** Every bounds fit, in call order. */
   bounds: { southWest: [number, number]; northEast: [number, number]; avoid: number[] }[]
   /** Handlers registered on the map itself, by event name. */
-  mapHandlers: Record<string, (() => void)[]>
+  mapHandlers: Record<string, ((event?: AMapClickEvent) => void)[]>
 }
 
 class FakePixel implements AMapPixel {
@@ -93,7 +94,9 @@ class FakeMap implements AMapMap {
     handler: (event: AMapMapEvent) => void,
   ): void {
     if (!activeCalls) return
-    ;(activeCalls.mapHandlers[event] ??= []).push(() => handler({ lnglat: { lng: 0, lat: 0 } }))
+    ;(activeCalls.mapHandlers[event] ??= []).push((clickEvent) =>
+      handler({ lnglat: { lng: 0, lat: 0 }, ...clickEvent }),
+    )
   }
   lngLatToContainer(lnglat: [number, number]): AMapPixel {
     return new FakePixel(
@@ -179,7 +182,7 @@ class FakeMarker implements AMapMarker {
     }
     activeCalls?.markers.push(this.call)
   }
-  on(_event: 'click', handler: () => void): void {
+  on(_event: 'click', handler: (event?: AMapClickEvent) => void): void {
     this.call.clickHandlers.push(handler)
   }
   setContent(_content: string): void {}
@@ -202,7 +205,7 @@ class FakeCircle implements AMapCircle {
       activeCalls.circleCalls.push(this.call)
     }
   }
-  on(_event: 'click', handler: () => void): void {
+  on(_event: 'click', handler: (event?: AMapClickEvent) => void): void {
     this.call.clickHandlers.push(handler)
   }
   setMap(_map: AMapMap | null): void {}
