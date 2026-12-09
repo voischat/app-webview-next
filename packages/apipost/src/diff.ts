@@ -95,6 +95,12 @@ function diffEndpoint(before: ApiEndpoint, after: ApiEndpoint): string[] {
     )
   }
 
+  const beforeExample = before.request?.bodyExample ?? ''
+  const afterExample = after.request?.bodyExample ?? ''
+  if (beforeExample !== afterExample) {
+    lines.push(`  request bodyExample  ${oneLine(beforeExample)} -> ${oneLine(afterExample)}`)
+  }
+
   const beforeExamples = examplesByKey(before)
   const afterExamples = examplesByKey(after)
   const names = [...new Set([...beforeExamples.keys(), ...afterExamples.keys()])].sort(compareKeys)

@@ -5,6 +5,8 @@ export type ApiParam = [key: string, type: string, description: string, required
 export interface ApiRequest {
   query?: ApiParam[]
   body?: ApiParam[]
+  /** The request body example, JSONC parsed and key-sorted when it parses. */
+  bodyExample?: string
   header?: ApiParam[]
   restful?: ApiParam[]
 }
@@ -60,6 +62,7 @@ export interface RawRequest {
   }
   body?: {
     mode?: string
+    raw?: string
     raw_parameter?: RawParam[]
   }
   header?: {

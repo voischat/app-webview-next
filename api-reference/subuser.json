@@ -31,7 +31,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"avatar\": \"http://download.weila.hk/usr/u/441/d784_avt.png?v=1763799331\",\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/device-change-location-share": {
@@ -50,7 +51,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"location_share\": true,\n  \"user_id\": 1254040\n}"
       }
     },
     "POST /v2/subuser/device-change-nick": {
@@ -69,7 +71,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"nick\": \"张三\",\n  \"user_id\": 1254040\n}"
       }
     },
     "POST /v2/subuser/device-get-detail": {
@@ -82,7 +85,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"user_id\": 1254040\n}"
       },
       "responses": {
         "成功": [
@@ -205,6 +209,9 @@
     },
     "POST /v2/subuser/device-unbind": {
       "name": "解绑设备",
+      "request": {
+        "bodyExample": "{\n  \"user_id\": 1254036\n}"
+      },
       "responses": {
         "成功": [
           [
@@ -268,7 +275,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"friend_id\": 441,\n  \"user_id\": 1254040\n}"
       }
     },
     "POST /v2/subuser/emergency-contact-add-phone": {
@@ -293,7 +301,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"name\": \"张四\",\n  \"number\": \"18675500569\",\n  \"user_id\": 1254040\n}"
       }
     },
     "POST /v2/subuser/emergency-contact-delete": {
@@ -318,7 +327,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"number\": \"10100099\",\n  \"type\": 2,\n  \"user_id\": 1254040\n}"
       }
     },
     "POST /v2/subuser/emergency-contact-get": {
@@ -331,7 +341,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"user_id\": 1254040\n}"
       },
       "responses": {
         "成功": [
@@ -414,7 +425,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"friend_id\": 3,\n  \"remark\": \"1111\",\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/friend-delete": {
@@ -433,7 +445,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"friend_id\": 3,\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/friend-get-all": {
@@ -446,7 +459,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"user_id\": 1254040\n}"
       },
       "responses": {
         "成功": [
@@ -517,7 +531,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"detail\": \"请求描述22222\",\n  \"invitee_id\": 3,\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/friend-search-user": {
@@ -536,7 +551,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"key\": \"18675500568\",\n  \"user_id\": 1254036\n}"
       },
       "responses": {
         "成功": [
@@ -586,7 +602,10 @@
       }
     },
     "POST /v2/subuser/geofence-delete": {
-      "name": "删除围栏"
+      "name": "删除围栏",
+      "request": {
+        "bodyExample": "{\n  \"geofence_id\": 1791955373,\n  \"user_id\": 1254040\n}"
+      }
     },
     "POST /v2/subuser/geofence-get": {
       "name": "获取围栏信息",
@@ -598,7 +617,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"user_id\": 1254040\n}"
       },
       "responses": {
         "成功": [
@@ -648,7 +668,10 @@
       }
     },
     "POST /v2/subuser/geofence-set": {
-      "name": "设置围栏"
+      "name": "设置围栏",
+      "request": {
+        "bodyExample": "{\n  \"latitude\": 23.64604219018539,\n  \"longitude\": 115.0621442030462,\n  \"name\": \"哈哈哈11\",\n  \"radius\": 300,\n  \"user_id\": 1254040\n}"
+      }
     },
     "POST /v2/subuser/group-change-avatar": {
       "name": "修改群头像",
@@ -672,7 +695,8 @@
             "用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"avatar\": \"https://weila.oss-cn-shenzhen.aliyuncs.com/avatar/user/1002602/16ef1c53.jpg\",\n  \"group_id\": 29448,\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/group-change-name": {
@@ -697,7 +721,8 @@
             "用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"group_id\": 29448,\n  \"name\": \"修改群名\",\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/group-change-owner": {
@@ -722,7 +747,8 @@
             "用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"group_id\": 29448,\n  \"owner_id\": 441,\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/group-exit": {
@@ -741,7 +767,8 @@
             "用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"group_id\": 7364,\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/group-get-all": {
@@ -754,7 +781,8 @@
             "用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"user_id\": 1254036\n}"
       },
       "responses": {
         "成功": [
@@ -831,7 +859,8 @@
             "用户",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"user_id\": 1254036\n}"
       },
       "responses": {
         "成功": [
@@ -920,11 +949,15 @@
             "申请人用户",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"detail\": \"我是xxx\",\n  \"group_id\": 29429,\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/group-join-audit": {
-      "name": "群申请审核"
+      "name": "群申请审核",
+      "request": {
+        "bodyExample": "{\n  \"group_id\": 29429,\n  \"join_id\": 441,\n  \"status\": 2,\n  \"user_id\": 1254036\n}"
+      }
     },
     "POST /v2/subuser/group-member-change-remark": {
       "name": "群成员修改群昵称",
@@ -948,7 +981,8 @@
             "用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"group_id\": 29429,\n  \"remark\": \"123456\",\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/group-member-delete": {
@@ -967,7 +1001,8 @@
             "用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"group_id\": 29429,\n  \"member_ids\": [\n    441\n  ],\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/group-member-get-all": {
@@ -986,7 +1021,8 @@
             "用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"group_id\": 29429,\n  \"user_id\": 1254036\n}"
       },
       "responses": {
         "成功": [
@@ -1063,7 +1099,8 @@
             "用户",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"group_id\": 29429,\n  \"member_ids\": [\n    441\n  ],\n  \"user_id\": 1254036\n}"
       }
     },
     "POST /v2/subuser/group-search": {
@@ -1082,7 +1119,8 @@
             "用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"key\": \"132349\",\n  \"user_id\": 1254036\n}"
       },
       "responses": {
         "成功": [
@@ -1414,7 +1452,8 @@
             "设备用户Id",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"again_interval\": 300,\n  \"again_times\": 0,\n  \"duration\": 60,\n  \"name\": \"3点吃药\",\n  \"reminder\": \"16:00\",\n  \"repeated\": [],\n  \"repeated_type\": 0,\n  \"user_id\": 1254040\n}"
       }
     },
     "POST /v2/subuser/reminder-change": {
@@ -1475,14 +1514,21 @@
             "设备用户Id",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"again_interval\": 300,\n  \"again_times\": 0,\n  \"duration\": 60,\n  \"name\": \"12点吃药\",\n  \"reminder\": \"12:28\",\n  \"reminder_id\": 6,\n  \"repeated\": [\n    1,\n    2,\n    3,\n    4,\n    5,\n    6,\n    7\n  ],\n  \"repeated_type\": 1,\n  \"user_id\": 1254040\n}"
       }
     },
     "POST /v2/subuser/reminder-delete": {
-      "name": "删除提醒"
+      "name": "删除提醒",
+      "request": {
+        "bodyExample": "{\n  \"reminder_ids\": [\n    5\n  ],\n  \"user_id\": 1254040\n}"
+      }
     },
     "POST /v2/subuser/reminder-get": {
       "name": "获取提醒信息",
+      "request": {
+        "bodyExample": "{\n  \"reminder_id\": 6,\n  \"user_id\": 1254040\n}"
+      },
       "responses": {
         "成功": [
           [
@@ -1544,6 +1590,9 @@
     },
     "POST /v2/subuser/reminder-get-all": {
       "name": "获取所有提醒",
+      "request": {
+        "bodyExample": "{\n  \"user_id\": 1254040\n}"
+      },
       "responses": {
         "成功": [
           [
@@ -1605,6 +1654,9 @@
     },
     "POST /v2/subuser/simcard-create-renew-order": {
       "name": "流量卡创建续费订单",
+      "request": {
+        "bodyExample": "{\n  \"iccid\": \"8986112124008462514\",\n  \"pay_method\": \"wechat\",\n  \"pkg_name\": \"com.voistech.weila\"\n}"
+      },
       "responses": {
         "成功": [
           [
@@ -1760,7 +1812,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"date\": \"2026-10-14\",\n  \"user_id\": 1254040\n}"
       },
       "responses": {
         "成功": [
@@ -1805,6 +1858,9 @@
     },
     "POST /v2/subuser/track-get-mode": {
       "name": "获取轨迹上报模式",
+      "request": {
+        "bodyExample": "{\n  \"user_id\": 1254036\n}"
+      },
       "responses": {
         "成功": [
           [
@@ -1832,7 +1888,8 @@
             "设备用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"mode\": 1,\n  \"user_id\": 1254036\n}"
       }
     }
   }

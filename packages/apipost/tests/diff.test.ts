@@ -103,6 +103,27 @@ describe('diffSnapshots', () => {
     expect(lines).toContain('    added')
   })
 
+  test('reports a changed request body example', () => {
+    const diff = diffSnapshots(
+      snapshot({
+        'POST /v2/x': {
+          name: 'X',
+          request: { bodyExample: JSON.stringify({ user_id: 441 }, null, 2) },
+        },
+      }),
+      snapshot({
+        'POST /v2/x': {
+          name: 'X',
+          request: { bodyExample: JSON.stringify({ user_id: 441, skill: 3 }, null, 2) },
+        },
+      }),
+    )
+
+    expect(diff.changed[0].lines).toEqual([
+      `  request bodyExample  ${JSON.stringify({ user_id: 441 }, null, 2).replaceAll('\n', '\\n')} -> ${JSON.stringify({ user_id: 441, skill: 3 }, null, 2).replaceAll('\n', '\\n')}`,
+    ])
+  })
+
   test('formats a changed, added, and removed summary', () => {
     const diff = diffSnapshots(
       snapshot({

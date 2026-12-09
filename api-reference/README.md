@@ -1,6 +1,6 @@
 # API 契约快照
 
-两个 ApiPost 分享的紧凑快照，只保留 diff 需要的字段：方法、路径、请求参数元数据、响应字段元数据。字段是 `[key, type, description, required]` 元组，`required` 为 `1` 或 `0`。示例值、原始报文、目录树和用户信息都不落盘，git diff 只会在契约变化时出现。
+两个 ApiPost 分享的紧凑快照，只保留 diff 需要的字段：方法、路径、请求参数元数据、请求 body 示例、响应字段元数据。字段是 `[key, type, description, required]` 元组，`required` 为 `1` 或 `0`。示例值以 body 示例的形式保留：JSONC 会解析成按键排序的 JSON 字符串，解析不了的保留原文；响应示例值、目录树和用户信息都不落盘。
 
 | 文件           | 分享              | 接口                                                         |
 | -------------- | ----------------- | ------------------------------------------------------------ |
@@ -18,6 +18,7 @@ interface ApiEndpoint {
   request?: {
     query?: ApiParam[]
     body?: ApiParam[]
+    bodyExample?: string // 请求 body 示例；JSONC 解析为按键排序的 JSON
     header?: ApiParam[]
     restful?: ApiParam[]
   }
