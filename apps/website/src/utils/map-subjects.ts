@@ -10,6 +10,11 @@ export interface MapSubject {
   label: string
   /** GCJ-02 map position. */
   point: AMapPoint
+  /**
+   * The entry-supplied place name; it wins over reverse geocoding, which the
+   * page skips while it is set.
+   */
+  addressName?: string
   /** Display time, e.g. `HH:mm:ss`. */
   time?: string
   rawLng?: number
