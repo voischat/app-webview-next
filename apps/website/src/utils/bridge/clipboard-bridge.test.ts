@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import type { WriteClipboardRes } from '@vois/webview-bridge/vois'
+import type { WriteClipboardRes } from '@vois/webview-bridge'
 import {
   createNativeClipboard,
   type ClipboardBridge,

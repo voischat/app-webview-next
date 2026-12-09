@@ -1,5 +1,5 @@
 import { Bridge } from '@vois/webview-bridge'
-import type { WechatPrepay } from '@vois/webview-bridge/vois'
+import type { WechatPrepay } from '@vois/webview-bridge'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   fetchPageParams,
