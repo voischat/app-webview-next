@@ -113,6 +113,19 @@ beforeEach(() => {
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
+/**
+ * The cropper mounts only after `normalizeImageOrientation` settles, which is
+ * slower than one flush under CI load. Poll for it instead of asserting on a
+ * fixed delay.
+ */
+async function waitForCropper(timeoutMs = 2000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (document.querySelector('[data-test="cropper"]')) return
+    await flush()
+  }
+}
+
 function mountCropper(props: { file: File; outputSize?: number; title?: string }) {
   const cancels: number[] = []
   const confirms: Blob[] = []
@@ -154,7 +167,7 @@ const jpegFile = () => new File(['jpeg'], 'avatar.jpeg', { type: 'image/jpeg' })
 describe('ImageCropper', () => {
   it('renders the modal chrome with the title from its prop', async () => {
     mountCropper({ file: avatarFile(), title: 'Crop device avatar' })
-    await flush()
+    await waitForCropper()
 
     const content = dialogContent()
     expect(content.querySelector('[data-slot="dialog-title"]')?.textContent).toContain(
@@ -188,7 +201,7 @@ describe('ImageCropper', () => {
     cropImageMock.mockResolvedValueOnce(jpegFile())
     const file = avatarFile()
     const { cancels, confirms } = mountCropper({ file })
-    await flush()
+    await waitForCropper()
 
     buttonLabeled('Confirm').click()
     await flush()
@@ -211,7 +224,7 @@ describe('ImageCropper', () => {
     cropImageMock.mockResolvedValueOnce(jpegFile())
     const file = avatarFile()
     mountCropper({ file, outputSize: 256 })
-    await flush()
+    await waitForCropper()
 
     buttonLabeled('Confirm').click()
     await flush()
@@ -226,7 +239,7 @@ describe('ImageCropper', () => {
 
   it('emits failed once when the SDK marks the image as undecodable', async () => {
     const { confirms, failures } = mountCropper({ file: avatarFile() })
-    await flush()
+    await waitForCropper()
 
     const cropperRoot = document.querySelector('[data-test="cropper"]')
     expect(cropperRoot).not.toBeNull()
@@ -240,7 +253,7 @@ describe('ImageCropper', () => {
   it('emits failed when encoding rejects', async () => {
     cropImageMock.mockRejectedValueOnce(new Error('JPEG encoding failed'))
     const { confirms, failures } = mountCropper({ file: avatarFile() })
-    await flush()
+    await waitForCropper()
 
     buttonLabeled('Confirm').click()
     await flush()
@@ -257,7 +270,7 @@ describe('ImageCropper', () => {
       }),
     )
     const { confirms } = mountCropper({ file: avatarFile() })
-    await flush()
+    await waitForCropper()
 
     const confirm = buttonLabeled('Confirm')
     confirm.click()
