@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, nextTick, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { usePageBack } from '~/composables/usePageBack'
-import { copyToClipboard } from '~/utils/bridge/clipboard-bridge'
-import { previewPortHref, reloadPreview } from '~/utils/preview-port'
+import { previewUrlHref, reloadPreview } from '~/utils/preview-url'
 
 // Debug-preview only. Loading it lazily keeps the dialog runtime out of the
 // shared PageHeader chunk that every route pulls in.
@@ -28,37 +27,27 @@ withDefaults(
 
 const { goBack } = usePageBack()
 
-const portSwitchable = isWebviewDebug()
-const portDialogOpen = shallowRef(false)
-// Vue casts a `type="number"` model to a number, and to '' while the field is empty.
-const portDraft = shallowRef<string | number>('')
-// Read when the dialog opens and never updated after: a port switch replaces the page.
-const currentUrl = shallowRef('')
-const copyFailed = shallowRef<boolean | null>(null)
+const debugPreview = isWebviewDebug()
+const urlDialogOpen = shallowRef(false)
+/** The whole URL is one text field, so path, query and hash are all editable. */
+const urlDraft = shallowRef('')
+// Read when the dialog opens and never updated after: a confirm replaces the page.
+const currentUrl = shallowRef<URL | null>(null)
+const urlInput = useTemplateRef<HTMLInputElement>('urlInput')
 
 const targetHref = computed(() =>
-  previewPortHref(String(portDraft.value), new URL(window.location.href)),
+  currentUrl.value === null ? null : previewUrlHref(urlDraft.value, currentUrl.value),
 )
 
-function openPortDialog(): void {
-  portDraft.value = window.location.port
-  currentUrl.value = window.location.href
-  copyFailed.value = null
-  portDialogOpen.value = true
+function openUrlDialog(): void {
+  currentUrl.value = new URL(window.location.href)
+  urlDraft.value = window.location.href
+  urlDialogOpen.value = true
+  void nextTick(() => urlInput.value?.focus())
 }
 
-function confirmPort(): void {
+function confirmUrl(): void {
   if (targetHref.value !== null) window.location.replace(targetHref.value)
-}
-
-/**
- * Reports the result inside the dialog rather than through the toast host, whose
- * layer sits under the teleported overlay. Clipboard writes are blocked on the
- * plain-HTTP LAN preview the phone uses; inside the App the native bridge copies
- * regardless, so a failure here means every path refused.
- */
-async function copyCurrentUrl(): Promise<void> {
-  copyFailed.value = !(await copyToClipboard(currentUrl.value))
 }
 </script>
 
@@ -74,11 +63,11 @@ async function copyCurrentUrl(): Promise<void> {
       <span class="i-ph-arrow-left text-xl text-text-primary" aria-hidden="true" />
     </button>
     <button
-      v-if="portSwitchable"
+      v-if="debugPreview"
       type="button"
       class="page-title"
       aria-haspopup="dialog"
-      @click="openPortDialog"
+      @click="openUrlDialog"
     >
       {{ title }}
     </button>
@@ -88,66 +77,41 @@ async function copyCurrentUrl(): Promise<void> {
     <slot name="action" />
 
     <BaseModal
-      v-if="portDialogOpen"
-      :title="t('nav.switchPreviewPort')"
-      @cancel="portDialogOpen = false"
+      v-if="urlDialogOpen"
+      :title="t('nav.editPreviewUrl')"
+      @cancel="urlDialogOpen = false"
     >
-      <div class="mb-4">
-        <p class="text-2nd-body text-text-secondary">{{ t('nav.currentUrl') }}</p>
-        <div class="mt-2 flex items-start space-x-2">
-          <p
-            class="min-w-0 flex-1 break-all rounded-small bg-surface-field p-3 text-2nd-body select-text"
-          >
-            {{ currentUrl }}
-          </p>
-          <button
-            type="button"
-            class="icon-button h-11 w-11 bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
-            :aria-label="t('nav.copyLink')"
-            @click="copyCurrentUrl"
-          >
-            <span class="i-ph-copy text-xl" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="icon-button h-11 w-11 bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
-            :aria-label="t('nav.reloadWebview')"
-            @click="reloadPreview"
-          >
-            <span class="i-ph-arrows-clockwise text-xl" aria-hidden="true" />
-          </button>
-        </div>
-        <p
-          v-if="copyFailed !== null"
-          class="mt-2 text-small"
-          :class="copyFailed ? 'text-danger' : 'text-text-secondary'"
-          role="status"
-        >
-          {{ t(copyFailed ? 'nav.linkCopyFailed' : 'nav.linkCopied') }}
-        </p>
-      </div>
-      <label class="block text-body">
-        {{ t('nav.previewPort') }}
+      <div class="flex items-start space-x-2">
         <input
-          v-model="portDraft"
-          class="input-field mt-2"
-          type="number"
-          inputmode="numeric"
-          min="1"
-          max="65535"
-          :aria-label="t('nav.previewPort')"
-          @keyup.enter="confirmPort"
+          ref="urlInput"
+          v-model="urlDraft"
+          class="input-field min-w-0 flex-1"
+          type="text"
+          inputmode="url"
+          autocapitalize="off"
+          autocomplete="off"
+          spellcheck="false"
+          :aria-label="t('nav.previewUrl')"
+          @keyup.enter="confirmUrl"
         />
-      </label>
+        <button
+          type="button"
+          class="icon-button h-11 w-11 flex-none bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+          :aria-label="t('nav.reloadWebview')"
+          @click="reloadPreview"
+        >
+          <span class="i-ph-arrows-clockwise text-xl" aria-hidden="true" />
+        </button>
+      </div>
       <p v-if="targetHref === null" class="mt-2 text-small text-danger" role="alert">
-        {{ t('nav.previewPortInvalid') }}
+        {{ t('nav.previewUrlInvalid') }}
       </p>
       <template #footer>
         <div class="flex space-x-3">
           <button
             type="button"
             class="modal-action bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
-            @click="portDialogOpen = false"
+            @click="urlDialogOpen = false"
           >
             {{ t('modal.cancel') }}
           </button>
@@ -155,7 +119,7 @@ async function copyCurrentUrl(): Promise<void> {
             type="button"
             class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
             :disabled="targetHref === null"
-            @click="confirmPort"
+            @click="confirmUrl"
           >
             {{ t('modal.confirm') }}
           </button>

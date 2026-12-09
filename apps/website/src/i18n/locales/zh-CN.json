@@ -2,14 +2,10 @@
   "nav": {
     "back": "返回",
     "backToTop": "回到顶部",
-    "copyLink": "复制链接",
-    "currentUrl": "当前链接",
-    "linkCopied": "链接已复制。",
-    "linkCopyFailed": "链接复制失败，请选中上方链接手动复制。",
-    "previewPort": "端口",
-    "previewPortInvalid": "请输入 1-65535 之间的端口。",
-    "reloadWebview": "重新加载页面",
-    "switchPreviewPort": "切换预览端口"
+    "editPreviewUrl": "编辑预览地址",
+    "previewUrl": "预览地址",
+    "previewUrlInvalid": "请输入有效的 http(s) 地址。",
+    "reloadWebview": "重新加载页面"
   },
   "home": {
     "title": "导航",

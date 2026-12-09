@@ -2,14 +2,10 @@
   "nav": {
     "back": "Back",
     "backToTop": "Back to top",
-    "copyLink": "Copy link",
-    "currentUrl": "Current URL",
-    "linkCopied": "Link copied.",
-    "linkCopyFailed": "Could not copy the link. Select the URL above and copy it by hand.",
-    "previewPort": "Port",
-    "previewPortInvalid": "Enter a port between 1 and 65535.",
-    "reloadWebview": "Reload page",
-    "switchPreviewPort": "Switch preview port"
+    "editPreviewUrl": "Edit preview URL",
+    "previewUrl": "Preview URL",
+    "previewUrlInvalid": "Enter a valid http(s) URL.",
+    "reloadWebview": "Reload page"
   },
   "home": {
     "title": "Navigation",
