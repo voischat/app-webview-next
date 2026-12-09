@@ -7,7 +7,16 @@ const TIME_MILLIS = new Date(2026, 10, 16, 8, 35, 12).getTime()
 const TIME_TEXT = '2026-11-16 08:35:12'
 
 function point(lng: number, lat: number) {
-  return { lng, lat, rawLng: lng, rawLat: lat, radius: 0, coordType: 0, time: '' }
+  return {
+    lng,
+    lat,
+    rawLng: lng,
+    rawLat: lat,
+    radius: 0,
+    coordType: 0,
+    time: '',
+    addressName: '',
+  }
 }
 
 describe('parseSharedPoints', () => {
@@ -98,6 +107,42 @@ describe('parseSharedPoints', () => {
       const [parsed] = parseSharedPoints({ markers: '114.0668,22.6305', time })
       expect(parsed?.time, time).toBe('')
     }
+  })
+
+  it('puts the address name on the first point only', () => {
+    const parsed = parseSharedPoints({
+      markers: '114.0668,22.6305;114.07,22.635',
+      'address-name': 'Shenzhen Bay Park',
+    })
+    expect(parsed[0]?.addressName).toBe('Shenzhen Bay Park')
+    expect(parsed[1]?.addressName).toBe('')
+  })
+
+  it('trims the address name and drops a blank one', () => {
+    const [trimmed] = parseSharedPoints({
+      markers: '114.0668,22.6305',
+      'address-name': '  Home  ',
+    })
+    expect(trimmed?.addressName).toBe('Home')
+    for (const addressName of ['', '   ']) {
+      const [blank] = parseSharedPoints({
+        markers: '114.0668,22.6305',
+        'address-name': addressName,
+      })
+      expect(blank?.addressName, addressName).toBe('')
+    }
+  })
+
+  it('takes the first value of a repeated address-name key', () => {
+    const [parsed] = parseSharedPoints({
+      markers: '114.0668,22.6305',
+      'address-name': ['First', 'Second'],
+    })
+    expect(parsed?.addressName).toBe('First')
+  })
+
+  it('ignores an address name without any valid point', () => {
+    expect(parseSharedPoints({ markers: 'abc', 'address-name': 'Home' })).toEqual([])
   })
 })
 

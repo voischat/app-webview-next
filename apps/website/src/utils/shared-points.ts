@@ -6,6 +6,14 @@ import type { TrackMapPoint } from '~/utils/track'
 /** The most points one entry draws; parsing drops the rest. */
 export const MAX_SHARED_POINTS = 20
 
+/**
+ * One App point and the entry's place name for it. Only the main point carries
+ * the name; later points hold an empty string and let the page reverse-geocode.
+ */
+export interface SharedPoint extends TrackMapPoint {
+  addressName: string
+}
+
 /** The first value of a query key; vue-router repeats a key as an array. */
 function firstQueryValue(
   value: LocationQueryValue | LocationQueryValue[] | undefined,
@@ -36,6 +44,8 @@ function parsePair(text: string): RawPair | null {
 
 /** Unix milliseconds as local `YYYY-MM-DD HH:mm:ss`; '' for a missing or invalid value. */
 function formatSharedTime(value: string | null): string {
+  // TODO: the App's `time` unit is still unconfirmed (2026-12-09); keep the
+  // documented Unix-millisecond contract until the client team answers.
   // A missing value reads as 0, so the positive check covers it too.
   const millis = Number(value)
   if (!Number.isInteger(millis) || millis <= 0) return ''
@@ -51,19 +61,21 @@ function formatSharedTime(value: string | null): string {
 }
 
 /**
- * Parse the App's `markers`, `time`, and `coord` query into map points. Invalid
- * pairs drop on their own; duplicates collapse, and the list truncates to
- * `MAX_SHARED_POINTS`. `coord=wgs84` converts the map position to GCJ-02 while
- * `rawLng`/`rawLat` keep the wire pair. Only the first point carries the time;
- * the others get an empty string, which hides the panel's time row.
+ * Parse the App's `markers`, `time`, `coord`, and `address-name` query into map
+ * points. Invalid pairs drop on their own; duplicates collapse, and the list
+ * truncates to `MAX_SHARED_POINTS`. `coord=wgs84` converts the map position to
+ * GCJ-02 while `rawLng`/`rawLat` keep the wire pair. Only the first point
+ * carries the time and the place name; the others get empty strings, which
+ * hides the panel's time row and falls back to reverse geocoding.
  */
-export function parseSharedPoints(query: LocationQuery): TrackMapPoint[] {
+export function parseSharedPoints(query: LocationQuery): SharedPoint[] {
   const markers = firstQueryValue(query.markers)
   if (markers === null) return []
   const isWgs84 = firstQueryValue(query.coord) === 'wgs84'
   const time = formatSharedTime(firstQueryValue(query.time))
+  const addressName = (firstQueryValue(query['address-name']) ?? '').trim()
   const seen = new Set<string>()
-  const points: TrackMapPoint[] = []
+  const points: SharedPoint[] = []
   for (const text of markers.split(';')) {
     if (points.length >= MAX_SHARED_POINTS) break
     const pair = parsePair(text)
@@ -82,6 +94,7 @@ export function parseSharedPoints(query: LocationQuery): TrackMapPoint[] {
       radius: 0,
       coordType: isWgs84 ? 1 : 0,
       time: points.length === 0 ? time : '',
+      addressName: points.length === 0 ? addressName : '',
     })
   }
   return points
