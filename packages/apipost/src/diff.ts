@@ -1,4 +1,4 @@
-import type { ApiEndpoint, ApiParam, ApiSnapshot } from './types.ts'
+import type { ApiEndpoint, ApiParam, ApiSnapshot, JsonValue } from './types.ts'
 import { compareKeys } from './project.ts'
 
 /** One changed endpoint and the field-level lines describing the change. */
@@ -95,10 +95,10 @@ function diffEndpoint(before: ApiEndpoint, after: ApiEndpoint): string[] {
     )
   }
 
-  const beforeExample = before.request?.bodyExample ?? ''
-  const afterExample = after.request?.bodyExample ?? ''
+  const beforeExample = compactJson(before.request?.bodyExample)
+  const afterExample = compactJson(after.request?.bodyExample)
   if (beforeExample !== afterExample) {
-    lines.push(`  request bodyExample  ${oneLine(beforeExample)} -> ${oneLine(afterExample)}`)
+    lines.push(`  request bodyExample  ${beforeExample} -> ${afterExample}`)
   }
 
   const beforeExamples = examplesByKey(before)
@@ -171,4 +171,9 @@ function compareParam(before: ApiParam, after: ApiParam): string[] {
 function oneLine(value: string): string {
   const text = value.replaceAll('\r\n', '\\n').replaceAll('\n', '\\n')
   return text === '' ? '(empty)' : text
+}
+
+/** Compact JSON for the one-line report; an absent example is `(empty)`. */
+function compactJson(value: JsonValue | undefined): string {
+  return value === undefined ? '(empty)' : JSON.stringify(value)
 }

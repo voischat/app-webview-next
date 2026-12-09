@@ -178,7 +178,7 @@ describe('projectShare', () => {
     ])
 
     expect(share.endpoints['POST /v2/subuser/example'].request).toEqual({
-      bodyExample: JSON.stringify({ state: 1, user_id: 441 }, null, 2),
+      bodyExample: { state: 1, user_id: 441 },
     })
   })
 

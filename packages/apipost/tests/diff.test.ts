@@ -108,19 +108,19 @@ describe('diffSnapshots', () => {
       snapshot({
         'POST /v2/x': {
           name: 'X',
-          request: { bodyExample: JSON.stringify({ user_id: 441 }, null, 2) },
+          request: { bodyExample: { user_id: 441 } },
         },
       }),
       snapshot({
         'POST /v2/x': {
           name: 'X',
-          request: { bodyExample: JSON.stringify({ user_id: 441, skill: 3 }, null, 2) },
+          request: { bodyExample: { user_id: 441, skill: 3 } },
         },
       }),
     )
 
     expect(diff.changed[0].lines).toEqual([
-      `  request bodyExample  ${JSON.stringify({ user_id: 441 }, null, 2).replaceAll('\n', '\\n')} -> ${JSON.stringify({ user_id: 441, skill: 3 }, null, 2).replaceAll('\n', '\\n')}`,
+      '  request bodyExample  {"user_id":441} -> {"user_id":441,"skill":3}',
     ])
   })
 

@@ -32,7 +32,10 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"avatar\": \"http://download.weila.hk/usr/u/441/d784_avt.png?v=1763799331\",\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "avatar": "http://download.weila.hk/usr/u/441/d784_avt.png?v=1763799331",
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/device-change-location-share": {
@@ -52,7 +55,10 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"location_share\": true,\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "location_share": true,
+          "user_id": 1254040
+        }
       }
     },
     "POST /v2/subuser/device-change-nick": {
@@ -72,7 +78,10 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"nick\": \"张三\",\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "nick": "张三",
+          "user_id": 1254040
+        }
       }
     },
     "POST /v2/subuser/device-get-detail": {
@@ -86,7 +95,9 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "user_id": 1254040
+        }
       },
       "responses": {
         "成功": [
@@ -210,7 +221,9 @@
     "POST /v2/subuser/device-unbind": {
       "name": "解绑设备",
       "request": {
-        "bodyExample": "{\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "user_id": 1254036
+        }
       },
       "responses": {
         "成功": [
@@ -276,7 +289,10 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"friend_id\": 441,\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "friend_id": 441,
+          "user_id": 1254040
+        }
       }
     },
     "POST /v2/subuser/emergency-contact-add-phone": {
@@ -302,7 +318,11 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"name\": \"张四\",\n  \"number\": \"18675500569\",\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "name": "张四",
+          "number": "18675500569",
+          "user_id": 1254040
+        }
       }
     },
     "POST /v2/subuser/emergency-contact-delete": {
@@ -328,7 +348,11 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"number\": \"10100099\",\n  \"type\": 2,\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "number": "10100099",
+          "type": 2,
+          "user_id": 1254040
+        }
       }
     },
     "POST /v2/subuser/emergency-contact-get": {
@@ -342,7 +366,9 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "user_id": 1254040
+        }
       },
       "responses": {
         "成功": [
@@ -426,7 +452,11 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"friend_id\": 3,\n  \"remark\": \"1111\",\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "friend_id": 3,
+          "remark": "1111",
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/friend-delete": {
@@ -446,7 +476,10 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"friend_id\": 3,\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "friend_id": 3,
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/friend-get-all": {
@@ -460,7 +493,9 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "user_id": 1254040
+        }
       },
       "responses": {
         "成功": [
@@ -532,7 +567,11 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"detail\": \"请求描述22222\",\n  \"invitee_id\": 3,\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "detail": "请求描述22222",
+          "invitee_id": 3,
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/friend-search-user": {
@@ -552,7 +591,10 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"key\": \"18675500568\",\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "key": "18675500568",
+          "user_id": 1254036
+        }
       },
       "responses": {
         "成功": [
@@ -604,7 +646,10 @@
     "POST /v2/subuser/geofence-delete": {
       "name": "删除围栏",
       "request": {
-        "bodyExample": "{\n  \"geofence_id\": 1791955373,\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "geofence_id": 1791955373,
+          "user_id": 1254040
+        }
       }
     },
     "POST /v2/subuser/geofence-get": {
@@ -618,7 +663,9 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "user_id": 1254040
+        }
       },
       "responses": {
         "成功": [
@@ -670,7 +717,13 @@
     "POST /v2/subuser/geofence-set": {
       "name": "设置围栏",
       "request": {
-        "bodyExample": "{\n  \"latitude\": 23.64604219018539,\n  \"longitude\": 115.0621442030462,\n  \"name\": \"哈哈哈11\",\n  \"radius\": 300,\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "latitude": 23.64604219018539,
+          "longitude": 115.0621442030462,
+          "name": "哈哈哈11",
+          "radius": 300,
+          "user_id": 1254040
+        }
       }
     },
     "POST /v2/subuser/group-change-avatar": {
@@ -696,7 +749,11 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"avatar\": \"https://weila.oss-cn-shenzhen.aliyuncs.com/avatar/user/1002602/16ef1c53.jpg\",\n  \"group_id\": 29448,\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "avatar": "https://weila.oss-cn-shenzhen.aliyuncs.com/avatar/user/1002602/16ef1c53.jpg",
+          "group_id": 29448,
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/group-change-name": {
@@ -722,7 +779,11 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"group_id\": 29448,\n  \"name\": \"修改群名\",\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "group_id": 29448,
+          "name": "修改群名",
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/group-change-owner": {
@@ -748,7 +809,11 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"group_id\": 29448,\n  \"owner_id\": 441,\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "group_id": 29448,
+          "owner_id": 441,
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/group-exit": {
@@ -768,7 +833,10 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"group_id\": 7364,\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "group_id": 7364,
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/group-get-all": {
@@ -782,7 +850,9 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "user_id": 1254036
+        }
       },
       "responses": {
         "成功": [
@@ -860,7 +930,9 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "user_id": 1254036
+        }
       },
       "responses": {
         "成功": [
@@ -950,13 +1022,22 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"detail\": \"我是xxx\",\n  \"group_id\": 29429,\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "detail": "我是xxx",
+          "group_id": 29429,
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/group-join-audit": {
       "name": "群申请审核",
       "request": {
-        "bodyExample": "{\n  \"group_id\": 29429,\n  \"join_id\": 441,\n  \"status\": 2,\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "group_id": 29429,
+          "join_id": 441,
+          "status": 2,
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/group-member-change-remark": {
@@ -982,7 +1063,11 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"group_id\": 29429,\n  \"remark\": \"123456\",\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "group_id": 29429,
+          "remark": "123456",
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/group-member-delete": {
@@ -1002,7 +1087,13 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"group_id\": 29429,\n  \"member_ids\": [\n    441\n  ],\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "group_id": 29429,
+          "member_ids": [
+            441
+          ],
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/group-member-get-all": {
@@ -1022,7 +1113,10 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"group_id\": 29429,\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "group_id": 29429,
+          "user_id": 1254036
+        }
       },
       "responses": {
         "成功": [
@@ -1100,7 +1194,13 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"group_id\": 29429,\n  \"member_ids\": [\n    441\n  ],\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "group_id": 29429,
+          "member_ids": [
+            441
+          ],
+          "user_id": 1254036
+        }
       }
     },
     "POST /v2/subuser/group-search": {
@@ -1120,7 +1220,10 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"key\": \"132349\",\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "key": "132349",
+          "user_id": 1254036
+        }
       },
       "responses": {
         "成功": [
@@ -1453,7 +1556,16 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"again_interval\": 300,\n  \"again_times\": 0,\n  \"duration\": 60,\n  \"name\": \"3点吃药\",\n  \"reminder\": \"16:00\",\n  \"repeated\": [],\n  \"repeated_type\": 0,\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "again_interval": 300,
+          "again_times": 0,
+          "duration": 60,
+          "name": "3点吃药",
+          "reminder": "16:00",
+          "repeated": [],
+          "repeated_type": 0,
+          "user_id": 1254040
+        }
       }
     },
     "POST /v2/subuser/reminder-change": {
@@ -1515,19 +1627,45 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"again_interval\": 300,\n  \"again_times\": 0,\n  \"duration\": 60,\n  \"name\": \"12点吃药\",\n  \"reminder\": \"12:28\",\n  \"reminder_id\": 6,\n  \"repeated\": [\n    1,\n    2,\n    3,\n    4,\n    5,\n    6,\n    7\n  ],\n  \"repeated_type\": 1,\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "again_interval": 300,
+          "again_times": 0,
+          "duration": 60,
+          "name": "12点吃药",
+          "reminder": "12:28",
+          "reminder_id": 6,
+          "repeated": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "repeated_type": 1,
+          "user_id": 1254040
+        }
       }
     },
     "POST /v2/subuser/reminder-delete": {
       "name": "删除提醒",
       "request": {
-        "bodyExample": "{\n  \"reminder_ids\": [\n    5\n  ],\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "reminder_ids": [
+            5
+          ],
+          "user_id": 1254040
+        }
       }
     },
     "POST /v2/subuser/reminder-get": {
       "name": "获取提醒信息",
       "request": {
-        "bodyExample": "{\n  \"reminder_id\": 6,\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "reminder_id": 6,
+          "user_id": 1254040
+        }
       },
       "responses": {
         "成功": [
@@ -1591,7 +1729,9 @@
     "POST /v2/subuser/reminder-get-all": {
       "name": "获取所有提醒",
       "request": {
-        "bodyExample": "{\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "user_id": 1254040
+        }
       },
       "responses": {
         "成功": [
@@ -1655,7 +1795,11 @@
     "POST /v2/subuser/simcard-create-renew-order": {
       "name": "流量卡创建续费订单",
       "request": {
-        "bodyExample": "{\n  \"iccid\": \"8986112124008462514\",\n  \"pay_method\": \"wechat\",\n  \"pkg_name\": \"com.voistech.weila\"\n}"
+        "bodyExample": {
+          "iccid": "8986112124008462514",
+          "pay_method": "wechat",
+          "pkg_name": "com.voistech.weila"
+        }
       },
       "responses": {
         "成功": [
@@ -1813,7 +1957,10 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"date\": \"2026-10-14\",\n  \"user_id\": 1254040\n}"
+        "bodyExample": {
+          "date": "2026-10-14",
+          "user_id": 1254040
+        }
       },
       "responses": {
         "成功": [
@@ -1859,7 +2006,9 @@
     "POST /v2/subuser/track-get-mode": {
       "name": "获取轨迹上报模式",
       "request": {
-        "bodyExample": "{\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "user_id": 1254036
+        }
       },
       "responses": {
         "成功": [
@@ -1889,7 +2038,10 @@
             1
           ]
         ],
-        "bodyExample": "{\n  \"mode\": 1,\n  \"user_id\": 1254036\n}"
+        "bodyExample": {
+          "mode": 1,
+          "user_id": 1254036
+        }
       }
     }
   }

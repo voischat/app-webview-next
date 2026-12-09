@@ -1,12 +1,24 @@
 /** One documented field: key, type, description, and required flag (1 or 0). */
 export type ApiParam = [key: string, type: string, description: string, required: 0 | 1]
 
+/** Any JSON-representable value; body examples decode into this. */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue }
+
 /** Request sections kept in the snapshot; empty sections are omitted. */
 export interface ApiRequest {
   query?: ApiParam[]
   body?: ApiParam[]
-  /** The request body example, JSONC parsed and key-sorted when it parses. */
-  bodyExample?: string
+  /**
+   * The request body example as a JSON value, key-sorted; a body that does not
+   * parse stays as its trimmed text.
+   */
+  bodyExample?: JsonValue
   header?: ApiParam[]
   restful?: ApiParam[]
 }
