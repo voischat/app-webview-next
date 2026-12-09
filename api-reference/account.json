@@ -295,57 +295,15 @@
       "responses": {
         "成功": [
           [
-            "friend",
+            "membership",
             "object",
             "",
             1
           ],
           [
-            "friend.avatar",
-            "string",
-            "头像URL",
-            1
-          ],
-          [
-            "friend.nick",
-            "string",
-            "",
-            1
-          ],
-          [
-            "friend.skill",
+            "membership.skill",
             "number",
-            "技能类型",
-            1
-          ],
-          [
-            "friend.source",
-            "string",
-            "",
-            1
-          ],
-          [
-            "friend.state",
-            "number",
-            "翻译开关 0 关闭 1 开启",
-            1
-          ],
-          [
-            "friend.target",
-            "string",
-            "",
-            1
-          ],
-          [
-            "friend.user_id",
-            "number",
-            "用户ID",
-            1
-          ],
-          [
-            "friend.user_num",
-            "string",
-            "",
+            "google翻译3 千问4",
             1
           ]
         ]
