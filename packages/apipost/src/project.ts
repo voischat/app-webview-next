@@ -1,11 +1,9 @@
-import { parseJsonc, sortJson } from './jsonc.ts'
 import { AUTH_KEYS, ENVELOPE_KEYS } from './sources.ts'
 import type {
   ApiEndpoint,
   ApiParam,
   ApiRequest,
   ApiShared,
-  JsonValue,
   RawApiItem,
   RawExample,
   RawParam,
@@ -116,16 +114,12 @@ function projectRequest(request: RawRequest | undefined): ApiRequest | undefined
 
 /**
  * ApiPost often carries only a raw body example and no field table, so the
- * example is the only record of the body's shape. JSONC parses to key-sorted
- * JSON, which keeps diffs stable; anything else stays as its trimmed text.
+ * example is the only record of the body's shape. It is kept verbatim, one
+ * line per entry, because comments in the example are documentation too.
  */
-function projectBodyExample(raw: string | undefined): JsonValue | undefined {
-  const text = (raw ?? '').trim()
-  if (text === '') return undefined
-
-  const parsed = parseJsonc(text)
-  if (parsed === undefined) return text
-  return sortJson(parsed)
+function projectBodyExample(raw: string | undefined): string[] | undefined {
+  const text = (raw ?? '').replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim()
+  return text === '' ? undefined : text.split('\n')
 }
 
 function projectResponses(

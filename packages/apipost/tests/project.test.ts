@@ -164,7 +164,7 @@ describe('projectShare', () => {
     expect(share.endpoints['POST /v2/subuser/example']).toEqual({ name: '示例' })
   })
 
-  test('keeps the request body example as parsed, key-sorted JSONC', () => {
+  test('keeps the request body example verbatim, one entry per line', () => {
     const share = projectShare([
       apiItem({
         request: {
@@ -178,20 +178,8 @@ describe('projectShare', () => {
     ])
 
     expect(share.endpoints['POST /v2/subuser/example'].request).toEqual({
-      bodyExample: { state: 1, user_id: 441 },
+      bodyExample: ['{', '  "state": 1, // 0 关闭 1 开启', '  "user_id": 441,', '}'],
     })
-  })
-
-  test('keeps an unparseable body example as trimmed text', () => {
-    const share = projectShare([
-      apiItem({
-        request: { body: { mode: 'raw', raw: '  user_id=441\nstate=1  ', raw_parameter: [] } },
-      }),
-    ])
-
-    expect(share.endpoints['POST /v2/subuser/example'].request?.bodyExample).toBe(
-      'user_id=441\nstate=1',
-    )
   })
 
   test('omits the body example when the raw body is blank', () => {

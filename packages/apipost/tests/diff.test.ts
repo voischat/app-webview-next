@@ -103,24 +103,27 @@ describe('diffSnapshots', () => {
     expect(lines).toContain('    added')
   })
 
-  test('reports a changed request body example', () => {
+  test('reports a changed request body example line by line', () => {
     const diff = diffSnapshots(
       snapshot({
         'POST /v2/x': {
           name: 'X',
-          request: { bodyExample: { user_id: 441 } },
+          request: { bodyExample: ['{', '  "user_id": 441', '}'] },
         },
       }),
       snapshot({
         'POST /v2/x': {
           name: 'X',
-          request: { bodyExample: { user_id: 441, skill: 3 } },
+          request: { bodyExample: ['{', '  "user_id": 441,', '  "skill": 3', '}'] },
         },
       }),
     )
 
     expect(diff.changed[0].lines).toEqual([
-      '  request bodyExample  {"user_id":441} -> {"user_id":441,"skill":3}',
+      '  request bodyExample',
+      '    -   "user_id": 441',
+      '    +   "user_id": 441,',
+      '    +   "skill": 3',
     ])
   })
 
