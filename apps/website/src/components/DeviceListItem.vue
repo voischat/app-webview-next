@@ -2,7 +2,9 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Avatar from '~/components/Avatar.vue'
-import { batteryIcon } from '~/utils/battery'
+import IconBattery from '~/components/icons/IconBattery.vue'
+import IconCharging from '~/components/icons/IconCharging.vue'
+import { batteryReading } from '~/utils/battery'
 
 const props = withDefaults(
   defineProps<{
@@ -10,7 +12,7 @@ const props = withDefaults(
     name: string
     product?: string
     online?: boolean
-    /** 0-100; 0 means the reading expired, so the row shows nothing. */
+    /** Raw wire reading: 1-100 is a percentage, above 100 means charging, 0 expired. */
     battery?: number
   }>(),
   {
@@ -27,7 +29,7 @@ defineEmits<{
 
 const { t } = useI18n({ useScope: 'global' })
 
-const icon = computed(() => batteryIcon(props.battery))
+const reading = computed(() => batteryReading(props.battery))
 </script>
 
 <template>
@@ -54,13 +56,19 @@ const icon = computed(() => batteryIcon(props.battery))
         <span class="mt-1 flex items-center text-body text-text-secondary">
           <span v-if="product" class="truncate">{{ product }}</span>
           <span
-            v-if="icon"
+            v-if="reading"
             class="ml-2 flex flex-none items-center space-x-1"
-            :class="battery < 20 ? 'text-danger' : undefined"
+            :class="reading.kind === 'level' && reading.percent < 20 ? 'text-danger' : undefined"
           >
-            <span :class="icon" aria-hidden="true" />
-            <span class="sr-only">{{ t('device.battery') }}</span>
-            <span>{{ battery }}%</span>
+            <template v-if="reading.kind === 'level'">
+              <IconBattery class="h-4 w-4" />
+              <span class="sr-only">{{ t('device.battery') }}</span>
+              <span>{{ reading.percent }}%</span>
+            </template>
+            <template v-else>
+              <IconCharging class="h-3.5 w-3.5" />
+              <span>{{ t('device.charging') }}</span>
+            </template>
           </span>
         </span>
       </span>

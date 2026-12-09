@@ -104,6 +104,7 @@
     "online": "Online",
     "offline": "Offline",
     "battery": "Battery",
+    "charging": "Charging",
     "updated": "Device updated.",
     "copied": "Copied.",
     "copyFailed": "Failed to copy.",

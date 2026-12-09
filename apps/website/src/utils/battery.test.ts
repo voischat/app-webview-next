@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { batteryIcon } from './battery'
+import { batteryReading } from './battery'
 
-describe('batteryIcon', () => {
+describe('batteryReading', () => {
   it('hides an expired reading instead of showing 0%', () => {
-    expect(batteryIcon(0)).toBeNull()
+    expect(batteryReading(0)).toBeNull()
   })
 
-  it('picks the icon bucket for each level', () => {
-    expect(batteryIcon(5)).toBe('i-ph-battery-warning-fill')
-    expect(batteryIcon(20)).toBe('i-ph-battery-low-fill')
-    expect(batteryIcon(40)).toBe('i-ph-battery-medium-fill')
-    expect(batteryIcon(60)).toBe('i-ph-battery-high-fill')
-    expect(batteryIcon(80)).toBe('i-ph-battery-full-fill')
-    expect(batteryIcon(100)).toBe('i-ph-battery-full-fill')
+  it('returns the level for a percentage reading', () => {
+    expect(batteryReading(1)).toEqual({ kind: 'level', percent: 1 })
+    expect(batteryReading(100)).toEqual({ kind: 'level', percent: 100 })
+  })
+
+  it('treats a reading above 100 as charging', () => {
+    expect(batteryReading(101)).toEqual({ kind: 'charging' })
+    expect(batteryReading(150)).toEqual({ kind: 'charging' })
   })
 })
