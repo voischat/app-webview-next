@@ -1,10 +1,11 @@
-import * as v from 'valibot'
+import { parseJsonc, sortJson } from './jsonc.ts'
 import { AUTH_KEYS, ENVELOPE_KEYS } from './sources.ts'
 import type {
   ApiEndpoint,
   ApiParam,
   ApiRequest,
   ApiShared,
+  JsonValue,
   RawApiItem,
   RawExample,
   RawParam,
@@ -113,107 +114,18 @@ function projectRequest(request: RawRequest | undefined): ApiRequest | undefined
   return Object.keys(projected).length > 0 ? projected : undefined
 }
 
-/** Any JSON-representable value; body examples parse into this. */
-type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
-
-/** Schema for any JSON value; arrays come before records so they stay distinct. */
-const JsonValueSchema: v.GenericSchema<JsonValue> = v.lazy(() =>
-  v.union([
-    v.string(),
-    v.number(),
-    v.boolean(),
-    v.null(),
-    v.array(v.lazy(() => JsonValueSchema)),
-    v.record(
-      v.string(),
-      v.lazy(() => JsonValueSchema),
-    ),
-  ]),
-)
-
-const JsonObjectSchema = v.record(v.string(), JsonValueSchema)
-
 /**
  * ApiPost often carries only a raw body example and no field table, so the
  * example is the only record of the body's shape. JSONC parses to key-sorted
  * JSON, which keeps diffs stable; anything else stays as its trimmed text.
  */
-function projectBodyExample(raw: string | undefined): string | undefined {
+function projectBodyExample(raw: string | undefined): JsonValue | undefined {
   const text = (raw ?? '').trim()
   if (text === '') return undefined
 
   const parsed = parseJsonc(text)
   if (parsed === undefined) return text
-  return JSON.stringify(sortJson(parsed), null, 2)
-}
-
-/** Decodes JSONC text; returns `undefined` instead of throwing on malformed input. */
-function parseJsonc(text: string): JsonValue | undefined {
-  try {
-    const decoded = v.safeParse(JsonValueSchema, JSON.parse(stripJsonc(text)))
-    return decoded.success ? decoded.output : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/** Removes `//` and block comments and trailing commas outside strings. */
-function stripJsonc(text: string): string {
-  let out = ''
-  let inString = false
-  let escaped = false
-  for (let index = 0; index < text.length; index++) {
-    const char = text[index]
-    if (inString) {
-      out += char
-      if (escaped) escaped = false
-      else if (char === '\\') escaped = true
-      else if (char === '"') inString = false
-      continue
-    }
-    if (char === '"') {
-      inString = true
-      out += char
-      continue
-    }
-    if (char === '/' && text[index + 1] === '/') {
-      while (index < text.length && text[index] !== '\n') index++
-      out += '\n'
-      continue
-    }
-    if (char === '/' && text[index + 1] === '*') {
-      index += 2
-      while (index < text.length && !(text[index] === '*' && text[index + 1] === '/')) index++
-      index++
-      continue
-    }
-    if (char === ',' && isTrailingComma(text, index)) continue
-    out += char
-  }
-  return out
-}
-
-/** True when only whitespace separates the comma at `index` from `}` or `]`. */
-function isTrailingComma(text: string, index: number): boolean {
-  for (let next = index + 1; next < text.length; next++) {
-    const char = text[next]
-    if (char === ' ' || char === '\t' || char === '\n' || char === '\r') continue
-    return char === '}' || char === ']'
-  }
-  return false
-}
-
-function sortJson(value: JsonValue): JsonValue {
-  if (Array.isArray(value)) return value.map(sortJson)
-
-  const decoded = v.safeParse(JsonObjectSchema, value)
-  if (!decoded.success) return value
-
-  const sorted: { [key: string]: JsonValue } = {}
-  for (const key of Object.keys(decoded.output).sort(compareKeys)) {
-    sorted[key] = sortJson(decoded.output[key])
-  }
-  return sorted
+  return sortJson(parsed)
 }
 
 function projectResponses(
