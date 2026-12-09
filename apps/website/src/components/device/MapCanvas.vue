@@ -707,7 +707,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="relative h-full w-full overflow-hidden bg-surface-muted">
+  <!-- The map root owns a stacking context: AMap injects its logo and
+       copyright at z-index 160, which would otherwise paint over the pages'
+       z-20 sheets. -->
+  <div class="relative z-0 h-full w-full overflow-hidden bg-surface-muted">
     <div ref="container" class="h-full w-full" />
 
     <div v-if="anchor && anchorStyle" class="absolute z-20" :style="anchorStyle">
