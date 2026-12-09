@@ -1,4 +1,4 @@
-import type { ApiEndpoint, ApiParam, ApiSnapshot, JsonValue } from './types.ts'
+import type { ApiEndpoint, ApiParam, ApiSnapshot } from './types.ts'
 import { compareKeys } from './project.ts'
 
 /** One changed endpoint and the field-level lines describing the change. */
@@ -95,11 +95,7 @@ function diffEndpoint(before: ApiEndpoint, after: ApiEndpoint): string[] {
     )
   }
 
-  const beforeExample = compactJson(before.request?.bodyExample)
-  const afterExample = compactJson(after.request?.bodyExample)
-  if (beforeExample !== afterExample) {
-    lines.push(`  request bodyExample  ${beforeExample} -> ${afterExample}`)
-  }
+  lines.push(...diffBodyExample(before.request?.bodyExample, after.request?.bodyExample))
 
   const beforeExamples = examplesByKey(before)
   const afterExamples = examplesByKey(after)
@@ -173,7 +169,53 @@ function oneLine(value: string): string {
   return text === '' ? '(empty)' : text
 }
 
-/** Compact JSON for the one-line report; an absent example is `(empty)`. */
-function compactJson(value: JsonValue | undefined): string {
-  return value === undefined ? '(empty)' : JSON.stringify(value)
+/** Compares the example line by line so its comments survive in the report. */
+function diffBodyExample(before: string[] | undefined, after: string[] | undefined): string[] {
+  const oldLines = before ?? []
+  const newLines = after ?? []
+  if (oldLines.join('\n') === newLines.join('\n')) return []
+
+  const lines = ['  request bodyExample']
+  if (oldLines.length > MAX_EXAMPLE_LINES || newLines.length > MAX_EXAMPLE_LINES) {
+    lines.push(`    ${oldLines.length} lines -> ${newLines.length} lines`)
+    return lines
+  }
+  for (const operation of lineDiff(oldLines, newLines)) lines.push(`    ${operation}`)
+  return lines
+}
+
+/** Examples are documentation-size; past this the report counts lines instead. */
+const MAX_EXAMPLE_LINES = 400
+
+/** Longest-common-subsequence diff, so an inserted line reports as one `+`. */
+function lineDiff(oldLines: string[], newLines: string[]): string[] {
+  const width = newLines.length + 1
+  const table = new Uint32Array((oldLines.length + 1) * width)
+  const at = (i: number, j: number) => table[i * width + j] ?? 0
+
+  for (let i = oldLines.length - 1; i >= 0; i--) {
+    for (let j = newLines.length - 1; j >= 0; j--) {
+      table[i * width + j] =
+        oldLines[i] === newLines[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1))
+    }
+  }
+
+  const operations: string[] = []
+  let i = 0
+  let j = 0
+  while (i < oldLines.length && j < newLines.length) {
+    if (oldLines[i] === newLines[j]) {
+      i++
+      j++
+    } else if (at(i + 1, j) >= at(i, j + 1)) {
+      operations.push(`- ${oldLines[i]}`)
+      i++
+    } else {
+      operations.push(`+ ${newLines[j]}`)
+      j++
+    }
+  }
+  while (i < oldLines.length) operations.push(`- ${oldLines[i++]}`)
+  while (j < newLines.length) operations.push(`+ ${newLines[j++]}`)
+  return operations
 }

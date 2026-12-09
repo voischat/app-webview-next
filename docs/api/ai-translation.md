@@ -21,7 +21,7 @@ description: '翻译接口的当前契约与待确认项：以 api-reference/acc
 
 ## 待确认
 
-- `get-membership` 的响应字段表已在 2026-12-09 更正为 `membership.skill`，请求 body 示例 `{ "user_id": 441 }` 现在以 `bodyExample` 进入快照，两者都可在 diff 中看到。请求字段表仍是空占位行，字段级元数据待后端补。
+- `get-membership` 的响应字段表已在 2026-12-09 更正为 `membership.skill`，请求 body 示例 `{ "user_id": 441 }` 现在以 `bodyExample` 逐行进入快照，两者都可在 diff 中看到；示例里的注释也原样保留。请求字段表仍是空占位行，字段级元数据待后端补。
 - 106 集成后端（`http://192.168.0.106`，2026-12-09 实测）为测试用途把 `skill` 在 3、4 之间逐次切换：同一账号连续调用会交替返回 3 和 4。`get-countries-lang` 在 3 下返回 140 种语言、4 下返回 29 种。
 - 生产 `api.voischat.cn` 目前对 `get-membership` 返回 404，线上行为未验证。
 - `change-group` 关闭是否接受 `state: 0`，还是只认 `skill: 0`。
@@ -30,4 +30,4 @@ description: '翻译接口的当前契约与待确认项：以 api-reference/acc
 
 ## 文档质量
 
-ApiPost 多数接口只有 body 示例，没有字段表。快照存字段元数据和 body 示例（JSONC 解析为按键排序的 JSON），详细行为以实际响应和 app 类型为准。
+ApiPost 多数接口只有 body 示例，没有字段表。快照存字段元数据和 body 示例原文（逐行，保留注释），详细行为以实际响应和 app 类型为准。

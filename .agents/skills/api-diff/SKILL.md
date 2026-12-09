@@ -28,7 +28,7 @@ vp run docs:apipost
 
 ## Read the output
 
-Each source prints its own block. Changed endpoints come first. A block starts with `name` or `description` when those changed, then per-parameter lines scoped as `request query`, `request body`, `request header`, `request restful`, or `response <example>`. A nested line shows `field: old -> new` for `type`, `description`, and `required`. A `request bodyExample` line shows the whole request body example, old then new; the snapshot stores it as JSONC parsed to key-sorted JSON, or as trimmed text when it does not parse. Added and removed endpoints and parameters are marked as such. The snapshots store response fields relative to `data`, and drop the shared `auth` query keys and the `errcode`/`errmsg`/`data` envelope.
+Each source prints its own block. Changed endpoints come first. A block starts with `name` or `description` when those changed, then per-parameter lines scoped as `request query`, `request body`, `request header`, `request restful`, or `response <example>`. A nested line shows `field: old -> new` for `type`, `description`, and `required`. A `request bodyExample` block lists the changed example lines (`+`, `-`, or `line N: old -> new`); the snapshot stores the example verbatim, one entry per line, so comments in it survive. Added and removed endpoints and parameters are marked as such. The snapshots store response fields relative to `data`, and drop the shared `auth` query keys and the `errcode`/`errmsg`/`data` envelope.
 
 ## Query the snapshots
 
