@@ -150,8 +150,10 @@ describe('translation API', () => {
   it.each([3, 4])('reads membership skill %i as a multi-language entitlement', async (skill) => {
     weilaFetch.mockResolvedValue({ data: { membership: { skill } } })
 
-    await expect(getTranslationMembership()).resolves.toEqual({ skill })
-    expect(weilaFetch).toHaveBeenCalledWith('/v2/account/translate/get-membership')
+    await expect(getTranslationMembership(441)).resolves.toEqual({ skill })
+    expect(weilaFetch).toHaveBeenCalledWith('/v2/account/translate/get-membership', {
+      body: { user_id: 441 },
+    })
   })
 
   it('maps an unsupported or missing membership skill to no entitlement', async () => {
@@ -161,10 +163,10 @@ describe('translation API', () => {
       .mockResolvedValueOnce({ data: { membership: null } })
       .mockResolvedValueOnce({ data: {} })
 
-    await expect(getTranslationMembership()).resolves.toEqual({ skill: null })
-    await expect(getTranslationMembership()).resolves.toEqual({ skill: null })
-    await expect(getTranslationMembership()).resolves.toEqual({ skill: null })
-    await expect(getTranslationMembership()).resolves.toEqual({ skill: null })
+    await expect(getTranslationMembership(441)).resolves.toEqual({ skill: null })
+    await expect(getTranslationMembership(441)).resolves.toEqual({ skill: null })
+    await expect(getTranslationMembership(441)).resolves.toEqual({ skill: null })
+    await expect(getTranslationMembership(441)).resolves.toEqual({ skill: null })
   })
 
   it('preserves the Qwen skill on a stored target', async () => {

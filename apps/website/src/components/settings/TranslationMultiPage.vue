@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery, useQueryCache } from '@pinia/colada'
-import { useWindowScroll } from '@vueuse/core'
+import { useDocumentVisibility, useWindowScroll } from '@vueuse/core'
 import { useRouteQuery } from '@vueuse/router'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -72,7 +72,11 @@ const inputsReady = computed(() => accountStatus.value !== 'pending' && inputErr
 
 const membershipQuery = useQuery({
   key: () => ['translation-membership', accountId.value],
-  query: getTranslationMembership,
+  query: () => {
+    const id = accountId.value
+    if (id == null) throw new Error(t('translation.invalidLoginId'))
+    return getTranslationMembership(id)
+  },
   enabled: inputsReady,
 })
 const membershipSkill = computed(() => membershipQuery.state.value.data?.skill ?? null)
@@ -158,6 +162,15 @@ async function retry(): Promise<void> {
   else if (membershipQuery.state.value.status === 'error') await membershipQuery.refetch()
   else await editorQuery.refetch()
 }
+
+// The skill can change in native while this page sits in the background, and a
+// WebView resume does not reliably fire a window focus event; re-read the
+// entitlement whenever the page becomes visible again.
+const visibility = useDocumentVisibility()
+watch(visibility, (value) => {
+  if (value === 'visible' && inputsReady.value) void membershipQuery.refetch()
+})
+
 let seededFor: string | null = null
 watch(
   editorData,
@@ -208,9 +221,10 @@ function swapLanguages(): void {
 }
 
 // This page edits whichever multi-language engine the membership grants; the
-// save always stamps that engine, never the row's possibly stale skill.
+// save stamps the engine whose language list the draft was normalized against,
+// not a possibly newer membership read.
 async function save(nextDraft: TranslationSetting): Promise<boolean> {
-  const skill = membershipSkill.value
+  const skill = editorData.value?.skill
   if (accountId.value == null || !item.value || skill == null || saving.value) return false
 
   saving.value = true
@@ -233,7 +247,7 @@ async function save(nextDraft: TranslationSetting): Promise<boolean> {
 // The toggle is a setting of its own, so it persists on the spot instead of
 // waiting for the footer button.
 async function toggleEnabledAndSave(): Promise<void> {
-  const skill = membershipSkill.value
+  const skill = editorData.value?.skill
   if (skill == null || saving.value) return
 
   const previous = draft.value

@@ -110,9 +110,14 @@ export async function getSmartDevices(): Promise<SmartDevice[]> {
   }))
 }
 
-export async function getTranslationMembership(): Promise<TranslationMembership> {
+/**
+ * The account's multi-language translation entitlement. The backend requires
+ * the account id in the body; without it the call answers `errcode: 20 参数错误`.
+ */
+export async function getTranslationMembership(userId: number): Promise<TranslationMembership> {
   const response = await weilaFetch<{ membership?: { skill?: number } | null }>(
     '/v2/account/translate/get-membership',
+    { body: { user_id: userId } },
   )
   const skill = response.data.membership?.skill
   return { skill: skill != null && isMultiTranslationSkill(skill) ? skill : null }

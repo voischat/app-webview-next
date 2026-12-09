@@ -87,13 +87,18 @@ async function toggle(): Promise<void> {
   await flush()
 }
 
+function setVisibility(state: DocumentVisibilityState): void {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
 describe('TranslationMultiPage', () => {
   it('reads the engine from membership and ignores a legacy friend-skill param', async () => {
     apiMocks.getTranslationTarget.mockResolvedValue(ON_ITEM)
 
     await mountMulti('friend-id=5&friend-skill=0')
 
-    expect(apiMocks.getTranslationMembership).toHaveBeenCalledTimes(1)
+    expect(apiMocks.getTranslationMembership).toHaveBeenCalledWith(441)
     expect(apiMocks.getTranslationLanguages).toHaveBeenCalledWith(3)
     expect(document.body.textContent).not.toContain('This translation mode is not supported yet.')
     expect(switchButton()?.getAttribute('aria-checked')).toBe('true')
@@ -154,6 +159,21 @@ describe('TranslationMultiPage', () => {
 
     expect(apiMocks.getTranslationMembership).toHaveBeenCalledTimes(2)
     expect(apiMocks.getTranslationTarget).toHaveBeenCalled()
+  })
+
+  it('re-reads the membership when the page becomes visible again', async () => {
+    await mountMulti('friend-id=5')
+    expect(apiMocks.getTranslationLanguages).toHaveBeenLastCalledWith(3)
+
+    apiMocks.getTranslationMembership.mockResolvedValue({ skill: 4 })
+    setVisibility('hidden')
+    await flush()
+    setVisibility('visible')
+    await flush()
+    await flush()
+
+    expect(apiMocks.getTranslationMembership).toHaveBeenCalledTimes(2)
+    expect(apiMocks.getTranslationLanguages).toHaveBeenLastCalledWith(4)
   })
 
   it('defaults an off row to Chinese-English instead of its stale pair', async () => {

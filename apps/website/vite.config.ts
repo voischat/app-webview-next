@@ -119,7 +119,9 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
       ...(isPreview ? [vconsoleDev()] : []),
       // Mints the debug account's access token over the gateway its API hands out;
       // the bridge's own WebSocket login cannot, and its tokens answer `31 授权失效`.
-      voisBridgeAuth(),
+      // The minter follows `VITE_API_TARGET` unless `VOIS_BRIDGE_API_BASE` names
+      // another gateway, so a LAN API can pair with a production-minted token.
+      voisBridgeAuth({ apiBase: process.env.VOIS_BRIDGE_API_BASE || apiTarget }),
       ...(webviewDebug ? [captureDebugClient({ preview: debugPreview })] : []),
       webviewDebug,
       vueDevtools(),
