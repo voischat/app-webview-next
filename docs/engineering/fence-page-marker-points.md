@@ -32,7 +32,7 @@ App 的 SOS 消息不再打开原生页面，改为打开我们的围栏页面�
 ## 入口契约（给 App 团队）
 
 ```
-https://<host>/vois-app-webview-next/#/devices/fence?hardware-id=<deviceId>&markers=114.066800,22.630500;114.070000,22.635000&time=1791954485000&coord=gcj02
+https://<host>/vois-app-webview-next/#/devices/fence?hardware-id=<deviceId>&markers=114.066800,22.630500;114.070000,22.635000&time=1791954485000&coord=gcj02&address-name=<encoded place name>
 ```
 
 | 参数 | 必填 | 说明 |
@@ -41,13 +41,14 @@ https://<host>/vois-app-webview-next/#/devices/fence?hardware-id=<deviceId>&mark
 | `markers` | 是 | `;` 分隔的 `lng,lat` 对，最多 20 个。第一个是主点，「位置」工具默认打开它。非法对逐条丢弃 |
 | `time` | 否 | 主点时间，Unix 毫秒。没有则面板不显示时间 |
 | `coord` | 否 | `gcj02`（默认）或 `wgs84`。`wgs84` 在页面边界用 `wgs84ToGcj02` 转换后再上地图 |
+| `address-name` | 否 | 主点的地点名，App 已解析好的文本，需 URL 编码。有值时面板直接显示，不再反向地理编码；只作用于主点，其余点照旧反查 |
 
 ### 路由处理
 
 `/devices/fence` 是原生入口别名，和现有的 `/devices/groups?hardware-id=` 同一类，不是真实路由。
 
 - `router.beforeEach` 调用的 `deviceEntryTarget`（`apps/website/src/utils/device-entry.ts`）新增一条 `/devices/fence` → `/location`。
-- 重写目标是 `/devices/<id>/location?markers=…&time=…&coord=…`，带 `replace`，不进历史。`deviceEntryTarget` 现在只返回 `path`，需要把除 id 以外的 query 一起带过去。
+- 重写目标是 `/devices/<id>/location?markers=…&time=…&coord=…&address-name=…`，带 `replace`，不进历史。`deviceEntryTarget` 现在只返回 `path`，需要把除 id 以外的 query 一起带过去。
 - 没有可用 id 时重定向到设备列表，和 groups 入口一致。
 - 重写后设备 id 回到路径里，位置页继续用 `route.params.id`，页内其它逻辑不变。
 
@@ -58,9 +59,12 @@ https://<host>/vois-app-webview-next/#/devices/fence?hardware-id=<deviceId>&mark
 ## 数据形状
 
 ```ts
-/** App 通过 URL 传来的一个点。形状复用 TrackMapPoint，
+/** App 通过 URL 传来的一个点。形状复用 TrackMapPoint，另带入口给出的地点名；
  * 现有的点面板和地图直接消费，不需要适配层。 */
-type SharedPoint = TrackMapPoint
+type SharedPoint = TrackMapPoint & {
+  /** 主点的地名；其余点为空串，页面用反向地理编码补上。 */
+  addressName: string
+}
 
 /** 底部面板当前描述的对象。 */
 type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
@@ -72,6 +76,7 @@ type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
 - `coord=wgs84` 时 `lng/lat` 转成 GCJ-02，`rawLng/rawLat` 保留原值。
 - `radius` 固定 0（面板显示「未提供」），`coordType` 跟随 `coord`。
 - `time` 转成本地 `YYYY-MM-DD HH:mm:ss` 显示串，没有就是空串。
+- `address-name` 去首尾空白后只挂在主点，其余点为空串；纯空白等同于没传。
 
 页面只消费解析后的 `SharedPoint[]`，不再碰原始 query 字符串。
 
@@ -79,8 +84,8 @@ type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
 
 ### 两种模式
 
-- **普通模式**（无有效 `markers`）：今天的位置和围栏页。设备标记、围栏、我的位置、围栏/设置工具、围栏警告全部不变。
-- **共享位置模式**（有有效 `markers`）：同一页面，工具和面板换成 SOS 入口的两套。标题保持「位置和围栏」，视觉按现有设计系统。
+- **普通模式**（无有效 `markers`）：今天的位置和围栏页。设备标记、围栏、我的位置、围栏/设置工具、围栏警告全部不变；面板仍从底部条起手。
+- **共享位置模式**（有有效 `markers`）：同一页面，工具和面板换成 SOS 入口的两套。标题保持「位置和围栏」，视觉按现有设计系统。进入页面时面板已经展开并停在主点（SOS 位置 1/n），相机沿现有 focus 路径对准主点；折叠后才露出右侧工具。
 
 ### 地图
 
@@ -100,12 +105,13 @@ type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
 
 面板复用 `TrackPointPopup`，新增一个具名插槽 `actions`，只有传入时才渲染：
 
-- 坐标点面板：传入点的地址（失败回退 `lng, lat`）、坐标、时间（有 `time` 时）。
+- 坐标点面板：地址按 `address-name` → 反向地理编码 → `lng, lat` 的顺序取；有 `address-name` 时不发起反查、不显示骨架。
 - 设备面板：今天点设备标记弹出的那个面板，内容不变，多出两个动作。
 - 轨迹页不传插槽，外观和行为不变。
 
 交互：
 
+- 共享位置模式进入时即展开坐标点面板并停在主点（SOS 位置 1/n），相机对准主点；普通模式和轨迹页仍从底部条起手。
 - 点地图上的传入点，或点「位置」工具，打开坐标点面板。
 - 点设备标记，或点「共享」工具，打开设备面板。
 - 共享位置模式隐藏围栏警告。它链到轨迹上报设置，不是 SOS 接收人要操作的东西。
@@ -133,14 +139,15 @@ https://uri.amap.com/navigation?from=<myLng>,<myLat>&to=<lng>,<lat>&mode=car&pol
 
 | 文件 | 改动 |
 | --- | --- |
-| `apps/website/src/utils/shared-points.ts` | 新增：`parseSharedPoints`、`buildAmapNavigationUrl` |
-| `apps/website/src/utils/shared-points.test.ts` | 新增：解析边界、非法值、去重、上限、坐标转换、时间、导航 URL |
+| `apps/website/src/utils/shared-points.ts` | 新增：`SharedPoint`、`parseSharedPoints`（含 `address-name`）、`buildAmapNavigationUrl` |
+| `apps/website/src/utils/shared-points.test.ts` | 新增：解析边界、非法值、去重、上限、坐标转换、时间、地点名、导航 URL |
+| `apps/website/src/utils/map-subjects.ts` | `MapSubject` 新增可选 `addressName` |
 | `apps/website/src/utils/device-entry.ts` | 新增 `/devices/fence` 入口，重写时带上其余 query |
 | `apps/website/src/utils/device-entry.test.ts` | 补新入口、query 透传、无 id 回设备列表 |
 | `apps/website/src/components/device/MapCanvas.vue` | 新增 `points`、`selectedPointIndex` prop 和 `select-point` 事件；fit 纳入传入点 |
 | `apps/website/src/components/device/TrackPointPopup.vue` | 新增 `actions` 插槽；`time` 为空时隐藏时间 |
-| `apps/website/src/pages/devices/[id]/location.vue` | 共享位置模式：解析、工具、面板目标、两个动作 |
-| `apps/website/src/pages/devices/[id]/location.test.ts` | 新增：普通模式特征测试 + 共享位置模式 |
+| `apps/website/src/pages/devices/[id]/location.vue` | 共享位置模式：解析、入口即展开主点面板、地点名优先、工具、面板目标、两个动作 |
+| `apps/website/src/pages/devices/[id]/location.test.ts` | 新增：普通模式特征测试 + 共享位置模式（含 `address-name` 与入口状态） |
 | `apps/website/src/i18n/locales/{zh-CN,zh-TW,en}.json` | 新增工具、动作文案 |
 | `.agents/skills/verify-vois-webview/features/device-location.md` | 补共享位置模式的验收步骤 |
 
@@ -161,19 +168,20 @@ https://uri.amap.com/navigation?from=<myLng>,<myLat>&to=<lng>,<lat>&mode=car&pol
 
 ### 单元与组件
 
-- `parseSharedPoints`：空、单点、多点、缺经度、非数字、越界、重复、超过 20 条、`wgs84` 转换、`time` 有无。
-- `deviceEntryTarget`：`/devices/fence` + id 重写到 `/devices/<id>/location` 并带上 `markers/time/coord`；无 id 回设备列表；原有两个入口不变。
-- 位置页普通模式：工具是围栏和设置，点设备标记弹出的面板没有动作按钮。
-- 位置页共享位置模式：工具是位置和共享；标记数等于传入点数；点标记或「位置」打开坐标点面板，点设备标记或「共享」打开设备面板；两个面板都有两个动作；设备无轨迹点时「共享」禁用。
+- `parseSharedPoints`：空、单点、多点、缺经度、非数字、越界、重复、超过 20 条、`wgs84` 转换、`time` 有无、`address-name` 有值/缺省/纯空白/重复键/只挂主点。
+- `deviceEntryTarget`：`/devices/fence` + id 重写到 `/devices/<id>/location` 并带上 `markers/time/coord/address-name`；无 id 回设备列表；原有两个入口不变。
+- 位置页普通模式：面板从底部条起手，工具是围栏和设置，点设备标记弹出的面板没有动作按钮。
+- 位置页共享位置模式：进入即展开主点面板（SOS 位置 1/n），折叠后工具才是位置和共享；标记数等于传入点数；点标记或「位置」打开坐标点面板，点设备标记或「共享」打开设备面板；两个面板都有两个动作；设备无轨迹点时「共享」禁用。
+- 地点名：带 `address-name` 时面板立即显示该文本且没有地址骨架（证明没发起反查）；不带时出现地址骨架，反查完成后显示地址或坐标回退。
 - 动作：「用户位置」后相机中心等于定位点；「导航到 TA」生成的 URL 含正确的 `to`，有定位时含 `from`。
 - 轨迹页面板不传 `actions`，渲染结果不变。
 
 ### DevServer + ego-browser
 
 - 启动本 worktree 的 DevServer，`scripts/doctor.mjs` 全绿。
-- 打开 `#/devices/fence?device-id=1848581&markers=114.0668,22.6305&time=1791954485000`。断言地址栏重写为 `#/devices/1848581/location?markers=…`，工具是位置和共享。
-- 点标记、点两个工具，核对弹出的面板。
-- 点「用户位置」，地图中心等于 debug 定位源的点。
+- 打开 `#/devices/fence?hardware-id=1848581&markers=114.0668,22.6305&time=1791954485000&address-name=%E6%B7%B1%E5%9C%B3%E6%B9%BE%E5%85%AC%E5%9B%AD`。断言地址栏重写为 `#/devices/1848581/location?markers=…`，进入后坐标点面板已展开在主点（SOS 位置 1/n），地址显示 `深圳湾公园` 且没有地址骨架。
+- 点地图收起面板，右侧工具变为位置和共享；点标记、点两个工具，核对弹出的面板。
+- 点「我的位置」标签，地图中心等于 debug 定位源的点。
 - 点「导航到 TA」，页面导航到 `uri.amap.com/navigation`，`to` 与当前面板点一致；返回后位置页仍画出标记。
 - 回归：打开 `#/devices/1848581/location`，工具仍是围栏和设置，围栏警告、我的位置状态条不变。
 - 抓 `.tmp/vois-webview-debug/events.jsonl`，报告捕获事件。
@@ -197,3 +205,4 @@ https://uri.amap.com/navigation?from=<myLng>,<myLat>&to=<lng>,<lat>&mode=car&pol
 2. **无定位时的高德页面**：不带 `from`，高德页面会自己请求定位。App 的 WebView 是否弹出定位授权未验证。
 3. **视觉**：TemPad 会话未连接，间距、图标、按钮按现有设计系统实现，拿到 Figma 会话后按帧校正。
 4. **SOS 消息载荷**：假设 App 能提供设备 id 和坐标。坐标是 WGS-84 时传 `coord=wgs84`。
+5. **`time` 单位**：截至 2026-12-09 App 团队仍未确认 `time` 的单位（毫秒/秒/字符串），约定次日答复。当前按本文档的 Unix 毫秒契约解析，`formatSharedTime` 上有 TODO；确认后同步改解析、契约表和测试。
