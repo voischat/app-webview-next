@@ -1,6 +1,6 @@
 {
   "name": "oxlint-config",
-  "version": "0.12.23",
+  "version": "0.12.24",
   "private": true,
   "description": "Repo-authored Oxlint rules and their enabled preset, loaded by the root Vite+ config.",
   "license": "MIT",
