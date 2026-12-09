@@ -107,7 +107,7 @@ catalog:
   '@turf/bbox': ^7.5.1
   '@turf/distance': ^7.5.1
   '@turf/helpers': ^7.5.1
-  '@vois/webview-bridge': https://pkg.pr.new/kvoon9/vois-webview-bridge/@vois/webview-bridge@65777c8
+  '@vois/webview-bridge': https://pkg.pr.new/kvoon9/vois-webview-bridge/@vois/webview-bridge@423a43d
   '@x18n/cli': ^0.1.14
   '@x18n/core': ^0.1.14
   jsdom: ^31.0.1
