@@ -9,7 +9,9 @@ function createTestI18n() {
     legacy: false,
     locale: 'en',
     messages: {
-      en: { device: { online: 'Online', offline: 'Offline', battery: 'Battery' } },
+      en: {
+        device: { online: 'Online', offline: 'Offline', battery: 'Battery', charging: 'Charging' },
+      },
     },
   })
 }
@@ -24,7 +26,7 @@ afterEach(() => {
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
-function mountItem(props: { name: string; online: boolean }): void {
+function mountItem(props: { name: string; online: boolean; battery?: number }): void {
   const host = document.createElement('div')
   document.body.append(host)
   const app = createApp({ render: () => h(DeviceListItem, props) })
@@ -37,6 +39,10 @@ function rowButton(): HTMLButtonElement {
   const button = document.querySelector<HTMLButtonElement>('li > button')
   if (!button) throw new Error('row button is missing')
   return button
+}
+
+function rowText(): string {
+  return rowButton().textContent ?? ''
 }
 
 function presenceLabel(): HTMLElement {
@@ -75,5 +81,29 @@ describe('DeviceListItem', () => {
     expect(rowButton().classList.contains('bg-surface-online')).toBe(false)
     expect(rowButton().classList.contains('bg-surface-muted')).toBe(false)
     expect(rowButton().classList.contains('border-status-online')).toBe(false)
+  })
+
+  it('shows the charging label instead of a percentage above 100', async () => {
+    mountItem({ name: 'Watch', online: true, battery: 150 })
+    await flush()
+
+    expect(rowText()).toContain('Charging')
+    expect(rowText()).not.toContain('%')
+  })
+
+  it('shows the percentage for a level reading', async () => {
+    mountItem({ name: 'Watch', online: true, battery: 60 })
+    await flush()
+
+    expect(rowText()).toContain('60%')
+    expect(rowText()).not.toContain('Charging')
+  })
+
+  it('shows neither a percentage nor the charging label for an expired reading', async () => {
+    mountItem({ name: 'Watch', online: true, battery: 0 })
+    await flush()
+
+    expect(rowText()).not.toContain('%')
+    expect(rowText()).not.toContain('Charging')
   })
 })

@@ -22,7 +22,7 @@ export interface Device {
   sdkVersion: string
   activatedAt: string
   online: boolean
-  /** Battery percentage 0-100; `0` means the last reading expired, not empty. */
+  /** 1-100 is the percentage, above 100 means charging, and 0 means the reading expired. */
   battery: number
   shareLocation: boolean
   /** The device can share its location; an absent wire flag reads as true. */
