@@ -1,4 +1,4 @@
-import type { WechatPayRes } from '@vois/webview-bridge/vois'
+import type { WechatPayRes } from '@vois/webview-bridge'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { RenewOrderResult } from '~/utils/device-api'
 import { renewPayParams, useWechatRenewPayment } from './useWechatRenewPayment'

@@ -1,7 +1,7 @@
 // @env browser
 
 import { isAndroid, isIOS } from '@vois/webview-bridge'
-import type { WriteClipboard, WriteClipboardRes } from '@vois/webview-bridge/vois'
+import type { WriteClipboard, WriteClipboardRes } from '@vois/webview-bridge'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
 import { copyText, webviewClipboard } from '~/utils/clipboard'
 

@@ -6,7 +6,7 @@ export type {
   GetLocationRes,
   GetPermissionsRes,
   StartLocationRes,
-} from '@vois/webview-bridge/vois'
+} from '@vois/webview-bridge'
 
 /**
  * Realtime location bridge, implemented natively in Android 5.0.8+

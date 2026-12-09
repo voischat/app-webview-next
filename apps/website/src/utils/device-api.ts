@@ -1,4 +1,4 @@
-import type { WechatPrepay } from '@vois/webview-bridge/vois'
+import type { WechatPrepay } from '@vois/webview-bridge'
 import { weilaFetch } from '~/utils/api'
 
 /** The SIM card a device runs on; only present for devices that have one. */

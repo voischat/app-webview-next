@@ -1,6 +1,6 @@
 // @env browser
 
-import type { WechatPayRes, WechatPrepay } from '@vois/webview-bridge/vois'
+import type { WechatPayRes, WechatPrepay } from '@vois/webview-bridge'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
 import { i18n } from '~/i18n'
 

@@ -1,5 +1,5 @@
 import { onBridgeReady, type WebviewBridge } from '@vois/webview-bridge'
-import '@vois/webview-bridge/vois'
+import type {} from '@vois/webview-bridge/vois'
 import { emitBridgeDebugEvent } from 'vite-plugin-vois-webview-debug/bridge'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { debugUrlPageParams, mergeDebugPageParams } from '~/utils/bridge/debug-page-params'
