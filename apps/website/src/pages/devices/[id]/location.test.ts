@@ -14,7 +14,16 @@ const loadAMapMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/composables/useAMap', async () => {
   const { useAMap } = await import('~/composables/useAMap')
-  return { useAMap: () => ({ ...useAMap(), loadAMap: loadAMapMock }) }
+  return {
+    useAMap: () => ({
+      ...useAMap(),
+      loadAMap: loadAMapMock,
+      // The geocoder never answers, so a panel keeps its address skeleton until
+      // a test supplies a name; that is what makes "no skeleton" prove the
+      // page skipped the lookup.
+      reverseGeocode: () => new Promise<string>(() => {}),
+    }),
+  }
 })
 
 /** The transport `createPageLocationSource` hands the page; each test fills it. */
@@ -87,6 +96,7 @@ const RECENT: TrackPoint = {
 const SHARED_MARKERS = '114.0668,22.6305;114.07,22.635'
 const SHARED_TIME = new Date(2026, 11, 8, 10, 0, 0).getTime()
 const SHARED_URL = `/devices/1848581/location?markers=${SHARED_MARKERS}&time=${SHARED_TIME}&coord=gcj02`
+const NAMED_SHARED_URL = `${SHARED_URL}&address-name=Riverside`
 
 let mounted: MountedPage | null = null
 
@@ -211,6 +221,12 @@ describe('location page plain view', () => {
     expect(mounted?.host.querySelector('[aria-label="Share"]')).toBeNull()
   })
 
+  it('starts as the collapsed strip on the plain page', async () => {
+    await mountLocation()
+
+    expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(true)
+  })
+
   it('opens the device panel with its actions from the device marker', async () => {
     const fake = await mountLocation()
     const marker = deviceMarker(fake.calls)
@@ -297,34 +313,45 @@ describe('location page plain view', () => {
 })
 
 describe('location page shared view', () => {
-  it('swaps the rail for Location and Share and draws the pins', async () => {
+  it('opens the main shared point on entry and folds to the Location and Share rail', async () => {
     const fake = await mountLocation({ url: SHARED_URL })
+
+    const panel = panelEl()
+    expect(panel?.getAttribute('aria-label')).toBe('SOS location')
+    expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(panel?.textContent).toContain('1/2')
+    // The open sheet owns the map bottom, so the rail waits for the fold.
+    expect(mounted?.host.querySelector('button[aria-label="Location"]')).toBeNull()
+    expect(mounted?.host.querySelector('button[aria-label="Share"]')).toBeNull()
+
+    expect(pinAt(fake.calls, 114.0668, 22.6305)).toBeDefined()
+    expect(pinAt(fake.calls, 114.07, 22.635)).toBeDefined()
+
+    fake.calls.mapHandlers.click?.[0]?.()
+    await flush()
 
     expect(mounted?.host.querySelector('button[aria-label="Location"]')).not.toBeNull()
     expect(mounted?.host.querySelector('button[aria-label="Share"]')).not.toBeNull()
     expect(mounted?.host.querySelector('button[aria-label="Add fence"]')).toBeNull()
     expect(mounted?.host.querySelector('a[aria-label="Track reporting settings"]')).toBeNull()
-
-    expect(pinAt(fake.calls, 114.0668, 22.6305)).toBeDefined()
-    expect(pinAt(fake.calls, 114.07, 22.635)).toBeDefined()
   })
 
   it('opens the first shared point from the Location tool', async () => {
-    await mountLocation({ url: SHARED_URL })
+    const fake = await mountLocation({ url: SHARED_URL })
+    fake.calls.mapHandlers.click?.[0]?.()
+    await flush()
     clickRail('Location')
     await flush()
 
     const panel = panelEl()
     expect(panel?.getAttribute('aria-label')).toBe('SOS location')
     expect(tabLabels(panel)).toEqual(['My location', 'Device location', 'SOS location'])
-    expect(panel?.textContent).toContain('My location')
+    expect(panel?.textContent).toContain('1/2')
     expect(panel?.textContent).toContain('Navigate to them')
   })
 
   it('folds the sheet to its strip when the map is tapped and opens it from the grabber', async () => {
     const fake = await mountLocation({ url: SHARED_URL })
-    clickRail('Location')
-    await flush()
     expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(false)
 
     fake.calls.mapHandlers.click?.[0]?.()
@@ -361,8 +388,6 @@ describe('location page shared view', () => {
 
   it('steps the SOS points and keeps the pin and camera in sync', async () => {
     const fake = await mountLocation({ url: SHARED_URL })
-    clickRail('Location')
-    await flush()
 
     const next = [...panelEl()!.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
       button.textContent?.includes('Next'),
@@ -380,6 +405,22 @@ describe('location page shared view', () => {
     expect(pixel?.getY()).toBeCloseTo(-137)
   })
 
+  it('shows the entry-supplied address name without a reverse-geocode skeleton', async () => {
+    await mountLocation({ url: NAMED_SHARED_URL })
+
+    const panel = panelEl()
+    expect(panel?.textContent).toContain('Riverside')
+    // The geocoder never answers in these tests, so only a skipped lookup can
+    // leave the panel without its skeleton.
+    expect(panel?.querySelector('[data-address-skeleton]')).toBeNull()
+  })
+
+  it('shows the reverse-geocode skeleton without an address name', async () => {
+    await mountLocation({ url: SHARED_URL })
+
+    expect(panelEl()?.querySelector('[data-address-skeleton]')).not.toBeNull()
+  })
+
   it('opens the device panel from the device marker and from the Share tool', async () => {
     const fake = await mountLocation({ url: SHARED_URL })
     deviceMarker(fake.calls)?.clickHandlers[0]?.()
@@ -389,13 +430,17 @@ describe('location page shared view', () => {
     expect(panelEl()?.textContent).toContain('My location')
     expect(panelEl()?.textContent).toContain('Navigate to them')
 
+    fake.calls.mapHandlers.click?.[0]?.()
+    await flush()
     clickRail('Share')
     await flush()
     expect(panelEl()?.getAttribute('aria-label')).toBe('Device location')
   })
 
   it('disables Share when the device has no point today', async () => {
-    await mountLocation({ url: SHARED_URL, recent: null })
+    const fake = await mountLocation({ url: SHARED_URL, recent: null })
+    fake.calls.mapHandlers.click?.[0]?.()
+    await flush()
 
     const share = mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="Share"]')
     expect(share?.disabled).toBe(true)
@@ -403,8 +448,6 @@ describe('location page shared view', () => {
 
   it('moves the camera to the phone fix from the My location tab in the shared view', async () => {
     const fake = await mountLocation({ url: SHARED_URL })
-    clickRail('Location')
-    await flush()
 
     const myTab = [...panelEl()!.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
       (tab) => tab.textContent?.trim() === 'My location',
@@ -421,8 +464,6 @@ describe('location page shared view', () => {
 
   it('navigates to the panel point with the phone fix as the start', async () => {
     await mountLocation({ url: SHARED_URL })
-    clickRail('Location')
-    await flush()
 
     clickAction(panelEl(), 'Navigate to them')
 
@@ -433,8 +474,6 @@ describe('location page shared view', () => {
 
   it('omits the start point without a phone fix', async () => {
     await mountLocation({ url: SHARED_URL, source: createEmptyLocationSource() })
-    clickRail('Location')
-    await flush()
 
     clickAction(panelEl(), 'Navigate to them')
 
@@ -456,6 +495,9 @@ describe('location page shared view', () => {
     expect(pinAt(fake.calls, 114.0668, 22.6305)).toBeDefined()
     expect(pinAt(fake.calls, 114.07, 22.635)).toBeDefined()
     expect(mounted?.host.textContent).not.toContain('权限受限')
+
+    fake.calls.mapHandlers.click?.[0]?.()
+    await flush()
     expect(mounted?.host.querySelector('button[aria-label="Location"]')).not.toBeNull()
     expect(
       mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="Share"]')?.disabled,
@@ -472,6 +514,8 @@ describe('location page shared view', () => {
   it('centres the device point when the device panel opens', async () => {
     const fake = await mountLocation({ url: SHARED_URL })
 
+    fake.calls.mapHandlers.click?.[0]?.()
+    await flush()
     clickRail('Share')
     await flush()
 

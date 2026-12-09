@@ -3,6 +3,7 @@ import { useQuery } from '@pinia/colada'
 import {
   computed,
   nextTick,
+  onMounted,
   shallowRef,
   useTemplateRef,
   watch,
@@ -80,7 +81,12 @@ const fence = computed<DeviceFence | null>(() => state.value.data?.[0] ?? null)
 const reportFrequency = computed<TrackFrequency | null>(() => modeState.value.data ?? null)
 const recentPoint = computed<TrackPoint | null>(() => state.value.data?.[1] ?? null)
 
-const { address, pending: addressPending, load: loadAddress } = usePointAddress()
+const {
+  address,
+  pending: addressPending,
+  load: loadAddress,
+  clear: clearAddress,
+} = usePointAddress()
 
 /** The latest point converted for the panel; the map keeps its own marker. */
 const dayPoint = computed(() => {
@@ -167,10 +173,10 @@ const defaultSelection = computed<PanelSelection | null>(() => {
 })
 const active = computed(() => selection.value ?? defaultSelection.value)
 /**
- * The sheet has no closed state: it starts as the strip at the map's bottom,
- * and a map interaction folds it back down.
+ * The sheet has no closed state: the SOS entry opens it on the main point,
+ * while the plain page starts as the strip at the map's bottom.
  */
-const collapsed = shallowRef(true)
+const collapsed = shallowRef(!sharedView.value)
 
 const meSubject = computed<MapSubject | null>(() => {
   const fix = realtime.point.value
@@ -207,6 +213,7 @@ const sosSubjects = computed<MapSubject[]>(() =>
     label: t('device.sosLocation'),
     point,
     time: point.time ? formatTrackTime(point.time) : undefined,
+    addressName: point.addressName,
     rawLng: point.rawLng,
     rawLat: point.rawLat,
     accuracy: point.radius,
@@ -258,11 +265,20 @@ const selectedSharedIndex = computed(() =>
   active.value?.key === 'sos' ? (active.value.index ?? 0) : null,
 )
 
+/** Shows a subject's place name; a supplied one skips the lookup, so no skeleton runs. */
+function loadSubjectAddress(subject: MapSubject): void {
+  if (subject.addressName) {
+    clearAddress()
+    return
+  }
+  void loadAddress(subject.point)
+}
+
 function openSubject(next: PanelSelection): void {
   const subject = subjectAt(next)
   if (!subject) return
   selection.value = next
-  void loadAddress(subject.point)
+  loadSubjectAddress(subject)
   if (collapsed.value) {
     // Unfolding runs the watcher below, which measures and focuses the new subject.
     collapsed.value = false
@@ -285,7 +301,7 @@ watch(collapsed, (value, was) => {
   if (!was || value) return
   void nextTick(focusSubject)
   const subject = activeSubject.value
-  if (subject) void loadAddress(subject.point)
+  if (subject) loadSubjectAddress(subject)
 })
 
 function selectTab(key: string): void {
@@ -315,6 +331,12 @@ function openDevicePanel(): void {
 function openSharedPanel(index: number): void {
   openSubject({ key: 'sos', index })
 }
+
+// The App's SOS entry already named what to show, so the page opens the main
+// point's panel and lets the existing focus path aim the camera at it.
+onMounted(() => {
+  if (sharedView.value) openSharedPanel(0)
+})
 
 function openFencePanel(): void {
   openSubject({ key: 'fence' })
@@ -424,7 +446,7 @@ function startFence(): void {
             :tabs="tabs"
             :active="active?.key ?? ''"
             :title="activeSubject.time"
-            :address="address || formatTrackPoint(activeSubject.point)"
+            :address="activeSubject.addressName || address || formatTrackPoint(activeSubject.point)"
             :address-pending="addressPending"
             :rows="activeRows"
             :step="activeSubject.step ?? null"
