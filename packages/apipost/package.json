@@ -22,9 +22,6 @@
     "test": "vp test",
     "check": "vp check"
   },
-  "dependencies": {
-    "valibot": "^1.5.0"
-  },
   "devDependencies": {
     "@types/node": "catalog:tooling",
     "@typescript/native-preview": "7.0.0-dev.20260707.2",

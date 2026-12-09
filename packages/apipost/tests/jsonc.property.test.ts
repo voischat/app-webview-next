@@ -3,11 +3,16 @@ import { describe, expect, test } from 'vite-plus/test'
 import { isJsonObject, parseJsonc, sortJson } from '../src/jsonc.ts'
 import type { JsonValue } from '../src/types.ts'
 
+/** JSON text has no negative zero: `JSON.stringify(-0)` is `"0"`, so it cannot round-trip. */
+const jsonNumber = fc
+  .double({ noNaN: true, noDefaultInfinity: true })
+  .filter((value) => !Object.is(value, -0))
+
 const jsonValue: fc.Arbitrary<JsonValue> = fc.letrec<{ value: JsonValue }>((tie) => ({
   value: fc.oneof(
     { maxDepth: 3 },
     fc.string(),
-    fc.double({ noNaN: true, noDefaultInfinity: true }),
+    jsonNumber,
     fc.boolean(),
     fc.constant(null),
     fc.array(tie('value'), { maxLength: 4 }),
@@ -76,7 +81,10 @@ describe('sortJson properties', () => {
   })
 
   test('serializes equal objects identically regardless of key order', () => {
-    const pairs = fc.dictionary(fc.string(), fc.integer(), { maxKeys: 5 })
+    // fast-check dictionaries have a null prototype; JSON objects do not.
+    const pairs = fc
+      .dictionary(fc.string(), fc.integer(), { maxKeys: 5 })
+      .map((entries) => ({ ...entries }))
     fc.assert(
       fc.property(pairs, (entries) => {
         const forward = sortJson(entries)

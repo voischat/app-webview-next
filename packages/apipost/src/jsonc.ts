@@ -1,28 +1,10 @@
-import * as v from 'valibot'
 import type { JsonValue } from './types.ts'
-
-/** Schema for any JSON value; arrays come before records so they stay distinct. */
-export const JsonValueSchema: v.GenericSchema<JsonValue> = v.lazy(() =>
-  v.union([
-    v.string(),
-    v.number(),
-    v.boolean(),
-    v.null(),
-    v.array(v.lazy(() => JsonValueSchema)),
-    v.record(
-      v.string(),
-      v.lazy(() => JsonValueSchema),
-    ),
-  ]),
-)
-
-const JsonObjectSchema = v.record(v.string(), JsonValueSchema)
 
 /** Decodes JSONC text; returns `undefined` instead of throwing on malformed input. */
 export function parseJsonc(text: string): JsonValue | undefined {
   try {
-    const decoded = v.safeParse(JsonValueSchema, JSON.parse(stripJsonc(text)))
-    return decoded.success ? decoded.output : undefined
+    // SAFETY: JSON.parse only returns JSON values; malformed input throws below.
+    return JSON.parse(stripJsonc(text)) as JsonValue
   } catch {
     return undefined
   }
@@ -33,14 +15,22 @@ export function sortJson(value: JsonValue): JsonValue {
   if (Array.isArray(value)) return value.map(sortJson)
   if (!isJsonObject(value)) return value
 
-  const sorted: { [key: string]: JsonValue } = {}
-  for (const key of Object.keys(value).sort(compareKeys)) sorted[key] = sortJson(value[key])
-  return sorted
+  // `Object.fromEntries` defines own properties, so a `__proto__` key in an
+  // example stays data instead of mutating the result's prototype.
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort(compareKeys)
+      .map((key) => [key, sortJson(value[key])]),
+  )
 }
 
-/** Narrows a JSON value to a plain object; arrays, null, and primitives fail. */
+/**
+ * Narrows a JSON value to a plain object. `JSON.parse` only produces arrays,
+ * primitives, and objects whose prototype is `Object.prototype`; arrays and
+ * boxed primitives have another prototype, so no `typeof` is needed.
+ */
 export function isJsonObject(value: JsonValue): value is { [key: string]: JsonValue } {
-  return v.safeParse(JsonObjectSchema, value).success
+  return value !== null && Object.getPrototypeOf(value) === Object.prototype
 }
 
 /** Code-point comparison, so output order never depends on the machine locale. */
