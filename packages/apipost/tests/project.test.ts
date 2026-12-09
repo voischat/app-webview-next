@@ -164,6 +164,44 @@ describe('projectShare', () => {
     expect(share.endpoints['POST /v2/subuser/example']).toEqual({ name: '示例' })
   })
 
+  test('keeps the request body example as parsed, key-sorted JSONC', () => {
+    const share = projectShare([
+      apiItem({
+        request: {
+          body: {
+            mode: 'json',
+            raw: '{\r\n  "state": 1, // 0 关闭 1 开启\r\n  "user_id": 441,\r\n}',
+            raw_parameter: [],
+          },
+        },
+      }),
+    ])
+
+    expect(share.endpoints['POST /v2/subuser/example'].request).toEqual({
+      bodyExample: JSON.stringify({ state: 1, user_id: 441 }, null, 2),
+    })
+  })
+
+  test('keeps an unparseable body example as trimmed text', () => {
+    const share = projectShare([
+      apiItem({
+        request: { body: { mode: 'raw', raw: '  user_id=441\nstate=1  ', raw_parameter: [] } },
+      }),
+    ])
+
+    expect(share.endpoints['POST /v2/subuser/example'].request?.bodyExample).toBe(
+      'user_id=441\nstate=1',
+    )
+  })
+
+  test('omits the body example when the raw body is blank', () => {
+    const share = projectShare([
+      apiItem({ request: { body: { mode: 'json', raw: '  \r\n', raw_parameter: [] } } }),
+    ])
+
+    expect(share.endpoints['POST /v2/subuser/example']).toEqual({ name: '示例' })
+  })
+
   test('keeps colliding method and path targets under numbered keys', () => {
     const share = projectShare([
       apiItem({ url: 'http://localhost/v2/account/translate/change-group', name: '设置群组翻译' }),

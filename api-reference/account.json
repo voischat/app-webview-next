@@ -17,6 +17,9 @@
   "endpoints": {
     "POST /v2/account/bluetooth/get-uuid-info": {
       "name": "获取蓝牙设备uuid信息",
+      "request": {
+        "bodyExample": "{\n  \"uuid\": \"0140c6a1-a08f-4fe5-85bd-6b09b430def1\"\n}"
+      },
       "responses": {
         "成功": [
           [
@@ -137,17 +140,27 @@
             "用户ID",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"friend_id\": 97359,\n  \"skill\": 3,\n  \"source\": \"zh-HK\",\n  \"state\": 1,\n  \"target\": \"vi-VN\",\n  \"user_id\": 441\n}"
       }
     },
     "POST /v2/account/translate/change-group": {
-      "name": "关闭群组翻译"
+      "name": "关闭群组翻译",
+      "request": {
+        "bodyExample": "{\n  \"group_id\": 7364,\n  \"skill\": 0,\n  \"user_id\": 441\n}"
+      }
     },
     "POST /v2/account/translate/change-group #2": {
-      "name": "设置群组翻译"
+      "name": "设置群组翻译",
+      "request": {
+        "bodyExample": "{\n  \"group_id\": 7364,\n  \"skill\": 2,\n  \"source\": \"zh-CN\",\n  \"target\": \"en-US\",\n  \"user_id\": 441\n}"
+      }
     },
     "POST /v2/account/translate/change-group-member": {
-      "name": "设置群组成员翻译"
+      "name": "设置群组成员翻译",
+      "request": {
+        "bodyExample": "{\n  \"group_id\": 7364,\n  \"member_id\": 3,\n  \"source\": \"zh-HK\",\n  \"target\": \"en-US\",\n  \"user_id\": 441\n}"
+      }
     },
     "POST /v2/account/translate/get-countries-lang": {
       "name": "获取可翻译语言",
@@ -159,11 +172,15 @@
             "0 标准翻译 1 语境翻译",
             1
           ]
-        ]
+        ],
+        "bodyExample": "{\n  \"skill\": 3\n}"
       }
     },
     "POST /v2/account/translate/get-friend": {
       "name": "获取好友翻译设置",
+      "request": {
+        "bodyExample": "{\n  \"friend_id\": 97359,\n  \"user_id\": 441\n}"
+      },
       "responses": {
         "成功": [
           [
@@ -225,6 +242,9 @@
     },
     "POST /v2/account/translate/get-friends": {
       "name": "获取所有好友翻译设置",
+      "request": {
+        "bodyExample": "{\n  \"user_id\": 441\n}"
+      },
       "responses": {
         "成功": [
           [
@@ -285,13 +305,22 @@
       }
     },
     "POST /v2/account/translate/get-group-members": {
-      "name": "获取群组成员翻译设置"
+      "name": "获取群组成员翻译设置",
+      "request": {
+        "bodyExample": "{\n  \"group_id\": 7364,\n  \"user_id\": 441\n}"
+      }
     },
     "POST /v2/account/translate/get-groups": {
-      "name": "获取群组翻译设置"
+      "name": "获取群组翻译设置",
+      "request": {
+        "bodyExample": "{\n  \"user_id\": 441\n}"
+      }
     },
     "POST /v2/account/translate/get-membership": {
       "name": "获取用户翻译权益",
+      "request": {
+        "bodyExample": "{\n  \"user_id\": 441\n}"
+      },
       "responses": {
         "成功": [
           [
