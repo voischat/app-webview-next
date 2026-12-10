@@ -99,6 +99,14 @@ function meMarkers(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'My location')
 }
 
+/** Taps the day's first point through the mass-marks layer's own tap event. */
+function tapFirstTrackPoint(fake: ReturnType<typeof createFakeAmap>): void {
+  const layer = fake.calls.massMarks[0]
+  const item = layer?.data[0]
+  if (!layer || !item) throw new Error('track mass-marks layer is missing')
+  layer.clickHandlers[0]?.({ data: item })
+}
+
 function panelEl(): HTMLElement | null {
   return mounted?.host.querySelector<HTMLElement>('[role="region"]') ?? null
 }
@@ -153,9 +161,7 @@ describe('track page location wiring', () => {
   it('lands a tapped track point above the centre, clear of its panel', async () => {
     const fake = await mountTrack()
 
-    fake.calls.markers
-      .find((marker) => marker.title === '2026-12-07 10:00:00')
-      ?.clickHandlers[0]?.()
+    tapFirstTrackPoint(fake)
     await flush()
 
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.0605, 22.6475])
@@ -167,9 +173,7 @@ describe('track page location wiring', () => {
   it('opens the track tab with its step range from a track point', async () => {
     const fake = await mountTrack()
 
-    fake.calls.markers
-      .find((marker) => marker.title === '2026-12-07 10:00:00')
-      ?.clickHandlers[0]?.()
+    tapFirstTrackPoint(fake)
     await flush()
 
     const panel = panelEl()
@@ -202,9 +206,7 @@ describe('track page location wiring', () => {
   it('steps the day points from the track tab', async () => {
     const fake = await mountTrack()
 
-    fake.calls.markers
-      .find((marker) => marker.title === '2026-12-07 10:00:00')
-      ?.clickHandlers[0]?.()
+    tapFirstTrackPoint(fake)
     await flush()
 
     const next = [...panelEl()!.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
@@ -226,9 +228,7 @@ describe('track page location wiring', () => {
 
   it('folds the sheet to its strip when the map is tapped', async () => {
     const fake = await mountTrack()
-    fake.calls.markers
-      .find((marker) => marker.title === '2026-12-07 10:00:00')
-      ?.clickHandlers[0]?.()
+    tapFirstTrackPoint(fake)
     await flush()
     expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(false)
 
@@ -242,9 +242,7 @@ describe('track page location wiring', () => {
 
   it('keeps only the navigate action on point tabs and none on My location', async () => {
     const fake = await mountTrack()
-    fake.calls.markers
-      .find((marker) => marker.title === '2026-12-07 10:00:00')
-      ?.clickHandlers[0]?.()
+    tapFirstTrackPoint(fake)
     await flush()
 
     expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(1)
@@ -298,9 +296,7 @@ describe('track page location wiring', () => {
 
   it('navigates to the open point with the fix as the start', async () => {
     const fake = await mountTrack()
-    fake.calls.markers
-      .find((marker) => marker.title === '2026-12-07 10:00:00')
-      ?.clickHandlers[0]?.()
+    tapFirstTrackPoint(fake)
     await flush()
 
     const navigate = [
