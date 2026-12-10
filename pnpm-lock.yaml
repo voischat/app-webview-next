@@ -361,6 +361,8 @@ overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.3.8000
   '@ui-sdk/core': 0.1.0-beta.13
 
+packageExtensionsChecksum: sha256-lRBZ871TmEzFsI6dpP5V8mduE+VnSn92PLITCXzLap8=
+
 importers:
 
   .:
@@ -15000,7 +15002,9 @@ snapshots:
     optionalDependencies:
       better-sqlite3: 13.2.0
 
-  db0@0.4.1: {}
+  db0@0.4.1:
+    dependencies:
+      better-sqlite3: 13.2.0
 
   debug@4.4.3:
     dependencies:
