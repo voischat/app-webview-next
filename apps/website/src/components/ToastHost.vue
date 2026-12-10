@@ -24,20 +24,6 @@ const { dismissToast } = useToast()
 </template>
 
 <style scoped>
-/*
- * The SDK's toast CSS lives in @layer ui-sdk, which Chrome < 99 drops.
- * Supply the list reset and cancel its centered `translate` (Chrome 104+).
- */
-:deep([data-slot='toast-list']) {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-[data-slot='toast-region'] {
-  translate: none;
-}
-
 .toast-pill[data-type='success'] {
   background: var(--color-primary);
   color: var(--color-primary-text);
