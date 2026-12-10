@@ -1,6 +1,6 @@
 {
   "name": "utils",
-  "version": "0.12.25",
+  "version": "0.12.26",
   "description": "A starter for creating a TypeScript package.",
   "homepage": "https://github.com/author/library#readme",
   "bugs": {
