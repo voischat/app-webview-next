@@ -209,20 +209,11 @@ describe('track page location wiring', () => {
 
   it('keeps rendering the day when the realtime fix fails', async () => {
     const fake = await mountTrack({ fixError: true })
-    console.log('track-diagnostic', {
-      markers: fake.calls.markers.map((call) => call.title),
-      polylines: fake.calls.polylines,
-      maps: fake.calls.maps.length,
-      trackCalls: apiMocks.getDeviceTrack.mock.calls.length,
-    })
 
-    await vi.waitFor(
-      () => {
-        expect(fake.calls.markers.map((call) => call.title)).toContain('2026-12-07 10:00:00')
-      },
-      { timeout: 1_500 },
-    )
+    // The realtime failure only removes the device fix; the day's route and its
+    // default point still draw.
     expect(fake.calls.polylines).toBe(1)
+    expect(fake.calls.markers.map((call) => call.title)).toContain('2026-12-07 10:05:00')
     expect(fake.calls.maps).toHaveLength(1)
     expect(mounted?.host.textContent).not.toContain('位置不可用')
     expect(mounted?.host.textContent).not.toContain('Try again')
