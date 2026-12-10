@@ -20,7 +20,6 @@ description: '设备管理接口的当前需求：以 api-reference/subuser.json
 | A4 群介绍    | `group-change-name` 加 `intro`，或单独 `group-change-intro`                                                                  |
 | A6 会话设置  | 群和联系人的 `muted`、`share_location`、`broadcast`、`pinned`                                                                 |
 | A2 能力字段  | `device-get-detail` 缺 `administrator`、`emergency_forbid`、`monitor_support`、`volume_max`、`button_define`、`web`；`active_at` 只到日期 |
-| A5 实时位置  | `device-realtime-location` 返回设备最近一帧                                                                                  |
 | A7 清空聊天  | `device-clear-messages`                                                                                                      |
 | A8–A11       | 锁定/解锁、关机、音量、按键联系人                                                                                            |
 | 提醒删除     | `delete-reminder` 曾返回成功但不生效，需真机回归                                                                             |
@@ -28,6 +27,8 @@ description: '设备管理接口的当前需求：以 api-reference/subuser.json
 ## 已交付
 
 改名、联系人增删查、紧急联系人及配额、轨迹、上报设置、群列表与成员、待续费列表、充值记录、建单、微信支付（`/v2/pay/*`）。
+
+A5 实时位置：`loc-get-realtime-location`（请求 `user_id`，返回 `location: {dir, lat, lng, rad, spd, ts, type}`；`rad` 为精度米，`ts` 为 Unix 秒，`type` 0 gcj02 / 1 wgs84）。位置页每 10 秒轮询。
 
 ## 文档问题
 

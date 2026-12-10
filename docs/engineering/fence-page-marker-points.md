@@ -96,12 +96,12 @@ type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
 
 ### 工具与面板
 
-右侧竖排工具沿用 `MapRailButton`，共享位置模式下替换掉围栏和设置：
+右侧竖排工具沿用 `MapRailButton`。普通模式为 位置 / 围栏 / 设置，位置按钮刷新一次实时位置（`loc-get-realtime-location`）并打开设备面板；共享位置模式替换掉围栏和设置：
 
 | 工具 | 图标 | 打开 | 数据源 |
 | --- | --- | --- | --- |
 | 位置 | `i-ph-map-pin` | 主点的坐标点面板 | `sharedPoints[0]` |
-| 共享 | `i-ph-share-network` | 设备面板 | `getRecentTrackPoint` 的最后一个点；没有点时禁用 |
+| 共享 | `i-ph-share-network` | 设备面板 | `useDeviceRealtimeLocation` 的最后一个实时位置；没有点时禁用 |
 
 面板复用 `TrackPointPopup`，新增一个具名插槽 `actions`，只有传入时才渲染：
 

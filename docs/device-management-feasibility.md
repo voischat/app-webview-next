@@ -17,7 +17,7 @@ description: '安卓 App 设备管理功能在 H5 端复刻的可行性结论：
 **复刻安卓设备管理：大部分能做。** 安卓那套设备管理逐页盘了一遍，功能点分四类：
 
 - 14 个现有接口就够，直接做（设备资料、轨迹、围栏、省电档、紧急联系人、提醒、好友、群组，加上充值的列表、记录、建单）；
-- 实时位置：手机自身定位走 5.0.8 新增的轮询桥，已落地（第 2 节）；设备自己的实时位置仍先做「最近位置」降级版；
+- 实时位置：手机自身定位走 5.0.8 新增的轮询桥，已落地（第 2 节）；设备自己的实时位置由 `loc-get-realtime-location` 提供（第 2 节）；
 - 7 个要等后端补接口（群资料、会话设置、清空聊天、锁定、关机、音量、按键联系人），都是同一类活，见第 3 节；支付收尾也差后端一个字段；
 - 5 类不做（蓝牙、手麦、对讲这些），理由见第 4 节。
 
@@ -70,15 +70,15 @@ iOS 走内购（`ios-app-prepay`），而 v2 建单接口的返回字段（`amou
 - `get-location {}` 返回会话内最后一次定位；没 start 或已到期返回 -1；
 - 循环完全在 H5 侧：`useRealtimeLocation` 起轮询，默认 30 秒窗口、到期前再发一次 start 续期，页面隐藏即暂停。权限弹窗、退后台暂停定位、销毁清理都在原生侧处理。
 
-注意语义：桥给的是**手机自身的 GPS**（`LocationImpl` 到高德定位栈，`coordType` 返回 gcj02），不是子设备的位置，它服务的是位置页里的「我的实时位置」。设备自己的实时位置仍是「最近位置」降级方案：围栏（`geofence-get`）加当天轨迹最后一个点（`track-get`），后端 A5（最近位置快照）到位后连轨迹都不用依赖。
+注意语义：桥给的是**手机自身的 GPS**（`LocationImpl` 到高德定位栈，`coordType` 返回 gcj02），不是子设备的位置，它服务的是位置页里的「我的实时位置」。设备自己的实时位置已由 `loc-get-realtime-location` 提供（服务端缓存 socket 最近一帧，位置页每 10 秒轮询），不再依赖当天轨迹。
 
 协议细节、行为规则和证据见 `docs/native/android/v5.0.8+508/location-bridge.md`。
 
-## 3. 要等后端补接口的（7 个功能，11 项改动）
+## 3. 要等后端补接口的（6 个功能，10 项改动）
 
 这些都是同一类活：把安卓 socket 上的操作包装成 HTTP，模式和现有 44 个接口一致（query 四参数鉴权、errcode 信封）。按优先级排：
 
-A1–A11 的当前状态见 `docs/api/device-management.md`（2026-12-04 刷新）。
+A1–A11 的当前状态见 `docs/api/device-management.md`（2026-12-04 刷新）。A5 已交付：`POST /v2/subuser/loc-get-realtime-location`，请求 `user_id`，返回 `location: {dir, lat, lng, rad, spd, ts, type}`。
 
 | # | 接口 | 请求 | 返回 | 说明 | 优先级 |
 | --- | --- | --- | --- | --- | --- |
@@ -86,7 +86,6 @@ A1–A11 的当前状态见 `docs/api/device-management.md`（2026-12-04 刷新�
 | A2 | `device-get-detail` 响应加字段 | 不变 | 多返回 `capabilities`（安卓设备配置 readonly 里的管理子集：`location_support`、`reminder_support`、`emergency_forbid`、`monitor_support`、`volume_max`、`battery`、`button_define`、`web`） | 安卓靠这些字段决定菜单显隐，H5 现在只能猜 | P1 |
 | A3 | 新增 `group-get` | `user_id`、`group_id` | 群对象（含 `intro`、`created_at`、`member_count`、`my_remark`） | 群资料页完整化；现在 mock 的 `/v2/group/info` 没有真实等价 | P1 |
 | A4 | 新增 `group-change-intro`（或给 `group-change-name` 加可选 `intro`） | `user_id`、`group_id`、`intro` | 无 | 同上 | P1 |
-| A5 | 新增 `device-realtime-location` | `user_id` | `location: {lat, lng, radius, type, ts}`（服务端缓存 socket 最近一帧） | 「最近位置」不用依赖当天轨迹 | P2 |
 | A6 | 新增 `group-update-settings` 和 `contact-update-settings` | `user_id`、`group_id` 或 `contact_id`、可选 `muted`、`pinned`、`broadcast`、`share_location` | 无 | 免打扰、置顶这些会话设置；安卓走 socket 会话属性 | P2 |
 | A7 | 新增 `device-clear-messages` | `user_id`、`contact_id` 或 `group_id` | 无 | 清空聊天记录 | P2 |
 | A8 | 新增 `device-lock`、`device-unlock` | `user_id` | 无 | 从设备锁定、解锁 | P2 |
@@ -125,7 +124,7 @@ A1–A11 的当前状态见 `docs/api/device-management.md`（2026-12-04 刷新�
 
 1. 删 mock（上面第 5 节的清单，半天）。
 2. 存量页面换真实接口：`[id].vue`、充值两页、联系人四页、紧急联系人三页、位置轨迹三页、群详情去 mock。这一步不依赖任何新增接口，支付先接桥、A1 没好就提示去 App 付。
-3. 新增能力：围栏编辑、解绑入口、提醒「每月」档、`[id].vue` 菜单入口恢复——均已落地（见 `docs/device-management-status.md`）；A2、A5 仍未交付，能力显隐和「最近位置」继续等后端。
+3. 新增能力：围栏编辑、解绑入口、提醒「每月」档、`[id].vue` 菜单入口恢复——均已落地（见 `docs/device-management-status.md`）；A5 实时位置也已落地，A2 仍未交付，能力显隐继续等后端。
 4. 联动项：A1 好了支付收尾；实时位置轮询桥已随安卓 5.0.8 落地（第 2 节）；A6 往后的接口随后端节奏。
 5. 验收：ego-browser 全流程过一遍，verify skill 的 feature 文档同步更新，iOS 内购回归一次。
 
