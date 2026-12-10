@@ -22,6 +22,7 @@ export function templateConfig({ blocklist, unoConfigPath }) {
         '@unocss/blocklist': 'error',
         'vois/no-template-inset': 'error',
         'vois/no-dynamic-blocked-utility': 'error',
+        'vois/no-scoped-slot-selector': 'error',
       },
       settings: { unocss: { configPath: unoConfigPath }, vois: { blocklist: entries } },
     },
