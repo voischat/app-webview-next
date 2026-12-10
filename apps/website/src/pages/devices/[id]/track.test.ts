@@ -210,10 +210,12 @@ describe('track page location wiring', () => {
   it('keeps rendering the day when the realtime fix fails', async () => {
     const fake = await mountTrack({ fixError: true })
 
+    await vi.waitFor(() => {
+      expect(
+        fake.calls.markers.filter((call) => call.title === '2026-12-07 10:00:00'),
+      ).toHaveLength(1)
+    })
     expect(fake.calls.maps).toHaveLength(1)
-    expect(fake.calls.markers.filter((call) => call.title === '2026-12-07 10:00:00')).toHaveLength(
-      1,
-    )
     expect(mounted?.host.textContent).not.toContain('位置不可用')
     expect(mounted?.host.textContent).not.toContain('Try again')
   })
