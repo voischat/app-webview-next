@@ -9,13 +9,13 @@ import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useAMap, type AMapPoint } from '~/composables/useAMap'
+import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
 import { usePageBack } from '~/composables/usePageBack'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import { useToast } from '~/composables/useToast'
 import {
   deleteDeviceFence,
   getDeviceFence,
-  getRecentTrackPoint,
   setDeviceFence,
   type DeviceFence,
   type TrackPoint,
@@ -42,12 +42,15 @@ const { state, refetch: reload } = useQuery({
   key: () => ['device-management', 'device', 'fence', deviceId.value],
   query: () => {
     if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
-    return Promise.all([getDeviceFence(deviceId.value), getRecentTrackPoint(deviceId.value)])
+    return getDeviceFence(deviceId.value)
   },
 })
 
-const fence = computed<DeviceFence | null>(() => state.value.data?.[0] ?? null)
-const recentPoint = computed<TrackPoint | null>(() => state.value.data?.[1] ?? null)
+const fence = computed<DeviceFence | null>(() => state.value.data ?? null)
+
+/** The first fix places an empty draft's map; a failed fix leaves the default. */
+const deviceRealtime = useDeviceRealtimeLocation(deviceId, { poll: false })
+const deviceFix = deviceRealtime.lastFix
 
 const center = shallowRef<AMapPoint | null>(null)
 /** The latest pick; the map previews it until 确认 commits or 取消 reverts. */
@@ -68,26 +71,42 @@ const deleteConfirmation = shallowRef(false)
 const addresses = shallowRef(new Map<string, string>())
 
 /**
- * Seeds the draft once per device. The query refetches when the WebView regains
- * focus, and a late reply must not discard a pending or confirmed pick.
+ * Seeds the draft once per device. A stored fence wins; otherwise the first
+ * realtime fix places the map, and a failed fix leaves the default centre.
+ * Once seeded, a late reply never overwrites a pending or confirmed pick.
  */
 let seededDeviceId: number | null = null
+
+function seedFence(stored: DeviceFence): void {
+  const storedCenter = { lng: stored.lng, lat: stored.lat }
+  center.value = storedCenter
+  radius.value = stored.radius
+  name.value = stored.name
+  void showAddress(storedCenter)
+}
+
+function seedFix(fix: TrackPoint): void {
+  if (pending.value || picked.value) return
+  center.value = { lng: fix.lng, lat: fix.lat }
+}
+
 watch(
-  () => state.value.data,
-  (data) => {
-    if (!data || deviceId.value == null || seededDeviceId === deviceId.value) return
-    seededDeviceId = deviceId.value
-    const stored = data[0]
-    if (stored) {
-      const storedCenter = { lng: stored.lng, lat: stored.lat }
-      center.value = storedCenter
-      radius.value = stored.radius
-      name.value = stored.name
-      void showAddress(storedCenter)
+  () => [state.value.data, deviceRealtime.state.value.status, deviceFix.value] as const,
+  ([data, status, fix]) => {
+    if (deviceId.value == null || seededDeviceId === deviceId.value) return
+    // The fence query is still pending; its answer decides which seed wins.
+    if (data === undefined) return
+    if (data) {
+      seededDeviceId = deviceId.value
+      seedFence(data)
       return
     }
-    const recent = data[1]
-    if (recent) center.value = { lng: recent.lng, lat: recent.lat }
+    if (fix) {
+      seededDeviceId = deviceId.value
+      seedFix(fix)
+      return
+    }
+    if (status === 'error') seededDeviceId = deviceId.value
   },
   { immediate: true },
 )
@@ -97,7 +116,7 @@ onMounted(() => {
   showToast(t('device.fencePickHint'), { type: 'info' })
 })
 
-const mapCenter = computed(() => center.value ?? recentPoint.value ?? DEFAULT_CENTER)
+const mapCenter = computed(() => center.value ?? deviceFix.value ?? DEFAULT_CENTER)
 
 /**
  * The shared map chrome's locate-me button and viewer dot read the phone's own
