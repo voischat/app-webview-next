@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useQuery, useQueryCache } from '@pinia/colada'
+import { useRouteQuery } from '@vueuse/router'
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
@@ -10,7 +11,12 @@ import LanguagePickerDrawer from '~/components/settings/LanguagePickerDrawer.vue
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseAccountId, useAccountId } from '~/composables/useAccountId'
 import { useNavigationContext } from '~/composables/useNavigationContext'
-import { nextSettingForSkill, swapLanguagePair, ZH_EN_LANGUAGES } from '~/utils/translation-setting'
+import {
+  nextSettingForSkill,
+  parseTranslationTargetType,
+  swapLanguagePair,
+  ZH_EN_LANGUAGES,
+} from '~/utils/translation-setting'
 import {
   changeTranslationTarget,
   getTranslationTarget,
@@ -42,6 +48,10 @@ const targetId = computed(() => {
   const raw = route.params[props.kind === 'friends' ? 'id' : 'groupId']
   return parseAccountId(Array.isArray(raw) ? raw[0] : raw)
 })
+const typeQuery = useRouteQuery<string | null>(
+  `${props.kind === 'friends' ? 'friend' : 'group'}-type`,
+)
+const isAiTarget = computed(() => parseTranslationTargetType(typeQuery.value) === 'ai')
 
 const inputError = computed<Error | null>(() => {
   // While the read is pending the account is unknown, not invalid.
@@ -53,15 +63,14 @@ const inputError = computed<Error | null>(() => {
 })
 const inputsReady = computed(() => accountStatus.value !== 'pending' && inputError.value == null)
 
-// The multi-language editor lives on its own route; build the link once here.
-// `route.query` carries `friend-type` through so the editor can pick its title.
-// No skill rides along: the editor reads the account's membership instead, and a
-// legacy `*-skill` copied from native's launch URL is stripped.
 const multiTranslationLink = computed(() => {
   const isFriend = props.kind === 'friends'
+  const skillKey = isFriend ? 'friend-skill' : 'group-skill'
   const query = { ...route.query }
+  const skill = query[skillKey]
   delete query['friend-skill']
   delete query['group-skill']
+  if (isAiTarget.value && skill != null) query[skillKey] = skill
   query[isFriend ? 'friend-id' : 'group-id'] = String(targetId.value ?? '')
   return {
     path: `/settings/${props.kind}/multi-translation`,

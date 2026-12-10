@@ -104,6 +104,67 @@ describe('TranslationMultiPage', () => {
     expect(switchButton()?.getAttribute('aria-checked')).toBe('true')
   })
 
+  it('shows the tip for a friend target when the account has no membership skill', async () => {
+    apiMocks.getTranslationMembership.mockResolvedValue({ skill: null })
+
+    await mountMulti('friend-id=5&friend-skill=4')
+
+    expect(document.body.textContent).toContain('This translation mode is not supported yet.')
+    expect(apiMocks.getTranslationLanguages).not.toHaveBeenCalled()
+  })
+
+  it('takes an AI target engine from the query and skips membership', async () => {
+    await mountMulti('friend-id=5&friend-type=2&friend-skill=4')
+
+    expect(apiMocks.getTranslationMembership).not.toHaveBeenCalled()
+    expect(apiMocks.getTranslationLanguages).toHaveBeenCalledWith(4)
+    expect(switchButton()).toBeNull()
+  })
+
+  it('saves an AI target with the engine from the query', async () => {
+    apiMocks.getTranslationTarget.mockResolvedValue(ON_ITEM)
+    apiMocks.getTranslationMembership.mockResolvedValue({ skill: 3 })
+
+    await mountMulti('friend-id=5&friend-type=2&friend-skill=4')
+
+    document.querySelector<HTMLButtonElement>('footer button')?.click()
+    await flush()
+    await flush()
+
+    expect(apiMocks.getTranslationMembership).not.toHaveBeenCalled()
+    expect(apiMocks.changeTranslationTarget).toHaveBeenCalledWith('friends', 441, 5, {
+      state: 1,
+      skill: 4,
+      source: 'ja-JP',
+      target: 'de-DE',
+    })
+  })
+
+  it('edits a legacy AI off row as Google', async () => {
+    await mountMulti('friend-id=5&friend-type=2&friend-skill=0')
+
+    expect(apiMocks.getTranslationMembership).not.toHaveBeenCalled()
+    expect(apiMocks.getTranslationLanguages).toHaveBeenCalledWith(3)
+  })
+
+  it('shows the tip for an AI target without a skill param', async () => {
+    await mountMulti('friend-id=5&friend-type=2')
+
+    expect(document.body.textContent).toContain('This translation mode is not supported yet.')
+    expect(document.querySelector('footer')).toBeNull()
+    expect(apiMocks.getTranslationMembership).not.toHaveBeenCalled()
+    expect(apiMocks.getTranslationTarget).not.toHaveBeenCalled()
+    expect(apiMocks.getTranslationLanguages).not.toHaveBeenCalled()
+  })
+
+  it('shows the tip for an AI target whose query skill is not a multi engine', async () => {
+    await mountMulti('friend-id=5&friend-type=2&friend-skill=1')
+
+    expect(document.body.textContent).toContain('This translation mode is not supported yet.')
+    expect(apiMocks.getTranslationMembership).not.toHaveBeenCalled()
+    expect(apiMocks.getTranslationLanguages).not.toHaveBeenCalled()
+  })
+
   it('uses the Google engine for languages and saves', async () => {
     await mountMulti('friend-id=5')
 
@@ -206,6 +267,25 @@ describe('TranslationMultiPage', () => {
     expect(apiMocks.changeTranslationTarget).toHaveBeenNthCalledWith(2, 'friends', 441, 5, {
       state: 1,
       skill: 3,
+      source: 'zh-CN',
+      target: 'en-US',
+    })
+  })
+
+  it('resets a stored pair the membership language list no longer supports', async () => {
+    apiMocks.getTranslationMembership.mockResolvedValue({ skill: 4 })
+    apiMocks.getTranslationLanguages.mockResolvedValue(['zh-CN', 'en-US', 'ja-JP'])
+    apiMocks.getTranslationTarget.mockResolvedValue(ON_ITEM)
+
+    await mountMulti('friend-id=5')
+
+    document.querySelector<HTMLButtonElement>('footer button')?.click()
+    await flush()
+    await flush()
+
+    expect(apiMocks.changeTranslationTarget).toHaveBeenCalledWith('friends', 441, 5, {
+      state: 1,
+      skill: 4,
       source: 'zh-CN',
       target: 'en-US',
     })

@@ -14,7 +14,9 @@ import { parseAccountId, useAccountId } from '~/composables/useAccountId'
 import { usePageBack } from '~/composables/usePageBack'
 import {
   initialLanguagePair,
+  parseTranslationTargetType,
   pickLanguagePair,
+  resolveTranslationSkill,
   swapLanguagePair,
   toggleMultiTranslationState,
 } from '~/utils/translation-setting'
@@ -52,13 +54,12 @@ const prefix = props.kind === 'friends' ? 'friend' : 'group'
 const idQuery = useRouteQuery<string | null>(`${prefix}-id`)
 const targetId = computed(() => parseAccountId(idQuery.value))
 
-// Native sends the target's type through the query string. The translation
-// engine is not a page param: it comes from the account's membership, so any
-// legacy `*-skill` query is ignored.
 const typeQuery = useRouteQuery<string | null>(`${prefix}-type`)
-// Type 2 is the AI translator, which has no on/off toggle here.
-const isAiType = computed(() => Number(typeQuery.value) === 2)
-const title = computed(() => (isAiType.value ? t('translation.aiTitle') : t('settings.title')))
+const skillQuery = useRouteQuery<string | null>(`${prefix}-skill`)
+const targetType = computed(() => parseTranslationTargetType(typeQuery.value))
+const title = computed(() =>
+  targetType.value === 'ai' ? t('translation.aiTitle') : t('settings.title'),
+)
 
 const inputError = computed<Error | null>(() => {
   // While the read is pending the account is unknown, not invalid.
@@ -77,14 +78,24 @@ const membershipQuery = useQuery({
     if (id == null) throw new Error(t('translation.invalidLoginId'))
     return getTranslationMembership(id)
   },
-  enabled: inputsReady,
+  enabled: computed(() => inputsReady.value && targetType.value === 'friend'),
 })
-const membershipSkill = computed(() => membershipQuery.state.value.data?.skill ?? null)
-const membershipReady = computed(
-  () => inputsReady.value && membershipQuery.state.value.status === 'success',
+
+const membershipSettled = computed(() => membershipQuery.state.value.status === 'success')
+const sourceSettled = computed(
+  () => inputsReady.value && (targetType.value === 'ai' || membershipSettled.value),
 )
-const supported = computed(() => membershipReady.value && membershipSkill.value !== null)
-const unsupported = computed(() => membershipReady.value && membershipSkill.value === null)
+const editorSkill = computed(() =>
+  sourceSettled.value
+    ? resolveTranslationSkill(
+        targetType.value,
+        membershipQuery.state.value.data?.skill ?? null,
+        skillQuery.value,
+      )
+    : null,
+)
+const supported = computed(() => editorSkill.value !== null)
+const unsupported = computed(() => sourceSettled.value && !supported.value)
 
 const step = shallowRef<'source' | 'target'>('source')
 const search = shallowRef('')
@@ -120,7 +131,7 @@ async function load(): Promise<{
 }> {
   if (accountId.value == null) throw new Error(t('translation.invalidLoginId'))
   if (targetId.value == null) throw new Error(t('profile.notFound'))
-  const skill = membershipSkill.value
+  const skill = editorSkill.value
   if (skill === null) throw new Error(t('translation.unsupported'))
 
   const [item, languages] = await Promise.all([
@@ -138,7 +149,7 @@ const editorQuery = useQuery({
     props.kind,
     accountId.value,
     targetId.value,
-    membershipSkill.value,
+    editorSkill.value,
   ],
   query: load,
   enabled: supported,
@@ -150,25 +161,30 @@ const languages = computed(() => editorData.value?.languages ?? [])
 const viewStatus = computed(() => {
   if (inputError.value) return 'error'
   if (!inputsReady.value) return 'pending'
-  if (membershipQuery.state.value.status !== 'success') return membershipQuery.state.value.status
+  if (targetType.value === 'friend' && !membershipSettled.value) {
+    return membershipQuery.state.value.status
+  }
   return editorQuery.state.value.status
 })
 const viewError = computed(
-  () => inputError.value ?? membershipQuery.state.value.error ?? editorQuery.state.value.error,
+  () =>
+    inputError.value ??
+    (targetType.value === 'friend' ? membershipQuery.state.value.error : null) ??
+    editorQuery.state.value.error,
 )
 
 async function retry(): Promise<void> {
   if (accountStatus.value === 'error' || inputError.value) await reloadAccount()
-  else if (membershipQuery.state.value.status === 'error') await membershipQuery.refetch()
+  else if (targetType.value === 'friend' && membershipQuery.state.value.status === 'error')
+    await membershipQuery.refetch()
   else await editorQuery.refetch()
 }
 
-// The skill can change in native while this page sits in the background, and a
-// WebView resume does not reliably fire a window focus event; re-read the
-// entitlement whenever the page becomes visible again.
 const visibility = useDocumentVisibility()
 watch(visibility, (value) => {
-  if (value === 'visible' && inputsReady.value) void membershipQuery.refetch()
+  if (value === 'visible' && inputsReady.value && targetType.value === 'friend') {
+    void membershipQuery.refetch()
+  }
 })
 
 let seededFor: string | null = null
@@ -282,7 +298,10 @@ async function done(): Promise<void> {
           </div>
 
           <div class="mt-4 card">
-            <div v-if="!isAiType" class="min-h-12 flex items-center justify-between text-body">
+            <div
+              v-if="targetType !== 'ai'"
+              class="min-h-12 flex items-center justify-between text-body"
+            >
               <span>{{ t('translation.enableTranslation') }}</span>
               <ToggleSwitch
                 :checked="enabled"
@@ -333,7 +352,7 @@ async function done(): Promise<void> {
                   @click="swapLanguages"
                 >
                   <span
-                    :class="isAiType ? 'i-ph-arrows-left-right' : 'i-ph-arrow-right'"
+                    :class="targetType === 'ai' ? 'i-ph-arrows-left-right' : 'i-ph-arrow-right'"
                     aria-hidden="true"
                   />
                 </button>

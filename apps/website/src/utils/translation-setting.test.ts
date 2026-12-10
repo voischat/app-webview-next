@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   initialLanguagePair,
   nextSettingForSkill,
+  parseTranslationTargetType,
   pickLanguagePair,
+  resolveTranslationSkill,
   swapLanguagePair,
   toggleMultiTranslationState,
   ZH_EN_LANGUAGES,
@@ -81,14 +83,14 @@ describe('nextSettingForSkill', () => {
     ).toEqual({ state: 1, skill: 3, source: 'fr-FR', target: 'de-DE' })
   })
 
-  it('normalizes a stored pair against the shrinking Qwen list', () => {
+  it('resets a partially supported pair to Chinese-English when the Qwen list shrinks', () => {
     expect(
       nextSettingForSkill({ state: 1, skill: 3, source: 'ja-JP', target: 'de-DE' }, 4, [
         'zh-CN',
         'en-US',
         'ja-JP',
       ]),
-    ).toEqual({ state: 1, skill: 4, source: 'ja-JP', target: 'en-US' })
+    ).toEqual({ state: 1, skill: 4, source: 'zh-CN', target: 'en-US' })
   })
 
   it('falls back to Chinese-English rather than the first alphabetical code when supported', () => {
@@ -210,6 +212,16 @@ describe('initialLanguagePair', () => {
     ).toEqual({ state: 1, skill: 4, source: 'zh-CN', target: 'en-US' })
   })
 
+  it('resets a partially supported pair instead of keeping one surviving code', () => {
+    expect(
+      initialLanguagePair({ state: 1, skill: 3, source: 'ja-JP', target: 'de-DE' }, 4, [
+        'zh-CN',
+        'en-US',
+        'ja-JP',
+      ]),
+    ).toEqual({ state: 1, skill: 4, source: 'zh-CN', target: 'en-US' })
+  })
+
   it('keeps an active pair both engines support', () => {
     expect(
       initialLanguagePair({ state: 1, skill: 4, source: 'ja-JP', target: 'de-DE' }, 4, [
@@ -255,5 +267,44 @@ describe('toggleMultiTranslationState', () => {
     const on = toggleMultiTranslationState(off, 3, languages)
 
     expect(on).toEqual({ state: 1, skill: 3, source: 'zh-CN', target: 'en-US' })
+  })
+})
+
+describe('parseTranslationTargetType', () => {
+  it('labels type 2 as the AI target and everything else as a friend', () => {
+    expect(parseTranslationTargetType('2')).toBe('ai')
+    expect(parseTranslationTargetType('0')).toBe('friend')
+    expect(parseTranslationTargetType('1')).toBe('friend')
+    expect(parseTranslationTargetType('')).toBe('friend')
+    expect(parseTranslationTargetType('not-a-number')).toBe('friend')
+    expect(parseTranslationTargetType(null)).toBe('friend')
+  })
+})
+
+describe('resolveTranslationSkill', () => {
+  it('reads a friend engine from membership and ignores the query', () => {
+    expect(resolveTranslationSkill('friend', 3, '4')).toBe(3)
+    expect(resolveTranslationSkill('friend', 4, '3')).toBe(4)
+    expect(resolveTranslationSkill('friend', null, '3')).toBeNull()
+  })
+
+  it('reads an AI engine from the query and ignores membership', () => {
+    expect(resolveTranslationSkill('ai', 3, '4')).toBe(4)
+    expect(resolveTranslationSkill('ai', 4, ' 3 ')).toBe(3)
+  })
+
+  it('edits a legacy off row as Google', () => {
+    expect(resolveTranslationSkill('ai', null, '0')).toBe(3)
+  })
+
+  it('rejects a missing AI skill param', () => {
+    expect(resolveTranslationSkill('ai', 3, null)).toBeNull()
+    expect(resolveTranslationSkill('ai', 3, '  ')).toBeNull()
+  })
+
+  it('rejects a query skill the multi editor cannot run', () => {
+    for (const raw of ['1', '2', '5', 'x']) {
+      expect(resolveTranslationSkill('ai', 3, raw)).toBeNull()
+    }
   })
 })

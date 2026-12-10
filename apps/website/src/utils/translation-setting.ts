@@ -30,21 +30,13 @@ function breakApartPair(source: string, target: string) {
   return { source, target: source === 'zh-CN' ? 'en-US' : 'zh-CN' }
 }
 
-/**
- * Keeps a stored pair only where both codes survive the skill's language list.
- */
 function normalizeLanguagePair(source: string, target: string, languages: readonly string[]) {
   const pair = breakApartPair(source || ZH_EN_LANGUAGES[0], target || ZH_EN_LANGUAGES[1])
   const codes = distinctLanguages(languages)
   if (codes.length < 2) return pair
-
-  const fallback = defaultLanguagePair(codes)
-  const nextSource = codes.includes(pair.source) ? pair.source : fallback.source
-  const fallbackTarget =
-    [fallback.target, fallback.source, ...codes].find((code) => code !== nextSource) ?? nextSource
-  const nextTarget =
-    codes.includes(pair.target) && pair.target !== nextSource ? pair.target : fallbackTarget
-  return { source: nextSource, target: nextTarget }
+  return codes.includes(pair.source) && codes.includes(pair.target)
+    ? pair
+    : defaultLanguagePair(codes)
 }
 
 /**
@@ -158,4 +150,25 @@ export function pickLanguagePair(
 
 export function swapLanguagePair(current: TranslationSetting): TranslationSetting {
   return { ...current, source: current.target, target: current.source }
+}
+
+export type TranslationTargetType = 'friend' | 'ai'
+
+export function parseTranslationTargetType(value: string | null): TranslationTargetType {
+  return Number(value) === 2 ? 'ai' : 'friend'
+}
+
+export function resolveTranslationSkill(
+  targetType: TranslationTargetType,
+  membershipSkill: MultiTranslationSkill | null,
+  rawSkill: string | null,
+): MultiTranslationSkill | null {
+  if (targetType === 'friend') return membershipSkill
+
+  const raw = String(rawSkill ?? '').trim()
+  if (!raw) return null
+
+  const skill = Number(raw)
+  if (skill === TRANSLATION_SKILL.off) return TRANSLATION_SKILL.google
+  return isMultiTranslationSkill(skill) ? skill : null
 }

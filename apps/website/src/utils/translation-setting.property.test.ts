@@ -1,9 +1,15 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vite-plus/test'
-import type { MultiTranslationSkill, TranslationSetting } from './translation-api'
+import {
+  isMultiTranslationSkill,
+  type MultiTranslationSkill,
+  type TranslationSetting,
+} from './translation-api'
 import {
   initialLanguagePair,
   nextSettingForSkill,
+  parseTranslationTargetType,
+  resolveTranslationSkill,
   toggleMultiTranslationState,
 } from './translation-setting'
 
@@ -18,6 +24,37 @@ const setting: fc.Arbitrary<TranslationSetting> = fc.record({
   target: code,
 })
 const zhEn = fc.constant(['zh-CN', 'en-US'])
+
+function defaultPair(list: readonly string[]) {
+  return list.includes('zh-CN') && list.includes('en-US')
+    ? { source: 'zh-CN', target: 'en-US' }
+    : { source: list[0], target: list[1] }
+}
+
+const supportedPair = usableLanguages.chain((list) =>
+  fc
+    .record({
+      list: fc.constant(list),
+      source: fc.constantFrom(...list),
+      target: fc.constantFrom(...list),
+    })
+    .filter((value) => value.source !== value.target),
+)
+
+const partiallySupportedPair = usableLanguages.chain((list) =>
+  fc.oneof(
+    fc.record({
+      list: fc.constant(list),
+      source: fc.constantFrom(...list),
+      target: code.filter((value) => !list.includes(value)),
+    }),
+    fc.record({
+      list: fc.constant(list),
+      source: code.filter((value) => !list.includes(value)),
+      target: fc.constantFrom(...list),
+    }),
+  ),
+)
 
 function expectUsablePair(result: TranslationSetting, list: readonly string[]): void {
   expect(result.source).not.toBe(result.target)
@@ -126,6 +163,70 @@ describe('nextSettingForSkill properties', () => {
           expectUsablePair(next, list)
         },
       ),
+    )
+  })
+})
+
+describe('parseTranslationTargetType properties', () => {
+  test('only a numeric 2 selects the AI target', () => {
+    fc.assert(
+      fc.property(fc.oneof(fc.string(), fc.integer().map(String), fc.constant(null)), (raw) => {
+        expect(parseTranslationTargetType(raw) === 'ai').toBe(Number(raw) === 2)
+      }),
+    )
+  })
+})
+
+describe('resolveTranslationSkill properties', () => {
+  test('a friend engine is the membership value, whatever the query holds', () => {
+    fc.assert(
+      fc.property(fc.option(multiSkill, { nil: null }), fc.string(), (skill, raw) => {
+        expect(resolveTranslationSkill('friend', skill, raw)).toBe(skill)
+      }),
+    )
+  })
+
+  test('an AI engine ignores membership and accepts only legacy 0 and multi skills', () => {
+    fc.assert(
+      fc.property(fc.string(), fc.option(multiSkill, { nil: null }), (raw, membership) => {
+        const result = resolveTranslationSkill('ai', membership, raw)
+        const text = raw.trim()
+        const value = text === '' ? null : Number(text)
+        const usable = value === 0 || (value != null && isMultiTranslationSkill(value))
+
+        expect(result !== null).toBe(usable)
+        if (result !== null) {
+          expect(isMultiTranslationSkill(result)).toBe(true)
+          expect(result).toBe(value === 0 ? 3 : value)
+        }
+      }),
+    )
+  })
+})
+
+describe('normalize pair properties', () => {
+  test('keeps an active pair whose two codes the list still has', () => {
+    fc.assert(
+      fc.property(supportedPair, multiSkill, ({ list, source, target }, skill) => {
+        expect(initialLanguagePair({ state: 1, skill, source, target }, skill, list)).toEqual({
+          state: 1,
+          skill,
+          source,
+          target,
+        })
+      }),
+    )
+  })
+
+  test('resets a pair with a code outside the list to the default pair', () => {
+    fc.assert(
+      fc.property(partiallySupportedPair, multiSkill, ({ list, source, target }, skill) => {
+        expect(initialLanguagePair({ state: 1, skill, source, target }, skill, list)).toEqual({
+          state: 1,
+          skill,
+          ...defaultPair(list),
+        })
+      }),
     )
   })
 })

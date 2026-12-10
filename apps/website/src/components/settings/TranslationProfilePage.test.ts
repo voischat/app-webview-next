@@ -70,14 +70,24 @@ function multiLink(): HTMLAnchorElement {
 }
 
 describe('TranslationProfilePage multi-translation link', () => {
-  it('omits the skill and strips a legacy friend-skill query', async () => {
-    await mountProfile(ITEM, 'friend-type=2&friend-skill=3')
+  it('carries the skill to an AI target so the editor can read its engine', async () => {
+    await mountProfile(ITEM, 'friend-type=2&friend-skill=4')
 
     const href = multiLink().getAttribute('href') ?? ''
     expect(href).toContain('/settings/friends/multi-translation')
     expect(href).toContain('friend-id=5')
     expect(href).toContain('friend-type=2')
+    expect(href).toContain('friend-skill=4')
+  })
+
+  it('strips a legacy friend-skill query from a friend target', async () => {
+    await mountProfile(ITEM, 'friend-skill=3')
+
+    const href = multiLink().getAttribute('href') ?? ''
+    expect(href).toContain('/settings/friends/multi-translation')
+    expect(href).toContain('friend-id=5')
     expect(href).not.toContain('friend-skill')
+    expect(href).not.toContain('friend-type')
   })
 
   it('highlights the multi-language row for the Google engine', async () => {

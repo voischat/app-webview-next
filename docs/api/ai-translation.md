@@ -11,6 +11,7 @@ description: '翻译接口的当前契约与待确认项：以 api-reference/acc
 - 对比：`vp run docs:apipost:diff`。
 - 查询：`vp run apipost -- show get-countries-lang`、`vp run apipost -- search 翻译`。
 - 字段级契约：`apps/website/src/utils/translation-api.ts`、`bluetooth-api.ts`。
+- 页面如何按 `friend-type` 选择引擎来源：[/engineering/translation-skill-source](/engineering/translation-skill-source)。
 
 ## 当前契约
 
