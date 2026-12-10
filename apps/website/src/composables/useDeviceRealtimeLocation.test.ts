@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+import { PiniaColada } from '@pinia/colada'
+import { createPinia } from 'pinia'
+import { createApp, nextTick, shallowRef, type App } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import type { TrackPoint } from '~/utils/device-api'
+import { DEVICE_LOCATION_POLL_MS, useDeviceRealtimeLocation } from './useDeviceRealtimeLocation'
+
+const apiMocks = vi.hoisted(() => ({ getDeviceRealtimeLocation: vi.fn() }))
+
+vi.mock('~/utils/device-api', () => apiMocks)
+
+const FIX: TrackPoint = {
+  lng: 114.061,
+  lat: 22.648,
+  time: '2026-12-07 10:05:00',
+  radius: 20,
+  coordType: 0,
+}
+
+const NEXT: TrackPoint = { ...FIX, lng: 114.07, lat: 22.655, time: '2026-12-07 10:05:10' }
+
+let visibility: DocumentVisibilityState = 'visible'
+const apps: App[] = []
+
+/** Mounts the composable in a real Pinia + Pinia Colada app, with a controllable device id. */
+function mountRealtime(initialId: number | null = 7) {
+  const deviceId = shallowRef<number | null>(initialId)
+  let api!: ReturnType<typeof useDeviceRealtimeLocation>
+  const host = document.createElement('div')
+  document.body.append(host)
+  const app = createApp({
+    setup() {
+      api = useDeviceRealtimeLocation(deviceId)
+      return () => null
+    },
+  })
+  app.use(createPinia())
+  app.use(PiniaColada)
+  app.mount(host)
+  apps.push(app)
+  return { deviceId, api }
+}
+
+/** Lets the query's promise chain and the render it triggers land. */
+async function settle(): Promise<void> {
+  await Promise.resolve()
+  await Promise.resolve()
+  await Promise.resolve()
+  await nextTick()
+  await Promise.resolve()
+  await Promise.resolve()
+}
+
+function setVisibility(next: DocumentVisibilityState): void {
+  visibility = next
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
+beforeEach(() => {
+  // Only the poll's setInterval is faked, so Colada's and the test's own
+  // setTimeout continue to run.
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => visibility,
+  })
+})
+
+afterEach(() => {
+  for (const app of apps.splice(0)) app.unmount()
+  // Drop the own getter; Document.prototype's own definition answers again.
+  Reflect.deleteProperty(document, 'visibilityState')
+  visibility = 'visible'
+  vi.useRealTimers()
+  apiMocks.getDeviceRealtimeLocation.mockReset()
+})
+
+describe('useDeviceRealtimeLocation', () => {
+  it('fetches the device fix through the realtime endpoint', async () => {
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(FIX)
+    const { api } = mountRealtime(7)
+    await settle()
+    await settle()
+
+    expect(apiMocks.getDeviceRealtimeLocation).toHaveBeenCalledWith(7)
+    expect(api.lastFix.value).toEqual(FIX)
+  })
+
+  it('refetches on every poll tick', async () => {
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(FIX)
+    mountRealtime(7)
+    await settle()
+    await settle()
+    expect(apiMocks.getDeviceRealtimeLocation).toHaveBeenCalledTimes(1)
+
+    vi.advanceTimersByTime(DEVICE_LOCATION_POLL_MS)
+    await settle()
+    await settle()
+
+    expect(apiMocks.getDeviceRealtimeLocation).toHaveBeenCalledTimes(2)
+  })
+
+  it('pauses while hidden and refetches at once when visible again', async () => {
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(FIX)
+    mountRealtime(7)
+    await settle()
+    await settle()
+
+    setVisibility('hidden')
+    await nextTick()
+    vi.advanceTimersByTime(DEVICE_LOCATION_POLL_MS * 3)
+    await settle()
+    expect(apiMocks.getDeviceRealtimeLocation).toHaveBeenCalledTimes(1)
+
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(NEXT)
+    setVisibility('visible')
+    await settle()
+    await settle()
+
+    expect(apiMocks.getDeviceRealtimeLocation).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the last fix when a poll answers null', async () => {
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(FIX)
+    const { api } = mountRealtime(7)
+    await settle()
+    await settle()
+    expect(api.lastFix.value).toEqual(FIX)
+
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(null)
+    await api.refetch()
+    await settle()
+
+    expect(api.lastFix.value).toEqual(FIX)
+  })
+
+  it('drops the previous device fix when the device changes', async () => {
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(FIX)
+    const { api, deviceId } = mountRealtime(7)
+    await settle()
+    await settle()
+    expect(api.lastFix.value).toEqual(FIX)
+
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(null)
+    deviceId.value = 8
+    await settle()
+    await settle()
+
+    expect(apiMocks.getDeviceRealtimeLocation).toHaveBeenLastCalledWith(8)
+    expect(api.lastFix.value).toBeNull()
+  })
+})
