@@ -21,9 +21,10 @@ import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import type { AMapPoint } from '~/composables/useAMap'
+import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
-import { getDeviceDetail, getDeviceTrack, getRecentTrackPoint } from '~/utils/device-api'
+import { getDeviceDetail, getDeviceTrack } from '~/utils/device-api'
 import { openExternalUrl } from '~/utils/external-navigation'
 import { subjectRows, type MapSubject } from '~/utils/map-subjects'
 import { buildAmapNavigationUrl } from '~/utils/shared-points'
@@ -53,13 +54,10 @@ const { state: deviceState } = useQuery({
 })
 const device = computed(() => deviceState.value.data ?? null)
 
-const { state: recentState, refetch: reloadRecent } = useQuery({
-  key: () => ['device-management', 'device', 'recent-point', deviceId.value],
-  query: () => {
-    if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
-    return getRecentTrackPoint(deviceId.value)
-  },
-})
+/** The device's own fix, polled; a failure must not blank the track page. */
+const deviceRealtime = useDeviceRealtimeLocation(deviceId)
+const deviceFix = deviceRealtime.lastFix
+
 const { state: trackState, refetch: reloadTrack } = useQuery({
   key: () => ['device-management', 'device', 'track', deviceId.value, selectedDate.value],
   query: () => {
@@ -69,7 +67,7 @@ const { state: trackState, refetch: reloadTrack } = useQuery({
 })
 
 const recent = computed(() => {
-  const point = recentState.value.data
+  const point = deviceFix.value
   return point ? toMapPoint(point) : null
 })
 const trackPoints = computed(() => buildDayTrack(trackState.value.data ?? []))
@@ -82,7 +80,7 @@ const selection = shallowRef<{ key: 'me' | 'device' | 'track'; index?: number } 
 const defaultSelection = computed(() => {
   if (trackPoints.value.length > 0)
     return { key: 'track' as const, index: trackPoints.value.length - 1 }
-  if (recentState.value.data) return { key: 'device' as const }
+  if (deviceFix.value) return { key: 'device' as const }
   if (realtime.point.value) return { key: 'me' as const }
   return null
 })
@@ -126,14 +124,25 @@ const dateLabel = computed(() => {
   return `${date.month}/${date.day}`
 })
 
+/**
+ * The first fix after entry places the camera when the day has no track; later
+ * polls move only the dot, so the user's pan and zoom survive.
+ */
+const entryTarget = shallowRef<AMapPoint | null>(
+  deviceFix.value ? { lng: deviceFix.value.lng, lat: deviceFix.value.lat } : null,
+)
+watch(deviceFix, (fix) => {
+  if (fix && !entryTarget.value) entryTarget.value = { lng: fix.lng, lat: fix.lat }
+})
+
 const center = computed(
-  () => trackPoints.value[trackPoints.value.length - 1] ?? recent.value ?? DEFAULT_CENTER,
+  () => trackPoints.value[trackPoints.value.length - 1] ?? entryTarget.value ?? DEFAULT_CENTER,
 )
 
 /**
  * The shared map chrome draws its locate-me button and viewer dot from the
- * phone's own fix, so this page has to provide one; the device's dot stays the
- * day's last track point.
+ * phone's own fix, so this page has to provide one; the device's dot comes
+ * from the realtime poll.
  */
 const realtime = useRealtimeLocation({
   source: createPageLocationSource(DEFAULT_CENTER),
@@ -146,7 +155,7 @@ const myMarker = computed(() => {
 })
 
 const deviceSubject = computed<MapSubject | null>(() => {
-  const point = recentState.value.data
+  const point = deviceFix.value
   if (!point) return null
   return {
     key: 'device',
@@ -415,60 +424,56 @@ function confirmDate(date: string): void {
         />
       </div>
 
-      <QueryState :status="recentState.status" :error="recentState.error" @retry="reloadRecent()">
-        <template v-if="recentState.data !== undefined">
-          <QueryState :status="trackState.status" :error="trackState.error" @retry="reloadTrack()">
-            <MapCanvas
-              :center="center"
-              :marker="recent"
-              :marker-avatar="device?.avatar ?? null"
-              :marker-name="device?.nick ?? ''"
-              :me="myMarker"
-              :track="trackPoints"
-              :selected-track-index="selectedTrackIndex"
-              :focus="focus"
-              :focus-insets="focusInsets"
-              @select-track-point="selectPoint"
-              @device-marker-click="openDevicePanel"
-              @me-marker-click="openMePanel"
-              @map-interaction="collapseSheets"
-            />
-            <Transition name="sheet">
-              <MapPointPanel
-                v-if="activeSubject"
-                ref="panel"
-                v-model:collapsed="panelCollapsed"
-                :hidden="listOpen"
-                :tabs="tabs"
-                :active="active?.key ?? ''"
-                :title="activeSubject.time"
-                :address="pointAddress || formatTrackPoint(activeSubject.point)"
-                :address-pending="pointAddressPending"
-                :rows="activeRows"
-                :step="activeSubject.step ?? null"
-                @select="selectTab"
-                @previous="stepPoint(-1)"
-                @next="stepPoint(1)"
+      <QueryState :status="trackState.status" :error="trackState.error" @retry="reloadTrack()">
+        <MapCanvas
+          :center="center"
+          :marker="recent"
+          :marker-avatar="device?.avatar ?? null"
+          :marker-name="device?.nick ?? ''"
+          :me="myMarker"
+          :track="trackPoints"
+          :selected-track-index="selectedTrackIndex"
+          :focus="focus"
+          :focus-insets="focusInsets"
+          @select-track-point="selectPoint"
+          @device-marker-click="openDevicePanel"
+          @me-marker-click="openMePanel"
+          @map-interaction="collapseSheets"
+        />
+        <Transition name="sheet">
+          <MapPointPanel
+            v-if="activeSubject"
+            ref="panel"
+            v-model:collapsed="panelCollapsed"
+            :hidden="listOpen"
+            :tabs="tabs"
+            :active="active?.key ?? ''"
+            :title="activeSubject.time"
+            :address="pointAddress || formatTrackPoint(activeSubject.point)"
+            :address-pending="pointAddressPending"
+            :rows="activeRows"
+            :step="activeSubject.step ?? null"
+            @select="selectTab"
+            @previous="stepPoint(-1)"
+            @next="stepPoint(1)"
+          >
+            <template v-if="activeSubject.key !== 'me'" #actions>
+              <button
+                type="button"
+                class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+                @click="navigateToPoint"
               >
-                <template v-if="activeSubject.key !== 'me'" #actions>
-                  <button
-                    type="button"
-                    class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
-                    @click="navigateToPoint"
-                  >
-                    {{ t('device.navigateTo') }}
-                  </button>
-                </template>
-              </MapPointPanel>
-            </Transition>
-            <p
-              v-if="emptyToast"
-              class="absolute bottom-6 left-4 right-4 z-10 mx-auto max-w-sm rounded-standard bg-surface-elevated px-4 py-3 text-center text-2nd-body text-text-secondary shadow-lg"
-            >
-              {{ t('device.noTrackForDate') }}
-            </p>
-          </QueryState>
-        </template>
+                {{ t('device.navigateTo') }}
+              </button>
+            </template>
+          </MapPointPanel>
+        </Transition>
+        <p
+          v-if="emptyToast"
+          class="absolute bottom-6 left-4 right-4 z-10 mx-auto max-w-sm rounded-standard bg-surface-elevated px-4 py-3 text-center text-2nd-body text-text-secondary shadow-lg"
+        >
+          {{ t('device.noTrackForDate') }}
+        </p>
       </QueryState>
 
       <TrackPointDrawer
