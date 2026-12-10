@@ -35,6 +35,7 @@ const apiMocks = vi.hoisted(() => ({
   getDeviceDetail: vi.fn(),
   getDeviceTrack: vi.fn(),
   getDeviceRealtimeLocation: vi.fn(),
+  getRecentTrackPoint: vi.fn(),
   getDeviceFence: vi.fn(),
   setDeviceFence: vi.fn(),
   deleteDeviceFence: vi.fn(),
@@ -110,7 +111,7 @@ function tabLabels(panel: HTMLElement | null): string[] {
 }
 
 /** Mounts the page through the real router, query layer, and i18n messages. */
-async function mountTrack(options: { fixError?: boolean } = {}) {
+async function mountTrack(options: { fixError?: boolean; fallbackFix?: TrackPoint | null } = {}) {
   const fake = createFakeAmap()
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
@@ -120,6 +121,7 @@ async function mountTrack(options: { fixError?: boolean } = {}) {
   } else {
     apiMocks.getDeviceRealtimeLocation.mockResolvedValue(TRACK.at(-1) ?? null)
   }
+  apiMocks.getRecentTrackPoint.mockResolvedValue(options.fallbackFix ?? null)
   locationSource.current = createFakeLocationSource(FIX)
   mounted = await mountPage(TrackPage, {
     path: '/devices/:id/track',
@@ -214,6 +216,15 @@ describe('track page location wiring', () => {
     )
     expect(mounted?.host.textContent).not.toContain('位置不可用')
     expect(mounted?.host.textContent).not.toContain('Try again')
+  })
+
+  it('falls back to the day last track point when the realtime route fails', async () => {
+    const fake = await mountTrack({ fixError: true, fallbackFix: TRACK.at(-1) ?? null })
+    await flush()
+
+    expect(apiMocks.getRecentTrackPoint).toHaveBeenCalledWith(1848581)
+    const marker = fake.calls.markers.filter((call) => call.title === 'Device location').at(-1)
+    expect(marker?.position).toEqual([114.061, 22.648])
   })
 
   it('opens the My location tab from the viewer dot', async () => {

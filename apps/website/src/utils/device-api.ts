@@ -520,6 +520,15 @@ export async function getDeviceTrack(deviceId: number, date: string): Promise<Tr
 }
 
 /**
+ * Today's last track point. The location pages prefer the realtime endpoint and
+ * use this only while that route is unavailable, the pre-migration behavior.
+ */
+export async function getRecentTrackPoint(deviceId: number): Promise<TrackPoint | null> {
+  const points = await getDeviceTrack(deviceId, formatDate(new Date()))
+  return points.length > 0 ? points[points.length - 1]! : null
+}
+
+/**
  * The device's freshest reported fix. The endpoint reports Unix seconds; a
  * millisecond value is normalized at this boundary.
  */

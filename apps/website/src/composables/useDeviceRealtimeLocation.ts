@@ -3,11 +3,11 @@
 import { useQuery } from '@pinia/colada'
 import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
 import { shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
-import { getDeviceRealtimeLocation, type TrackPoint } from '~/utils/device-api'
+import { getDeviceRealtimeLocation, getRecentTrackPoint, type TrackPoint } from '~/utils/device-api'
 
 /**
- * The device's freshest reporting mode is the upper bound; polling faster only
- * rereads the server's cached frame.
+ * The server reports its cached socket frame, so a poll faster than the device
+ * uploads gains nothing. 10 s is the shortest cadence worth a request.
  */
 export const DEVICE_LOCATION_POLL_MS = 10_000
 
@@ -15,6 +15,10 @@ export const DEVICE_LOCATION_POLL_MS = 10_000
  * Polls the device's realtime location while its page is mounted. The last
  * good fix outlives a null answer, so a device that stops reporting keeps its
  * dot on the map instead of blinking away.
+ *
+ * The realtime route is primary. While it is missing or failing, the day's last
+ * track point stands in, which is the behavior before this endpoint existed; it
+ * is fetched once per visit, not once per poll.
  */
 export function useDeviceRealtimeLocation(
   deviceId: MaybeRefOrGetter<number | null>,
@@ -29,6 +33,10 @@ export function useDeviceRealtimeLocation(
     },
   })
 
+  /** The pre-migration source, only while the realtime route fails. */
+  const fallbackFix = shallowRef<TrackPoint | null>(null)
+  let fallbackDeviceId: number | null = null
+
   /** The cached entry is shared across pages, so a revisit starts with its fix. */
   const lastFix = shallowRef<TrackPoint | null>(state.value.data ?? null)
   let knownDeviceId = toValue(deviceId)
@@ -36,17 +44,43 @@ export function useDeviceRealtimeLocation(
   // A new device owns none of the old device's fixes; a null answer for the
   // same device keeps the previous one.
   watch(
-    () => [toValue(deviceId), state.value.data] as const,
-    ([id, data]) => {
+    () => [toValue(deviceId), state.value.status, state.value.data, fallbackFix.value] as const,
+    ([id, status, realtimeFix, trackFix]) => {
       if (id !== knownDeviceId) {
         knownDeviceId = id
-        lastFix.value = data ?? null
+        fallbackDeviceId = null
+        fallbackFix.value = null
+        lastFix.value = realtimeFix ?? null
         return
       }
-      if (data) lastFix.value = data
+      const fix = realtimeFix ?? (status === 'error' ? trackFix : null)
+      if (fix) lastFix.value = fix
+      if (status !== 'error' || id == null || fallbackDeviceId === id) return
+      fallbackDeviceId = id
+      void getRecentTrackPoint(id)
+        .then((point) => {
+          if (toValue(deviceId) === id) fallbackFix.value = point
+        })
+        .catch(() => {
+          // The realtime failure is the state the pages see; a missing fallback
+          // only leaves the device fix absent.
+        })
     },
     { immediate: true },
   )
+
+  /** A manual refresh covers the fallback too, so the rail tool never no-ops. */
+  async function refresh(): Promise<void> {
+    await refetch()
+    const id = toValue(deviceId)
+    if (state.value.status !== 'error' || id == null) return
+    try {
+      const point = await getRecentTrackPoint(id)
+      if (toValue(deviceId) === id) fallbackFix.value = point
+    } catch {
+      // Keep the realtime failure as the reported state.
+    }
+  }
 
   if (options.poll !== false) {
     const visibility = useDocumentVisibility()
@@ -70,5 +104,5 @@ export function useDeviceRealtimeLocation(
     )
   }
 
-  return { state, refetch, lastFix }
+  return { state, refetch, refresh, lastFix }
 }

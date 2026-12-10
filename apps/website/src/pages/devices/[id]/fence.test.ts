@@ -6,6 +6,7 @@ import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { BridgeLocation } from '~/utils/bridge/location-bridge'
+import { wgs84ToGcj02 } from '~/utils/coords'
 import type { TrackPoint } from '~/utils/device-api'
 import FencePage from './fence.vue'
 
@@ -36,6 +37,7 @@ const apiMocks = vi.hoisted(() => ({
   getDeviceDetail: vi.fn(),
   getDeviceTrack: vi.fn(),
   getDeviceRealtimeLocation: vi.fn(),
+  getRecentTrackPoint: vi.fn(),
   getDeviceFence: vi.fn(),
   setDeviceFence: vi.fn(),
   deleteDeviceFence: vi.fn(),
@@ -90,14 +92,24 @@ function deferred<T>() {
 
 /** Mounts the page through the real router, query layer, and i18n messages. */
 async function mountFence(
-  options: { fix?: TrackPoint | null; answer?: Promise<TrackPoint | null> } = {},
+  options: {
+    fix?: TrackPoint | null
+    answer?: Promise<TrackPoint | null>
+    realtimeError?: boolean
+    fallbackFix?: TrackPoint | null
+  } = {},
 ) {
   const fake = createFakeAmap()
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceFence.mockResolvedValue(null)
-  apiMocks.getDeviceRealtimeLocation.mockReturnValue(
-    options.answer ?? Promise.resolve(options.fix ?? null),
-  )
+  if (options.realtimeError) {
+    apiMocks.getDeviceRealtimeLocation.mockRejectedValue(new Error('404'))
+  } else {
+    apiMocks.getDeviceRealtimeLocation.mockReturnValue(
+      options.answer ?? Promise.resolve(options.fix ?? null),
+    )
+  }
+  apiMocks.getRecentTrackPoint.mockResolvedValue(options.fallbackFix ?? null)
   locationSource.current = createFakeLocationSource(FIX)
   mounted = await mountPage(FencePage, {
     path: '/devices/:id/fence',
@@ -140,6 +152,21 @@ describe('fence editor location wiring', () => {
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
     // Seeding places the map; the 围栏中心 row stays empty until a real pick.
     expect(mounted?.host.textContent).not.toContain('114.06100')
+  })
+
+  it('converts a WGS-84 fix before seeding', async () => {
+    const fake = await mountFence({ fix: { ...DEVICE_FIX, coordType: 1 } })
+    const converted = wgs84ToGcj02(DEVICE_FIX.lng, DEVICE_FIX.lat)
+
+    expect(fake.calls.setCenters.at(-1)).toEqual([converted.lng, converted.lat])
+  })
+
+  it('seeds from the day last track point when the realtime route fails', async () => {
+    const fake = await mountFence({ realtimeError: true, fallbackFix: DEVICE_FIX })
+    await flush()
+
+    expect(apiMocks.getRecentTrackPoint).toHaveBeenCalledWith(1848581)
+    expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
   })
 
   it('never lets a late fix overwrite a confirmed pick', async () => {

@@ -90,7 +90,7 @@ const {
   clear: clearAddress,
 } = usePointAddress()
 
-/** The latest point converted for the panel; the map keeps its own marker. */
+/** The latest fix in GCJ-02, shared by the marker and the panel. */
 const dayPoint = computed(() => {
   const point = deviceFix.value
   return point ? (buildDayTrack([point])[0] ?? null) : null
@@ -144,21 +144,25 @@ const myMarker = computed(() => {
   return fix ? { lng: fix.longitude, lat: fix.latitude } : null
 })
 
-/** The device's dot: its freshest realtime fix. */
-const deviceMarker = computed(() =>
-  deviceFix.value ? { lng: deviceFix.value.lng, lat: deviceFix.value.lat } : null,
-)
+/** The device's dot: its freshest realtime fix, converted for the GCJ-02 map. */
+const deviceMarker = computed(() => dayPoint.value)
 
 /**
  * The first fix after entry places the camera; later polls move only the dot,
- * so the user's pan and zoom survive.
+ * so the user's pan and zoom survive. A device change drops the frozen target.
  */
-const entryTarget = shallowRef<AMapPoint | null>(
-  deviceFix.value ? { lng: deviceFix.value.lng, lat: deviceFix.value.lat } : null,
+const entryTarget = shallowRef<AMapPoint | null>(null)
+watch(
+  [deviceId, dayPoint],
+  ([id, point], previous) => {
+    if (id !== previous?.[0]) {
+      entryTarget.value = point ? { lng: point.lng, lat: point.lat } : null
+      return
+    }
+    if (point && !entryTarget.value) entryTarget.value = { lng: point.lng, lat: point.lat }
+  },
+  { immediate: true },
 )
-watch(deviceFix, (fix) => {
-  if (fix && !entryTarget.value) entryTarget.value = { lng: fix.lng, lat: fix.lat }
-})
 
 /** The SOS point leads its view; a plain visit starts on the device, then the phone. */
 const center = computed(
@@ -351,7 +355,7 @@ function openDevicePanel(): void {
 
 /** The rail's 位置 tool doubles as the retry: refresh once, then open the tab. */
 async function openDeviceFromRail(): Promise<void> {
-  await deviceRealtime.refetch()
+  await deviceRealtime.refresh()
   openDevicePanel()
 }
 

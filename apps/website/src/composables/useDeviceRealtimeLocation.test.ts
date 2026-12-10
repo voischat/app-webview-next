@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { TrackPoint } from '~/utils/device-api'
 import { DEVICE_LOCATION_POLL_MS, useDeviceRealtimeLocation } from './useDeviceRealtimeLocation'
 
-const apiMocks = vi.hoisted(() => ({ getDeviceRealtimeLocation: vi.fn() }))
+const apiMocks = vi.hoisted(() => ({
+  getDeviceRealtimeLocation: vi.fn(),
+  getRecentTrackPoint: vi.fn(),
+}))
 
 vi.mock('~/utils/device-api', () => apiMocks)
 
@@ -74,6 +77,7 @@ afterEach(() => {
   visibility = 'visible'
   vi.useRealTimers()
   apiMocks.getDeviceRealtimeLocation.mockReset()
+  apiMocks.getRecentTrackPoint.mockReset()
 })
 
 describe('useDeviceRealtimeLocation', () => {
@@ -149,5 +153,53 @@ describe('useDeviceRealtimeLocation', () => {
 
     expect(apiMocks.getDeviceRealtimeLocation).toHaveBeenLastCalledWith(8)
     expect(api.lastFix.value).toBeNull()
+  })
+
+  it('falls back to the day last track point when the realtime route fails', async () => {
+    apiMocks.getDeviceRealtimeLocation.mockRejectedValue(new Error('404 page not found'))
+    apiMocks.getRecentTrackPoint.mockResolvedValue(FIX)
+    const { api } = mountRealtime(7)
+    await settle()
+    await settle()
+    await settle()
+
+    expect(apiMocks.getRecentTrackPoint).toHaveBeenCalledWith(7)
+    expect(api.lastFix.value).toEqual(FIX)
+  })
+
+  it('prefers the realtime fix once the route answers again', async () => {
+    apiMocks.getDeviceRealtimeLocation
+      .mockRejectedValueOnce(new Error('404 page not found'))
+      .mockResolvedValue(NEXT)
+    apiMocks.getRecentTrackPoint.mockResolvedValue(FIX)
+    const { api } = mountRealtime(7)
+    await settle()
+    await settle()
+    await settle()
+    expect(api.lastFix.value).toEqual(FIX)
+
+    await api.refetch()
+    await settle()
+    await settle()
+
+    expect(api.lastFix.value).toEqual(NEXT)
+  })
+
+  it('refreshes the fallback from the manual refresh while realtime stays down', async () => {
+    apiMocks.getDeviceRealtimeLocation.mockRejectedValue(new Error('404 page not found'))
+    apiMocks.getRecentTrackPoint.mockResolvedValue(FIX)
+    const { api } = mountRealtime(7)
+    await settle()
+    await settle()
+    await settle()
+    expect(apiMocks.getRecentTrackPoint).toHaveBeenCalledTimes(1)
+
+    apiMocks.getRecentTrackPoint.mockResolvedValue(NEXT)
+    await api.refresh()
+    await settle()
+    await settle()
+
+    expect(apiMocks.getRecentTrackPoint).toHaveBeenCalledTimes(2)
+    expect(api.lastFix.value).toEqual(NEXT)
   })
 })
