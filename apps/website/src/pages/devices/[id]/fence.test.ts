@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import type { AMapClickEvent } from '~/composables/useAMap'
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { BridgeLocation } from '~/utils/bridge/location-bridge'
+import type { TrackPoint } from '~/utils/device-api'
 import FencePage from './fence.vue'
 
 // MapCanvas only needs the loader to resolve; the real SDK (and its script
@@ -33,7 +35,7 @@ vi.mock('~/composables/useRealtimeLocation', async (importOriginal) => {
 const apiMocks = vi.hoisted(() => ({
   getDeviceDetail: vi.fn(),
   getDeviceTrack: vi.fn(),
-  getRecentTrackPoint: vi.fn(),
+  getDeviceRealtimeLocation: vi.fn(),
   getDeviceFence: vi.fn(),
   setDeviceFence: vi.fn(),
   deleteDeviceFence: vi.fn(),
@@ -54,6 +56,14 @@ const FIX: BridgeLocation = {
   address: null,
 }
 
+const DEVICE_FIX: TrackPoint = {
+  lng: 114.061,
+  lat: 22.648,
+  time: '2026-12-07 10:05:00',
+  radius: 20,
+  coordType: 0,
+}
+
 let mounted: MountedPage | null = null
 
 afterEach(() => {
@@ -69,12 +79,25 @@ function meMarkers(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'My location')
 }
 
+/** A promise a test settles after the page has already rendered. */
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
 /** Mounts the page through the real router, query layer, and i18n messages. */
-async function mountFence() {
+async function mountFence(
+  options: { fix?: TrackPoint | null; answer?: Promise<TrackPoint | null> } = {},
+) {
   const fake = createFakeAmap()
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceFence.mockResolvedValue(null)
-  apiMocks.getRecentTrackPoint.mockResolvedValue(null)
+  apiMocks.getDeviceRealtimeLocation.mockReturnValue(
+    options.answer ?? Promise.resolve(options.fix ?? null),
+  )
   locationSource.current = createFakeLocationSource(FIX)
   mounted = await mountPage(FencePage, {
     path: '/devices/:id/fence',
@@ -109,5 +132,39 @@ describe('fence editor location wiring', () => {
     locate.click()
 
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
+  })
+
+  it('seeds the centre from the realtime fix when no fence is stored', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX })
+
+    expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
+    // Seeding places the map; the 围栏中心 row stays empty until a real pick.
+    expect(mounted?.host.textContent).not.toContain('114.06100')
+  })
+
+  it('never lets a late fix overwrite a confirmed pick', async () => {
+    const answer = deferred<TrackPoint | null>()
+    const fake = await mountFence({ answer: answer.promise })
+
+    // SAFETY: the fake map merges this lnglat into the event its handler sees.
+    const pick = { lnglat: { lng: 114.07, lat: 22.65 } } as AMapClickEvent
+    fake.calls.mapHandlers.click?.[0]?.(pick)
+    await flush()
+    const confirm = [...(mounted?.host.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Confirm',
+    )
+    expect(confirm).toBeDefined()
+    confirm?.click()
+    await flush()
+
+    answer.resolve(DEVICE_FIX)
+    await flush()
+    await flush()
+
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
+    const stillPending = [
+      ...(mounted?.host.querySelectorAll<HTMLButtonElement>('button') ?? []),
+    ].some((button) => button.textContent?.trim() === 'Confirm')
+    expect(stillPending).toBe(false)
   })
 })
