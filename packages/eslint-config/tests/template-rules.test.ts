@@ -1,17 +1,20 @@
 import { RuleTester } from 'eslint'
 import { describe, expect, it } from 'vite-plus/test'
 import vueParser from 'vue-eslint-parser'
-import { tsParser } from '../parser.mjs'
-import { templateRules } from '../src/template-rules.mjs'
+import { tsParser } from '../parser.ts'
+import { createDynamicBlockedUtilityRule, templateRules } from '../src/template-rules.ts'
 
 RuleTester.describe = describe
 RuleTester.it = it
 
-const BLOCKLIST = [
-  [/^(inline-)?grid(-|$)/, 'Use flex instead of grid.'],
-  [/^gap(-|$)/, 'Use space-* or margin instead of gap.'],
-  [/(?:s|d|l)v(?:h|w|min|max)(?![a-z])/, 'Use vh/screen instead of these viewport units.'],
-  [/^text-xs(\/|$)/, 'Use the text scale instead of text-xs.'],
+const BLOCKLIST: [RegExp, { message: string }][] = [
+  [/^(inline-)?grid(-|$)/, { message: 'Use flex instead of grid.' }],
+  [/^gap(-|$)/, { message: 'Use space-* or margin instead of gap.' }],
+  [
+    /(?:s|d|l)v(?:h|w|min|max)(?![a-z])/,
+    { message: 'Use vh/screen instead of these viewport units.' },
+  ],
+  [/^text-xs(\/|$)/, { message: 'Use the text scale instead of text-xs.' }],
 ]
 
 const tester = new RuleTester({
@@ -26,14 +29,13 @@ const tester = new RuleTester({
   },
 })
 
-const sfc = (template) => ({
+const sfc = (template: string) => ({
   code: `<template>${template}</template>`,
   filename: 'Template.vue',
-  settings: { vois: { blocklist: BLOCKLIST } },
 })
 
 const inset = templateRules.rules['no-template-inset']
-const dynamic = templateRules.rules['no-dynamic-blocked-utility']
+const dynamic = createDynamicBlockedUtilityRule(BLOCKLIST)
 
 tester.run('no-dynamic-blocked-utility', dynamic, {
   valid: [
@@ -81,16 +83,14 @@ tester.run('no-template-inset', inset, {
 
 it('registers both template rules', () => {
   expect(Object.keys(templateRules.rules).sort()).toEqual([
-    'no-dynamic-blocked-utility',
     'no-scoped-slot-selector',
     'no-template-inset',
   ])
 })
 
-const sfcWithStyle = (style, template = '<div />') => ({
+const sfcWithStyle = (style: string, template = '<div />') => ({
   code: `<template>${template}</template>\n${style}`,
   filename: 'Template.vue',
-  settings: { vois: { blocklist: BLOCKLIST } },
 })
 
 tester.run('no-scoped-slot-selector', templateRules.rules['no-scoped-slot-selector'], {
