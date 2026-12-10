@@ -19,16 +19,15 @@ import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import type { AMapPoint } from '~/composables/useAMap'
+import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import {
   getDeviceDetail,
   getDeviceFence,
   getDeviceTrackMode,
-  getRecentTrackPoint,
   type DeviceFence,
   type TrackFrequency,
-  type TrackPoint,
 } from '~/utils/device-api'
 import { openExternalUrl } from '~/utils/external-navigation'
 import { subjectRows, type MapSubject } from '~/utils/map-subjects'
@@ -45,12 +44,12 @@ const router = useRouter()
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
-/** Fence + the day's last track point, both real endpoints. */
+/** The device's fence; the plain view gates on it, the shared view stays optional. */
 const { state, refetch: reload } = useQuery({
   key: () => ['device-management', 'device', 'location', deviceId.value],
   query: () => {
     if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
-    return Promise.all([getDeviceFence(deviceId.value), getRecentTrackPoint(deviceId.value)])
+    return getDeviceFence(deviceId.value)
   },
 })
 
@@ -77,9 +76,12 @@ const { state: deviceState } = useQuery({
 })
 const device = computed(() => deviceState.value.data ?? null)
 
-const fence = computed<DeviceFence | null>(() => state.value.data?.[0] ?? null)
+const fence = computed<DeviceFence | null>(() => state.value.data ?? null)
 const reportFrequency = computed<TrackFrequency | null>(() => modeState.value.data ?? null)
-const recentPoint = computed<TrackPoint | null>(() => state.value.data?.[1] ?? null)
+
+/** The device's own fix, polled; its last good answer survives a null poll. */
+const deviceRealtime = useDeviceRealtimeLocation(deviceId)
+const deviceFix = deviceRealtime.lastFix
 
 const {
   address,
@@ -90,7 +92,7 @@ const {
 
 /** The latest point converted for the panel; the map keeps its own marker. */
 const dayPoint = computed(() => {
-  const point = recentPoint.value
+  const point = deviceFix.value
   return point ? (buildDayTrack([point])[0] ?? null) : null
 })
 
@@ -142,16 +144,27 @@ const myMarker = computed(() => {
   return fix ? { lng: fix.longitude, lat: fix.latitude } : null
 })
 
-/** The device's dot: the day's last track point until a fresher source exists. */
+/** The device's dot: its freshest realtime fix. */
 const deviceMarker = computed(() =>
-  recentPoint.value ? { lng: recentPoint.value.lng, lat: recentPoint.value.lat } : null,
+  deviceFix.value ? { lng: deviceFix.value.lng, lat: deviceFix.value.lat } : null,
 )
+
+/**
+ * The first fix after entry places the camera; later polls move only the dot,
+ * so the user's pan and zoom survive.
+ */
+const entryTarget = shallowRef<AMapPoint | null>(
+  deviceFix.value ? { lng: deviceFix.value.lng, lat: deviceFix.value.lat } : null,
+)
+watch(deviceFix, (fix) => {
+  if (fix && !entryTarget.value) entryTarget.value = { lng: fix.lng, lat: fix.lat }
+})
 
 /** The SOS point leads its view; a plain visit starts on the device, then the phone. */
 const center = computed(
   () =>
     sharedPoints.value[0] ??
-    deviceMarker.value ??
+    entryTarget.value ??
     myMarker.value ?? {
       lng: fence.value?.lng ?? 114.0668,
       lat: fence.value?.lat ?? 22.6305,
@@ -274,6 +287,14 @@ function loadSubjectAddress(subject: MapSubject): void {
   void loadAddress(subject.point)
 }
 
+// The device tab's address follows the polling fix; another tab keeps its
+// point's address, and a folded sheet reloads on unfold.
+watch(deviceFix, (fix) => {
+  if (!fix || collapsed.value || active.value?.key !== 'device') return
+  const subject = deviceSubject.value
+  if (subject) loadSubjectAddress(subject)
+})
+
 function openSubject(next: PanelSelection): void {
   const subject = subjectAt(next)
   if (!subject) return
@@ -326,6 +347,12 @@ function openMePanel(): void {
 
 function openDevicePanel(): void {
   openSubject({ key: 'device' })
+}
+
+/** The rail's 位置 tool doubles as the retry: refresh once, then open the tab. */
+async function openDeviceFromRail(): Promise<void> {
+  await deviceRealtime.refetch()
+  openDevicePanel()
 }
 
 function openSharedPanel(index: number): void {
@@ -468,8 +495,9 @@ function startFence(): void {
 
         <!-- Native chrome: a vertical stack of white rounded squares on the
              right, icon over label. The SOS view swaps the fence tools for the
-             alert's two entries; a plain visit keeps fence and settings. An
-             open sheet owns the map bottom, so the rail steps aside. -->
+             alert's two entries; a plain visit keeps location, fence and
+             settings. An open sheet owns the map bottom, so the rail steps
+             aside. -->
         <div v-if="collapsed" class="absolute right-4 top-4 z-20 flex flex-col space-y-3">
           <template v-if="sharedView">
             <MapRailButton
@@ -480,11 +508,16 @@ function startFence(): void {
             <MapRailButton
               icon="i-ph-share-network"
               :label="t('device.shareTool')"
-              :disabled="dayPoint == null"
+              :disabled="deviceFix == null"
               @click="openDevicePanel"
             />
           </template>
           <template v-else>
+            <MapRailButton
+              icon="i-ph-map-pin"
+              :label="t('device.locationTool')"
+              @click="openDeviceFromRail"
+            />
             <MapRailButton
               icon="i-ph-crosshair"
               :label="t('device.fenceButton')"

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { DEVICE_LOCATION_POLL_MS } from '~/composables/useDeviceRealtimeLocation'
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import { createFakeLocationSource } from '~/test/fake-location-source'
@@ -44,7 +45,7 @@ const apiMocks = vi.hoisted(() => ({
   getDeviceDetail: vi.fn(),
   getDeviceFence: vi.fn(),
   getDeviceTrackMode: vi.fn(),
-  getRecentTrackPoint: vi.fn(),
+  getDeviceRealtimeLocation: vi.fn(),
 }))
 
 vi.mock('~/utils/device-api', () => apiMocks)
@@ -107,6 +108,7 @@ afterEach(() => {
   locationSource.current = null
   openExternalUrlMock.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
+  vi.useRealTimers()
 })
 
 /** The current device marker: a redraw replaces the earlier generation. */
@@ -141,12 +143,15 @@ async function mountLocation(
   options: {
     mode?: TrackFrequency
     url?: string
-    recent?: TrackPoint | null
+    /** The device's realtime fix; RECENT by default. */
+    fix?: TrackPoint | null
     source?: RealtimeLocationSource
-    /** Fails the fence + last-point query, as for a device this account cannot read. */
+    /** Fails the fence + realtime queries, as for a device this account cannot read. */
     deviceDataError?: boolean
-    /** Leaves the fence + last-point query pending forever. */
+    /** Leaves the fence + realtime queries pending forever. */
     deviceDataPending?: boolean
+    /** Fails only the realtime query; the fence and map stay usable. */
+    fixError?: boolean
     /** The device's fence; null by default. */
     fence?: DeviceFence | null
   } = {},
@@ -154,14 +159,23 @@ async function mountLocation(
   const fake = createFakeAmap()
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
-  if (options.deviceDataError) apiMocks.getDeviceFence.mockRejectedValue(new Error('权限受限'))
-  else if (options.deviceDataPending) {
+  if (options.deviceDataError) {
+    apiMocks.getDeviceFence.mockRejectedValue(new Error('权限受限'))
+    apiMocks.getDeviceRealtimeLocation.mockRejectedValue(new Error('权限受限'))
+  } else if (options.deviceDataPending) {
     apiMocks.getDeviceFence.mockReturnValue(new Promise(() => {}))
-  } else apiMocks.getDeviceFence.mockResolvedValue(options.fence ?? null)
+    apiMocks.getDeviceRealtimeLocation.mockReturnValue(new Promise(() => {}))
+  } else {
+    apiMocks.getDeviceFence.mockResolvedValue(options.fence ?? null)
+    if (options.fixError) {
+      apiMocks.getDeviceRealtimeLocation.mockRejectedValue(new Error('位置不可用'))
+    } else {
+      apiMocks.getDeviceRealtimeLocation.mockResolvedValue(
+        options.fix === undefined ? RECENT : options.fix,
+      )
+    }
+  }
   apiMocks.getDeviceTrackMode.mockResolvedValue(options.mode ?? 'high')
-  apiMocks.getRecentTrackPoint.mockResolvedValue(
-    options.recent === undefined ? RECENT : options.recent,
-  )
   locationSource.current = options.source ?? createFakeLocationSource(FIX)
   mounted = await mountPage(LocationPage, {
     path: '/devices/:id/location',
@@ -203,8 +217,13 @@ function tabLabels(panel: HTMLElement | null): string[] {
 }
 
 describe('location page plain view', () => {
-  it('shows the fence and settings rail', async () => {
+  it('shows location, fence and settings in the plain rail', async () => {
     await mountLocation()
+
+    const locationButton = mounted?.host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Location"]',
+    )
+    expect(locationButton?.textContent).toContain('Location')
 
     const fenceButton = mounted?.host.querySelector<HTMLButtonElement>(
       'button[aria-label="Add fence"]',
@@ -217,8 +236,62 @@ describe('location page plain view', () => {
     expect(settingsLink?.textContent).toContain('Settings')
 
     // The shared-point tools belong to the SOS view only.
-    expect(mounted?.host.querySelector('[aria-label="Location"]')).toBeNull()
     expect(mounted?.host.querySelector('[aria-label="Share"]')).toBeNull()
+  })
+
+  it('refreshes and focuses the device from the Location rail tool', async () => {
+    const fake = await mountLocation()
+    const next: TrackPoint = { ...RECENT, lng: 114.07, lat: 22.655, time: '2026-12-07 10:05:10' }
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(next)
+
+    clickRail('Location')
+    await flush()
+    await flush()
+
+    expect(apiMocks.getDeviceRealtimeLocation).toHaveBeenCalledTimes(2)
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Device location')
+    const pixel = offsetFromCentre(fake.calls, [next.lng, next.lat])
+    expect(pixel?.getX()).toBeCloseTo(0)
+    expect(pixel?.getY()).toBeCloseTo(-137)
+  })
+
+  it('moves the marker on a poll without moving the camera', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
+    apiMocks.getDeviceFence.mockResolvedValue(null)
+    apiMocks.getDeviceTrackMode.mockResolvedValue('high')
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(RECENT)
+    locationSource.current = createFakeLocationSource(FIX)
+    // Only the poll's timer is faked, so the mount's own flush still runs.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    mounted = await mountPage(LocationPage, {
+      path: '/devices/:id/location',
+      url: '/devices/1848581/location',
+    })
+    await flush()
+    await flush()
+    const centers = fake.calls.setCenters.length
+
+    const next: TrackPoint = { ...RECENT, lng: 114.07, lat: 22.655, time: '2026-12-07 10:05:10' }
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(next)
+    vi.advanceTimersByTime(DEVICE_LOCATION_POLL_MS)
+    await flush()
+    await flush()
+
+    expect(deviceMarker(fake.calls)?.position).toEqual([114.07, 22.655])
+    expect(fake.calls.setCenters).toHaveLength(centers)
+  })
+
+  it('leaves the fence and map when only the realtime fix fails', async () => {
+    const fence: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+    const fake = await mountLocation({ fence, fixError: true })
+
+    expect(fake.calls.maps).toHaveLength(1)
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
+    expect(deviceMarker(fake.calls)).toBeUndefined()
+    expect(mounted?.host.textContent).not.toContain('位置不可用')
+    expect(mounted?.host.textContent).not.toContain('Try again')
   })
 
   it('starts as the collapsed strip on the plain page', async () => {
@@ -437,8 +510,8 @@ describe('location page shared view', () => {
     expect(panelEl()?.getAttribute('aria-label')).toBe('Device location')
   })
 
-  it('disables Share when the device has no point today', async () => {
-    const fake = await mountLocation({ url: SHARED_URL, recent: null })
+  it('disables Share when the device has no realtime fix', async () => {
+    const fake = await mountLocation({ url: SHARED_URL, fix: null })
     fake.calls.mapHandlers.click?.[0]?.()
     await flush()
 
