@@ -34,7 +34,7 @@ vi.mock('~/composables/useRealtimeLocation', async (importOriginal) => {
 const apiMocks = vi.hoisted(() => ({
   getDeviceDetail: vi.fn(),
   getDeviceTrack: vi.fn(),
-  getRecentTrackPoint: vi.fn(),
+  getDeviceRealtimeLocation: vi.fn(),
   getDeviceFence: vi.fn(),
   setDeviceFence: vi.fn(),
   deleteDeviceFence: vi.fn(),
@@ -110,12 +110,16 @@ function tabLabels(panel: HTMLElement | null): string[] {
 }
 
 /** Mounts the page through the real router, query layer, and i18n messages. */
-async function mountTrack() {
+async function mountTrack(options: { fixError?: boolean } = {}) {
   const fake = createFakeAmap()
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
   apiMocks.getDeviceTrack.mockResolvedValue(TRACK)
-  apiMocks.getRecentTrackPoint.mockResolvedValue(TRACK.at(-1) ?? null)
+  if (options.fixError) {
+    apiMocks.getDeviceRealtimeLocation.mockRejectedValue(new Error('位置不可用'))
+  } else {
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(TRACK.at(-1) ?? null)
+  }
   locationSource.current = createFakeLocationSource(FIX)
   mounted = await mountPage(TrackPage, {
     path: '/devices/:id/track',
@@ -186,6 +190,30 @@ describe('track page location wiring', () => {
 
     expect(panelEl()?.getAttribute('aria-label')).toBe('Device location')
     expect(panelEl()?.textContent).toContain('10:05:00')
+  })
+
+  it('draws the device marker and its tab from the realtime fix', async () => {
+    const fake = await mountTrack()
+
+    const marker = fake.calls.markers.filter((call) => call.title === 'Device location').at(-1)
+    expect(marker?.position).toEqual([114.061, 22.648])
+
+    marker?.clickHandlers[0]?.()
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Device location')
+    expect(panelEl()?.textContent).toContain('10:05:00')
+  })
+
+  it('keeps rendering the day when the realtime fix fails', async () => {
+    const fake = await mountTrack({ fixError: true })
+
+    expect(fake.calls.maps).toHaveLength(1)
+    expect(fake.calls.markers.filter((call) => call.title === '2026-12-07 10:00:00')).toHaveLength(
+      1,
+    )
+    expect(mounted?.host.textContent).not.toContain('位置不可用')
+    expect(mounted?.host.textContent).not.toContain('Try again')
   })
 
   it('opens the My location tab from the viewer dot', async () => {
