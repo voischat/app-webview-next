@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  onUnmounted,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   useAMap,
@@ -8,6 +16,7 @@ import {
   type AMapClickEvent,
   type AMapMap,
   type AMapMarker,
+  type AMapMassMarks,
   type AMapOverlay,
   type AMapPoint,
 } from '~/composables/useAMap'
@@ -82,12 +91,17 @@ const container = useTemplateRef<HTMLDivElement>('container')
 const map = shallowRef<AMapMap | null>(null)
 const amap = shallowRef<AMapApi | null>(null)
 const overlays = shallowRef<AMapOverlay[]>([])
-let trackMarkerOverlays: AMapMarker[] = []
+/** The track's dots, drawn by one WebGL layer instead of one DOM marker per point. */
+let trackMarks: AMapMassMarks | null = null
+/** The track line; also the entry fit's overlay, since it spans every point. */
+let trackPolyline: AMapOverlay | null = null
+/** The selected track point alone keeps a DOM marker for its primary styling. */
+let selectedTrackMarker: AMapMarker | null = null
+let selectedTrackMarkerIndex: number | null = null
 let sharedPointOverlays: AMapMarker[] = []
 /** The viewer's dot. Deliberately outside `overlays` so drawOverlays
  * rebuilds leave it alive; fixes move it via setPosition instead. */
 let meMarker: AMapMarker | null = null
-let lastSelectedIndex: number | null = null
 let lastSelectedPointIndex: number | null = null
 const error = shallowRef<string | null>(null)
 let fenceCircleForFit: AMapOverlay | null = null
@@ -240,15 +254,22 @@ function deviceMarkerContent(): HTMLElement {
   return root
 }
 
-/** Inline styles only: AMap injects this DOM outside Vue's scoped-style scope. */
-function markerContent(index: number, selected: boolean): string {
-  const dot = selected
-    ? 'width:20px;height:20px;background:var(--color-primary);box-shadow:0 0 0 3px #fff'
-    : 'width:12px;height:12px;background:#fff;box-shadow:0 0 0 2px var(--color-text-secondary)'
+/**
+ * The unselected track dot, drawn once as a 3x icon: a 12px white disc with a
+ * 2px `--color-text-secondary` ring, matching the CSS dot it replaces.
+ */
+const TRACK_DOT_URL = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">' +
+    '<circle cx="24" cy="24" r="21" fill="#fff" stroke="#6b6b6c" stroke-width="6"/>' +
+    '</svg>',
+)}`
+
+/** The selected point's primary dot, kept as DOM content for exact styling. */
+function selectedTrackMarkerContent(index: number): string {
   return (
     `<div data-track-index="${index}" style="width:36px;height:36px;display:flex;align-items:center;justify-content:center">` +
-    `<span style="display:block;border-radius:50%;${dot}"></span>` +
-    `</div>`
+    '<span style="display:block;width:20px;height:20px;border-radius:50%;background:var(--color-primary);box-shadow:0 0 0 3px #fff"></span>' +
+    '</div>'
   )
 }
 
@@ -291,7 +312,11 @@ function syncMeMarker(me: AMapPoint | null | undefined): void {
 function removeOverlays(): void {
   if (map.value && overlays.value.length > 0) map.value.remove(overlays.value)
   overlays.value = []
-  trackMarkerOverlays = []
+  trackMarks?.setMap(null)
+  trackMarks = null
+  trackPolyline = null
+  selectedTrackMarker = null
+  selectedTrackMarkerIndex = null
   sharedPointOverlays = []
 }
 
@@ -330,7 +355,9 @@ function viewerFitTargets(includeMe: boolean): AMapOverlay[] {
   const targets: AMapOverlay[] = []
   if (fenceCircleForFit) targets.push(fenceCircleForFit)
   if (deviceMarkerForFit) targets.push(deviceMarkerForFit)
-  targets.push(...sharedPointOverlays, ...trackMarkerOverlays)
+  targets.push(...sharedPointOverlays)
+  if (trackPolyline) targets.push(trackPolyline)
+  else if (selectedTrackMarker) targets.push(selectedTrackMarker)
   if (includeMe && meMarker) targets.push(meMarker)
   return targets
 }
@@ -344,7 +371,8 @@ function fitViewer(includeMe: boolean): void {
   const hasPin =
     deviceMarkerForFit != null ||
     sharedPointOverlays.length > 0 ||
-    trackMarkerOverlays.length > 0 ||
+    trackPolyline != null ||
+    selectedTrackMarker != null ||
     (includeMe && meMarker != null)
   mapValue.setFitView(targets, false, hasPin ? SHARED_FIT_AVOID : VIEWER_FIT_AVOID)
 }
@@ -477,35 +505,58 @@ function drawOverlays(): void {
     lastSelectedPointIndex = selected
   }
   if (props.track && props.track.length > 1) {
-    nextOverlays.push(
-      new amap.value.Polyline({
-        path: props.track.map(pointValue),
-        // The track page paints the track line red; native drew it green like the fence.
-        strokeColor: '#FF0000',
-        strokeWeight: 5,
-        strokeOpacity: 0.95,
-        lineJoin: 'round',
-        lineCap: 'round',
-      }),
-    )
+    trackPolyline = new amap.value.Polyline({
+      path: props.track.map(pointValue),
+      // The track page paints the track line red; native drew it green like the fence.
+      strokeColor: '#FF0000',
+      strokeWeight: 5,
+      strokeOpacity: 0.95,
+      lineJoin: 'round',
+      lineCap: 'round',
+    })
+    nextOverlays.push(trackPolyline)
   }
-  if (props.track) {
+  if (props.track && props.track.length > 0) {
+    // One WebGL layer draws every dot at its position; a tap returns the data
+    // item's index. Only the selected point keeps a DOM marker for its styling.
+    trackMarks = new amap.value.MassMarks(
+      props.track.map((point, index) => ({
+        lnglat: pointValue(point),
+        style: 0,
+        index,
+      })),
+      {
+        zIndex: 110,
+        style: {
+          url: TRACK_DOT_URL,
+          size: new amap.value.Size(16, 16),
+          anchor: new amap.value.Pixel(8, 8),
+          zIndex: 110,
+        },
+      },
+    )
+    trackMarks.on('click', (event) => {
+      suppressGhostMouseClick(event)
+      const index = event?.data?.index
+      if (index !== undefined) emit('select-track-point', index)
+    })
+    // map.add ignores a MassMarks layer; only setMap attaches it.
+    trackMarks.setMap(map.value)
+
     const selected = props.selectedTrackIndex ?? null
-    for (let index = 0; index < props.track.length; index++) {
-      const point = props.track[index]!
-      const isSelected = index === selected
-      const trackMarker = new amap.value.Marker({
-        position: pointValue(point),
-        title: point.time,
-        content: markerContent(index, isSelected),
+    const selectedPoint = selected == null ? undefined : props.track[selected]
+    if (selected != null && selectedPoint) {
+      selectedTrackMarker = new amap.value.Marker({
+        position: pointValue(selectedPoint),
+        title: selectedPoint.time,
+        content: selectedTrackMarkerContent(selected),
         offset: [-18, -18],
-        zIndex: isSelected ? 120 : 110,
+        zIndex: 120,
       })
-      onOverlayTap(trackMarker, () => emit('select-track-point', index))
-      trackMarkerOverlays.push(trackMarker)
-      nextOverlays.push(trackMarker)
+      onOverlayTap(selectedTrackMarker, () => emit('select-track-point', selected))
+      selectedTrackMarkerIndex = selected
+      nextOverlays.push(selectedTrackMarker)
     }
-    lastSelectedIndex = selected
   }
 
   overlays.value = nextOverlays
@@ -662,20 +713,36 @@ watch(
   },
 )
 
+/** Swaps the selected point's marker without rebuilding the mass-marks layer. */
+function syncSelectedTrackMarker(next: number | null): void {
+  const mapValue = map.value
+  const amapValue = amap.value
+  if (!mapValue || !amapValue) return
+  if (next != null && next === selectedTrackMarkerIndex) return
+  if (selectedTrackMarker) {
+    mapValue.remove([selectedTrackMarker])
+    overlays.value = overlays.value.filter((overlay) => overlay !== selectedTrackMarker)
+    selectedTrackMarker = null
+    selectedTrackMarkerIndex = null
+  }
+  const point = next == null ? undefined : props.track?.[next]
+  if (next == null || !point) return
+  selectedTrackMarker = new amapValue.Marker({
+    position: pointValue(point),
+    title: point.time,
+    content: selectedTrackMarkerContent(next),
+    offset: [-18, -18],
+    zIndex: 120,
+  })
+  onOverlayTap(selectedTrackMarker, () => emit('select-track-point', next))
+  selectedTrackMarkerIndex = next
+  mapValue.add([selectedTrackMarker])
+  overlays.value = [...overlays.value, selectedTrackMarker]
+}
+
 watch(
   () => props.selectedTrackIndex,
-  (next) => {
-    const previous = lastSelectedIndex
-    lastSelectedIndex = next ?? null
-    if (previous != null) {
-      trackMarkerOverlays[previous]?.setContent(markerContent(previous, false))
-      trackMarkerOverlays[previous]?.setOptions({ zIndex: 110 })
-    }
-    if (next != null) {
-      trackMarkerOverlays[next]?.setContent(markerContent(next, true))
-      trackMarkerOverlays[next]?.setOptions({ zIndex: 120 })
-    }
-  },
+  (next) => syncSelectedTrackMarker(next ?? null),
 )
 
 watch(
@@ -695,6 +762,13 @@ watch(
   },
 )
 
+let teardownCanvases: HTMLCanvasElement[] = []
+
+onBeforeUnmount(() => {
+  // Template refs are already null in onUnmounted, so capture the map's DOM here.
+  teardownCanvases = container.value ? [...container.value.querySelectorAll('canvas')] : []
+})
+
 onUnmounted(() => {
   removeOverlays()
   if (meMarker && map.value) {
@@ -703,6 +777,13 @@ onUnmounted(() => {
   }
   map.value?.destroy()
   map.value = null
+  // AMap 2.0's WebGL context outlives destroy() in the Android WebView; losing
+  // it here is what returns the ~110 MB of native graphics memory per mount.
+  for (const canvas of teardownCanvases) {
+    const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl')
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+  teardownCanvases = []
 })
 </script>
 

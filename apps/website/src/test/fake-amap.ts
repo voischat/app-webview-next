@@ -8,9 +8,13 @@ import type {
   AMapMap,
   AMapMapEvent,
   AMapMarker,
+  AMapMassClickEvent,
+  AMapMassData,
+  AMapMassMarks,
   AMapOverlay,
   AMapPixel,
   AMapPoint,
+  AMapSize,
 } from '~/composables/useAMap'
 
 /** What one FakeMarker did; the doubles below record into it as they run. */
@@ -35,12 +39,22 @@ export interface CircleCall {
   clickHandlers: ((event?: AMapClickEvent) => void)[]
 }
 
+/** What one FakeMassMarks did; tests invoke the tap handlers it registered. */
+export interface MassMarksCall {
+  data: AMapMassData[]
+  options: ConstructorParameters<AMapApi['MassMarks']>[1]
+  clickHandlers: ((event?: AMapMassClickEvent) => void)[]
+  /** Whether setMap last received a map; the layer ignores map.add/map.remove. */
+  attached: boolean
+}
+
 /** Recorded AMap interactions, shared by the fakes in `createFakeAmap`. */
 export interface FakeAmapCalls {
   maps: AMapMap[]
   adds: AMapOverlay[][]
   removes: AMapOverlay[][]
   markers: MarkerCall[]
+  massMarks: MassMarksCall[]
   circleCalls: CircleCall[]
   /** Each `setFitView` call's overlay list, in call order. */
   fits: AMapOverlay[][]
@@ -54,6 +68,8 @@ export interface FakeAmapCalls {
   zoomCenters: { zoom: number; center: [number, number] }[]
   /** Every bounds fit, in call order. */
   bounds: { southWest: [number, number]; northEast: [number, number]; avoid: number[] }[]
+  /** How many maps were destroyed. */
+  destroys: number
   /** Handlers registered on the map itself, by event name. */
   mapHandlers: Record<string, ((event?: AMapClickEvent) => void)[]>
 }
@@ -142,7 +158,9 @@ class FakeMap implements AMapMap {
   }
   zoomIn(): void {}
   zoomOut(): void {}
-  destroy(): void {}
+  destroy(): void {
+    if (activeCalls) activeCalls.destroys += 1
+  }
 }
 
 class FakeBounds implements AMapBounds {
@@ -219,6 +237,36 @@ class FakePolyline implements AMapOverlay {
   setMap(_map: AMapMap | null): void {}
 }
 
+class FakeSize implements AMapSize {
+  private width: number
+  private height: number
+  constructor(width: number, height: number) {
+    this.width = width
+    this.height = height
+  }
+  getWidth(): number {
+    return this.width
+  }
+  getHeight(): number {
+    return this.height
+  }
+}
+
+/** Mass-marks stand-in; keeps its data and tap handlers for the tests. */
+class FakeMassMarks implements AMapMassMarks {
+  call: MassMarksCall
+  constructor(data: AMapMassData[], options: ConstructorParameters<AMapApi['MassMarks']>[1]) {
+    this.call = { data, options, clickHandlers: [], attached: false }
+    activeCalls?.massMarks.push(this.call)
+  }
+  on(_event: 'click', handler: (event?: AMapMassClickEvent) => void): void {
+    this.call.clickHandlers.push(handler)
+  }
+  setMap(map: AMapMap | null): void {
+    this.call.attached = map != null
+  }
+}
+
 class FakeScale implements AMapControl {
   addTo(_map: AMapMap): void {}
 }
@@ -244,6 +292,7 @@ export function createFakeAmap() {
     adds: [],
     removes: [],
     markers: [],
+    massMarks: [],
     circleCalls: [],
     fits: [],
     fitAvoids: [],
@@ -252,6 +301,7 @@ export function createFakeAmap() {
     setCenters: [],
     zoomCenters: [],
     bounds: [],
+    destroys: 0,
     mapHandlers: {},
   }
   activeCalls = calls
@@ -271,7 +321,9 @@ export function createFakeAmap() {
       Marker: FakeMarker,
       Circle: FakeCircle,
       Polyline: FakePolyline,
+      MassMarks: FakeMassMarks,
       Pixel: FakePixel,
+      Size: FakeSize,
       Bounds: FakeBounds,
       Scale: FakeScale,
       ToolBar: FakeScale,

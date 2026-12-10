@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
-import type { AMapClickEvent, AMapPoint } from '~/composables/useAMap'
+import type { AMapClickEvent, AMapMassData, AMapPoint } from '~/composables/useAMap'
 import type { DeviceFence } from '~/utils/device-api'
 import type { TrackMapPoint } from '~/utils/track'
 import MapCanvas from './MapCanvas.vue'
@@ -86,6 +86,7 @@ function mountMapCanvas(initial: {
   points?: TrackMapPoint[]
   fence?: DeviceFence | null
   selectedPointIndex?: number | null
+  selectedTrackIndex?: number | null
   center?: AMapPoint
   focus?: AMapPoint | AMapPoint[] | null
   focusInsets?: { top: number; bottom: number }
@@ -98,6 +99,7 @@ function mountMapCanvas(initial: {
   const points = shallowRef<TrackMapPoint[] | undefined>(initial.points)
   const fence = shallowRef<DeviceFence | null>(initial.fence ?? null)
   const selectedPointIndex = shallowRef<number | null>(initial.selectedPointIndex ?? null)
+  const selectedTrackIndex = shallowRef<number | null>(initial.selectedTrackIndex ?? null)
   const selected: number[] = []
   const meClicks: number[] = []
   const fenceClicks: number[] = []
@@ -120,6 +122,7 @@ function mountMapCanvas(initial: {
         points: points.value,
         fence: fence.value,
         selectedPointIndex: selectedPointIndex.value,
+        selectedTrackIndex: selectedTrackIndex.value,
         focus: focus.value,
         focusInsets: initial.focusInsets,
         picker: initial.picker,
@@ -140,6 +143,7 @@ function mountMapCanvas(initial: {
     trackPoints,
     points,
     selectedPointIndex,
+    selectedTrackIndex,
     selected,
     meClicks,
     fenceClicks,
@@ -393,6 +397,87 @@ describe('MapCanvas shared points', () => {
   })
 })
 
+describe('MapCanvas track layer', () => {
+  function manyPoints(count: number): TrackMapPoint[] {
+    return Array.from({ length: count }, (_, index) => ({
+      lng: 114.0668 + index * 0.00002,
+      lat: 22.6305 + index * 0.00001,
+      rawLng: 114.0668 + index * 0.00002,
+      rawLat: 22.6305 + index * 0.00001,
+      radius: 0,
+      coordType: 0,
+      time: `2026-11-16 08:00:${String(index % 60).padStart(2, '0')}`,
+    }))
+  }
+
+  it('draws every track point through one mass-marks layer', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ track: manyPoints(6000) })
+    await flush()
+
+    expect(fake.calls.massMarks).toHaveLength(1)
+    const layer = fake.calls.massMarks[0]!
+    expect(layer.attached).toBe(true)
+    expect(layer.data).toHaveLength(6000)
+    expect(layer.data[5999]?.index).toBe(5999)
+    expect(layer.data[5999]?.lnglat).toEqual([114.18678, 22.69049])
+    // The dots never become DOM markers, so the page pays one layer, not 6000 nodes.
+    expect(fake.calls.markers).toHaveLength(0)
+    expect(fake.calls.polylines).toBe(1)
+  })
+
+  it('opens the tapped mass-marks item by its index', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { trackSelections } = mountMapCanvas({ track })
+    await flush()
+
+    fake.calls.massMarks[0]?.clickHandlers[0]?.({
+      originEvent: new Event('mouseup', { cancelable: true }),
+      data: { lnglat: [116.4, 39.91], style: 0, index: 1 },
+    })
+
+    expect(trackSelections).toEqual([1])
+  })
+
+  it('fits a one-point track through its selected marker', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ track: [track[0]!], selectedTrackIndex: 0 })
+    await flush()
+
+    const marker = fake.calls.markers.find((call) => call.title === track[0]!.time)
+    expect(marker).toBeDefined()
+    expect(fake.calls.fits[0]).toContain(marker?.markerRef)
+    expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 104])
+  })
+
+  it('keeps the selected point as its own marker and moves it with the selection', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { selectedTrackIndex } = mountMapCanvas({ track, selectedTrackIndex: 1 })
+    await flush()
+
+    const first = fake.calls.markers.find((marker) => marker.title === track[1]!.time)
+    expect(first).toBeDefined()
+    expect(first?.content).toContain('data-track-index="1"')
+
+    selectedTrackIndex.value = 0
+    await nextTick()
+
+    const second = fake.calls.markers.find((marker) => marker.title === track[0]!.time)
+    expect(second).toBeDefined()
+    expect(second?.content).toContain('data-track-index="0"')
+    expect(fake.calls.removes.flat()).toContain(first?.markerRef)
+
+    selectedTrackIndex.value = null
+    await nextTick()
+
+    expect(fake.calls.removes.flat()).toContain(second?.markerRef)
+  })
+})
+
 describe('MapCanvas focus', () => {
   it('zooms a single point to street level and lifts it above the centre', async () => {
     const fake = createFakeAmap()
@@ -538,9 +623,9 @@ describe('MapCanvas viewer entry fit', () => {
     mountFullEntry(NEAR_ME)
     await flush()
 
-    // One fence circle, one device marker, two shared pins, two track dots, me.
+    // One fence circle, one device marker, two shared pins, the track polyline, me.
     expect(fake.calls.fits).toHaveLength(1)
-    expect(fake.calls.fits[0]).toHaveLength(7)
+    expect(fake.calls.fits[0]).toHaveLength(6)
     expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 104])
   })
 
@@ -550,7 +635,7 @@ describe('MapCanvas viewer entry fit', () => {
     const { me } = mountFullEntry(FAR_ME)
     await flush()
 
-    expect(fake.calls.fits[0]).toHaveLength(6)
+    expect(fake.calls.fits[0]).toHaveLength(5)
 
     me.value = { lng: 121.48, lat: 31.24 }
     await flush()
@@ -566,14 +651,14 @@ describe('MapCanvas viewer entry fit', () => {
     await flush()
 
     expect(fake.calls.fits).toHaveLength(1)
-    expect(fake.calls.fits[0]).toHaveLength(6)
+    expect(fake.calls.fits[0]).toHaveLength(5)
 
     me.value = NEAR_ME
     await flush()
     await nextTick()
 
     expect(fake.calls.fits).toHaveLength(2)
-    expect(fake.calls.fits[1]).toHaveLength(7)
+    expect(fake.calls.fits[1]).toHaveLength(6)
 
     // The me coordinates never enter the gate: a later fix does not refit.
     me.value = { lng: 116.406, lat: 39.916 }
@@ -689,8 +774,9 @@ describe('MapCanvas ghost clicks', () => {
     const { trackSelections } = mountMapCanvas({ track })
     await flush()
 
-    const event = tap('touchend')
-    fake.calls.markers[1]?.clickHandlers[0]?.(event)
+    const data: AMapMassData = { lnglat: [116.4, 39.91], style: 0, index: 1 }
+    const event = { ...tap('touchend'), data }
+    fake.calls.massMarks[0]?.clickHandlers[0]?.(event)
 
     expect(event.originEvent?.defaultPrevented).toBe(true)
     expect(trackSelections).toEqual([1])
@@ -724,6 +810,39 @@ describe('MapCanvas ghost clicks', () => {
     expect(mapEvent.originEvent?.defaultPrevented).toBe(false)
     expect(deviceClicks).toHaveLength(1)
     expect(picks).toHaveLength(1)
+  })
+})
+
+describe('MapCanvas teardown', () => {
+  it('loses the map canvas WebGL context so the native graphics memory is released', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ track })
+    await flush()
+
+    // The fake SDK draws no canvas; place the one AMap would create in the container.
+    const container = active!.host.querySelector('.relative.z-0 > div')
+    expect(container).not.toBeNull()
+    container!.append(document.createElement('canvas'))
+
+    const loseContext = vi.fn()
+    const gl = { getExtension: vi.fn(() => ({ loseContext })) }
+    // SAFETY: the stub answers the two context ids the component asks for; jsdom
+    // has no WebGL, so the runner only needs the component's call path, not a context.
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockImplementation(((type: string) => (type === 'webgl' ? gl : null)) as never)
+
+    try {
+      active?.app.unmount()
+      await flush()
+
+      expect(fake.calls.destroys).toBe(1)
+      expect(gl.getExtension).toHaveBeenCalledWith('WEBGL_lose_context')
+      expect(loseContext).toHaveBeenCalledTimes(1)
+    } finally {
+      getContext.mockRestore()
+    }
   })
 })
 

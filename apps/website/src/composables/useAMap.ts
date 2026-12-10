@@ -34,6 +34,34 @@ export interface AMapCircle extends AMapOverlay {
   on(event: 'click', handler: (event?: AMapClickEvent) => void): void
 }
 
+/** A point size in CSS pixels, as AMap's `Size` class carries it. */
+export interface AMapSize {
+  getWidth(): number
+  getHeight(): number
+}
+
+/** One point in a mass-marks layer; `index` rides back on the tap event. */
+export interface AMapMassData {
+  lnglat: [number, number]
+  style: number
+  index?: number
+}
+
+export interface AMapMassStyle {
+  url: string
+  size: AMapSize
+  anchor: AMapPixel
+  zIndex?: number
+}
+
+export interface AMapMassClickEvent extends AMapClickEvent {
+  data?: AMapMassData
+}
+
+export interface AMapMassMarks extends AMapOverlay {
+  on(event: 'click', handler: (event?: AMapMassClickEvent) => void): void
+}
+
 export interface AMapMapEvent extends AMapClickEvent {
   lnglat: { lng: number; lat: number }
 }
@@ -127,12 +155,20 @@ interface AMapLineOptions {
   strokeDasharray?: number[]
 }
 
+interface AMapMassOptions {
+  zIndex?: number
+  opacity?: number
+  style: AMapMassStyle | AMapMassStyle[]
+}
+
 export interface AMapApi {
   Map: new (container: HTMLElement, options: AMapConstructorOptions) => AMapMap
   Marker: new (options: AMapMarkerOptions) => AMapMarker
   Circle: new (options: AMapCircleOptions) => AMapCircle
   Polyline: new (options: AMapLineOptions) => AMapOverlay
+  MassMarks: new (data: AMapMassData[], options: AMapMassOptions) => AMapMassMarks
   Pixel: new (x: number, y: number) => AMapPixel
+  Size: new (width: number, height: number) => AMapSize
   Bounds: new (southWest: [number, number], northEast: [number, number]) => AMapBounds
   Scale: new () => AMapControl
   ToolBar: new (options?: { position?: string }) => AMapControl
