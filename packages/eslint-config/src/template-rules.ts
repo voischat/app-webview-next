@@ -1,0 +1,171 @@
+import type { Rule } from 'eslint'
+import type { AST } from 'vue-eslint-parser'
+
+const INSET =
+  /(?:^|[;{,\s])['"]?inset(?:-(?:inline|block)(?:-(?:start|end))?|(?:Inline|Block)(?:Start|End)?)?['"]?\s*:/
+
+const STRINGS = /'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`/g
+
+/** What one line of `uno.blocklist.json` decodes into, one pattern and its replacement. */
+export type BlocklistEntry = [RegExp, { message: string }]
+
+interface BlockedUtility {
+  name: string
+  reason: string
+}
+
+/** Undo wrapper syntax so `md:!grid` is tested as `grid`, the way the engine sees it. */
+function normalizeClass(token: string): string {
+  let depth = 0
+  let variantEnd = -1
+  for (let i = 0; i < token.length; i++) {
+    const char = token[i]
+    if (char === '[') depth++
+    else if (char === ']') depth--
+    else if (char === ':' && depth === 0) variantEnd = i
+  }
+  return (variantEnd >= 0 ? token.slice(variantEnd + 1) : token).replace(/^!/, '')
+}
+
+function stringsIn(text: string): string[] {
+  const found: string[] = []
+  for (const match of text.matchAll(STRINGS)) found.push(match[1] ?? match[2] ?? match[3] ?? '')
+  return found
+}
+
+function blockedIn(value: string, blocklist: readonly BlocklistEntry[]): BlockedUtility[] {
+  const found: BlockedUtility[] = []
+  for (const token of value.split(/\s+/).filter(Boolean)) {
+    const name = normalizeClass(token)
+    const hit = blocklist.find(([pattern]) => pattern.test(name))
+    if (hit) found.push({ name, reason: hit[1].message })
+  }
+  return found
+}
+
+/** The expression's source text; `getText` only takes ESTree nodes in its published types. */
+function expressionText(context: Rule.RuleContext, value: AST.VExpressionContainer): string {
+  const expression = value.expression ?? value
+  return context.sourceCode.text.slice(expression.range[0], expression.range[1])
+}
+
+function attributeName(node: AST.VAttribute | AST.VDirective): string {
+  if (!node.directive) return node.key.name
+  if (node.key.argument?.type === 'VIdentifier') {
+    return `${node.key.name.name}:${node.key.argument.name}`
+  }
+  return ''
+}
+
+/** The template-body subset of vue-eslint-parser's services; other parsers leave it absent. */
+interface TemplateVisitor {
+  VAttribute: (node: AST.VAttribute | AST.VDirective) => void
+}
+
+function templateBodyVisitor(
+  context: Rule.RuleContext,
+  visitor: TemplateVisitor,
+): Rule.RuleListener {
+  const services = context.sourceCode.parserServices
+  return services.defineTemplateBodyVisitor ? services.defineTemplateBodyVisitor(visitor) : {}
+}
+
+const STYLE_BLOCK = /<style\b([^>]*)>([\s\S]*?)<\/style>/g
+const SCOPED_ATTRIBUTE = /(?:^|\s)scoped(?:\s|$)/
+const SLOT_SELECTOR = /\[data-slot\b/g
+const CSS_COMMENT = /\/\*[\s\S]*?\*\//g
+
+/** Blank CSS comments while keeping every offset, so a mention does not trip the scan. */
+function blankComments(css: string): string {
+  return css.replace(CSS_COMMENT, (comment) => ' '.repeat(comment.length))
+}
+
+const noTemplateInset: Rule.RuleModule = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Disallow inline inset in template styles.' },
+    schema: [],
+    messages: {
+      runtimeInset:
+        'Chrome below 87 drops an inline `inset`, and no build step rewrites inline styles. Write `top`, `right`, `bottom`, and `left` instead.',
+    },
+  },
+  create(context) {
+    return templateBodyVisitor(context, {
+      VAttribute(node) {
+        const name = attributeName(node)
+        const value = node.value
+        if (!value) return
+        let text = ''
+        if (name === 'style' && value.type === 'VLiteral') text = value.value
+        if (name === 'bind:style' && value.type === 'VExpressionContainer') {
+          text = expressionText(context, value)
+        }
+        if (text && INSET.test(text)) context.report({ loc: node.loc, messageId: 'runtimeInset' })
+      },
+    })
+  },
+}
+
+export function createDynamicBlockedUtilityRule(
+  blocklist: readonly BlocklistEntry[],
+): Rule.RuleModule {
+  return {
+    meta: {
+      type: 'problem',
+      docs: { description: 'Disallow blocked UnoCSS utilities in bound class attributes.' },
+      schema: [],
+      messages: { inBlocklist: '"{{name}}" is in blocklist: {{reason}}' },
+    },
+    create(context) {
+      return templateBodyVisitor(context, {
+        VAttribute(node) {
+          if (attributeName(node) !== 'bind:class') return
+          const value = node.value
+          if (!value || value.type !== 'VExpressionContainer') return
+          for (const text of stringsIn(expressionText(context, value))) {
+            for (const { name, reason } of blockedIn(text, blocklist)) {
+              context.report({ loc: node.loc, messageId: 'inBlocklist', data: { name, reason } })
+            }
+          }
+        },
+      })
+    },
+  }
+}
+
+const noScopedSlotSelector: Rule.RuleModule = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Disallow data-slot selectors in scoped style blocks.' },
+    schema: [],
+    messages: {
+      scopedSlot:
+        "A scoped `[data-slot]` selector needs the SDK-rendered element to carry this component's scope id, and the legacy bundle does not forward it to SDK roots. Put the rule in `src/styles/base.css`.",
+    },
+  },
+  create(context) {
+    const source = context.sourceCode
+    return {
+      Program() {
+        for (const block of source.text.matchAll(STYLE_BLOCK)) {
+          const [, attributes = '', body = ''] = block
+          if (!SCOPED_ATTRIBUTE.test(attributes)) continue
+          const bodyStart = (block.index ?? 0) + block[0].indexOf('>') + 1
+          for (const match of blankComments(body).matchAll(SLOT_SELECTOR)) {
+            const loc = source.getLocFromIndex(bodyStart + match.index)
+            context.report({ loc: { start: loc, end: loc }, messageId: 'scopedSlot' })
+          }
+        }
+      },
+    }
+  },
+}
+
+export const templateRules = {
+  meta: { name: 'vois-template' },
+  rules: {
+    'no-template-inset': noTemplateInset,
+    'no-scoped-slot-selector': noScopedSlotSelector,
+  },
+}
