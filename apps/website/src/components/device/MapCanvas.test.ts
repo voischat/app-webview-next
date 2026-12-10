@@ -140,6 +140,7 @@ function mountMapCanvas(initial: {
   active = { app, host }
   return {
     me,
+    marker,
     trackPoints,
     points,
     selectedPointIndex,
@@ -662,6 +663,41 @@ describe('MapCanvas viewer entry fit', () => {
 
     // The me coordinates never enter the gate: a later fix does not refit.
     me.value = { lng: 116.406, lat: 39.916 }
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(2)
+  })
+
+  it('does not refit when the device marker moves after the entry fit', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { marker } = mountMapCanvas({ marker: DEVICE, points: SHARED })
+    await flush()
+    expect(fake.calls.fits).toHaveLength(1)
+
+    marker.value = { lng: 116.405, lat: 39.915 }
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(1)
+  })
+
+  it('refits exactly once when the device marker appears after the entry fit', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { marker } = mountMapCanvas({ marker: null, points: SHARED })
+    await flush()
+    expect(fake.calls.fits).toHaveLength(1)
+
+    marker.value = DEVICE
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(2)
+    expect(fake.calls.fits[1]).toHaveLength(3)
+
+    marker.value = { lng: 116.405, lat: 39.915 }
     await flush()
     await nextTick()
 
