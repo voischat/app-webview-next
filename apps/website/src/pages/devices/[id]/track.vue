@@ -126,14 +126,21 @@ const dateLabel = computed(() => {
 
 /**
  * The first fix after entry places the camera when the day has no track; later
- * polls move only the dot, so the user's pan and zoom survive.
+ * polls move only the dot, so the user's pan and zoom survive. A device change
+ * drops the frozen target.
  */
-const entryTarget = shallowRef<AMapPoint | null>(
-  deviceFix.value ? { lng: deviceFix.value.lng, lat: deviceFix.value.lat } : null,
+const entryTarget = shallowRef<AMapPoint | null>(null)
+watch(
+  [deviceId, recent],
+  ([id, point], previous) => {
+    if (id !== previous?.[0]) {
+      entryTarget.value = point ? { lng: point.lng, lat: point.lat } : null
+      return
+    }
+    if (point && !entryTarget.value) entryTarget.value = { lng: point.lng, lat: point.lat }
+  },
+  { immediate: true },
 )
-watch(deviceFix, (fix) => {
-  if (fix && !entryTarget.value) entryTarget.value = { lng: fix.lng, lat: fix.lat }
-})
 
 const center = computed(
   () => trackPoints.value[trackPoints.value.length - 1] ?? entryTarget.value ?? DEFAULT_CENTER,

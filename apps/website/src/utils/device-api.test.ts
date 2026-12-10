@@ -24,6 +24,7 @@ import {
   getGroupMembers,
   getGroupOverview,
   getManagerGroups,
+  getRecentTrackPoint,
   getRenewOrderRecords,
   getRenewSimCards,
   inviteDeviceFriend,
@@ -421,6 +422,38 @@ describe('device API', () => {
 
       weilaFetch.mockResolvedValueOnce(ok({}))
       await expect(getDeviceRealtimeLocation(9)).resolves.toBeNull()
+    })
+
+    it('answers the day last track point as the realtime fallback', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date(2026, 1, 11, 10, 0, 0))
+      const first = Math.floor(new Date(2026, 1, 11, 8, 30, 15).getTime() / 1000)
+      const last = Math.floor(new Date(2026, 1, 11, 9, 5, 9).getTime() / 1000)
+      weilaFetch.mockResolvedValue(
+        ok({
+          tracks: [
+            { lat: 31.2, lng: 121.4, radius: 30, type: 0, ts: first },
+            { lat: 31.3, lng: 121.5, radius: 10, type: 0, ts: last },
+          ],
+        }),
+      )
+
+      await expect(getRecentTrackPoint(9)).resolves.toEqual({
+        lng: 121.5,
+        lat: 31.3,
+        time: '2026-02-11 09:05:09',
+        radius: 10,
+        coordType: 0,
+      })
+      expect(weilaFetch).toHaveBeenCalledWith('/v2/subuser/track-get', {
+        body: { user_id: 9, date: '2026-02-11' },
+      })
+      vi.useRealTimers()
+    })
+
+    it('resolves a null realtime fallback on a day without points', async () => {
+      weilaFetch.mockResolvedValue(ok({ tracks: [] }))
+      await expect(getRecentTrackPoint(9)).resolves.toBeNull()
     })
 
     it('reads the wire mode numbers as frequencies', async () => {

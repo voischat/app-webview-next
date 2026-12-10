@@ -18,9 +18,9 @@ import {
   getDeviceFence,
   setDeviceFence,
   type DeviceFence,
-  type TrackPoint,
 } from '~/utils/device-api'
 import { MAX_NAME_LENGTH } from '~/utils/field-schema'
+import { toMapPoint } from '~/utils/track'
 
 /** Fallback centre (Shenzhen) while the device has neither a fence nor a fix. */
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
@@ -51,6 +51,8 @@ const fence = computed<DeviceFence | null>(() => state.value.data ?? null)
 /** The first fix places an empty draft's map; a failed fix leaves the default. */
 const deviceRealtime = useDeviceRealtimeLocation(deviceId, { poll: false })
 const deviceFix = deviceRealtime.lastFix
+/** The fix in the GCJ-02 system the map draws in. */
+const deviceMapPoint = computed(() => (deviceFix.value ? toMapPoint(deviceFix.value) : null))
 
 const center = shallowRef<AMapPoint | null>(null)
 /** The latest pick; the map previews it until 确认 commits or 取消 reverts. */
@@ -85,13 +87,13 @@ function seedFence(stored: DeviceFence): void {
   void showAddress(storedCenter)
 }
 
-function seedFix(fix: TrackPoint): void {
+function seedFix(fix: AMapPoint): void {
   if (pending.value || picked.value) return
   center.value = { lng: fix.lng, lat: fix.lat }
 }
 
 watch(
-  () => [state.value.data, deviceRealtime.state.value.status, deviceFix.value] as const,
+  () => [state.value.data, deviceRealtime.state.value.status, deviceMapPoint.value] as const,
   ([data, status, fix]) => {
     if (deviceId.value == null || seededDeviceId === deviceId.value) return
     // The fence query is still pending; its answer decides which seed wins.
@@ -116,7 +118,7 @@ onMounted(() => {
   showToast(t('device.fencePickHint'), { type: 'info' })
 })
 
-const mapCenter = computed(() => center.value ?? deviceFix.value ?? DEFAULT_CENTER)
+const mapCenter = computed(() => center.value ?? deviceMapPoint.value ?? DEFAULT_CENTER)
 
 /**
  * The shared map chrome's locate-me button and viewer dot read the phone's own

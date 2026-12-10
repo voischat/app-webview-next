@@ -6,6 +6,7 @@ import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { BridgeLocation } from '~/utils/bridge/location-bridge'
+import { wgs84ToGcj02 } from '~/utils/coords'
 import type { Device, DeviceFence, TrackFrequency, TrackPoint } from '~/utils/device-api'
 import LocationPage from './location.vue'
 
@@ -46,6 +47,7 @@ const apiMocks = vi.hoisted(() => ({
   getDeviceFence: vi.fn(),
   getDeviceTrackMode: vi.fn(),
   getDeviceRealtimeLocation: vi.fn(),
+  getRecentTrackPoint: vi.fn(),
 }))
 
 vi.mock('~/utils/device-api', () => apiMocks)
@@ -152,6 +154,8 @@ async function mountLocation(
     deviceDataPending?: boolean
     /** Fails only the realtime query; the fence and map stay usable. */
     fixError?: boolean
+    /** The fallback track point served while the realtime route fails. */
+    fallbackFix?: TrackPoint | null
     /** The device's fence; null by default. */
     fence?: DeviceFence | null
   } = {},
@@ -175,6 +179,7 @@ async function mountLocation(
       )
     }
   }
+  apiMocks.getRecentTrackPoint.mockResolvedValue(options.fallbackFix ?? null)
   apiMocks.getDeviceTrackMode.mockResolvedValue(options.mode ?? 'high')
   locationSource.current = options.source ?? createFakeLocationSource(FIX)
   mounted = await mountPage(LocationPage, {
@@ -283,6 +288,13 @@ describe('location page plain view', () => {
     expect(fake.calls.setCenters).toHaveLength(centers)
   })
 
+  it('draws a WGS-84 fix at its GCJ-02 position', async () => {
+    const fake = await mountLocation({ fix: { ...RECENT, coordType: 1 } })
+    const converted = wgs84ToGcj02(RECENT.lng, RECENT.lat)
+
+    expect(deviceMarker(fake.calls)?.position).toEqual([converted.lng, converted.lat])
+  })
+
   it('leaves the fence and map when only the realtime fix fails', async () => {
     const fence: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
     const fake = await mountLocation({ fence, fixError: true })
@@ -292,6 +304,20 @@ describe('location page plain view', () => {
     expect(deviceMarker(fake.calls)).toBeUndefined()
     expect(mounted?.host.textContent).not.toContain('位置不可用')
     expect(mounted?.host.textContent).not.toContain('Try again')
+  })
+
+  it('falls back to the day last track point while the realtime route fails', async () => {
+    const fallback: TrackPoint = {
+      ...RECENT,
+      lng: 114.06,
+      lat: 22.647,
+      time: '2026-12-07 09:00:00',
+    }
+    const fake = await mountLocation({ fixError: true, fallbackFix: fallback })
+    await flush()
+
+    expect(apiMocks.getRecentTrackPoint).toHaveBeenCalledWith(1848581)
+    expect(deviceMarker(fake.calls)?.position).toEqual([114.06, 22.647])
   })
 
   it('starts as the collapsed strip on the plain page', async () => {

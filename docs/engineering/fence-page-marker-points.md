@@ -92,16 +92,19 @@ type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
 - 传入的每个点画一个红色定位针（现有 `ic_location_marker.png`），点与点之间不连线。选中的点层级抬高。
 - 设备标记、围栏、我的位置沿用现有绘制。
 - 相机：围栏和传入点一起 fit，保证主点不被围栏挤出屏幕。没有围栏时 fit 到传入点。
-- 标记来自 URL，所以共享位置模式下设备查询在 pending 或失败时都不挡地图。SOS 接收人未必管理这台设备，`geofence-get` 和 `track-get` 可能回 `errcode 27`；此时没有围栏和设备标记，「共享」禁用，不显示错误页。
+- 标记来自 URL，所以共享位置模式下设备查询在 pending 或失败时都不挡地图。SOS 接收人未必管理这台设备，`geofence-get` 和 `loc-get-realtime-location` 可能回 `errcode 27`；此时没有围栏和设备标记，「共享」禁用，不显示错误页。
 
 ### 工具与面板
 
-右侧竖排工具沿用 `MapRailButton`。普通模式为 位置 / 围栏 / 设置，位置按钮刷新一次实时位置（`loc-get-realtime-location`）并打开设备面板；共享位置模式替换掉围栏和设置：
+右侧竖排工具沿用 `MapRailButton`。普通模式为 位置 / 围栏 / 设置，位置按钮刷新一次实时位置（`loc-get-realtime-location`）并打开设备面板；共享位置模式去掉围栏和设置，换成共享：
 
-| 工具 | 图标 | 打开 | 数据源 |
-| --- | --- | --- | --- |
-| 位置 | `i-ph-map-pin` | 主点的坐标点面板 | `sharedPoints[0]` |
-| 共享 | `i-ph-share-network` | 设备面板 | `useDeviceRealtimeLocation` 的最后一个实时位置；没有点时禁用 |
+| 模式 | 工具 | 图标 | 打开 | 数据源 |
+| --- | --- | --- | --- | --- |
+| 普通 | 位置 | `i-ph-map-pin` | 设备面板，先刷新一次 | `useDeviceRealtimeLocation` |
+| 普通 | 围栏 | `i-ph-crosshair` | 添加 / 修改围栏 | `getDeviceFence` |
+| 普通 | 设置 | `i-ph-sliders-horizontal` | `#/devices/<id>/track-setting` | 无 |
+| 共享 | 位置 | `i-ph-map-pin` | 主点的坐标点面板 | `sharedPoints[0]` |
+| 共享 | 共享 | `i-ph-share-network` | 设备面板 | `useDeviceRealtimeLocation` 的最后一个实时位置，路由不可用时回退当天轨迹最后一点；两者都没有时禁用 |
 
 面板复用 `TrackPointPopup`，新增一个具名插槽 `actions`，只有传入时才渲染：
 
