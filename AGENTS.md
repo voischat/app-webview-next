@@ -17,6 +17,8 @@ cp apps/website/.env.example ~/.vois/.env   # once per machine, then fill in the
 cd <worktree> && vp install
 ```
 
+`enableGlobalVirtualStore` in `pnpm-workspace.yaml` keeps one virtual store under `<pnpm store>/links`, so a fresh worktree's `node_modules` is about 2 MB of symlinks and `vp install` takes seconds. T3 Code runs the `Setup` script in `t3.json` when it creates a worktree; elsewhere run the command above yourself.
+
 `vite.config.ts` points `envDir` at `~/.vois/.env`. CI has no such directory and injects the same names as `process.env`, which wins over the file.
 
 ## Skills and MCP for both agents

@@ -3,6 +3,10 @@ packages:
   - packages/*
   - tools/*
 
+# One shared virtual store for every checkout of this repo (T3 worktrees,
+# agent worktrees), so a fresh worktree install is mostly symlinks.
+enableGlobalVirtualStore: true
+
 catalogMode: prefer
 
 catalogs:
@@ -52,6 +56,13 @@ overrides:
   # The UI SDK's Vue package peers on core with a caret range; a second copy
   # breaks popup anchor names (vercel-labs/ui#932), so core stays exact.
   '@ui-sdk/core': 0.1.0-beta.13
+packageExtensions:
+  # db0 dynamically imports better-sqlite3 without declaring it. The
+  # per-project virtual store hoists it into .pnpm/node_modules, which Node
+  # walks up to; the global virtual store has no such sibling, so declare it.
+  db0:
+    dependencies:
+      better-sqlite3: ^13.2.0
 allowBuilds:
   better-sqlite3: true
   core-js: true
