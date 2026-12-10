@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
   addEmergencyFriendContact,
   addEmergencyPhoneContact,
@@ -15,6 +15,7 @@ import {
   getDeviceFence,
   getDeviceFriends,
   getDeviceGroups,
+  getDeviceRealtimeLocation,
   getDeviceReminders,
   getDeviceTrack,
   getDeviceTrackMode,
@@ -23,7 +24,6 @@ import {
   getGroupMembers,
   getGroupOverview,
   getManagerGroups,
-  getRecentTrackPoint,
   getRenewOrderRecords,
   getRenewSimCards,
   inviteDeviceFriend,
@@ -343,10 +343,6 @@ describe('device API', () => {
   })
 
   describe('track and geofence', () => {
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
     it('posts the date and maps ts and coord type onto points', async () => {
       const morning = Math.floor(new Date(2026, 1, 11, 8, 30, 15).getTime() / 1000)
       const evening = Math.floor(new Date(2026, 1, 11, 19, 5, 9).getTime() / 1000)
@@ -388,38 +384,43 @@ describe('device API', () => {
       ])
     })
 
-    it('returns the last point of today as the recent location', async () => {
-      vi.useFakeTimers()
-      vi.setSystemTime(new Date(2026, 1, 11, 10, 0, 0))
-      const morning = Math.floor(new Date(2026, 1, 11, 8, 30, 15).getTime() / 1000)
-      const evening = Math.floor(new Date(2026, 1, 11, 19, 5, 9).getTime() / 1000)
+    it('posts the device id and maps the realtime fix', async () => {
+      const ts = Math.floor(new Date(2026, 1, 11, 8, 30, 15).getTime() / 1000)
       weilaFetch.mockResolvedValue(
-        ok({
-          tracks: [
-            { lat: 31.2, lng: 121.4, radius: 30, type: 0, ts: morning },
-            { lat: 31.3, lng: 121.5, radius: 10, type: 0, ts: evening },
-          ],
-        }),
+        ok({ location: { dir: 90, lat: 31.2, lng: 121.4, rad: 30, spd: 1.5, ts, type: 1 } }),
       )
 
-      await expect(getRecentTrackPoint(9)).resolves.toEqual({
-        lng: 121.5,
-        lat: 31.3,
-        time: '2026-02-11 19:05:09',
-        radius: 10,
-        coordType: 0,
+      await expect(getDeviceRealtimeLocation(9)).resolves.toEqual({
+        lng: 121.4,
+        lat: 31.2,
+        time: '2026-02-11 08:30:15',
+        radius: 30,
+        coordType: 1,
       })
-      expect(weilaFetch).toHaveBeenCalledWith('/v2/subuser/track-get', {
-        body: { user_id: 9, date: '2026-02-11' },
+      expect(weilaFetch).toHaveBeenCalledWith('/v2/subuser/loc-get-realtime-location', {
+        body: { user_id: 9 },
       })
     })
 
-    it('resolves null when the day has no track points', async () => {
-      vi.useFakeTimers()
-      vi.setSystemTime(new Date(2026, 1, 11, 10, 0, 0))
-      weilaFetch.mockResolvedValue(ok({ tracks: [] }))
+    it('normalizes a millisecond realtime timestamp', async () => {
+      const ms = new Date(2026, 1, 11, 8, 30, 15).getTime()
+      weilaFetch.mockResolvedValue(
+        ok({ location: { dir: 0, lat: 31.2, lng: 121.4, rad: 0, spd: 0, ts: ms, type: 0 } }),
+      )
 
-      await expect(getRecentTrackPoint(9)).resolves.toBeNull()
+      await expect(getDeviceRealtimeLocation(9)).resolves.toMatchObject({
+        time: '2026-02-11 08:30:15',
+        radius: 0,
+        coordType: 0,
+      })
+    })
+
+    it('resolves null when the device has no realtime location', async () => {
+      weilaFetch.mockResolvedValueOnce(ok({ location: null }))
+      await expect(getDeviceRealtimeLocation(9)).resolves.toBeNull()
+
+      weilaFetch.mockResolvedValueOnce(ok({}))
+      await expect(getDeviceRealtimeLocation(9)).resolves.toBeNull()
     })
 
     it('reads the wire mode numbers as frequencies', async () => {

@@ -346,6 +346,16 @@ interface TrackPointDto {
   ts: number
 }
 
+interface RealtimeLocationDto {
+  dir: number
+  lat: number
+  lng: number
+  rad: number
+  spd: number
+  ts: number
+  type: number
+}
+
 interface EmergencyContactDto {
   avatar?: string
   /** Friend user id; 0 for phone contacts. */
@@ -504,16 +514,29 @@ export async function getDeviceTrack(deviceId: number, date: string): Promise<Tr
   const response = await weilaFetch<{ tracks: TrackPointDto[] }>('/v2/subuser/track-get', {
     body: { user_id: deviceId, date },
   })
-  // The endpoint answers newest-first; the track page, its last-point lookup
-  // and filterJumps all assume time moves forward.
+  // The endpoint answers newest-first; the track page and filterJumps all
+  // assume time moves forward.
   return response.data.tracks.map(toTrackPoint).sort((a, b) => a.time.localeCompare(b.time))
 }
 
-/** Today's last track point; the "recent location" shown before realtime fixes arrive. */
-export async function getRecentTrackPoint(deviceId: number): Promise<TrackPoint | null> {
-  const today = formatDate(new Date())
-  const points = await getDeviceTrack(deviceId, today)
-  return points.length > 0 ? points[points.length - 1]! : null
+/**
+ * The device's freshest reported fix. The endpoint reports Unix seconds; a
+ * millisecond value is normalized at this boundary.
+ */
+export async function getDeviceRealtimeLocation(deviceId: number): Promise<TrackPoint | null> {
+  const response = await weilaFetch<{ location?: RealtimeLocationDto | null }>(
+    '/v2/subuser/loc-get-realtime-location',
+    { body: { user_id: deviceId } },
+  )
+  const location = response.data.location
+  if (!location) return null
+  return toTrackPoint({
+    lat: location.lat,
+    lng: location.lng,
+    radius: location.rad,
+    type: location.type,
+    ts: normalizeSeconds(location.ts),
+  })
 }
 
 /** Read the device's track report frequency (the power-saving mode). */
@@ -1167,7 +1190,12 @@ function formatDate(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
-/** The track API reports unix seconds; the UI shows `YYYY-MM-DD HH:mm:ss`. */
+/** The realtime endpoint's timestamp is Unix seconds; a millisecond value is normalized. */
+function normalizeSeconds(ts: number): number {
+  return ts > 1e12 ? ts / 1000 : ts
+}
+
+/** The location APIs report Unix seconds; the UI shows `YYYY-MM-DD HH:mm:ss`. */
 function formatTimestamp(ts: number): string {
   const date = new Date(ts * 1000)
   const hh = `${date.getHours()}`.padStart(2, '0')
