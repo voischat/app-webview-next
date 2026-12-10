@@ -70,7 +70,7 @@ iOS 走内购（`ios-app-prepay`），而 v2 建单接口的返回字段（`amou
 - `get-location {}` 返回会话内最后一次定位；没 start 或已到期返回 -1；
 - 循环完全在 H5 侧：`useRealtimeLocation` 起轮询，默认 30 秒窗口、到期前再发一次 start 续期，页面隐藏即暂停。权限弹窗、退后台暂停定位、销毁清理都在原生侧处理。
 
-注意语义：桥给的是**手机自身的 GPS**（`LocationImpl` 到高德定位栈，`coordType` 返回 gcj02），不是子设备的位置，它服务的是位置页里的「我的实时位置」。设备自己的实时位置已由 `loc-get-realtime-location` 提供（服务端缓存 socket 最近一帧，位置页每 10 秒轮询），不再依赖当天轨迹；该路由 2026-12-10 在生产环境仍回 404，上线前页面回退到当天轨迹最后一点。
+注意语义：桥给的是**手机自身的 GPS**（`LocationImpl` 到高德定位栈，`coordType` 返回 gcj02），不是子设备的位置，它服务的是位置页里的「我的实时位置」。设备自己的实时位置已由 `loc-get-realtime-location` 提供（服务端缓存 socket 最近一帧，位置页每 10 秒轮询），不再依赖当天轨迹；该路由 2026-12-10 在生产环境仍回 404，上线前页面回退到当天轨迹最后一点。106 集成后端已上线该路由，离线设备实测返回 `errcode: 0`、`location: null`。
 
 协议细节、行为规则和证据见 `docs/native/android/v5.0.8+508/location-bridge.md`。
 

@@ -83,5 +83,6 @@ Preconditions:
 - Choosing a frequency is a real write to `track-set-mode`; it changes the device's upload behaviour and battery use. Verify by safe observation — the request body and the checked option — and restore the original value afterwards. Report `track-set-mode` as write-observed unless the run is explicitly about it.
 - `track-get` takes a date the device's timezone reports; the location page reads it for today only as the realtime fallback. A point's `type` is its coordinate system (0 gcj02, 1 wgs84); do not mix them.
 - `loc-get-realtime-location` was in the ApiPost contract but answered HTTP 404 on `https://api.voischat.cn` on 2026-12-10. The pages fall back to `track-get`, so a missing realtime request is not a code regression; re-probe the route before reporting the fallback as the expected source.
+- With `VITE_API_TARGET=http://192.168.0.106`, the route is deployed. An offline device answers `errcode: 0` with `location: null`; the page draws no device marker and shows no error. A null is not an endpoint failure and does not start the `track-get` fallback.
 - Map pages need a real network for tiles; a rendered-but-blank canvas is usually a tile or blocked-network problem, not an app regression.
 - Judge by `errcode`, not HTTP status. No fence and no points are valid `errcode: 0` cases (`geofence: null`, empty `tracks`).
