@@ -39,7 +39,7 @@ https://<host>/vois-app-webview-next/#/devices/fence?hardware-id=<deviceId>&mark
 | --- | --- | --- |
 | `hardware-id` | 是 | SOS 设备 id，和现有原生入口用同一个键 |
 | `markers` | 是 | `;` 分隔的 `lng,lat` 对，最多 20 个。第一个是主点，「位置」工具默认打开它。非法对逐条丢弃 |
-| `time` | 否 | 主点时间，Unix 毫秒。没有则面板不显示时间 |
+| `time` | 否 | 主点时间，Unix 毫秒（2026-12-10 与 App 团队确认）。没有则面板不显示时间 |
 | `coord` | 否 | `gcj02`（默认）或 `wgs84`。`wgs84` 在页面边界用 `wgs84ToGcj02` 转换后再上地图 |
 | `address-name` | 否 | 主点的地点名，App 已解析好的文本，需 URL 编码。有值时面板直接显示，不再反向地理编码；只作用于主点，其余点照旧反查 |
 
@@ -205,4 +205,3 @@ https://uri.amap.com/navigation?from=<myLng>,<myLat>&to=<lng>,<lat>&mode=car&pol
 2. **无定位时的高德页面**：不带 `from`，高德页面会自己请求定位。App 的 WebView 是否弹出定位授权未验证。
 3. **视觉**：TemPad 会话未连接，间距、图标、按钮按现有设计系统实现，拿到 Figma 会话后按帧校正。
 4. **SOS 消息载荷**：假设 App 能提供设备 id 和坐标。坐标是 WGS-84 时传 `coord=wgs84`。
-5. **`time` 单位**：截至 2026-12-09 App 团队仍未确认 `time` 的单位（毫秒/秒/字符串），约定次日答复。当前按本文档的 Unix 毫秒契约解析，`formatSharedTime` 上有 TODO；确认后同步改解析、契约表和测试。
