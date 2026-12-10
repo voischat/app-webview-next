@@ -315,12 +315,17 @@ function meIsNear(me: AMapPoint | null | undefined): boolean {
   )
 }
 
-/** The entry camera's gate; it reads `meFitIncluded`, never a fix position. */
+/**
+ * The entry camera's gate; it reads `meFitIncluded` and the device marker's
+ * presence, never a fix position.
+ */
 function viewerFitSignature(): string {
   return [
     props.fence?.id ?? '',
     (props.points ?? []).map(pointValue).join(';'),
-    props.marker ? pointValue(props.marker).join(',') : '',
+    // The first appearance still fits the entry camera; later live movement
+    // must not refit and fight the user.
+    props.marker ? 'device' : '',
     (props.track ?? []).map(pointValue).join(';'),
     meFitIncluded ? 'me' : '',
   ].join('|')
