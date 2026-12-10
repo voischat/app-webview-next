@@ -139,6 +139,16 @@ describe('useDeviceRealtimeLocation', () => {
     expect(api.lastFix.value).toEqual(FIX)
   })
 
+  it('keeps a null answer as no fix and never starts the fallback', async () => {
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValue(null)
+    const { api } = mountRealtime(7)
+    await settle()
+    await settle()
+
+    expect(api.lastFix.value).toBeNull()
+    expect(apiMocks.getRecentTrackPoint).not.toHaveBeenCalled()
+  })
+
   it('drops the previous device fix when the device changes', async () => {
     apiMocks.getDeviceRealtimeLocation.mockResolvedValue(FIX)
     const { api, deviceId } = mountRealtime(7)

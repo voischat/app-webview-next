@@ -320,6 +320,18 @@ describe('location page plain view', () => {
     expect(deviceMarker(fake.calls)?.position).toEqual([114.06, 22.647])
   })
 
+  it('keeps the map usable when the realtime answer is null', async () => {
+    const fence: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+    const fake = await mountLocation({ fence, fix: null })
+    await flush()
+
+    expect(fake.calls.maps).toHaveLength(1)
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
+    expect(deviceMarker(fake.calls)).toBeUndefined()
+    expect(apiMocks.getRecentTrackPoint).not.toHaveBeenCalled()
+    expect(mounted?.host.textContent).not.toContain('Try again')
+  })
+
   it('starts as the collapsed strip on the plain page', async () => {
     await mountLocation()
 
