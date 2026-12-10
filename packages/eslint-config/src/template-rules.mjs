@@ -49,6 +49,16 @@ function templateBodyVisitor(context, visitor) {
   return services.defineTemplateBodyVisitor ? services.defineTemplateBodyVisitor(visitor) : {}
 }
 
+const STYLE_BLOCK = /<style\b([^>]*)>([\s\S]*?)<\/style>/g
+const SCOPED_ATTRIBUTE = /(?:^|\s)scoped(?:\s|$)/
+const SLOT_SELECTOR = /\[data-slot\b/g
+const CSS_COMMENT = /\/\*[\s\S]*?\*\//g
+
+/** Blank CSS comments while keeping every offset, so a mention does not trip the scan. */
+function blankComments(css) {
+  return css.replace(CSS_COMMENT, (comment) => ' '.repeat(comment.length))
+}
+
 export const templateRules = {
   meta: { name: 'vois-template' },
   rules: {
@@ -99,6 +109,33 @@ export const templateRules = {
             }
           },
         })
+      },
+    },
+    'no-scoped-slot-selector': {
+      meta: {
+        type: 'problem',
+        docs: { description: 'Disallow data-slot selectors in scoped style blocks.' },
+        schema: [],
+        messages: {
+          scopedSlot:
+            "A scoped `[data-slot]` selector needs the SDK-rendered element to carry this component's scope id, and the legacy bundle does not forward it to SDK roots. Put the rule in `src/styles/base.css`.",
+        },
+      },
+      create(context) {
+        const source = context.sourceCode
+        return {
+          Program() {
+            for (const block of source.text.matchAll(STYLE_BLOCK)) {
+              const [, attributes = '', body = ''] = block
+              if (!SCOPED_ATTRIBUTE.test(attributes)) continue
+              const bodyStart = block.index + block[0].indexOf('>') + 1
+              for (const match of blankComments(body).matchAll(SLOT_SELECTOR)) {
+                const loc = source.getLocFromIndex(bodyStart + match.index)
+                context.report({ loc: { start: loc, end: loc }, messageId: 'scopedSlot' })
+              }
+            }
+          },
+        }
       },
     },
   },

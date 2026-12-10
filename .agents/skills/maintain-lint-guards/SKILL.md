@@ -10,7 +10,7 @@ A utility the Chrome 70 target cannot support is blocked in three places.
 | Layer         | Source                                                   | Catches                                            | Visible failure                                 |
 | ------------- | -------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------- |
 | Blocklist     | `apps/website/uno.blocklist.json`                        | the data: a pattern and its replacement message    | none by itself                                  |
-| ESLint        | `apps/website/eslint.config.mjs`                         | a blocked utility in a `.vue` template             | `vp run lint:template` names the class and rule |
+| ESLint        | `apps/website/eslint.config.mjs`                         | a blocked utility in a `.vue` template, or a `[data-slot]` selector in a scoped style block                    | `vp run lint:template` names the class and rule |
 | Matcher tests | `apps/website/src/utils/banned-utilities.test.ts`        | a broken blocklist pattern                         | `vp test`                                       |
 
 `@unocss/blocklist` checks static `class` attributes and valueless attributes, and prints the entry's message. `vois/no-dynamic-blocked-utility` (in `packages/eslint-config/src/template-rules.mjs`) checks string literals inside bound `:class`, with the same message. The UnoCSS generator skips a blocked class and the editor extension only drops it from autocomplete, so no message appears there. The ESLint rules are the only place a reason appears.
@@ -34,6 +34,10 @@ Some properties pass the build and still vanish on old engines. `cssTarget` lowe
 
 - The property arrives as a CSS string, a `style` object, or a `style.inset` write. Script shapes go in an Oxlint rule (`packages/oxlint-config/src/rules/`). Template shapes go in `packages/eslint-config/src/template-rules.mjs`.
 - Do not add the utility to the blocklist. The class would emit no CSS on every browser while the unsafe inline form stayed unguarded.
+
+## Scoped SDK selectors
+
+`vois/no-scoped-slot-selector` (in `packages/eslint-config/src/template-rules.mjs`, tests in `packages/eslint-config/tests/template-rules.test.mjs`) bans `[data-slot]` selectors inside `<style scoped>` blocks. The legacy bundle, which engines below `import.meta.resolve` (Chrome < 105) load, does not forward a component's scope id to SDK-rendered roots, so such a selector silently never matches there. Write SDK slot rules in `apps/website/src/styles/base.css`; it holds the toast-region `translate` suppression this rule guards.
 
 ## Toolchain
 

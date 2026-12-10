@@ -82,6 +82,42 @@ tester.run('no-template-inset', inset, {
 it('registers both template rules', () => {
   expect(Object.keys(templateRules.rules).sort()).toEqual([
     'no-dynamic-blocked-utility',
+    'no-scoped-slot-selector',
     'no-template-inset',
   ])
+})
+
+const sfcWithStyle = (style, template = '<div />') => ({
+  code: `<template>${template}</template>\n${style}`,
+  filename: 'Template.vue',
+  settings: { vois: { blocklist: BLOCKLIST } },
+})
+
+tester.run('no-scoped-slot-selector', templateRules.rules['no-scoped-slot-selector'], {
+  valid: [
+    sfcWithStyle("<style>[data-slot='toast-region'] { translate: none }</style>"),
+    sfcWithStyle('<style scoped>.toast { color: red }</style>'),
+    sfcWithStyle('<style scoped>/* [data-slot] stays global */.toast { color: red }</style>'),
+    sfcWithStyle('<style scoped>.x { color: red }</style>', '<div data-slot="x" />'),
+  ],
+  invalid: [
+    {
+      ...sfcWithStyle("<style scoped>[data-slot='toast-region'] { translate: none }</style>"),
+      errors: [{ messageId: 'scopedSlot' }],
+    },
+    {
+      ...sfcWithStyle("<style scoped>:deep([data-slot='toast-list']) { margin: 0 }</style>"),
+      errors: [{ messageId: 'scopedSlot' }],
+    },
+    {
+      ...sfcWithStyle("<style scoped>.sheet [data-slot='dialog-content'] { color: red }</style>"),
+      errors: [{ messageId: 'scopedSlot' }],
+    },
+    {
+      ...sfcWithStyle(
+        "<style scoped>[data-slot='a'] { top: 0 } [data-slot='b'] { top: 1px }</style>",
+      ),
+      errors: [{ messageId: 'scopedSlot' }, { messageId: 'scopedSlot' }],
+    },
+  ],
 })

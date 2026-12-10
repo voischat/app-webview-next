@@ -76,17 +76,8 @@ html {
   left: 0;
 }
 
-/*
- * The SDK's toast region centers itself inside `@layer ui-sdk` with
- * `left: 50%; translate: -50% 0`. The app's inset utilities win the left/right
- * fight (unlayered CSS beats the layer), but `translate` is a separate property
- * and lands anyway wherever the engine supports it (Chrome 104+). The scoped
- * counter-rule this replaces could not match on the legacy bundle: engines
- * below `import.meta.resolve` (Chrome < 105) load that bundle, and it does not
- * forward the component's scope id to the SDK-rendered region root. This
- * unlayered rule wins over the layer in every engine; engines without
- * `translate` drop the declaration, and their flex centering is already correct.
- */
+/* Cancels the SDK's layered `translate: -50%` centering, which the app's inset
+ * utilities cannot override. Global by rule: vois/no-scoped-slot-selector. */
 [data-slot='toast-region'] {
   translate: none;
 }
