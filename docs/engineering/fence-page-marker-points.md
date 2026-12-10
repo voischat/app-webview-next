@@ -100,7 +100,7 @@ type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
 
 | 模式 | 工具 | 图标 | 打开 | 数据源 |
 | --- | --- | --- | --- | --- |
-| 普通 | 位置 | `i-ph-map-pin` | 设备面板，先刷新一次 | `useDeviceRealtimeLocation` |
+| 普通 | 位置 | `i-ph-map-pin` | 设备面板，先刷新一次；没有位置时 toast | `useDeviceRealtimeLocation` |
 | 普通 | 围栏 | `i-ph-crosshair` | 添加 / 修改围栏 | `getDeviceFence` |
 | 普通 | 设置 | `i-ph-sliders-horizontal` | `#/devices/<id>/track-setting` | 无 |
 | 共享 | 位置 | `i-ph-map-pin` | 主点的坐标点面板 | `sharedPoints[0]` |
