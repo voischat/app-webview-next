@@ -44,8 +44,6 @@ function parsePair(text: string): RawPair | null {
 
 /** Unix milliseconds as local `YYYY-MM-DD HH:mm:ss`; '' for a missing or invalid value. */
 function formatSharedTime(value: string | null): string {
-  // TODO: the App's `time` unit is still unconfirmed (2026-12-09); keep the
-  // documented Unix-millisecond contract until the client team answers.
   // A missing value reads as 0, so the positive check covers it too.
   const millis = Number(value)
   if (!Number.isInteger(millis) || millis <= 0) return ''
