@@ -379,6 +379,7 @@
     "realtimeDenied": "定位权限未开启，请在系统设置中开启定位权限后，点此重试。",
     "myLocationError": "定位未启动，可能是定位权限弹窗未处理，点击重试",
     "locationTool": "位置",
+    "noDeviceLocation": "暂无设备位置",
     "shareTool": "共享",
     "navigateTo": "导航到 TA",
     "fenceButton": "围栏",

@@ -69,17 +69,23 @@ export function useDeviceRealtimeLocation(
     { immediate: true },
   )
 
-  /** A manual refresh covers the fallback too, so the rail tool never no-ops. */
-  async function refresh(): Promise<void> {
-    await refetch()
+  /** A manual refresh covers the fallback too; it returns the fix the pages can show. */
+  async function refresh(): Promise<TrackPoint | null> {
+    const result = await refetch()
+    if (result.data) lastFix.value = result.data
     const id = toValue(deviceId)
-    if (state.value.status !== 'error' || id == null) return
-    try {
-      const point = await getRecentTrackPoint(id)
-      if (toValue(deviceId) === id) fallbackFix.value = point
-    } catch {
-      // Keep the realtime failure as the reported state.
+    if (result.status === 'error' && id != null) {
+      try {
+        const point = await getRecentTrackPoint(id)
+        if (toValue(deviceId) === id) {
+          fallbackFix.value = point
+          if (point) lastFix.value = point
+        }
+      } catch {
+        // Keep the realtime failure as the reported state.
+      }
     }
+    return lastFix.value
   }
 
   if (options.poll !== false) {

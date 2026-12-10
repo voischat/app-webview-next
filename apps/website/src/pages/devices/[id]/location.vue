@@ -22,6 +22,7 @@ import type { AMapPoint } from '~/composables/useAMap'
 import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
+import { useToast } from '~/composables/useToast'
 import {
   getDeviceDetail,
   getDeviceFence,
@@ -41,6 +42,7 @@ type PanelSelection = { key: PanelKey; index?: number }
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
 const router = useRouter()
+const { showToast } = useToast()
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
@@ -355,7 +357,11 @@ function openDevicePanel(): void {
 
 /** The rail's 位置 tool doubles as the retry: refresh once, then open the tab. */
 async function openDeviceFromRail(): Promise<void> {
-  await deviceRealtime.refresh()
+  const fix = await deviceRealtime.refresh()
+  if (!fix) {
+    showToast(t('device.noDeviceLocation'), { type: 'info' })
+    return
+  }
   openDevicePanel()
 }
 

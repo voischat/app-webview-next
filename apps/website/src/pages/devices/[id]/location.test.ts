@@ -56,6 +56,10 @@ const openExternalUrlMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/utils/external-navigation', () => ({ openExternalUrl: openExternalUrlMock }))
 
+const toastMock = vi.hoisted(() => ({ showToast: vi.fn() }))
+
+vi.mock('~/composables/useToast', () => ({ useToast: () => toastMock }))
+
 /** The phone's own fix, a few kilometres from the device's last track point. */
 const FIX: BridgeLocation = {
   latitude: 22.66,
@@ -109,6 +113,7 @@ afterEach(() => {
   loadAMapMock.mockReset()
   locationSource.current = null
   openExternalUrlMock.mockReset()
+  toastMock.showToast.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
   vi.useRealTimers()
 })
@@ -255,6 +260,7 @@ describe('location page plain view', () => {
 
     expect(apiMocks.getDeviceRealtimeLocation).toHaveBeenCalledTimes(2)
     expect(panelEl()?.getAttribute('aria-label')).toBe('Device location')
+    expect(toastMock.showToast).not.toHaveBeenCalled()
     const pixel = offsetFromCentre(fake.calls, [next.lng, next.lat])
     expect(pixel?.getX()).toBeCloseTo(0)
     expect(pixel?.getY()).toBeCloseTo(-137)
@@ -330,6 +336,16 @@ describe('location page plain view', () => {
     expect(deviceMarker(fake.calls)).toBeUndefined()
     expect(apiMocks.getRecentTrackPoint).not.toHaveBeenCalled()
     expect(mounted?.host.textContent).not.toContain('Try again')
+  })
+
+  it('toasts when the location tool finds no fix', async () => {
+    await mountLocation({ fix: null })
+    clickRail('Location')
+    await flush()
+    await flush()
+
+    expect(toastMock.showToast).toHaveBeenCalledWith('No device location yet', { type: 'info' })
+    expect(panelEl()?.getAttribute('aria-label')).not.toBe('Device location')
   })
 
   it('starts as the collapsed strip on the plain page', async () => {
