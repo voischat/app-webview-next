@@ -1334,6 +1334,68 @@
         ]
       }
     },
+    "POST /v2/subuser/loc-get-realtime-location": {
+      "name": "获取实时位置",
+      "request": {
+        "bodyExample": [
+          "{",
+          "\t\"user_id\": 441",
+          "}"
+        ]
+      },
+      "responses": {
+        "成功": [
+          [
+            "location",
+            "object",
+            "",
+            1
+          ],
+          [
+            "location.dir",
+            "number",
+            "方向 角度",
+            1
+          ],
+          [
+            "location.lat",
+            "number",
+            "纬度",
+            1
+          ],
+          [
+            "location.lng",
+            "number",
+            "经度",
+            1
+          ],
+          [
+            "location.rad",
+            "number",
+            "精度 米",
+            1
+          ],
+          [
+            "location.spd",
+            "number",
+            "速度 米/s",
+            1
+          ],
+          [
+            "location.ts",
+            "number",
+            "时间戳",
+            1
+          ],
+          [
+            "location.type",
+            "number",
+            "0 gcj02 1 wgs84",
+            1
+          ]
+        ]
+      }
+    },
     "POST /v2/subuser/manager-get-all-device": {
       "name": "获取管理员所有设备信息",
       "responses": {

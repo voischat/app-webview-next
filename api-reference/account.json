@@ -155,6 +155,64 @@
           "    \"target\": \"vi-VN\"",
           "}"
         ]
+      },
+      "responses": {
+        "成功": [
+          [
+            "friend",
+            "object",
+            "",
+            1
+          ],
+          [
+            "friend.avatar",
+            "string",
+            "",
+            1
+          ],
+          [
+            "friend.nick",
+            "string",
+            "",
+            1
+          ],
+          [
+            "friend.skill",
+            "number",
+            "3 标准翻译 4 语境翻译",
+            1
+          ],
+          [
+            "friend.source",
+            "string",
+            "",
+            1
+          ],
+          [
+            "friend.state",
+            "number",
+            "",
+            1
+          ],
+          [
+            "friend.target",
+            "string",
+            "",
+            1
+          ],
+          [
+            "friend.user_id",
+            "number",
+            "",
+            1
+          ],
+          [
+            "friend.user_num",
+            "string",
+            "",
+            1
+          ]
+        ]
       }
     },
     "POST /v2/account/translate/change-group": {
@@ -202,15 +260,15 @@
       "request": {
         "body": [
           [
-            "type",
+            "skill",
             "number",
-            "0 标准翻译 1 语境翻译",
+            "3 标准翻译 4 语境翻译",
             1
           ]
         ],
         "bodyExample": [
           "{",
-          "    \"skill\": 3 // 3 标准翻译 4 语境翻译",
+          "    \"skill\": 4 // 3 标准翻译 4 语境翻译",
           "}"
         ]
       }
@@ -248,7 +306,7 @@
           [
             "friend.skill",
             "number",
-            "技能类型",
+            "3 标准翻译 4 语境翻译",
             1
           ],
           [
@@ -316,7 +374,7 @@
           [
             "friends.skill",
             "number",
-            "",
+            "3 标准翻译 4 语境翻译",
             1
           ],
           [
@@ -328,7 +386,7 @@
           [
             "friends.state",
             "number",
-            "",
+            "翻译开关 0 关闭 1 开启",
             1
           ],
           [
