@@ -1000,12 +1000,12 @@ H5 侧实现与行为说明：[/engineering/bridge-5.0.8-additions](/engineering
 
 旧构建点击「发起聊天」会收到 `Unsupported type: open-session`，H5 提示升级 App。原生实现后无需改 H5。
 
-### 7.4 `get-feature-support` 与 `navigate-to`（待原生实现）
+### 7.4 `get-feature-support` 与 `navigate-to`
 
 | 端 | 状态 |
 | --- | --- |
-| Android | 5.1.0+510 的 `BridgeType` 只有八个类型；两条协议都要新增，契约见 3.11、3.12 |
+| Android | 5.1.0+510 的 `BridgeType` 只有八个类型；真机 VoiChat 5.1.1（code 511，2026-12-11）已实现两条协议：`get-feature-support` 回 `open-session` / `navigate-to` 均为 `true`，`navigate-to` 回 `0` 并打开 Google Maps。5.1.1 的 APK 证据待补 |
 | iOS | 5.0.3 归档没有这两个动作；`iosamap` / `baidumap` 已在 `LSApplicationQueriesSchemes`，导航能力存在，桥接未接 |
-| H5 | 待实现：能力查询模块、`navigate-to` 调用与网页回退；设计见 [/engineering/bridge-feature-support-and-navigation](/engineering/bridge-feature-support-and-navigation) |
+| H5 | 已实现：`apps/website/src/utils/bridge/feature-bridge.ts` 与 `navigation-bridge.ts`；位置 / 轨迹页的「导航到 TA」已接入，网页回退保留 |
 
-原生实现后无需改协议。H5 先发也能工作：探测失败按未知处理，导航失败回退网页。
+真机证据在 `apps/website/.tmp/verify/navigate-to/android/`（机器本地）。H5 的未知与不支持回退由单元测试和 jsdom 页面测试覆盖。
