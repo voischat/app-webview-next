@@ -208,7 +208,7 @@ export type FeatureKey = keyof BridgeProtocolMap
 - 高德地图：起点「我的位置」，终点为逆向地理地址，驾车。
 - 百度地图：起点「我的位置」，终点识别为「深圳艾为电气技术股份有限公司」，42 米 / 1 分钟。
 - 只装 Google Maps 时：打开 Google Maps，落点为 GCJ-02 对应的 WGS-84。
-- 腾讯地图和「交给系统」未测，AndroMeld Device Agent 读取超时。
+- 腾讯地图：操作者实测可用；「交给系统」未测。
 - iOS：`canOpenURL` 分支未测；确认高德和百度的 scheme。
 - 旧构建：点「导航到 TA」仍打开网页导航；「发起聊天」仍按现有行为提示升级。
 - 起点：导航从 native 自己的当前位置出发，而不是 H5 记录的旧位置。
