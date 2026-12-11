@@ -369,20 +369,28 @@ const myStatus = computed(() => {
   }
 })
 
+const navigating = shallowRef(false)
+
 async function navigateToPoint(): Promise<void> {
+  if (navigating.value) return
   const subject = activeSubject.value
   if (!subject) return
-  if (featureSupported('navigate-to') !== false) {
-    const result = await navigateTo({
-      longitude: subject.point.lng,
-      latitude: subject.point.lat,
-      coordType: 'gcj02',
-      name: subject.addressName || address.value || undefined,
-      address: address.value || undefined,
-    })
-    if (result.ok) return
+  navigating.value = true
+  try {
+    if (featureSupported('navigate-to') !== false) {
+      const result = await navigateTo({
+        longitude: subject.point.lng,
+        latitude: subject.point.lat,
+        coordType: 'gcj02',
+        name: subject.addressName || address.value || undefined,
+        address: address.value || undefined,
+      })
+      if (result.ok) return
+    }
+    openExternalUrl(buildAmapNavigationUrl(subject.point, myMarker.value))
+  } finally {
+    navigating.value = false
   }
-  openExternalUrl(buildAmapNavigationUrl(subject.point, myMarker.value))
 }
 
 const addConfirmation = shallowRef(false)
