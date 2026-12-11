@@ -82,15 +82,11 @@ H5 现在判断一个桥接功能是否可用，只能真的调用一次，再�
 {
   "type": "navigate-to",
   "data": {
-    "destination": {
-      "longitude": 114.0668,
-      "latitude": 22.6305,
-      "coordType": "gcj02",
-      "name": "深圳市南山区科技园",
-      "address": "广东省深圳市南山区…"
-    },
-    "origin": { "longitude": 114.05, "latitude": 22.66, "coordType": "gcj02" },
-    "mode": "car"
+    "longitude": 114.0668,
+    "latitude": 22.6305,
+    "coordType": "gcj02",
+    "name": "深圳市南山区科技园",
+    "address": "广东省深圳市南山区…"
   }
 }
 ```
@@ -103,29 +99,23 @@ H5 现在判断一个桥接功能是否可用，只能真的调用一次，再�
 
 ### 坐标
 
-H5 发送 GCJ-02 地图坐标，`coordType` 显式写 `gcj02`。原生不得二次偏移。
-
-起点用面板的 `myMarker`。它来自 `get-location`。如果 `realtime.coordType` 是 `wgs84`，H5 先用 `wgs84ToGcj02` 转换再发送。这一步顺手修掉现在网页 URL 直接传原始坐标的偏移问题。
+H5 只发送终点，坐标是 GCJ-02 地图坐标，`coordType` 显式写 `gcj02`。原生不得二次偏移。
 
 终点用面板当前点的 `point`（地图坐标，已是 GCJ-02），不要用 `rawLng` / `rawLat`。
+
+起点由原生使用自己的当前位置（self location）。H5 不传起点，也不需要在调用前取 `myMarker`。网页回退仍然用现在的 `buildAmapNavigationUrl(point, myMarker)`，那里保留 `myMarker` 作为 `from`。
 
 ### H5 类型
 
 ```ts
 import type { BridgeFn, BridgeProtocolMap } from '@vois/webview-bridge'
 
-export interface NavigatePoint {
+export interface NavigateToRequest {
   longitude: number
   latitude: number
   coordType: 'gcj02' | 'wgs84'
   name?: string
   address?: string
-}
-
-export interface NavigateToRequest {
-  destination: NavigatePoint
-  origin?: Omit<NavigatePoint, 'name' | 'address'>
-  mode?: 'car' | 'walk' | 'ride' | 'bus'
 }
 
 declare module '@vois/webview-bridge' {
@@ -169,7 +159,7 @@ export type FeatureKey = keyof BridgeProtocolMap
 | `apps/website/src/pages/devices/[id]/location.vue` | 「导航到 TA」改走 `navigate-to`，保留网页回退 |
 | `apps/website/src/pages/devices/[id]/track.vue` | 同上 |
 | `apps/website/src/pages/devices/[id].vue` | 「发起聊天」按 `open-session` flag 显示 |
-| `apps/website/src/utils/shared-points.ts` | 网页回退 URL 不变；坐标转换在调用方完成 |
+| `apps/website/src/utils/shared-points.ts` | 网页回退 URL 不变 |
 
 `@vois/webview-bridge` 的类型映射用 `declare module` 扩展，不需要改包本身。
 
@@ -179,7 +169,7 @@ export type FeatureKey = keyof BridgeProtocolMap
 
 1. `BridgeType` 加 `get-feature-support` 和 `navigate-to`。
 2. `get-feature-support` 从 `jsBridgeHandlerMap` 的键集合生成布尔表；未知键回 `false`。
-3. `navigate-to` 解析并校验 `destination` / `origin` / `mode`，用 `resolveActivity` 选择高德或百度，拉起前应答。
+3. `navigate-to` 解析并校验终点坐标，用 `resolveActivity` 选择高德或百度，拉起前应答；起点用 App 自己的定位。
 4. 没有可用地图 App 时回 `-1 "navigation unavailable"`。
 5. 旧构建不需要改，H5 会把 `Unsupported type: <type>` 当不支持。
 
@@ -187,7 +177,7 @@ export type FeatureKey = keyof BridgeProtocolMap
 
 1. `uniBridgeCall` 的分发加两个 case。
 2. `get-feature-support` 从 handler 注册表生成答案。
-3. `navigate-to` 用 `canOpenURL` 检查 `iosamap` / `baidumap`，再 `openURL`。
+3. `navigate-to` 用 `canOpenURL` 检查 `iosamap` / `baidumap`，再 `openURL`；起点用 App 自己的定位。
 4. 旧构建的 `{ "success": false, "message": "Unknown action" }` 会被 H5 当作不支持。
 5. 两个地图 App 都没装时的兜底（Apple Maps）由产品决定。
 
@@ -205,7 +195,7 @@ export type FeatureKey = keyof BridgeProtocolMap
 
 - `get-feature-support`：有效响应、缺失键、非布尔值、超时、旧构建错误串、`data.features` 缺失。
 - 三态缓存：同一 WebView 只查一次；失败后不重复轰炸。
-- `navigate-to`：请求形状、坐标转换、5 秒超时、`Unsupported type`、`navigation unavailable`、网页回退 URL 不变。
+- `navigate-to`：扁平请求形状、5 秒超时、`Unsupported type`、`navigation unavailable`、网页回退 URL 不变。
 
 ### DevServer
 
@@ -217,11 +207,10 @@ export type FeatureKey = keyof BridgeProtocolMap
 - Android：装高德 → 拉起高德；只有百度 → 拉起百度；都没装 → 网页回退；返回后页面还在。
 - iOS：同上，`canOpenURL` 分支；确认高德和百度的 scheme。
 - 旧构建：点「导航到 TA」仍打开网页导航；「发起聊天」仍按现有行为提示升级。
-- 坐标系：用一个 WGS-84 的实时定位做起点，确认导航起点没有偏移。
+- 起点：真机在 A 点，导航从 A 点附近出发，而不是从 H5 记录的旧位置出发。
 
 ## 7. 开放问题
 
 1. Android 用 App 内地图页还是外部地图 App？两者都符合契约，产品定。
 2. iOS 是否接受 Apple Maps 作为最后兜底？中国区坐标系需要确认。
-3. `mode` v1 是否只做 `car`？协议已留字段，H5 v1 只发 `car`。
-4. 是否要在 `get-feature-support` 里返回 App 版本供日志使用？协议不依赖它，先不加。
+3. 是否要在 `get-feature-support` 里返回 App 版本供日志使用？协议不依赖它，先不加。
