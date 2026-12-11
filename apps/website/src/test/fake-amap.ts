@@ -34,13 +34,13 @@ export interface MarkerCall {
 }
 
 /** What one FakeCircle did; tests invoke the handlers the component registered. */
-export interface CircleCall {
+interface CircleCall {
   options: ConstructorParameters<AMapApi['Circle']>[0]
   clickHandlers: ((event?: AMapClickEvent) => void)[]
 }
 
 /** What one FakeMassMarks did; tests invoke the tap handlers it registered. */
-export interface MassMarksCall {
+interface MassMarksCall {
   data: AMapMassData[]
   options: ConstructorParameters<AMapApi['MassMarks']>[1]
   clickHandlers: ((event?: AMapMassClickEvent) => void)[]
@@ -90,7 +90,7 @@ class FakePixel implements AMapPixel {
 }
 
 /** The fake map's flat scale: one degree of longitude or latitude spans this many pixels at `BASE_ZOOM`. */
-export const PIXELS_PER_DEGREE = 1000
+const PIXELS_PER_DEGREE = 1000
 /** The zoom the fake map's projection is calibrated at; each level doubles the scale. */
 const BASE_ZOOM = 14
 

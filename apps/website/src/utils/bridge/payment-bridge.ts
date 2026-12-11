@@ -19,9 +19,9 @@ export type WechatPayOutcome =
  * before its `PayResp` never matches that key, so the bridge can wait forever.
  * Two minutes leaves a normal WeChat round trip intact.
  */
-export const WECHAT_PAY_TIMEOUT_MS = 120_000
+const WECHAT_PAY_TIMEOUT_MS = 120_000
 
-export interface PaymentBridge {
+interface PaymentBridge {
   request: (type: 'wechat-app-prepay', data: WechatPrepay) => Promise<WechatPayRes>
 }
 

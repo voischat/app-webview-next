@@ -75,7 +75,7 @@ const DebugEventSchema = v.object({
 })
 
 /** One JSONL line's decode outcome: an event, a reason, or a blank line. */
-export interface ParsedEventLine {
+interface ParsedEventLine {
   event?: DebugEvent
   reason?: string
 }
@@ -96,7 +96,7 @@ export interface EventSelection {
  * Decodes one JSONL line into a debug event. Returns `undefined` for blank
  * lines and, with the reason, for lines that are not an event object.
  */
-export function parseDebugEvent(line: string): ParsedEventLine {
+function parseDebugEvent(line: string): ParsedEventLine {
   const text = line.trim()
   if (text === '') return {}
   const raw = parseJson(text)

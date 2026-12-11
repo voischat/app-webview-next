@@ -5,7 +5,7 @@ import { array, looseObject, object, optional, record, safeParse, string, unknow
  * minus the token: a debug URL may stand in for native for these, never for an
  * auth field or a page-owned id (`uuid`, `hardware-id`, ...) native cannot read.
  */
-export const DEBUG_PAGE_PARAM_KEYS: ReadonlySet<string> = new Set([
+const DEBUG_PAGE_PARAM_KEYS: ReadonlySet<string> = new Set([
   'login-id',
   'theme',
   'lang',

@@ -1,7 +1,7 @@
 import type { AMapPoint } from '~/composables/useAMap'
 
 /** Every coordinate type the point panel can show. */
-export type MapSubjectKey = 'me' | 'device' | 'track' | 'sos' | 'fence'
+type MapSubjectKey = 'me' | 'device' | 'track' | 'sos' | 'fence'
 
 /** A coordinate the point panel can show and focus. */
 export interface MapSubject {

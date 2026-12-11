@@ -19,7 +19,7 @@ import {
 import { wgs84ToGcj02 } from '~/utils/coords'
 
 /** Lifecycle of the polling loop. */
-export type RealtimeLocationStatus =
+type RealtimeLocationStatus =
   | 'idle'
   | 'starting'
   | 'tracking'
@@ -34,7 +34,7 @@ export type RealtimeLocationStatus =
   | 'error'
 
 /** Result of the UI-only permission probe that rides along every start round. */
-export type RealtimePermission = 'unknown' | 'granted' | 'denied'
+type RealtimePermission = 'unknown' | 'granted' | 'denied'
 
 /** Transport the loop talks to: the real bridge, a debug simulation, or a test double. */
 export interface RealtimeLocationSource {

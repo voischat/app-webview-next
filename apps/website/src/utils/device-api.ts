@@ -2,7 +2,7 @@ import type { WechatPrepay } from '@vois/webview-bridge'
 import { weilaFetch } from '~/utils/api'
 
 /** The SIM card a device runs on; only present for devices that have one. */
-export interface SimCard {
+interface SimCard {
   iccid: string
   expiryDate: string
   /** True when the backend considers the card out of credit. */
@@ -34,15 +34,14 @@ export interface Device {
 }
 
 /** Settings shared by group and contact conversations. */
-export interface ConversationSettings {
+interface ConversationSettings {
   muted: boolean
   shareLocation: boolean
   broadcast: boolean
   pinned: boolean
 }
 
-export type GroupSettings = ConversationSettings
-export type ContactSettings = ConversationSettings
+type GroupSettings = ConversationSettings
 
 /** The compact group representation used by group and device lists. */
 export interface Group {
@@ -135,7 +134,7 @@ export interface EmergencyContact {
   avatar: string
 }
 
-export interface EmergencyQuota {
+interface EmergencyQuota {
   friendMax: number
   phoneMax: number
   sosRemaining: number

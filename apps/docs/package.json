@@ -19,7 +19,6 @@
   },
   "devDependencies": {
     "@iconify-json/lucide": "catalog:docs",
-    "@iconify-json/ph": "catalog:",
     "tailwindcss": "catalog:docs",
     "wrangler": "catalog:"
   }

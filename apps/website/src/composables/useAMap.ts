@@ -47,7 +47,7 @@ export interface AMapMassData {
   index?: number
 }
 
-export interface AMapMassStyle {
+interface AMapMassStyle {
   url: string
   size: AMapSize
   anchor: AMapPixel
@@ -72,7 +72,7 @@ export interface AMapPixel {
   getY(): number
 }
 
-export interface AMapGeocodeResult {
+interface AMapGeocodeResult {
   regeocode?: { formattedAddress?: string }
 }
 

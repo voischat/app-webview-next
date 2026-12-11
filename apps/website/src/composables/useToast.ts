@@ -1,8 +1,8 @@
 import { createToaster } from '@ui-sdk/vue/toast'
 
-export type ToastType = 'success' | 'error' | 'info'
+type ToastType = 'success' | 'error' | 'info'
 
-export interface ToastOptions {
+interface ToastOptions {
   duration?: number
   type?: ToastType
 }

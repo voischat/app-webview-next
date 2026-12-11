@@ -27,7 +27,6 @@ export type {
 
 /** Native clamps: interval ≥ 5s, time ∈ [15s, 60s] (`WebLocationBridge`). */
 export const LOCATION_MIN_INTERVAL_MS = 5_000
-export const LOCATION_MIN_TIME_MS = 15_000
 export const LOCATION_MAX_TIME_MS = 60_000
 
 /** Session requested while a permission dialog is still pending, or bad params. */
