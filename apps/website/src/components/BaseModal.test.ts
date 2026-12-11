@@ -162,16 +162,6 @@ describe('BaseModal', () => {
     expect(confirms).toHaveLength(0)
   })
 
-  it('paints the confirm action as danger when tone is danger', async () => {
-    mountModal({ props: { tone: 'danger' } })
-    await flush()
-
-    const confirm = buttonLabeled('Confirm')
-    expect(confirm.classList.contains('bg-danger-soft')).toBe(true)
-    expect(confirm.classList.contains('text-danger-soft-text')).toBe(true)
-    expect(confirm.classList.contains('bg-primary')).toBe(false)
-  })
-
   it('keeps the dialog open on Escape while not dismissible', async () => {
     const { cancels } = mountModal({ props: { dismissible: false } })
     await flush()

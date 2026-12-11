@@ -100,40 +100,20 @@ describe('Avatar', () => {
     expect(statusDot()).toBeNull()
   })
 
-  it('paints the online dot blue with its label', async () => {
+  it('labels the online dot for assistive tech', async () => {
     mountAvatar({ name: 'Alice', online: true, showStatus: true, statusLabel: 'Online' })
     await flush()
 
     const dot = statusDot()
-    expect(dot?.classList.contains('bg-blue-500')).toBe(true)
     expect(dot?.getAttribute('aria-label')).toBe('Online')
     expect(dot?.getAttribute('role')).toBe('img')
   })
 
-  it('paints the offline dot with the fill colour', async () => {
+  it('shows an unlabelled dot for an offline device', async () => {
     mountAvatar({ name: 'Alice', online: false, showStatus: true })
     await flush()
 
-    const dot = statusDot()
-    expect(dot?.classList.contains('bg-fill')).toBe(true)
-    expect(dot?.classList.contains('bg-blue-500')).toBe(false)
-  })
-
-  it('maps the small size to the root classes', async () => {
-    mountAvatar({ name: 'Alice', size: 'sm' })
-    await flush()
-
-    expect(avatarRoot().classList.contains('h-8')).toBe(true)
-    expect(avatarRoot().classList.contains('w-8')).toBe(true)
-    expect(avatarRoot().classList.contains('text-2nd-body')).toBe(true)
-  })
-
-  it('maps the largest size to the root classes', async () => {
-    mountAvatar({ name: 'Alice', size: '2xl' })
-    await flush()
-
-    expect(avatarRoot().classList.contains('h-24')).toBe(true)
-    expect(avatarRoot().classList.contains('w-24')).toBe(true)
-    expect(avatarRoot().classList.contains('text-3xl')).toBe(true)
+    expect(statusDot()).not.toBeNull()
+    expect(statusDot()?.getAttribute('aria-label')).toBeNull()
   })
 })

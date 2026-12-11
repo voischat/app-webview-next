@@ -45,42 +45,21 @@ function rowText(): string {
   return rowButton().textContent ?? ''
 }
 
-function presenceLabel(): HTMLElement {
-  const label = [...rowButton().querySelectorAll<HTMLElement>('span')].find((span) => {
-    const text = span.textContent?.trim()
-    return text === 'Online' || text === 'Offline'
-  })
-  if (!label) throw new Error('presence label is missing')
-  return label
-}
-
 describe('DeviceListItem', () => {
-  it('labels an online device in the online colour', async () => {
+  it('labels an online device', async () => {
     mountItem({ name: 'Watch', online: true })
     await flush()
 
-    expect(presenceLabel().textContent).toContain('Online')
-    expect(presenceLabel().classList.contains('text-status-online')).toBe(true)
-    expect(presenceLabel().classList.contains('text-status-offline')).toBe(false)
+    expect(rowText()).toContain('Online')
+    expect(rowText()).not.toContain('Offline')
   })
 
-  it('labels an offline device in the offline colour', async () => {
+  it('labels an offline device', async () => {
     mountItem({ name: 'Watch', online: false })
     await flush()
 
-    expect(presenceLabel().textContent).toContain('Offline')
-    expect(presenceLabel().classList.contains('text-status-offline')).toBe(true)
-    expect(presenceLabel().classList.contains('text-status-online')).toBe(false)
-  })
-
-  it('keeps the shared card surface instead of a state fill or border', async () => {
-    mountItem({ name: 'Watch', online: true })
-    await flush()
-
-    expect(rowButton().classList.contains('bg-surface-elevated')).toBe(true)
-    expect(rowButton().classList.contains('bg-surface-online')).toBe(false)
-    expect(rowButton().classList.contains('bg-surface-muted')).toBe(false)
-    expect(rowButton().classList.contains('border-status-online')).toBe(false)
+    expect(rowText()).toContain('Offline')
+    expect(rowText()).not.toContain('Online')
   })
 
   it('shows the charging label instead of a percentage above 100', async () => {

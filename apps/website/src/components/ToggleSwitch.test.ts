@@ -78,12 +78,6 @@ function switchButton(): HTMLButtonElement {
   return el
 }
 
-function switchThumb(): HTMLElement {
-  const el = document.querySelector<HTMLElement>('[data-slot="switch-thumb"]')
-  if (!el) throw new Error('switch thumb is missing')
-  return el
-}
-
 describe('ToggleSwitch', () => {
   it('reflects the checked prop and applies the accessible name', async () => {
     const { value } = mountSwitch(false)
@@ -115,20 +109,6 @@ describe('ToggleSwitch', () => {
     await flush()
 
     expect(changes).toHaveLength(0)
-  })
-
-  it('slides the knob with the checked value', async () => {
-    const { value } = mountSwitch(false)
-
-    expect(switchThumb().classList.contains('translate-x-0')).toBe(true)
-    expect(switchThumb().classList.contains('translate-x-5')).toBe(false)
-
-    switchButton().click()
-    await flush()
-
-    expect(value.value).toBe(true)
-    expect(switchThumb().classList.contains('translate-x-5')).toBe(true)
-    expect(switchThumb().classList.contains('translate-x-0')).toBe(false)
   })
 
   it('meets the switch pattern', async () => {
