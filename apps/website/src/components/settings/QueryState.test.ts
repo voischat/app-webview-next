@@ -4,10 +4,32 @@ import { createApp, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 import QueryState from './QueryState.vue'
 
-type StateProps = {
-  status: 'pending' | 'error' | 'success'
-  optional?: boolean
+type Status = 'pending' | 'error' | 'success'
+
+type Cell = {
+  status: Status
+  optional: boolean
+  empty: boolean
+  shows: 'loading' | 'error' | 'empty' | 'content'
 }
+
+const cells: Cell[] = (['pending', 'error', 'success'] as const).flatMap((status) =>
+  [false, true].flatMap((optional) =>
+    [false, true].map((empty) => ({
+      status,
+      optional,
+      empty,
+      shows:
+        !optional && status === 'pending'
+          ? 'loading'
+          : !optional && status === 'error'
+            ? 'error'
+            : empty
+              ? 'empty'
+              : 'content',
+    })),
+  ),
+)
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
 
@@ -17,11 +39,24 @@ afterEach(() => {
   active = null
 })
 
-function mountState(props: StateProps): HTMLElement {
+function mountState(
+  props: { status: Status; optional: boolean; empty: boolean },
+  onRetry: () => void = () => {},
+): HTMLElement {
   const host = document.createElement('div')
   document.body.append(host)
   const app = createApp({
-    render: () => h(QueryState, props, { default: () => h('p', 'Content') }),
+    render: () =>
+      h(
+        QueryState,
+        {
+          ...props,
+          emptyText: 'Nothing here',
+          error: new Error('Boom'),
+          onRetry,
+        },
+        { default: () => h('p', 'Content') },
+      ),
   })
   app.use(
     createI18n({
@@ -35,33 +70,40 @@ function mountState(props: StateProps): HTMLElement {
   return host
 }
 
-describe('QueryState gate', () => {
-  it('shows loading instead of the content while pending', () => {
-    const host = mountState({ status: 'pending' })
+describe('QueryState state table', () => {
+  it.each(cells)(
+    'status=$status optional=$optional empty=$empty shows $shows',
+    ({ status, optional, empty, shows }) => {
+      const host = mountState({ status, optional, empty })
+      const text = host.textContent ?? ''
 
-    expect(host.textContent).toBe('Loading…')
-  })
+      if (shows === 'loading') {
+        expect(text).toBe('Loading…')
+      }
+      if (shows === 'error') {
+        expect(text).toContain('Boom')
+        expect(text).toContain('Try again')
+        expect(text).not.toContain('Content')
+      }
+      if (shows === 'empty') {
+        expect(text).toBe('Nothing here')
+      }
+      if (shows === 'content') {
+        expect(text).toBe('Content')
+      }
+    },
+  )
 
-  it('shows the failure instead of the content after an error', () => {
-    const host = mountState({ status: 'error' })
+  it('emits retry only from the gated failure cell', () => {
+    let retries = 0
+    const gated = mountState({ status: 'error', optional: false, empty: false }, () => retries++)
+    const retry = [...gated.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Try again',
+    )
+    retry?.click()
+    expect(retries).toBe(1)
 
-    expect(host.textContent).toContain('Try again')
-    expect(host.textContent).not.toContain('Content')
-  })
-
-  it('renders the content for a successful query', () => {
-    expect(mountState({ status: 'success' }).textContent).toBe('Content')
-  })
-})
-
-describe('QueryState optional content', () => {
-  it('renders the content while pending', () => {
-    expect(mountState({ status: 'pending', optional: true }).textContent).toBe('Content')
-  })
-
-  it('renders the content after a failure', () => {
-    const host = mountState({ status: 'error', optional: true })
-
-    expect(host.textContent).toBe('Content')
+    const optional = mountState({ status: 'error', optional: true, empty: false }, () => retries++)
+    expect(optional.querySelector('button')).toBeNull()
   })
 })
