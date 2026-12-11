@@ -15,7 +15,7 @@ export interface MapSubject {
    * page skips while it is set.
    */
   addressName?: string
-  /** Display time, e.g. `HH:mm:ss`. */
+  /** Display time, e.g. `HH:mm:ss` or a full `YYYY-MM-DD HH:mm:ss`. */
   time?: string
   rawLng?: number
   rawLat?: number
