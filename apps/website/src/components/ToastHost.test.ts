@@ -54,7 +54,6 @@ afterEach(() => {
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
 async function mountToastHost() {
-  // The toaster is module-level, so a fresh module graph starts every case empty.
   vi.resetModules()
   const { useToast } = await import('~/composables/useToast')
   const { default: ToastHost } = await import('./ToastHost.vue')

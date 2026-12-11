@@ -28,7 +28,6 @@ watch(
 useLangQuery()
 
 const error = shallowRef<Error | null>(null)
-/** Stack traces are for dev and the debug server, never for end users. */
 const detailsVisible = import.meta.env.DEV || isWebviewDebug()
 const copied = shallowRef(false)
 const errorDetails = computed(() => {
@@ -54,7 +53,6 @@ onErrorCaptured((err) => {
   console.error('[App.onErrorCaptured]', current)
   error.value = current
   copied.value = false
-  // ponytail: stop propagation so global errorHandler doesn't double-handle
   return false
 })
 </script>

@@ -32,13 +32,10 @@ interface AddFriendData {
 
 async function load(): Promise<AddFriendData> {
   if (deviceId.value == null) throw new Error(t('device.invalidId'))
-  // The API only accepts a device friend as an SOS contact (errcode 300 otherwise),
-  // so the picker lists the device's own contacts rather than the account's address book.
   const [friends, emergency] = await Promise.all([
     getDeviceFriends(deviceId.value),
     getEmergencyContacts(deviceId.value),
   ])
-  // Friend slots only; phone entries carry userId 0 and must not match.
   const existingIds = emergency.contacts
     .filter((contact) => contact.type === 'friend')
     .map((contact) => contact.userId)
@@ -54,9 +51,7 @@ const { state, refetch: reload } = useQuery({
 
 const existingIds = computed(() => new Set(state.value.data?.existingIds ?? []))
 const friendsFull = computed(() => state.value.data?.friendsFull ?? false)
-// Filter over the account's address book; the SOS quota is checked on tap, as in the app.
 const keyword = shallowRef('')
-/** Native lists contacts by name in pinyin order, not by API order. */
 function byName(left: Friend, right: Friend): number {
   return left.nick.localeCompare(right.nick, 'zh-Hans-CN')
 }
@@ -91,7 +86,6 @@ async function addFriend(friendId: number): Promise<void> {
     goBack()
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    // The backend answers 300 "不是好友" for anyone who is not a device contact yet.
     showToast(message === '不是好友' ? t('device.emergencyAddNotFriend') : message, {
       type: 'error',
     })

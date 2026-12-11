@@ -2,19 +2,16 @@ import * as v from 'valibot'
 import type { JsonValue } from './json.ts'
 import { JsonValueSchema, asJsonObject, decodeField, describeIssues } from './json.ts'
 
-/** What one tool call reports back to the model. */
 export type McpToolResult = {
   content: McpTextContent[]
   isError?: boolean
 }
 
-/** A single text block inside a tool result. */
 export type McpTextContent = {
   type: 'text'
   text: string
 }
 
-/** A tool the server offers; `inputSchema` is plain JSON Schema. */
 export interface McpTool {
   name: string
   description: string
@@ -22,13 +19,11 @@ export interface McpTool {
   run: (args: Record<string, JsonValue>) => Promise<McpToolResult>
 }
 
-/** Server identity reported during `initialize`. */
 export interface McpServerInfo {
   name: string
   version: string
 }
 
-/** Protocol version this server speaks; clients send theirs and we echo it. */
 const LATEST_PROTOCOL_VERSION = '2025-06-18'
 
 const RpcRequestSchema = v.object({
@@ -43,28 +38,20 @@ const ToolCallParamsSchema = v.object({
   arguments: v.optional(v.record(v.string(), JsonValueSchema)),
 })
 
-/** Builds a successful JSON-RPC response payload. */
 function rpcResult(id: string | number | null, result: JsonValue): JsonValue {
   return { jsonrpc: '2.0', id, result }
 }
 
-/** Builds a JSON-RPC error response payload. */
 function rpcError(id: string | number | null, code: number, message: string): JsonValue {
   return { jsonrpc: '2.0', id, error: { code, message } }
 }
 
-/** Wraps plain text as a tool result. */
 export function textResult(text: string, isError = false): McpToolResult {
   const result: McpToolResult = { content: [{ type: 'text', text }] }
   if (isError) result.isError = true
   return result
 }
 
-/**
- * Creates the JSON-RPC handler for one server. Feed it each decoded stdin
- * message; a non-null return value is the response line to write back, and
- * `null` means the message was a notification and stays unanswered.
- */
 export function createMcpHandler(options: {
   serverInfo: McpServerInfo
   tools: McpTool[]
@@ -79,7 +66,6 @@ export function createMcpHandler(options: {
 
     const request = decoded.output
     const { id, method } = request
-    // JSON-RPC: no id means a notification, which never gets a response.
     if (id === undefined) return null
 
     if (method === 'initialize') {
@@ -96,7 +82,6 @@ export function createMcpHandler(options: {
   }
 }
 
-/** Replies to `initialize`, echoing whatever protocol version the client sent. */
 function buildInitializeResult(
   params: JsonValue | undefined,
   options: { serverInfo: McpServerInfo; instructions?: string },
@@ -114,7 +99,6 @@ function buildInitializeResult(
   return { ...base, instructions: options.instructions }
 }
 
-/** The description object one tool contributes to `tools/list`. */
 function toToolDescription(tool: McpTool): JsonValue {
   return {
     name: tool.name,
@@ -123,7 +107,6 @@ function toToolDescription(tool: McpTool): JsonValue {
   }
 }
 
-/** Dispatches `tools/call`; a thrown tool becomes an `isError` text result. */
 async function callTool(
   params: JsonValue | undefined,
   toolsByName: Map<string, McpTool>,

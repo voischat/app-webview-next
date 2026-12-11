@@ -128,7 +128,6 @@ function confirm(): void {
 </template>
 
 <style scoped>
-/* A table cell cannot be the 40px circle itself, so paint it centered behind the label. */
 .track-calendar-day {
   background-position: center;
   background-repeat: no-repeat;
@@ -154,8 +153,6 @@ function confirm(): void {
   opacity: 0.4;
 }
 
-/* Below 640px tall the sheet reaches its cap, so the spacing tightens to keep
- * the footer buttons fully visible instead of scrolling them under the edge. */
 @media (max-height: 640px) {
   .track-calendar-sheet {
     padding-top: 1rem;

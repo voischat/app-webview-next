@@ -219,7 +219,6 @@ describe('TrackCalendarModal', () => {
   })
 
   it('meets the dialog pattern', async () => {
-    // jsdom has no trigger, but the dialog still records the focused element to return focus to.
     const returnFocus = document.createElement('button')
     document.body.append(returnFocus)
     returnFocus.focus()

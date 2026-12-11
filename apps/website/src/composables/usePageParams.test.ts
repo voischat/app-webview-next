@@ -10,7 +10,6 @@ import {
 
 afterEach(() => vi.useRealTimers())
 
-/** A real bridge wired to a fake native; `answer` decides what native replies. */
 function bridgeWithNative(answer: (type: string) => string | undefined): Bridge {
   return Bridge.create((type, _data, onResponse) => {
     const raw = answer(type)
@@ -22,15 +21,12 @@ function sourceWith(bridge: Bridge, supported = true): PageParamsBridgeSource {
   return { supported: () => supported, whenReady: async () => bridge }
 }
 
-/** An OK answer around `data`; the bridge parses JSON strings, so tests send strings. */
 function okAnswer(data: Record<string, string>): string {
   return JSON.stringify({ errcode: 0, errmsg: 'ok', data })
 }
 
-/** Lets queued microtasks and the bridge's own promises settle. */
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-/** A bridge that records native callbacks, so a test decides when each read answers. */
 function deferredBridge() {
   const sent = vi.fn()
   const answers: Array<(raw: string) => void> = []
@@ -263,7 +259,6 @@ describe('createPageParamsStore', () => {
     answers[0]?.(okAnswer({ uuid: 'stale' }))
     await flush()
 
-    // The retired answer must not land, and the reload is the second request.
     expect(store.params.value).toEqual({})
     expect(sent).toHaveBeenCalledTimes(2)
 

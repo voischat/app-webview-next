@@ -3,14 +3,12 @@ import { needsIntlPolyfill } from './intl-polyfill-needed'
 
 const LOCALES = ['en', 'zh-CN', 'zh-TW']
 
-/** Drop Intl members the way a trimmed low-end Intl build omits them. */
 function withoutIntlMembers(...members: string[]) {
   const stub = Object.defineProperties({}, Object.getOwnPropertyDescriptors(Intl))
   for (const member of members) Reflect.deleteProperty(stub, member)
   vi.stubGlobal('Intl', stub)
 }
 
-/** Swap `Intl.DisplayNames` for a stand-in, leaving everything else real. */
 function replaceDisplayNames(standIn: DisplayNamesStandIn) {
   const stub = Object.defineProperties({}, Object.getOwnPropertyDescriptors(Intl))
   Object.defineProperty(stub, 'DisplayNames', { value: standIn })
@@ -22,7 +20,6 @@ type DisplayNamesStandIn = new (
   options?: { fallback?: string },
 ) => { of: (code: string) => string | undefined }
 
-/** An engine that kept English data and trimmed the rest, as low-end ROMs do. */
 class EnglishOnlyDisplayNames {
   private readonly locale: string
 

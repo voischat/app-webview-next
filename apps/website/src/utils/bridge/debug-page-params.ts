@@ -1,10 +1,5 @@
 import { array, looseObject, object, optional, record, safeParse, string, unknown } from 'valibot'
 
-/**
- * The only fields native's `get-page-params` can answer (its web default set),
- * minus the token: a debug URL may stand in for native for these, never for an
- * auth field or a page-owned id (`uuid`, `hardware-id`, ...) native cannot read.
- */
 const DEBUG_PAGE_PARAM_KEYS: ReadonlySet<string> = new Set([
   'login-id',
   'theme',
@@ -15,11 +10,6 @@ const DEBUG_PAGE_PARAM_KEYS: ReadonlySet<string> = new Set([
   'pay-method',
 ])
 
-/**
- * URL params a debug session injects: the outer search first, the hash query
- * over it, keeping only the fields native itself could answer. Repeated keys
- * keep the last value.
- */
 export function debugUrlPageParams(search: string, hash: string): Record<string, string> {
   const layers = [new URLSearchParams(search)]
   const separator = hash.indexOf('?')
@@ -30,20 +20,12 @@ export function debugUrlPageParams(search: string, hash: string): Record<string,
   )
 }
 
-/** An answer body is a plain object by contract; unknown keys stay so nothing is dropped. */
 const answerSchema = looseObject({})
 
-/** Only `params` matters to the filter; anything else means "inject everything". */
 const requestSchema = object({
   params: optional(array(string())),
 })
 
-/**
- * Merge a debug session's URL params into native's answer, keeping native's
- * requested-name filter: when the request named params, only those names are
- * injected, otherwise every injected name lands. `errcode` is never touched,
- * and a non-object answer comes back untouched.
- */
 export function mergeDebugPageParams<Answer, Request>(
   response: Answer,
   request: Request,

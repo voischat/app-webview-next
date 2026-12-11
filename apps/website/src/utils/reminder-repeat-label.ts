@@ -1,6 +1,5 @@
 import type { ReminderRepeat } from '~/utils/device-api'
 
-/** The subset of vue-i18n's `t` this formatter needs. */
 type Translate = (key: string, named?: Record<string, string | number>) => string
 
 const DAY_KEYS = [
@@ -13,11 +12,6 @@ const DAY_KEYS = [
   'reminderDaySun',
 ] as const
 
-/**
- * Repeat text the way the native app prints it: one label for the presets, the
- * explicit day list for a custom weekly rule, and the day of month for a
- * monthly one.
- */
 export function reminderRepeatLabel(t: Translate, repeat: ReminderRepeat, days: number[]): string {
   if (repeat === 'daily') return t('device.reminderDaily')
   if (repeat === 'weekdays') return t('device.reminderWeekdays')

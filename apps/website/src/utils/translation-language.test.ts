@@ -6,17 +6,12 @@ import {
   translationLanguageSubtag,
 } from './translation-language'
 
-/** Drop Intl members the way a trimmed low-end Intl build omits them. */
 function withoutIntlMembers(...members: Array<'Locale' | 'DisplayNames'>) {
   const stub = Object.defineProperties({}, Object.getOwnPropertyDescriptors(Intl))
   for (const member of members) Reflect.deleteProperty(stub, member)
   vi.stubGlobal('Intl', stub)
 }
 
-/**
- * Android's trimmed ICU: the constructor exists, has no data, and follows the
- * `fallback: 'code'` default by handing the code back.
- */
 function withDataLessDisplayNames() {
   const stub = Object.defineProperties({}, Object.getOwnPropertyDescriptors(Intl))
   Object.defineProperty(stub, 'DisplayNames', {

@@ -3,7 +3,6 @@ import { copyText, webviewClipboard, type ClipboardAccess } from './clipboard'
 
 const url = 'http://192.168.0.1:5173/?access-token=x#/settings'
 
-/** A clipboard double whose async write either resolves or rejects. */
 function clipboardDouble(asyncWrite: 'ok' | 'reject', selectFallback = true) {
   const copyViaSelection = vi.fn(() => selectFallback)
   const clipboard: ClipboardAccess = {

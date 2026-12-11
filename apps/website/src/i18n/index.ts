@@ -5,8 +5,6 @@ import en from './locales/en.json'
 import zhCN from './locales/zh-CN.json'
 import zhTW from './locales/zh-TW.json'
 
-// Load Valibot i18n translations as side effects.
-// English is Valibot's built-in default, so no separate import is required.
 import '@valibot/i18n/zh-CN'
 import '@valibot/i18n/zh-TW'
 
@@ -38,6 +36,5 @@ export const i18n = createI18n({
   messages,
 })
 
-// Keep Valibot's validation language in sync with the app's active locale.
 syncValibotLocale(i18n.global.locale.value)
 watch(() => i18n.global.locale.value, syncValibotLocale)

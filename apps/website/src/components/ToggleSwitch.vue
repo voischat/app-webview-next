@@ -1,20 +1,14 @@
 <script setup lang="ts">
 import { Switch, SwitchThumb } from '@ui-sdk/vue/switch'
 
-/**
- * Presentational switch for device settings rows. The parent owns the value and
- * the request, so the control only reports a press through `change`.
- */
 const props = defineProps<{
   checked: boolean
   disabled?: boolean
-  /** Accessible name; the visible label sits in the surrounding row. */
   ariaLabel: string
 }>()
 
 const emit = defineEmits<{ change: [] }>()
 
-// Controlled: the SDK reports the press, and the parent decides the value.
 function reportPress(): void {
   emit('change')
 }

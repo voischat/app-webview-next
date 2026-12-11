@@ -9,17 +9,8 @@ import { useWebviewBridge } from '~/composables/useWebviewBridge'
 import { weilaFetch } from '~/utils/api'
 import { descriptionSchema, MAX_DESCRIPTION_LENGTH } from '~/utils/field-schema'
 
-/**
- * Tells the server which form was filled in; controls the success message wording.
- * `content` in the body is the user-typed text; `type` is the chosen category label.
- */
 const props = defineProps<{
   endpoint: string
-  /**
-   * Locale namespace whose `<namespace>.title`, `<namespace>.<sectionLabel>`, and
-   * `<namespace>.<listKey>` strings drive the form. The list is expected to be a
-   * flat string array (so it is rendered as chip choices).
-   */
   i18nNamespace: 'feedback' | 'report'
   listKey: 'categories' | 'types'
   sectionLabelKey: 'category' | 'problemType'
@@ -39,7 +30,6 @@ const items = computed(() => {
 const schema = computed(() =>
   object({
     index: pipe(number(), minValue(0), maxValue(items.value.length - 1)),
-    // The backend accepts an empty text, so there is no nonEmpty rule.
     content: descriptionSchema({
       tooLong: t('validation.descriptionTooLong', { max: MAX_DESCRIPTION_LENGTH }),
     }),
@@ -83,7 +73,6 @@ async function handleSubmit(): Promise<void> {
   }
 }
 
-/** Success confirm dismisses the page via native bridge; error just closes the modal. */
 function closeModal(): void {
   if (modal.value?.type === 'success') useWebviewBridge()?.send('close-page')
   modal.value = null

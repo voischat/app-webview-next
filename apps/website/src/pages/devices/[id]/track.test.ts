@@ -8,8 +8,6 @@ import type { BridgeLocation } from '~/utils/bridge/location-bridge'
 import type { Device, TrackPoint } from '~/utils/device-api'
 import TrackPage from './track.vue'
 
-// MapCanvas only needs the loader to resolve; the real SDK (and its script
-// injection) stays out of jsdom entirely.
 const loadAMapMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/composables/useAMap', async () => {
@@ -17,7 +15,6 @@ vi.mock('~/composables/useAMap', async () => {
   return { useAMap: () => ({ ...useAMap(), loadAMap: loadAMapMock }) }
 })
 
-/** The transport `createPageLocationSource` hands the page; each test fills it. */
 const locationSource = vi.hoisted(() => ({
   // SAFETY: the slot starts empty and only this file's mounts write a source.
   current: null as RealtimeLocationSource | null,
@@ -47,7 +44,6 @@ const openExternalUrlMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/utils/external-navigation', () => ({ openExternalUrl: openExternalUrlMock }))
 
-/** The phone's own fix, near the last track point. */
 const FIX: BridgeLocation = {
   latitude: 22.648,
   longitude: 114.061,
@@ -95,12 +91,10 @@ afterEach(() => {
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
 
-/** The markers recorded with the viewer-location title. */
 function meMarkers(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'My location')
 }
 
-/** Taps the day's first point through the mass-marks layer's own tap event. */
 function tapFirstTrackPoint(fake: ReturnType<typeof createFakeAmap>): void {
   const layer = fake.calls.massMarks[0]
   const item = layer?.data[0]
@@ -118,7 +112,6 @@ function tabLabels(panel: HTMLElement | null): string[] {
   )
 }
 
-/** Mounts the page through the real router, query layer, and i18n messages. */
 async function mountTrack(options: { fixError?: boolean; fallbackFix?: TrackPoint | null } = {}) {
   const fake = createFakeAmap()
   loadAMapMock.mockResolvedValue(fake.amap)
@@ -214,8 +207,6 @@ describe('track page location wiring', () => {
   it('keeps rendering the day when the realtime fix fails', async () => {
     const fake = await mountTrack({ fixError: true })
 
-    // The realtime failure only removes the device fix; the day's route and its
-    // default point still draw.
     expect(fake.calls.polylines).toBe(1)
     expect(fake.calls.markers.map((call) => call.title)).toContain('2026-12-07 10:05:00')
     expect(fake.calls.maps).toHaveLength(1)
@@ -275,7 +266,6 @@ describe('track page location wiring', () => {
     fake.calls.mapHandlers.click?.[0]?.()
     await flush()
 
-    // The sheet never closes: it folds until only the grabber strip is in view.
     expect(panelEl()).not.toBeNull()
     expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(true)
   })
@@ -303,7 +293,6 @@ describe('track page location wiring', () => {
     const pointSheet = () =>
       mounted?.host.querySelector<HTMLElement>('[role="region"][aria-label="Track location"]')
 
-    // The coordinate sheet starts as the strip, so the rail is in view.
     expect(pointSheet()?.classList.contains('base-drawer-collapsed')).toBe(true)
     expect(listButton()).not.toBeNull()
 
@@ -316,13 +305,11 @@ describe('track page location wiring', () => {
     expect(sheet()?.querySelector('.i-ph-x')).toBeNull()
     expect(sheet()?.classList.contains('base-drawer-collapsed')).toBe(false)
     expect(listButton()).toBeNull()
-    // The coordinate sheet steps out of view while the list owns the map.
     expect(pointSheet()?.classList.contains('base-drawer-hidden')).toBe(true)
 
     fake.calls.mapHandlers.click?.[0]?.()
     await flush()
 
-    // The list folds to its strip; it never closes on its own.
     expect(sheet()).not.toBeNull()
     expect(sheet()?.classList.contains('base-drawer-collapsed')).toBe(true)
     expect(listButton()).not.toBeNull()

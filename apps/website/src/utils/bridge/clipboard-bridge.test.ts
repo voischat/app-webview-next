@@ -8,7 +8,6 @@ import {
 
 const imei = '861490079048881'
 
-/** A bridge whose every request is answered by `answer`, with the call recorded. */
 function bridgeDouble(answer: () => Promise<WriteClipboardRes>) {
   const request = vi.fn(answer)
   const bridge: ClipboardBridge = { request }

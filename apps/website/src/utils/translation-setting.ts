@@ -13,11 +13,6 @@ function distinctLanguages(languages: readonly string[]): string[] {
   return [...new Set(languages.filter(Boolean))]
 }
 
-/**
- * The pair an off row or a fresh enable starts from. A skill that supports the
- * Chinese-English pair uses it; a shrinking language list (Qwen) falls back to
- * its first two codes so the selection stays valid.
- */
 function defaultLanguagePair(languages: readonly string[]) {
   const codes = distinctLanguages(languages)
   const supportsDefault = codes.includes('zh-CN') && codes.includes('en-US')
@@ -39,12 +34,6 @@ function normalizeLanguagePair(source: string, target: string, languages: readon
     : defaultLanguagePair(codes)
 }
 
-/**
- * Seed the editor from a stored setting. An off row never restores its stored
- * pair: turning translation back on must start from the Chinese-English default,
- * so the stale pair is ignored. `state` survives the seed because the page
- * derives its enable toggle from it.
- */
 export function initialLanguagePair(
   setting: TranslationSetting,
   skill: MultiTranslationSkill = TRANSLATION_SKILL.google,
@@ -56,11 +45,6 @@ export function initialLanguagePair(
   return { state: 1, skill, ...normalizeLanguagePair(setting.source, setting.target, languages) }
 }
 
-/**
- * The inline toggle on the multi-language page. Off keeps the skill for the
- * next enable but drops the pair from view; on always starts from the default
- * Chinese-English direction, so a previous selection is never restored.
- */
 export function toggleMultiTranslationState(
   current: TranslationSetting,
   skill: MultiTranslationSkill,
@@ -73,15 +57,6 @@ export function toggleMultiTranslationState(
   }
 }
 
-/**
- * Pure helpers shared between the inline profile editor and the modal-driven
- * member editor. Both surfaces need the same language normalization when the
- * user picks a different skill or swaps a source/target, so we keep the rules
- * here instead of duplicating the if/else ladder in each component.
- *
- * `nextSkill` 0 is the editors' off mode: off is a `state`, not a skill, and an
- * off write carries no language pair.
- */
 export function nextSettingForSkill(
   current: TranslationSetting,
   nextSkill: TranslationSkill | 0,
@@ -125,10 +100,6 @@ export function nextSettingForSkill(
   }
 }
 
-/**
- * Picking the current target as the new source (or vice versa) would create
- * a same-language pair, so swap the two values instead of saving as-is.
- */
 export function pickLanguagePair(
   current: TranslationSetting,
   field: 'source' | 'target',

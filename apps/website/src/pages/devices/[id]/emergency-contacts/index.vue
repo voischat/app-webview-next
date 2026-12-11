@@ -43,9 +43,6 @@ const device = computed(() => deviceState.value.data ?? null)
 
 const contacts = computed(() => state.value.data?.contacts ?? [])
 const quota = computed(() => state.value.data?.quota)
-// The wire answers `emergency_support: true` for devices that cannot carry
-// SOS contacts (a ZX05 answers true yet 0/0 quotas with null contacts), so
-// both quotas at zero remains the fallback.
 const unsupported = computed(
   () =>
     device.value?.emergencySupport === false ||
@@ -61,12 +58,10 @@ const phonesFull = computed(() => quota.value != null && phoneCount.value >= quo
 const removeMutation = useMutation({
   mutation: (target: EmergencyContact) => {
     if (deviceId.value == null) throw new Error(t('device.invalidId'))
-    // SOS contacts carry no id; the server identifies them by number plus kind.
     return removeEmergencyContact(deviceId.value, target.number, target.type)
   },
 })
 
-/** Native keeps the entries tappable and explains the cap in a toast. */
 function openAddFriend(): void {
   if (friendsFull.value) {
     showToast(t('device.emergencyFriendsLimit', { max: quota.value?.friendMax ?? 0 }), {

@@ -2,27 +2,26 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { orientationTransform, readExifOrientation } from './image-orientation'
 
-/** A minimal JPEG carrying one EXIF orientation tag, as cameras write it. */
 function jpegWithOrientation(orientation: number, little = false): Blob {
   const tiff = new DataView(new ArrayBuffer(8 + 2 + 12 + 4))
   tiff.setUint16(0, little ? 0x4949 : 0x4d4d)
   tiff.setUint16(2, 42, little)
   tiff.setUint32(4, 8, little)
-  tiff.setUint16(8, 1, little) // one IFD entry
-  tiff.setUint16(10, 0x0112, little) // Orientation
-  tiff.setUint16(12, 3, little) // SHORT
+  tiff.setUint16(8, 1, little)
+  tiff.setUint16(10, 0x0112, little)
+  tiff.setUint16(12, 3, little)
   tiff.setUint32(14, 1, little)
   tiff.setUint16(18, orientation, little)
-  tiff.setUint32(22, 0, little) // no next IFD
+  tiff.setUint32(22, 0, little)
 
   const tiffBytes = new Uint8Array(tiff.buffer)
-  const exifHeader = [0x45, 0x78, 0x69, 0x66, 0, 0] // "Exif\0\0"
+  const exifHeader = [0x45, 0x78, 0x69, 0x66, 0, 0]
   const segmentLength = 2 + exifHeader.length + tiffBytes.length
   const bytes = new Uint8Array(2 + 2 + 2 + exifHeader.length + tiffBytes.length + 2)
   let at = 0
-  bytes.set([0xff, 0xd8], at) // SOI
+  bytes.set([0xff, 0xd8], at)
   at += 2
-  bytes.set([0xff, 0xe1], at) // APP1
+  bytes.set([0xff, 0xe1], at)
   at += 2
   bytes.set([segmentLength >> 8, segmentLength & 0xff], at)
   at += 2
@@ -30,7 +29,7 @@ function jpegWithOrientation(orientation: number, little = false): Blob {
   at += exifHeader.length
   bytes.set(tiffBytes, at)
   at += tiffBytes.length
-  bytes.set([0xff, 0xd9], at) // EOI
+  bytes.set([0xff, 0xd9], at)
   return new Blob([bytes], { type: 'image/jpeg' })
 }
 
@@ -84,7 +83,6 @@ describe('orientationTransform', () => {
   it('swaps the canvas for a quarter turn and maps the corners clockwise', () => {
     const { width, height, matrix } = orientationTransform(6, 900, 1200)
     expect({ width, height }).toEqual({ width: 1200, height: 900 })
-    // Rotating 90 degrees clockwise moves the stored top left corner to the top right.
     expect(apply(matrix, 0, 0)).toEqual([1200, 0])
     expect(apply(matrix, 0, 1200)).toEqual([0, 0])
     expect(apply(matrix, 900, 0)).toEqual([1200, 900])

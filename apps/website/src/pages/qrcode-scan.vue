@@ -2,13 +2,8 @@
 import PageHeader from '~/components/PageHeader.vue'
 import QrCodeCard from '~/components/QrCodeCard.vue'
 
-/**
- * Directory the SPA is served from, taken from the current URL so a deployed sheet
- * hands phones its own origin. `base: './'` means BASE_URL is relative and unusable here.
- */
 const SCAN_ORIGIN = new URL('.', location.href).href
 
-/** One batch of Bluetooth AI translate codes, named for the QR sheet. */
 const uuids = [
   '7e3f8c99-887d-48d8-aa04-2736a13d932f',
   '487631c5-ee39-4e72-8733-2d01a5a58100',

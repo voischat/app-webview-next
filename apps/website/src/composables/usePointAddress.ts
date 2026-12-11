@@ -1,10 +1,6 @@
 import { shallowRef } from 'vue'
 import { useAMap, type AMapPoint } from '~/composables/useAMap'
 
-/**
- * Reverse-geocodes one point at a time for the point panel. A success is cached
- * including late replies, so reopening or stepping back is instant.
- */
 export function usePointAddress() {
   const { reverseGeocode } = useAMap()
   const address = shallowRef('')
@@ -12,7 +8,6 @@ export function usePointAddress() {
   const cache = new Map<string, string>()
   let request = 0
 
-  /** `point` is the GCJ-02 map position; only the latest call may write. */
   async function load(point: AMapPoint): Promise<void> {
     const current = ++request
     const key = `${point.lng.toFixed(6)},${point.lat.toFixed(6)}`
@@ -22,8 +17,6 @@ export function usePointAddress() {
       pending.value = false
       return
     }
-    // Failures leave the address empty, so the panel falls back to coordinates
-    // instead of showing the previous point's address.
     address.value = ''
     pending.value = true
     try {
@@ -39,7 +32,6 @@ export function usePointAddress() {
     }
   }
 
-  /** Drop the display and invalidate in-flight work; the cache survives. */
   function clear(): void {
     request++
     address.value = ''

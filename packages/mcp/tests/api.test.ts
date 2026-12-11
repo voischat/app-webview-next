@@ -5,14 +5,12 @@ import { apiBaseUrl, buildSignedUrl, callVoisApi, generateV2Query } from '../src
 import type { FetchLike } from '../src/debug-server.ts'
 import type { JsonValue } from '../src/json.ts'
 
-/** Records one request and answers with a canned response. */
 interface RecordedRequest {
   url: string
   method?: string
   body?: string
 }
 
-/** What one canned server exposes to a test. */
 interface RecordedExchange {
   requests: RecordedRequest[]
   fetchImpl: FetchLike

@@ -35,7 +35,6 @@ import { subjectRows, type MapSubject } from '~/utils/map-subjects'
 import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/shared-points'
 import { buildDayTrack, formatTrackPoint, formatTrackTime } from '~/utils/track'
 
-/** The panel's active coordinate type. `index` picks one point of a multi type. */
 type PanelKey = 'me' | 'device' | 'sos' | 'fence'
 type PanelSelection = { key: PanelKey; index?: number }
 
@@ -46,7 +45,6 @@ const { showToast } = useToast()
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
-/** The device's fence; the plain view gates on it, the shared view stays optional. */
 const { state, refetch: reload } = useQuery({
   key: () => ['device-management', 'device', 'location', deviceId.value],
   query: () => {
@@ -55,11 +53,6 @@ const { state, refetch: reload } = useQuery({
   },
 })
 
-/**
- * Same key as the 轨迹上报设置 page, so its save invalidates this entry and the
- * fence warning follows the new frequency. Keeping mode out of the page query
- * also means a mode failure hides only the warning, never the map.
- */
 const { state: modeState } = useQuery({
   key: () => ['device-management', 'device', 'track-mode', deviceId.value],
   query: () => {
@@ -68,7 +61,6 @@ const { state: modeState } = useQuery({
   },
 })
 
-/** Same key as the device-detail page, so navigating back and forth shares the cache. */
 const { state: deviceState } = useQuery({
   key: () => ['device-management', 'device', deviceId.value],
   query: () => {
@@ -81,7 +73,6 @@ const device = computed(() => deviceState.value.data ?? null)
 const fence = computed<DeviceFence | null>(() => state.value.data ?? null)
 const reportFrequency = computed<TrackFrequency | null>(() => modeState.value.data ?? null)
 
-/** The device's own fix, polled; its last good answer survives a null poll. */
 const deviceRealtime = useDeviceRealtimeLocation(deviceId)
 const deviceFix = deviceRealtime.lastFix
 
@@ -92,28 +83,18 @@ const {
   clear: clearAddress,
 } = usePointAddress()
 
-/** The latest fix in GCJ-02, shared by the marker and the panel. */
 const dayPoint = computed(() => {
   const point = deviceFix.value
   return point ? (buildDayTrack([point])[0] ?? null) : null
 })
 
-/** The App's SOS points from the URL; an empty list is the plain page. */
 const sharedPoints = computed(() => parseSharedPoints(route.query))
 const sharedView = computed(() => sharedPoints.value.length > 0)
 
-/**
- * What covers the map while a sheet is open: the status pill's band at the top
- * and the rendered sheet at the bottom, flush with the map's edge. A focused
- * point lands between them. The sheet grows with its tab, step and action rows,
- * so its height is measured after each change; jsdom has no layout, hence the
- * fallback.
- */
 const FALLBACK_PANEL_HEIGHT = 338
 const focusInsets = shallowRef({ top: 64, bottom: FALLBACK_PANEL_HEIGHT })
 const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
 
-/** The panel's rendered height, or the fallback when it has not painted yet. */
 function panelHeight(): number {
   const element = panelRef.value?.$el
   if (!(element instanceof HTMLElement)) return FALLBACK_PANEL_HEIGHT
@@ -121,21 +102,14 @@ function panelHeight(): number {
   return height > 0 ? height : FALLBACK_PANEL_HEIGHT
 }
 
-/** A new point object pans the map, the way the track page's selection does. */
 const focus = shallowRef<AMapPoint | null>(null)
 
-/** Native warns on both `off` and `low`: the fence cannot fire either way. */
 const fenceWarning = computed(() => {
   if (reportFrequency.value === 'off') return t('device.fenceDisabledTip')
   if (reportFrequency.value === 'low') return t('device.fenceLowFrequencyTip')
   return ''
 })
 
-/**
- * The phone's own live position: the bridge loop (`start-location`) in the
- * app, the walking debug dot on the DevServer, and the browser's geolocation
- * in plain H5. The device's position never comes from here.
- */
 const realtime = useRealtimeLocation({
   source: createPageLocationSource({ lng: 114.0668, lat: 22.6305 }),
   immediate: true,
@@ -146,13 +120,8 @@ const myMarker = computed(() => {
   return fix ? { lng: fix.longitude, lat: fix.latitude } : null
 })
 
-/** The device's dot: its freshest realtime fix, converted for the GCJ-02 map. */
 const deviceMarker = computed(() => dayPoint.value)
 
-/**
- * The first fix after entry places the camera; later polls move only the dot,
- * so the user's pan and zoom survive. A device change drops the frozen target.
- */
 const entryTarget = shallowRef<AMapPoint | null>(null)
 watch(
   [deviceId, dayPoint],
@@ -166,7 +135,6 @@ watch(
   { immediate: true },
 )
 
-/** The SOS point leads its view; a plain visit starts on the device, then the phone. */
 const center = computed(
   () =>
     sharedPoints.value[0] ??
@@ -177,12 +145,7 @@ const center = computed(
     },
 )
 
-/** The user's pick; null until a marker, a tab or a tool chooses one. */
 const selection = shallowRef<PanelSelection | null>(null)
-/**
- * What the sheet shows before any pick, in the page's order of interest: the
- * alert's first point, the device, the fence, then the phone.
- */
 const defaultSelection = computed<PanelSelection | null>(() => {
   if (sosSubjects.value.length > 0) return { key: 'sos', index: 0 }
   if (deviceSubject.value) return { key: 'device' }
@@ -191,10 +154,6 @@ const defaultSelection = computed<PanelSelection | null>(() => {
   return null
 })
 const active = computed(() => selection.value ?? defaultSelection.value)
-/**
- * The sheet has no closed state: the SOS entry opens it on the main point,
- * while the plain page starts as the strip at the map's bottom.
- */
 const collapsed = shallowRef(!sharedView.value)
 
 const meSubject = computed<MapSubject | null>(() => {
@@ -231,7 +190,6 @@ const sosSubjects = computed<MapSubject[]>(() =>
     key: 'sos',
     label: t('device.sosLocation'),
     point,
-    // The SOS point keeps its full date: an alert may be older than today.
     time: point.time || undefined,
     addressName: point.addressName,
     rawLng: point.rawLng,
@@ -285,7 +243,6 @@ const selectedSharedIndex = computed(() =>
   active.value?.key === 'sos' ? (active.value.index ?? 0) : null,
 )
 
-/** Shows a subject's place name; a supplied one skips the lookup, so no skeleton runs. */
 function loadSubjectAddress(subject: MapSubject): void {
   if (subject.addressName) {
     clearAddress()
@@ -294,8 +251,6 @@ function loadSubjectAddress(subject: MapSubject): void {
   void loadAddress(subject.point)
 }
 
-// The device tab's address follows the polling fix; another tab keeps its
-// point's address, and a folded sheet reloads on unfold.
 watch(deviceFix, (fix) => {
   if (!fix || collapsed.value || active.value?.key !== 'device') return
   const subject = deviceSubject.value
@@ -308,15 +263,12 @@ function openSubject(next: PanelSelection): void {
   selection.value = next
   loadSubjectAddress(subject)
   if (collapsed.value) {
-    // Unfolding runs the watcher below, which measures and focuses the new subject.
     collapsed.value = false
     return
   }
-  // The focus band depends on the panel this subject renders, so measure it first.
   void nextTick(focusSubject)
 }
 
-/** Puts the open subject mid-band; the sheet's height sets the band's bottom. */
 function focusSubject(): void {
   const subject = activeSubject.value
   if (!subject) return
@@ -324,7 +276,6 @@ function focusSubject(): void {
   focus.value = { lng: subject.point.lng, lat: subject.point.lat }
 }
 
-// Unfolding from the strip brings the shown subject back into the band.
 watch(collapsed, (value, was) => {
   if (!was || value) return
   void nextTick(focusSubject)
@@ -356,7 +307,6 @@ function openDevicePanel(): void {
   openSubject({ key: 'device' })
 }
 
-/** The rail's 位置 tool doubles as the retry: refresh once, then open the tab. */
 async function openDeviceFromRail(): Promise<void> {
   const fix = await deviceRealtime.refresh()
   if (!fix) {
@@ -370,8 +320,6 @@ function openSharedPanel(index: number): void {
   openSubject({ key: 'sos', index })
 }
 
-// The App's SOS entry already named what to show, so the page opens the main
-// point's panel and lets the existing focus path aim the camera at it.
 onMounted(() => {
   if (sharedView.value) openSharedPanel(0)
 })
@@ -390,7 +338,6 @@ const myTime = computed(() => {
   return `${hh}:${mm}:${ss}`
 })
 
-/** One tap to restart the loop after it gave up or hit a permission wall. */
 const canRetryRealtime = computed(
   () => realtime.status.value === 'error' || realtime.status.value === 'denied',
 )
@@ -404,8 +351,6 @@ const myStatus = computed(() => {
     case 'tracking':
       return t('device.myLocationTracking')
     case 'starting':
-      // While native's dialog holds the start answer, the permission probe
-      // labels the wait; it never changes what gets called.
       return realtime.permission.value === 'denied'
         ? t('device.realtimePendingPermission')
         : t('device.myLocationWaiting')
@@ -420,14 +365,12 @@ const myStatus = computed(() => {
   }
 })
 
-/** The sheet's 导航到 TA; `from` rides along only once the phone has a fix. */
 function navigateToPoint(): void {
   const point = activeSubject.value?.point
   if (!point) return
   openExternalUrl(buildAmapNavigationUrl(point, myMarker.value))
 }
 
-/** Native's 围栏 shortcut: explain the gesture first, then open the editor. */
 const addConfirmation = shallowRef(false)
 
 function openFenceEditor(): void {
@@ -436,8 +379,6 @@ function openFenceEditor(): void {
 }
 
 function openFence(): void {
-  // An existing fence goes straight to the editor, where it is editable and
-  // deletable; only a missing fence asks for confirmation first.
   if (fence.value) openFenceEditor()
   else addConfirmation.value = true
 }
@@ -504,11 +445,6 @@ function startFence(): void {
           </MapPointPanel>
         </Transition>
 
-        <!-- Native chrome: a vertical stack of white rounded squares on the
-             right, icon over label. The SOS view swaps the fence tools for the
-             alert's two entries; a plain visit keeps location, fence and
-             settings. An open sheet owns the map bottom, so the rail steps
-             aside. -->
         <div v-if="collapsed" class="absolute right-4 top-4 z-20 flex flex-col space-y-3">
           <template v-if="sharedView">
             <MapRailButton
@@ -545,9 +481,6 @@ function startFence(): void {
           </template>
         </div>
 
-        <!-- The live location runs in the background, so it reports as one
-             compact line, top-centred on the canvas like native. The capped
-             width keeps long guidance clear of the fence button at top-right. -->
         <div class="left-4 right-4 top-4 z-2 pointer-events-none absolute flex justify-center">
           <button
             v-if="myStatus"

@@ -6,7 +6,6 @@ import { JsonValueSchema, decodeField } from '../src/json.ts'
 import type { McpTool } from '../src/mcp.ts'
 import { createMcpHandler, textResult } from '../src/mcp.ts'
 
-/** A tool that answers, and a tool that always throws. */
 const tools: McpTool[] = [
   {
     name: 'ok',
@@ -26,7 +25,6 @@ const tools: McpTool[] = [
 
 const handler = createMcpHandler({ serverInfo: { name: 'test', version: '1.2.3' }, tools })
 
-/** Decoded shape of any response this suite cares about. */
 interface DecodedResponse {
   id?: number | null
   result?: Record<string, JsonValue>
@@ -40,7 +38,6 @@ const ResponseSchema = v.object({
   error: v.optional(v.object({ code: v.number(), message: v.string() })),
 })
 
-/** Builds one request object without `undefined` values. */
 function rpcRequest(method: string, id?: number, params?: JsonValue): JsonValue {
   const base = { jsonrpc: '2.0', method }
   if (id === undefined) return base
@@ -48,7 +45,6 @@ function rpcRequest(method: string, id?: number, params?: JsonValue): JsonValue 
   return { ...base, id, params }
 }
 
-/** Sends a request and decodes the response payload. */
 async function exchange(method: string, id?: number, params?: JsonValue): Promise<DecodedResponse> {
   const raw = await handler(rpcRequest(method, id, params))
   const decoded = v.safeParse(ResponseSchema, raw)

@@ -1,5 +1,3 @@
-// @env browser
-
 import { load as loadAMapSdk } from '@amap/amap-jsapi-loader'
 import { computed, shallowRef } from 'vue'
 
@@ -16,7 +14,6 @@ export interface AMapOverlay {
   setMap(map: AMapMap | null): void
 }
 
-/** The native event AMap wrapped; absent for programmatic dispatches. */
 export interface AMapClickEvent {
   originEvent?: Event
 }
@@ -24,9 +21,7 @@ export interface AMapClickEvent {
 export interface AMapMarker extends AMapOverlay {
   on(event: 'click', handler: (event?: AMapClickEvent) => void): void
   setContent(content: string): void
-  /** The constructor zIndex is frozen at creation; selection must reapply it. */
   setOptions(options: { zIndex?: number }): void
-  /** Moves the marker in place; GPS fixes reposition without recreating it. */
   setPosition(position: [number, number]): void
 }
 
@@ -34,13 +29,11 @@ export interface AMapCircle extends AMapOverlay {
   on(event: 'click', handler: (event?: AMapClickEvent) => void): void
 }
 
-/** A point size in CSS pixels, as AMap's `Size` class carries it. */
 export interface AMapSize {
   getWidth(): number
   getHeight(): number
 }
 
-/** One point in a mass-marks layer; `index` rides back on the tap event. */
 export interface AMapMassData {
   lnglat: [number, number]
   style: number
@@ -66,7 +59,6 @@ export interface AMapMapEvent extends AMapClickEvent {
   lnglat: { lng: number; lat: number }
 }
 
-/** Container-relative pixel returned by `lngLatToContainer`. */
 export interface AMapPixel {
   getX(): number
   getY(): number
@@ -76,7 +68,6 @@ interface AMapGeocodeResult {
   regeocode?: { formattedAddress?: string }
 }
 
-/** The slice of AMap's Geocoder plugin this app calls. */
 export interface AMapGeocoder {
   getAddress(
     lnglat: [number, number],
@@ -84,7 +75,6 @@ export interface AMapGeocoder {
   ): void
 }
 
-/** A longitude/latitude rectangle the map can fit with `setBounds`. */
 export interface AMapBounds {
   getSouthWest(): [number, number]
   getNorthEast(): [number, number]
@@ -124,12 +114,9 @@ interface AMapConstructorOptions {
 interface AMapMarkerOptions {
   position: [number, number]
   title?: string
-  /** Inline HTML or DOM marker content; overrides the default pin when present. */
   content?: string | HTMLElement
-  /** Pixel offset for custom content, [x, y] from top-left. */
   offset?: [number, number]
   zIndex?: number
-  /** Let clicks on the marker reach the map instead of stopping at it. */
   bubble?: boolean
 }
 
@@ -140,7 +127,6 @@ interface AMapCircleOptions {
   strokeWeight: number
   fillColor: string
   fillOpacity?: number
-  /** Let clicks inside the disc reach the map instead of stopping at the circle. */
   bubble?: boolean
 }
 
@@ -178,10 +164,6 @@ export interface AMapApi {
 const amapInstance = shallowRef<AMapApi | null>(null)
 let loadingPromise: Promise<AMapApi> | null = null
 
-/**
- * Loads AMap once for all device-management map pages and keeps the SDK
- * instance opaque so Vue does not proxy the external map implementation.
- */
 export function useAMap() {
   async function loadAMap(): Promise<AMapApi> {
     if (amapInstance.value) return amapInstance.value
@@ -209,11 +191,6 @@ export function useAMap() {
     return loadingPromise
   }
 
-  /**
-   * Resolves a point to a street address through AMap's Geocoder plugin. The
-   * fence stores coordinates only, so the address is display sugar: the caller
-   * keeps the coordinates when the lookup fails (offline, plugin unavailable).
-   */
   async function reverseGeocode(point: AMapPoint): Promise<string> {
     const amap = await loadAMap()
     const geocoder = new amap.Geocoder({ radius: 500 })

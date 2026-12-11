@@ -60,7 +60,6 @@ describe('deviceEntryTarget', () => {
     expect(deviceEntryTarget('/devices', {})).toBeNull()
     expect(deviceEntryTarget('/devices', { 'hardware-id': 'abc' })).toBeNull()
 
-    // The groups and fence entries must not stay on a path that matches /devices/:id.
     expect(deviceEntryTarget('/devices/groups', {})).toEqual({ path: '/devices', query: {} })
     expect(deviceEntryTarget('/devices/fence', {})).toEqual({ path: '/devices', query: {} })
     expect(deviceEntryTarget('/devices/groups/', { 'hardware-id': '0' })).toEqual({

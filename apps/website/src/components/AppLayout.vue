@@ -37,7 +37,6 @@ function measureFixedFooters(): void {
   applyFooterOffsets()
 }
 
-/** Fixed action bars live inside route components, so the layout owns their shared offset. */
 function syncFixedFooters(): void {
   fixedFooters.value = [...(content.value?.querySelectorAll<HTMLElement>('footer') ?? [])].filter(
     (element) =>

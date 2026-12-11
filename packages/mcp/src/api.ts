@@ -3,21 +3,18 @@ import type { JsonObject, JsonValue } from './json.ts'
 import { parseJson } from './json.ts'
 import type { FetchLike } from './debug-server.ts'
 
-/** Query parameters every `/v2` request carries, as the website signs them. */
 export interface V2Query {
   appid: string
   et: string
   sign: string
 }
 
-/** Outcome of one API call; failures keep their status and body for display. */
 export interface VoisApiResult {
   httpStatus: number
   body: JsonValue
   isJson: boolean
 }
 
-/** Named inputs for one signed API call. */
 export interface VoisApiOptions {
   apiBase: string
   path: string
@@ -30,20 +27,10 @@ export interface VoisApiOptions {
   fetchImpl?: FetchLike
 }
 
-/** How long an API call may run before it is abandoned. */
 const API_TIMEOUT_MS = 30_000
 
-/**
- * Query names the signed auth owns. A caller query with these names is
- * dropped instead of applied, so `query: { token: ... }` can never replace
- * the session token or break the signature.
- */
 const RESERVED_QUERY_KEYS = new Set(['appid', 'et', 'sign', 'token'])
 
-/**
- * Builds the `appid` / `et` / `sign` triple. Same recipe as the website's
- * `generateV2Query`: `sign` is characters 12 to 20 of `md5(et + appKey)`.
- */
 export function generateV2Query(
   appId: string,
   appKey: string,
@@ -54,7 +41,6 @@ export function generateV2Query(
   return { appid: appId, et: String(et), sign }
 }
 
-/** Joins the API origin and a `/v2/...` path into one absolute URL. */
 export function apiBaseUrl(apiBase: string, path: string): URL {
   return new URL(
     path.startsWith('/') ? path : `/${path}`,
@@ -62,10 +48,6 @@ export function apiBaseUrl(apiBase: string, path: string): URL {
   )
 }
 
-/**
- * Builds the full signed URL: API path first, then the auth triple and the
- * session token, matching `weilaFetch`'s `buildAuthUrl` field for field.
- */
 export function buildSignedUrl(options: {
   apiBase: string
   path: string
@@ -83,10 +65,6 @@ export function buildSignedUrl(options: {
   return url
 }
 
-/**
- * Performs one signed API call. A non-zero `errcode` or an HTTP failure is a
- * normal outcome here, not a throw: debugging wants the envelope verbatim.
- */
 export async function callVoisApi(options: VoisApiOptions): Promise<VoisApiResult> {
   const url = buildSignedUrl(options)
   for (const [key, value] of Object.entries(options.query ?? {})) {

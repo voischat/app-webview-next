@@ -7,14 +7,12 @@ import type { BridgeSource } from './types'
 const TOKEN = 'synthetic'
 const DEFAULT_PAGE = '/qa'
 
-/** Native's success envelope for the token read; the value sits under the protocol key. */
 function answerWithToken(token: string): string {
   return JSON.stringify({ errcode: 0, errmsg: '', data: { 'access-token': token } })
 }
 
 const OK = answerWithToken(TOKEN)
 
-/** A real bridge over a native stub; `answer` decides what each request receives. */
 function bridgeWith(answer: (type: string) => string | undefined): Bridge {
   return Bridge.create((type, _data, onResponse) => {
     const raw = answer(type)
@@ -22,7 +20,6 @@ function bridgeWith(answer: (type: string) => string | undefined): Bridge {
   })
 }
 
-/** A native stub whose response callbacks the test releases one dispatch at a time. */
 function controllableBridge() {
   const responders: Array<(raw: string) => void> = []
   const dispatch = vi.fn()

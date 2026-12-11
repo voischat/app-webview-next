@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vite-plus/test'
 import { wgs84ToGcj02 } from '~/utils/coords'
 import { buildAmapNavigationUrl, MAX_SHARED_POINTS, parseSharedPoints } from './shared-points'
 
-/** A local timestamp and the display string the page uses for it. */
 const TIME_MILLIS = new Date(2026, 10, 16, 8, 35, 12).getTime()
 const TIME_TEXT = '2026-11-16 08:35:12'
 

@@ -10,24 +10,14 @@ import {
   nameSchema,
 } from '~/utils/field-schema'
 
-/**
- * One text field in a modal, under the shared name/description rules. The parent
- * owns the mutation and the query invalidation; this owns the value as it is
- * typed, the character limit, and the message for a value the rules reject.
- */
 const props = withDefaults(
   defineProps<{
-    /** Text to start from. Later changes to it do not refill a draft already open. */
     modelValue: string
     title: string
-    /** `name` is one 16-character line; `description` wraps, allows line breaks, and takes 60. */
     kind: 'name' | 'description'
-    /** Reject an empty value instead of saving it. */
     required?: boolean
-    /** Keep a description on one line, the way the reminder content is entered. */
     multiline?: boolean
     placeholder?: string
-    /** A save is on its way: the value is locked and the confirm button says so. */
     loading?: boolean
   }>(),
   { required: false, multiline: true, loading: false },
@@ -43,11 +33,9 @@ const draft = shallowRef(props.modelValue)
 const error = shallowRef('')
 
 const limit = computed(() => (props.kind === 'name' ? MAX_NAME_LENGTH : MAX_DESCRIPTION_LENGTH))
-/** Names never wrap; a description only when the caller leaves it multi-line. */
 const singleLine = computed(() => props.kind === 'name' || !props.multiline)
 
 const messages = computed(() => ({
-  // Valibot's own i18n reads like debug output, so every rule message is ours.
   tooLong:
     props.kind === 'name'
       ? t('validation.nameTooLong', { max: MAX_NAME_LENGTH })
@@ -61,7 +49,6 @@ const schema = computed(() => {
   return props.kind === 'description' ? descriptionSchema(rules) : nameSchema(rules)
 })
 
-/** Silence the message as soon as the value changes: it describes the value it saw. */
 watch(draft, () => (error.value = ''), { flush: 'sync' })
 
 function save(): void {

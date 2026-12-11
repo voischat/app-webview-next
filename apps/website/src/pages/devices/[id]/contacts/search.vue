@@ -25,9 +25,7 @@ const deviceId = computed(() => parseRouteParamId(route.params.id))
 const keyword = shallowRef('')
 const searchedKeyword = shallowRef('')
 const selected = shallowRef<Friend | null>(null)
-// Draft of the application message, refilled with the default each time the dialog opens.
 const inviteMessage = shallowRef('')
-/** Users whose friend application was sent from this page; approval state is page-local. */
 const appliedIds = shallowRef<Set<number>>(new Set())
 
 interface SearchData {

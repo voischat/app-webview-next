@@ -69,7 +69,6 @@ interface Snapshot {
   endpoints: Record<string, SnapshotEndpoint>
 }
 
-/** Read the numeric codes out of one snapshot response field's description. */
 function documentedCodes(snapshot: Snapshot, field: string): number[] {
   const match = Object.entries(snapshot.endpoints).find(([key]) =>
     key.includes('simcard-get-all-renew-order'),
@@ -948,8 +947,6 @@ describe('device API', () => {
         statuses,
         'apipost snapshot documents new payment status codes; update the parser registry and the locale labels',
       ).toEqual([0, 1, 2, 3, 4, 5])
-      // A code the snapshot lists must parse to a known kind, so deleting it
-      // from the registry cannot hide behind the snapshot still listing it.
       expect(statuses.map((status) => parseRenewOrderState(status, 0).payment.kind)).not.toContain(
         'unknown',
       )

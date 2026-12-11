@@ -87,8 +87,6 @@ test('resolveConfig lets env replace the fixed debug account', () => {
     {},
     '/nonexistent/.env',
   )
-  // The configured country code is only a fallback: the login tool derives the
-  // effective one from the account shape (see tools.test.ts).
   expect(config.fixedAccount).toEqual({
     account: '13800000000',
     password: 'secret',

@@ -5,7 +5,6 @@ import { tsParser } from '../parser.ts'
 import { createDynamicBlockedUtilityRule, templateRules } from './template-rules.ts'
 import type { BlocklistEntry } from './template-rules.ts'
 
-/** One line of `uno.blocklist.json`, the only input this preset reads from the app. */
 interface BlockedUtilityEntry {
   pattern: string
   message: string
@@ -16,10 +15,8 @@ interface TemplateConfigInput {
   unoConfigPath: string
 }
 
-/** The value type ESLint's flat config wants under `plugins`, without naming the core interface. */
 type LintPlugin = NonNullable<Linter.Config['plugins']>[string]
 
-/** The plugin half of the package's flat config, typed `any` there and a plugin here. */
 const unocssPlugin: LintPlugin = unocss.configs.flat.plugins.unocss
 
 export function templateConfig({ blocklist, unoConfigPath }: TemplateConfigInput): Linter.Config[] {
@@ -51,6 +48,7 @@ export function templateConfig({ blocklist, unoConfigPath }: TemplateConfigInput
       },
       rules: {
         '@unocss/blocklist': 'error',
+        'vois/no-markup-comments': 'error',
         'vois/no-template-inset': 'error',
         'vois/no-dynamic-blocked-utility': 'error',
         'vois/no-scoped-slot-selector': 'error',

@@ -64,7 +64,6 @@ const removeMutation = useMutation({
 
 function openRemarkEditor(): void {
   if (!contact.value) return
-  // `nick` falls back to the remark, so edit the remark itself rather than the display name.
   remark.value = contact.value.remark ?? ''
   editingRemark.value = true
 }

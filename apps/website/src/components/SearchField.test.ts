@@ -52,7 +52,6 @@ function mountField(options: Options = {}) {
   return { model, submitted, input, submit, clear }
 }
 
-/** Updates the field's value through the same event a text edit produces. */
 async function type(input: HTMLInputElement, value: string): Promise<void> {
   input.focus()
   input.value = value

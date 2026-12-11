@@ -1,38 +1,22 @@
 <script setup lang="ts">
 import { computed, onUnmounted, shallowRef, useTemplateRef } from 'vue'
 
-/**
- * The map pages' bottom sheet: full width, as tall as its content, with a
- * grabber that discloses it. It has two states and no closed one: open shows
- * the content, collapsed leaves only the grabber strip in view. A tap toggles
- * them, a downward drag from open collapses, an upward drag from the strip
- * opens. A page hides the strip while another sheet owns the map. The page
- * brings any height cap and scroll area for list content.
- */
 defineProps<{
-  /** The sheet's accessible name, normally the active tab's label. */
   label: string
-  /** Slides the sheet out of view while another sheet owns the map. */
   hidden?: boolean
 }>()
 
 const collapsed = defineModel<boolean>('collapsed', { default: false })
 
-/** What stays in view once the sheet collapses: the grabber's own strip. */
 const PEEK_HEIGHT = 44
-/** Movement below this many pixels still counts as a tap on the grabber. */
 const TAP_SLOP = 8
-/** Upward drag from the strip that opens the sheet. */
 const EXPAND_DRAG = 24
-/** Downward drag from open that collapses instead of snapping back. */
 const COLLAPSE_DRAG = 40
 
 const root = useTemplateRef<HTMLElement>('root')
 const dragging = shallowRef(false)
-/** The sheet's translate in CSS pixels while a drag follows the pointer. */
 const dragY = shallowRef(0)
 let startY = 0
-/** The translate at drag start: 0 when open, the strip's offset when collapsed. */
 let baseY = 0
 let sheetHeight = 0
 let moved = false
@@ -48,7 +32,6 @@ function onGrabberPointerDown(event: PointerEvent): void {
   moved = false
   dragY.value = baseY
   dragging.value = true
-  // Window listeners keep the drag alive when the finger leaves the grabber.
   window.addEventListener('pointermove', onWindowPointerMove)
   window.addEventListener('pointerup', endDrag)
   window.addEventListener('pointercancel', endDrag)
@@ -65,14 +48,12 @@ function endDrag(): void {
   if (!dragging.value) return
   removeDragListeners()
   dragging.value = false
-  if (!moved) return // The click that follows handles a tap.
+  if (!moved) return
   const y = dragY.value
   if (y < baseY) {
-    // Pulled up from the strip.
     if (collapsed.value && baseY - y >= EXPAND_DRAG) collapsed.value = false
     return
   }
-  // Dragged down from open: collapse once it is more than a wobble.
   if (!collapsed.value && y >= COLLAPSE_DRAG) collapsed.value = true
 }
 
@@ -136,7 +117,6 @@ onUnmounted(removeDragListeners)
 </style>
 
 <style>
-/* A list sheet that mounts on demand slides in and out with these classes. */
 .sheet-enter-active,
 .sheet-leave-active {
   transition: transform 220ms ease-out;

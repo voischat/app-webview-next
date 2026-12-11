@@ -4,7 +4,6 @@ import type { InputHTMLAttributes } from 'vue'
 import { useTemplateRef } from 'vue'
 
 defineProps<{
-  /** Doubles as the field's accessible name. */
   placeholder: string
   clearable?: boolean
   disabled?: boolean
@@ -14,7 +13,6 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-  /** Raised after the field has lost focus. */
   submit: []
 }>()
 
@@ -22,11 +20,6 @@ const model = defineModel<string>({ required: true })
 const { t } = useI18n({ useScope: 'global' })
 const input = useTemplateRef<HTMLInputElement>('input')
 
-/**
- * The WebView turns the IME's search key into Enter. Blurring the field is what
- * retracts that keyboard, so a field that only filters needs the submit as much
- * as one that queries.
- */
 function onSubmit(): void {
   input.value?.blur()
   emit('submit')

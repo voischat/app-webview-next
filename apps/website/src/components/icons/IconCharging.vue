@@ -1,7 +1,4 @@
-<script setup lang="ts">
-// The App's ic_charging drawable, copied byte-identical from res/drawable/ic_charging.xml;
-// native draws it at 14dp.
-</script>
+<script setup lang="ts"></script>
 
 <template>
   <svg viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">

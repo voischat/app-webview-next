@@ -14,29 +14,20 @@ const AUTH = new Set(AUTH_KEYS)
 const ENVELOPE = new Set(ENVELOPE_KEYS)
 const KEEP_ALL: ReadonlySet<string> = new Set()
 
-/** What one share projects to: endpoints plus the rows the projection dropped. */
 export interface ProjectedShare {
   endpoints: Record<string, ApiEndpoint>
   shared: ApiShared
 }
 
-/** Code-point comparison, so output order never depends on the machine locale. */
 export function compareKeys(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
-/** Contract identity is method plus pathname; origins, queries, and hashes drop. */
 export function endpointKey(item: RawApiItem): string {
   const method = String(item.method ?? '').toUpperCase()
   return `${method} ${pathnameOf(String(item.url ?? ''))}`
 }
 
-/**
- * Projects `/doc/details` items into the compact endpoint map. ApiPost can list
- * two targets with the same method and path (the account share does); the map
- * keeps both, sorting the colliding group by name and giving later targets a
- * ` #2`, ` #3` suffix so every documented target survives.
- */
 export function projectShare(items: RawApiItem[]): ProjectedShare {
   const groups = new Map<string, RawApiItem[]>()
   for (const item of items) {
@@ -73,7 +64,6 @@ function pathnameOf(url: string): string {
   try {
     return new URL(text).pathname || '/'
   } catch {
-    // Relative URLs have no origin to parse; strip the query and hash by hand.
     return text.split('?')[0].split('#')[0] || '/'
   }
 }
@@ -112,11 +102,6 @@ function projectRequest(request: RawRequest | undefined): ApiRequest | undefined
   return Object.keys(projected).length > 0 ? projected : undefined
 }
 
-/**
- * ApiPost often carries only a raw body example and no field table, so the
- * example is the only record of the body's shape. It is kept verbatim, one
- * line per entry, because comments in the example are documentation too.
- */
 function projectBodyExample(raw: string | undefined): string[] | undefined {
   const text = (raw ?? '').replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim()
   return text === '' ? undefined : text.split('\n')
@@ -140,7 +125,6 @@ function projectResponses(
   return responses
 }
 
-/** Drops the envelope rows, then strips the `data.` prefix inside the payload. */
 function projectResponseParams(params: RawParam[] | undefined): ApiParam[] {
   const fields = projectParams(params, ENVELOPE).map((param): ApiParam => [
     stripDataPrefix(param[0]),

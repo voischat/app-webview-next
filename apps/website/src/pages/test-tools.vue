@@ -9,7 +9,6 @@ import { SESSION_TYPES } from '~/utils/bridge/session-bridge'
 const { t } = useI18n({ useScope: 'global' })
 const { opening: openingTestSession, start: startTestSession } = useOpenSession()
 
-/** Fixed target for exercising `open-session` on a real device. */
 const TEST_GROUP_SESSION = { id: 33810, type: SESSION_TYPES.group } as const
 
 function openTestGroupSession(): void {

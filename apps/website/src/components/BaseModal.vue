@@ -7,10 +7,6 @@ withDefaults(
     confirmText?: string
     dismissible?: boolean
     title: string
-    /**
-     * Paint for the confirm action. `danger` marks the actions that cannot be
-     * undone, so the colour carries the consequence, not the button order.
-     */
     tone?: 'primary' | 'danger'
   }>(),
   {
@@ -27,7 +23,6 @@ const emit = defineEmits<{
 }>()
 
 function handleOpenChange(open: boolean): void {
-  // The SDK refuses Escape and outside presses while not dismissible, so any close here is a cancel.
   if (!open) emit('cancel')
 }
 </script>

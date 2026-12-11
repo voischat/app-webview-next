@@ -15,7 +15,6 @@ defineProps<{
   disabled: boolean
 }>()
 
-// Free text is the value, so the query binding carries both typing and selection.
 const account = defineModel<string>({ required: true })
 const { t } = useI18n({ useScope: 'global' })
 </script>

@@ -8,22 +8,8 @@ import en from './locales/en.json'
 import zhCN from './locales/zh-CN.json'
 import zhTW from './locales/zh-TW.json'
 
-/**
- * A locale entry nothing renders never shows up in review. It outlives the UI
- * that used it, in all three files at once, so it is checked here instead.
- * `vp lint` cannot do it: oxlint does not read `.vue`, and a rule only ever sees
- * the one file it runs on.
- *
- * A key counts as used when its text appears in the source, or when a `t()` /
- * `tm()` template can produce it. Those templates fill their holes from the
- * source's own literals, so `t(`device.roles.${section}`)` next to
- * `['admin', 'member']` vouches for `device.roles.admin`, while an unrelated
- * dynamic string cannot vouch for every key at once.
- */
-
 const SRC = fileURLToPath(new URL('..', import.meta.url))
 
-/** Locale files nest until they end in a message, or in a list of messages. */
 interface LocaleMessages {
   [key: string]: string | string[] | LocaleMessages
 }
@@ -32,7 +18,6 @@ const localeMessages: GenericSchema<LocaleMessages> = lazy(() =>
   record(string(), union([string(), array(string()), localeMessages])),
 )
 
-/** Arrays are content rather than names: the key is `reportTarget.reasons`, not `.0`. */
 function messageKeys(messages: LocaleMessages, prefix = ''): string[] {
   return Object.entries(messages).flatMap(([key, value]) => {
     if (Array.isArray(value)) return []
@@ -60,7 +45,6 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/** A hole stands for one path segment, listed here so it cannot stand for any text at all. */
 const SEGMENT = `(?:${[
   ...new Set(
     [...SOURCE_TEXT.matchAll(/'([^'\n]*)'|"([^"\n]*)"/g)]
@@ -69,7 +53,6 @@ const SEGMENT = `(?:${[
   ),
 ].join('|')})`
 
-/** Templates in a `t()` / `tm()` argument position are the only dynamic keys we can read. */
 function dynamicKeyPatterns(text: string): RegExp[] {
   return [...text.matchAll(/(?<![\w.$])(?:t|tm)\(\s*`((?:[^`\\]|\\.)*)`/g)]
     .map((match) => match[1])

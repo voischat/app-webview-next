@@ -10,7 +10,6 @@ const tokenResponseSchema = object({
   data: optional(object({ 'access-token': optional(string()) })),
 })
 
-/** Explicit sign-in takes priority, including over a native read already in flight. */
 export function createAppBridge(
   source: BridgeSource,
   timeoutMs: number = ACCESS_TOKEN_TIMEOUT_MS,

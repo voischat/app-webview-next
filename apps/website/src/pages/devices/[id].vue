@@ -61,7 +61,6 @@ const { state: emergencyState } = useQuery({
   },
 })
 
-/** A ZX05 answers emergency_support: true yet carries 0/0 quotas. */
 const emergencyUnsupported = computed(() => {
   const quota = emergencyState.value.data?.quota
   return (
@@ -80,7 +79,6 @@ const payment = useWechatRenewPayment({
 })
 
 const payState = payment.state
-/** Closing the paying dialog only hides it; the bridge result still lands. */
 const payingHidden = shallowRef(false)
 const creatingPayment = computed(() => payState.value.kind === 'creating')
 const confirmingOrder = computed(() =>
@@ -93,7 +91,6 @@ const failedTitle = computed(() =>
   failedPayment.value?.order === null ? t('device.orderFailed') : t('device.payStatusFailed'),
 )
 
-/** The wire carries fen; the payment dialog shows yuan. */
 function formatAmount(amount: number): string {
   return `¥${(amount / 100).toFixed(2)}`
 }
@@ -167,12 +164,9 @@ async function confirmUnbind(): Promise<void> {
   unbindConfirm.value = false
   showToast(t('device.unbindSuccess'))
   goBack()
-  // Only the list survives the unbind; invalidating the detail's own query
-  // refetches a device the account can no longer read and strands the page.
   queryCache.invalidateQueries({ key: ['device-management', 'devices'] })
 }
 
-/** Copies through the shared path: the App's clipboard, then the web APIs, then a selection. */
 async function copyText(value: string): Promise<void> {
   if (await copyToClipboard(value)) showToast(t('device.copied'))
   else showToast(t('device.copyFailed'), { type: 'error' })
@@ -195,7 +189,6 @@ function onAvatarChange(event: Event): void {
   const input = event.currentTarget
   if (!(input instanceof HTMLInputElement)) return
   avatarFile.value = input.files?.[0] ?? null
-  // Cleared so that picking the same file twice still fires a change event
   input.value = ''
 }
 
@@ -219,7 +212,6 @@ function onCropConfirmed(blob: Blob): void {
   void uploadAvatar(blob, 'avatar.jpg')
 }
 
-/** A file the WebView cannot decode still uploads, exactly as it did before cropping. */
 function onCropFailed(): void {
   const file = avatarFile.value
   if (file) void uploadAvatar(file, file.name)
@@ -230,7 +222,7 @@ function onCropFailed(): void {
   <RouterView v-if="route.name !== '/devices/[id]'" />
   <div v-else class="page">
     <PageHeader :title="t('device.detailTitle')" />
-    <!-- 底部聊天 CTA 隐藏期间不再预留 footer 空间；放开时恢复 pb-28 -->
+
     <main class="p-4">
       <QueryState
         :status="state.status"
@@ -250,7 +242,7 @@ function onCropFailed(): void {
               >
                 <Avatar :name="device.nick" :src="device.avatar" size="profile" />
               </button>
-              <!-- Native draws the bare 16dp glyph at the corner, no disc. -->
+
               <IconEdit
                 class="pointer-events-none absolute right-0 bottom-0 h-4 w-4 text-text-primary"
               />
@@ -263,11 +255,9 @@ function onCropFailed(): void {
               @change="onAvatarChange"
             />
             <div class="mt-3 h-12 w-full flex items-center justify-center">
-              <!-- The name owns the page axis; the pencil hangs to its right. -->
               <div class="relative inline-flex items-center">
                 <h2 class="text-title-compact font-semibold">{{ device.nick }}</h2>
-                <!-- A mark on the name, not a second block: the glyph matches the
-                     avatar badge, and the box only sets the tap target. -->
+
                 <button
                   type="button"
                   class="icon-button absolute left-full top-1/2 ml-2 h-9 w-9 -translate-y-1/2 focus-visible:ring-2 focus-visible:ring-primary/40"
@@ -283,8 +273,6 @@ function onCropFailed(): void {
             </p>
           </section>
 
-          <!-- Card 1: identity. Rows read "label: value" on one line, as the app does;
-               py-1.5 keeps the 36px pitch that 16px text + 24px line leaves. -->
           <section class="mt-2 overflow-hidden panel">
             <div class="flex items-center px-4 py-1.5 text-body">
               <span class="min-w-0 flex-1 truncate">
@@ -371,7 +359,6 @@ function onCropFailed(): void {
             </RouterLink>
           </section>
 
-          <!-- Card 2: management -->
           <div class="mt-3 overflow-hidden panel">
             <RouterLink
               :to="`/devices/${deviceId}/groups`"
@@ -397,7 +384,6 @@ function onCropFailed(): void {
             </RouterLink>
           </div>
 
-          <!-- Card 3: position; the share switch leads, the rest navigate. -->
           <div
             v-if="device.locationSupport || device.reminderSupport"
             class="mt-3 overflow-hidden panel"
@@ -443,7 +429,6 @@ function onCropFailed(): void {
             </RouterLink>
           </div>
 
-          <!-- Card 4: destructive action, its own card at the bottom. -->
           <div class="mt-3 overflow-hidden panel">
             <button
               type="button"
@@ -458,7 +443,6 @@ function onCropFailed(): void {
       </QueryState>
     </main>
 
-    <!-- 暂时隐藏：原生 open-session 尚未实现，放开时恢复 v-if="device" -->
     <footer
       v-if="false"
       class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[env(safe-area-inset-bottom,0px)]"

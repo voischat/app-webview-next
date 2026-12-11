@@ -42,7 +42,6 @@ const pageTitle = computed(() => {
 })
 
 const inputError = computed<Error | null>(() => {
-  // While the read is pending the account is unknown, not invalid.
   if (accountStatus.value === 'pending') return null
   if (accountStatus.value === 'error') return accountError.value
   if (accountId.value == null) return new Error(t('translation.invalidLoginId'))

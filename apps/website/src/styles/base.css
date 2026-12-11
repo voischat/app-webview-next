@@ -3,25 +3,25 @@
   --color-primary-text: #ffffff;
   --color-danger: #d6322d;
   --color-danger-text: #ffffff;
-  /* Irreversible modal actions: a soft red fill with the label carrying the red. */
+
   --color-danger-soft: #fef3f3;
   --color-danger-soft-text: #e90f1e;
-  /* Pending states: an amber pair for a status that still needs the user. */
+
   --color-warning-soft: #fdf3e2;
   --color-warning-soft-text: #8f4e00;
-  /* The App's recharge call to action. */
+
   --color-promo: #ec8000;
   --color-surface: #f9fafb;
   --color-surface-elevated: #ffffff;
   --color-surface-dialog: #eff6ff;
   --color-surface-muted: #f5f6f8;
   --color-surface-field: #f3f4f6;
-  /* Text entry is pure white on the light theme; controls keep the field fill. */
+
   --color-surface-input: #ffffff;
   --color-surface-selected: #e4f8e7;
-  /* Row fill for a connected device in the App. */
+
   --color-surface-online: #ebfef5;
-  /* Presence: deep green when online, deep gray when offline. */
+
   --color-status-online: #177a52;
   --color-status-offline: #6b6b6c;
   --color-fill: #d9d9d9;
@@ -33,7 +33,7 @@
   color-scheme: dark;
   --color-surface: #121212;
   --color-surface-elevated: #1e1e1e;
-  /* The dialog blue is a light-theme surface; dark keeps the neutral fill. */
+
   --color-surface-dialog: var(--color-surface-elevated);
   --color-surface-muted: #262626;
   --color-surface-field: #2c2c2c;
@@ -60,14 +60,6 @@ html {
   font-size: 18px;
 }
 
-/*
- * The UI SDK writes the popup viewport's box as an inline `inset` shorthand,
- * which Chrome below 87 drops outright. Without offsets the fixed viewport
- * shrink-wraps at the end of the page, so a drawer's sheet opens below the
- * screen while its full-screen backdrop stays on top. These longhands mirror
- * the shorthand (bottom follows the keyboard inset the SDK sets inline) and
- * are inert where the shorthand exists, because inline styles win.
- */
 [data-slot='dialog-viewport'],
 [data-slot='drawer-viewport'] {
   top: 0;
@@ -76,8 +68,6 @@ html {
   left: 0;
 }
 
-/* Cancels the SDK's layered `translate: -50%` centering, which the app's inset
- * utilities cannot override. Global by rule: vois/no-scoped-slot-selector. */
 [data-slot='toast-region'] {
   translate: none;
 }

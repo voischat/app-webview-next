@@ -4,21 +4,16 @@ import { useI18n } from 'vue-i18n'
 import BaseDrawer from '~/components/BaseDrawer.vue'
 
 const props = defineProps<{
-  /** Coordinate types this panel can switch between; one hides the chip row. */
   tabs: { key: string; label: string }[]
   active: string
-  /** The subject's time, when it has one. */
   title?: string
   address: string
   addressPending: boolean
   rows: { label: string; value: string }[]
-  /** Where the subject sits in a multi-point type, e.g. SOS 2/5. */
   step?: { index: number; count: number } | null
-  /** Slides the sheet out of view while another sheet owns the map. */
   hidden?: boolean
 }>()
 
-/** The sheet's strip state: a map interaction folds it down, the grabber opens it. */
 const collapsed = defineModel<boolean>('collapsed', { default: false })
 
 const emit = defineEmits<{
@@ -39,7 +34,6 @@ function tabId(key: string): string {
   return `${panelId}-tab-${key}`
 }
 
-/** Arrow and Home/End move the selected tab, as the tablist pattern expects. */
 function onTablistKeydown(event: KeyboardEvent): void {
   const keys = props.tabs.map((tab) => tab.key)
   const current = keys.indexOf(props.active)
@@ -56,7 +50,6 @@ function onTablistKeydown(event: KeyboardEvent): void {
   void nextTick(() => document.getElementById(tabId(key))?.focus())
 }
 
-// The chip row scrolls on a narrow phone; keep the selected type in view.
 watch(
   () => props.active,
   async () => {
@@ -65,8 +58,6 @@ watch(
     const list = tablist.value
     const tab = document.getElementById(tabId(props.active))
     if (!list || !tab) return
-    // Scroll the tab strip directly so an off-screen collapsed sheet cannot
-    // scroll its overflow-hidden map viewport.
     list.scrollLeft = Math.max(0, tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2)
   },
   { immediate: true },
@@ -118,8 +109,6 @@ watch(
           aria-live="polite"
           :aria-busy="addressPending"
         >
-          <!-- Skeleton: two bars sized like a typical two-line address, so the
-           panel does not jump when the resolved text lands. -->
           <span
             v-if="addressPending"
             class="flex flex-col"
@@ -169,7 +158,6 @@ watch(
 </template>
 
 <style scoped>
-/* The row still scrolls to the active chip; a scrollbar would run under the pills. */
 .map-point-tabs {
   scrollbar-width: none;
 }

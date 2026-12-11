@@ -22,9 +22,7 @@ import {
 import { MAX_NAME_LENGTH } from '~/utils/field-schema'
 import { toMapPoint } from '~/utils/track'
 
-/** Fallback centre (Shenzhen) while the device has neither a fence nor a fix. */
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
-/** Native's radius range and step, in meters. */
 const MIN_RADIUS = 200
 const MAX_RADIUS = 1000
 const RADIUS_STEP = 50
@@ -48,35 +46,20 @@ const { state, refetch: reload } = useQuery({
 
 const fence = computed<DeviceFence | null>(() => state.value.data ?? null)
 
-/** The first fix places an empty draft's map; a failed fix leaves the default. */
 const deviceRealtime = useDeviceRealtimeLocation(deviceId, { poll: false })
 const deviceFix = deviceRealtime.lastFix
-/** The fix in the GCJ-02 system the map draws in. */
 const deviceMapPoint = computed(() => (deviceFix.value ? toMapPoint(deviceFix.value) : null))
 
 const center = shallowRef<AMapPoint | null>(null)
-/** The latest pick; the map previews it until 确认 commits or 取消 reverts. */
 const pending = shallowRef<AMapPoint | null>(null)
-/** Bumped on confirm so the editor animates a refit of the committed fence. */
 const fitNonce = shallowRef(0)
 const radius = shallowRef(300)
 const name = shallowRef('')
-/**
- * Native leaves 围栏中心 empty until the centre is set: the seeded position only
- * places the map, it does not claim to be the user's choice.
- */
 const picked = shallowRef(false)
 const deleteConfirmation = shallowRef(false)
 
-/** Addresses keyed by point, so cancelling a pick restores the old centre's
- * address without a second lookup. */
 const addresses = shallowRef(new Map<string, string>())
 
-/**
- * Seeds the draft once per device. A stored fence wins; otherwise the first
- * realtime fix places the map, and a failed fix leaves the default centre.
- * Once seeded, a late reply never overwrites a pending or confirmed pick.
- */
 let seededDeviceId: number | null = null
 
 function seedFence(stored: DeviceFence): void {
@@ -96,7 +79,6 @@ watch(
   () => [state.value.data, deviceRealtime.state.value.status, deviceMapPoint.value] as const,
   ([data, status, fix]) => {
     if (deviceId.value == null || seededDeviceId === deviceId.value) return
-    // The fence query is still pending; its answer decides which seed wins.
     if (data === undefined) return
     if (data) {
       seededDeviceId = deviceId.value
@@ -113,18 +95,12 @@ watch(
   { immediate: true },
 )
 
-/** Native explains the gesture once on entry, then gets out of the map's way. */
 onMounted(() => {
   showToast(t('device.fencePickHint'), { type: 'info' })
 })
 
 const mapCenter = computed(() => center.value ?? deviceMapPoint.value ?? DEFAULT_CENTER)
 
-/**
- * The shared map chrome's locate-me button and viewer dot read the phone's own
- * fix, so the editor must supply one even though its fence centre stays a free
- * pick.
- */
 const realtime = useRealtimeLocation({
   source: createPageLocationSource(DEFAULT_CENTER),
   immediate: true,
@@ -134,10 +110,8 @@ const myMarker = computed(() => {
   return fix ? { lng: fix.longitude, lat: fix.latitude } : null
 })
 
-/** The point the map and the 围栏中心 row describe: the pick while pending. */
 const shownPoint = computed(() => pending.value ?? center.value)
 
-/** The circle the map previews; a stored fence keeps its id. */
 const preview = computed<DeviceFence | null>(() => {
   const point = shownPoint.value
   if (!point) return null
@@ -150,7 +124,6 @@ const preview = computed<DeviceFence | null>(() => {
   }
 })
 
-/** The confirmed centre a pending pick would replace. */
 const fenceFrom = computed(() => (pending.value ? center.value : null))
 
 const address = computed(() => {
@@ -166,10 +139,6 @@ function formatPoint(point: AMapPoint): string {
   return `${point.lng.toFixed(5)}, ${point.lat.toFixed(5)}`
 }
 
-/**
- * The address of the shown centre. Until one is picked the row stays empty like
- * native; when the lookup is unavailable the coordinates keep it informative.
- */
 const centerText = computed(() => {
   const point = shownPoint.value
   if (!point) return ''
@@ -185,9 +154,7 @@ async function showAddress(point: AMapPoint): Promise<void> {
     const cache = new Map(addresses.value)
     cache.set(key, next)
     addresses.value = cache
-  } catch {
-    // Coordinates are the fallback; failed lookups stay uncached.
-  }
+  } catch {}
 }
 
 function pickCenter(point: AMapPoint): void {
@@ -207,7 +174,6 @@ function cancelPick(): void {
   pending.value = null
 }
 
-/** Native's ± buttons step the radius by 50 m and clamp to 200–1000 m. */
 function stepRadius(delta: number): void {
   radius.value = Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, radius.value + delta))
 }
@@ -249,7 +215,6 @@ async function save(): Promise<void> {
   }
 }
 
-/** Returns the trimmed name, or null after telling the user what is missing. */
 function parseName(value: string): string | null {
   const trimmed = value.trim()
   if (trimmed.length === 0) {
@@ -319,8 +284,6 @@ async function removeFence(): Promise<void> {
             </template>
           </MapCanvas>
 
-          <!-- Radius sits at the top like native: the two end labels name the
-               range, the round buttons step it, the slider carries the green dot. -->
           <section
             class="absolute left-0 right-0 top-0 z-2 rounded-b-[28px] bg-surface-elevated px-4 pb-4 pt-3 shadow-lg"
           >

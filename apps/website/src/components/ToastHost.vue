@@ -13,7 +13,6 @@ const { dismissToast } = useToast()
     align="center"
     class="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] z-modal flex flex-row justify-center"
   >
-    <!-- The toast itself is the dismiss target: no close affordance to aim at. -->
     <Toast
       class="toast-pill pointer-events-auto flex max-w-sm cursor-pointer items-center rounded-standard px-4 py-3 text-left text-2nd-body shadow-lg"
       @click="dismissToast"

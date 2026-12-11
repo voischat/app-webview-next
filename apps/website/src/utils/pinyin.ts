@@ -1,6 +1,5 @@
 import { pinyin } from 'pinyin-pro'
 
-/** The App files digits and symbols under `#`, then A-Z. */
 export const INITIALS = [
   '#',
   'A',
@@ -41,7 +40,6 @@ function initialOf(letter: string): Initial | null {
   return INITIAL_SET.has(letter) ? (letter as Initial) : null
 }
 
-/** The letter the App's A-Z rail would file this name under. */
 export function contactInitial(name: string): Initial {
   const first = name.trim().charAt(0)
   if (!first) return '#'
@@ -62,7 +60,6 @@ export interface ContactEntry<T> {
   initial: Initial
 }
 
-/** Native orders the address book by initial, then by pinyin, not by API order. */
 export function sortContactsByInitial<T>(
   items: readonly T[],
   nameOf: (item: T) => string,

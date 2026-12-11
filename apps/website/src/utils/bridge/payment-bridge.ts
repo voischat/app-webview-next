@@ -1,40 +1,23 @@
-// @env browser
-
 import type { WechatPayRes, WechatPrepay } from '@vois/webview-bridge'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
 import { i18n } from '~/i18n'
 
-/**
- * One native answer, normalized to what the page can act on. WeChat only takes
- * the money when the bridge reports both `errcode` and `wxpaycode` as zero.
- */
 export type WechatPayOutcome =
   | { kind: 'paid'; response: WechatPayRes }
   | { kind: 'unsupported'; message: string }
   | { kind: 'timedOut'; message: string }
   | { kind: 'failed'; message: string; code?: number }
 
-/**
- * Native's pending callback is keyed by `prepayid`. A WeChat-side rejection
- * before its `PayResp` never matches that key, so the bridge can wait forever.
- * Two minutes leaves a normal WeChat round trip intact.
- */
 const WECHAT_PAY_TIMEOUT_MS = 120_000
 
 interface PaymentBridge {
   request: (type: 'wechat-app-prepay', data: WechatPrepay) => Promise<WechatPayRes>
 }
 
-/** Where the bridge comes from; injectable so both answers are testable. */
 export interface PaymentBridgeSource {
-  /** Resolves with the ready bridge, or `undefined` where native never injects one. */
   whenReady: () => Promise<PaymentBridge | undefined>
 }
 
-/**
- * Native's answer is untyped until parsed: iOS 5.0.6 answers an unregistered
- * action with `{ success, message }` instead of the protocol's `errcode`.
- */
 interface WechatPayBridgeResponse {
   errcode?: number
   errmsg?: string
@@ -43,7 +26,6 @@ interface WechatPayBridgeResponse {
   data?: { wxpaycode?: number }
 }
 
-/** Reads the protocol answer. A missing `errcode` means the action was not handled. */
 function classifyWechatPay(response: WechatPayRes): WechatPayOutcome {
   const answer: WechatPayBridgeResponse = response
   const message = answer.errmsg ?? answer.message ?? ''
@@ -66,7 +48,6 @@ function classifyWechatPay(response: WechatPayRes): WechatPayOutcome {
   return { kind: 'paid', response }
 }
 
-/** One bridge attempt. A rejected request and a missing bridge both become outcomes. */
 async function payThroughBridge(
   source: PaymentBridgeSource,
   prepay: WechatPrepay,
@@ -98,7 +79,6 @@ async function payThroughBridge(
   }
 }
 
-/** The promise's value, or `undefined` once it outlasts `ms`. */
 async function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
@@ -113,11 +93,6 @@ async function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | und
   }
 }
 
-/**
- * Bounds the whole bridge attempt, including the wait for the bridge itself.
- * The page never sees a throw, and a wait that outlives the deadline reports an
- * unknown result instead of staying in `paying`.
- */
 export function createWechatPay(
   source: PaymentBridgeSource,
   timeoutMs: number = WECHAT_PAY_TIMEOUT_MS,

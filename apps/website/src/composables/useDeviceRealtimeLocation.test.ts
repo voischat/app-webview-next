@@ -26,7 +26,6 @@ const NEXT: TrackPoint = { ...FIX, lng: 114.07, lat: 22.655, time: '2026-12-07 1
 let visibility: DocumentVisibilityState = 'visible'
 const apps: App[] = []
 
-/** Mounts the composable in a real Pinia + Pinia Colada app, with a controllable device id. */
 function mountRealtime(initialId: number | null = 7) {
   const deviceId = shallowRef<number | null>(initialId)
   let api!: ReturnType<typeof useDeviceRealtimeLocation>
@@ -45,7 +44,6 @@ function mountRealtime(initialId: number | null = 7) {
   return { deviceId, api }
 }
 
-/** Lets the query's promise chain and the render it triggers land. */
 async function settle(): Promise<void> {
   await Promise.resolve()
   await Promise.resolve()
@@ -61,8 +59,6 @@ function setVisibility(next: DocumentVisibilityState): void {
 }
 
 beforeEach(() => {
-  // Only the poll's setInterval is faked, so Colada's and the test's own
-  // setTimeout continue to run.
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
   Object.defineProperty(document, 'visibilityState', {
     configurable: true,
@@ -72,7 +68,6 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const app of apps.splice(0)) app.unmount()
-  // Drop the own getter; Document.prototype's own definition answers again.
   Reflect.deleteProperty(document, 'visibilityState')
   visibility = 'visible'
   vi.useRealTimers()

@@ -25,9 +25,6 @@ const { state, refetch: reload } = useQuery({
   query: getRenewOrderRecords,
 })
 
-// Records are account wide; when the device profile loads they narrow to that
-// device's card. A device without a card, or a failed profile read, keeps the
-// full list instead of blocking the page.
 const { state: deviceState } = useQuery({
   key: () => ['device-management', 'device', deviceId.value],
   query: () => {
@@ -44,7 +41,6 @@ const filteredRecords = computed(() =>
     : records.value,
 )
 
-/** Payment kind → its label key; a new kind breaks typecheck here. */
 const PAYMENT_KIND_KEYS = {
   unpaid: 'device.orderStatusUnpaid',
   paid: 'device.orderStatusPaid',
@@ -54,7 +50,6 @@ const PAYMENT_KIND_KEYS = {
   error: 'device.orderStatusError',
 } satisfies Record<RenewPaymentKind, string>
 
-/** Payment kind → tag tone; every kind has a tone, including an unknown code. */
 const PAYMENT_TONES = {
   unpaid: 'warning',
   paid: 'success',
@@ -65,14 +60,12 @@ const PAYMENT_TONES = {
   unknown: 'danger',
 } satisfies Record<RenewPaymentState['kind'], TagTone>
 
-/** Charge kind → tag tone. */
 const CHARGE_TONES = {
   charged: 'success',
   uncharged: 'warning',
   unknown: 'danger',
 } satisfies Record<RenewChargeState['kind'], TagTone>
 
-/** The wire carries fen; the page shows yuan. */
 function formatAmount(amount: number): string {
   return `¥${(amount / 100).toFixed(2)}`
 }

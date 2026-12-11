@@ -17,7 +17,6 @@ export interface TranslationMembership {
   skill: MultiTranslationSkill | null
 }
 
-/** The multi-language editor only runs for the membership skills; 1 and 2 use their own editor. */
 export function isMultiTranslationSkill(skill: number): skill is MultiTranslationSkill {
   return skill === TRANSLATION_SKILL.google || skill === TRANSLATION_SKILL.qwen
 }
@@ -36,11 +35,6 @@ export interface TranslationTarget extends TranslationSetting {
   avatar: string
 }
 
-/**
- * What the translate endpoints return. `state` owns the toggle: the backend
- * keeps the stored `skill` (3 or 4) while translation is off, so skill cannot
- * be read as the on/off signal. Groups don't send it yet, hence the fallback.
- */
 interface TranslationDto {
   state?: TranslationState
   skill: number
@@ -110,10 +104,6 @@ export async function getSmartDevices(): Promise<SmartDevice[]> {
   }))
 }
 
-/**
- * The account's multi-language translation entitlement. The backend requires
- * the account id in the body; without it the call answers `errcode: 20 参数错误`.
- */
 export async function getTranslationMembership(userId: number): Promise<TranslationMembership> {
   const response = await weilaFetch<{ membership?: { skill?: number } | null }>(
     '/v2/account/translate/get-membership',
@@ -151,10 +141,6 @@ export async function getTranslationTargets(
   return response.data.groups.map(toGroupTarget)
 }
 
-/**
- * Single-target read. Friends have a dedicated endpoint, so a page that already
- * knows the id skips downloading the whole roster to filter it.
- */
 export async function getTranslationTarget(
   kind: TranslationTargetKind,
   userId: number,
@@ -168,15 +154,10 @@ export async function getTranslationTarget(
     return response.data.friend?.user_id ? toFriendTarget(response.data.friend) : null
   }
 
-  // ponytail: no single-group endpoint yet, so groups still list and filter
   const items = await getTranslationTargets(kind, userId)
   return items.find((item) => item.id === targetId) ?? null
 }
 
-/**
- * The backend rewrites the whole row, so an off save omits the language pair to
- * clear it instead of caching the last selection. An on save carries the pair.
- */
 export async function changeTranslationTarget(
   kind: TranslationTargetKind,
   userId: number,
@@ -259,7 +240,6 @@ export async function changeGroupMember(
   return toFriendTarget(response.data.member)
 }
 
-/** Legacy rows keep skill 0 while off; the editors only ever send a real skill. */
 function toSkill(skill: number): TranslationSkill {
   if (skill === TRANSLATION_SKILL.basicZhEn) return TRANSLATION_SKILL.basicZhEn
   if (skill === TRANSLATION_SKILL.premiumZhEn) return TRANSLATION_SKILL.premiumZhEn

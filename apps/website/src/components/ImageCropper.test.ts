@@ -11,7 +11,6 @@ const { cropImageMock, CROP } = vi.hoisted(() => ({
 
 vi.mock('@ui-sdk/vue/image', () => ({ cropImage: cropImageMock }))
 
-// The real cropper needs layout and image decoding to produce a crop, neither of which jsdom has.
 vi.mock('@ui-sdk/vue/image-cropper', async () => {
   const { defineComponent, h, onMounted } = await import('vue')
   const part = (name: string) =>
@@ -113,11 +112,6 @@ beforeEach(() => {
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
-/**
- * The cropper mounts only after `normalizeImageOrientation` settles, which is
- * slower than one flush under CI load. Poll for it instead of asserting on a
- * fixed delay.
- */
 async function waitForCropper(timeoutMs = 2000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
@@ -206,8 +200,6 @@ describe('ImageCropper', () => {
     buttonLabeled('Confirm').click()
     await flush()
 
-    // The preview's object URL, not the File: the upload must decode through the
-    // same path the preview did or EXIF orientation splits the two.
     expect(cropImageMock).toHaveBeenCalledWith('blob:test', CROP, {
       type: 'image/jpeg',
       quality: 0.85,

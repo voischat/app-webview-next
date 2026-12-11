@@ -10,8 +10,6 @@ import { wgs84ToGcj02 } from '~/utils/coords'
 import type { TrackPoint } from '~/utils/device-api'
 import FencePage from './fence.vue'
 
-// MapCanvas only needs the loader to resolve; the real SDK (and its script
-// injection) stays out of jsdom entirely.
 const loadAMapMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/composables/useAMap', async () => {
@@ -19,7 +17,6 @@ vi.mock('~/composables/useAMap', async () => {
   return { useAMap: () => ({ ...useAMap(), loadAMap: loadAMapMock }) }
 })
 
-/** The transport `createPageLocationSource` hands the page; each test fills it. */
 const locationSource = vi.hoisted(() => ({
   // SAFETY: the slot starts empty and only this file's mounts write a source.
   current: null as RealtimeLocationSource | null,
@@ -45,7 +42,6 @@ const apiMocks = vi.hoisted(() => ({
 
 vi.mock('~/utils/device-api', () => apiMocks)
 
-/** The phone's own fix; the editor draws it while the centre stays a free pick. */
 const FIX: BridgeLocation = {
   latitude: 22.648,
   longitude: 114.061,
@@ -76,12 +72,10 @@ afterEach(() => {
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
 
-/** The markers recorded with the viewer-location title. */
 function meMarkers(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'My location')
 }
 
-/** A promise a test settles after the page has already rendered. */
 function deferred<T>() {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((done) => {
@@ -90,7 +84,6 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-/** Mounts the page through the real router, query layer, and i18n messages. */
 async function mountFence(
   options: {
     fix?: TrackPoint | null
@@ -127,7 +120,6 @@ describe('fence editor location wiring', () => {
     const markers = meMarkers(fake.calls)
     expect(markers).toHaveLength(1)
     expect(markers[0]?.position).toEqual([114.061, 22.648])
-    // The editor picks the centre anywhere, so the viewer dot must not swallow taps.
     expect(markers[0]?.bubble).toBe(true)
   })
 
@@ -150,7 +142,6 @@ describe('fence editor location wiring', () => {
     const fake = await mountFence({ fix: DEVICE_FIX })
 
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
-    // Seeding places the map; the 围栏中心 row stays empty until a real pick.
     expect(mounted?.host.textContent).not.toContain('114.06100')
   })
 

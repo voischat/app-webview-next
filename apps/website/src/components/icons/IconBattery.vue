@@ -1,7 +1,4 @@
-<script setup lang="ts">
-// The App's ic_battery drawable, copied byte-identical from res/drawable/ic_battery.xml;
-// native strokes it at 16dp.
-</script>
+<script setup lang="ts"></script>
 
 <template>
   <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">

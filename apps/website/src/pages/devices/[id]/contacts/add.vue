@@ -23,9 +23,7 @@ const { goBack } = usePageBack()
 const { showToast } = useToast()
 const selectedIds = shallowRef<number[]>([])
 const confirmationOpen = shallowRef(false)
-// Filter over the picked friends; the address book itself is small enough to filter locally.
 const keyword = shallowRef('')
-// Draft of the application message; refilled with the default each time the dialog opens.
 const inviteMessage = shallowRef('')
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
@@ -60,7 +58,6 @@ const visibleFriends = computed(() => {
       item.nick.toLowerCase().includes(query) || item.userNum.toLowerCase().includes(query),
   )
 })
-/** Consecutive rows share an initial; the sort already puts `#` first. */
 const friendGroups = computed(() => {
   const groups: { initial: Initial; entries: ContactEntry<Friend>[] }[] = []
   for (const entry of visibleFriends.value) {
@@ -71,7 +68,6 @@ const friendGroups = computed(() => {
   return groups
 })
 
-/** Below four rows the fixed rail would be taller than the list. */
 const RAIL_MIN_ROWS = 4
 const presentInitials = computed(() => new Set(visibleFriends.value.map((entry) => entry.initial)))
 const selectableFriends = computed(() =>
@@ -109,7 +105,6 @@ const allSelected = computed(
 const inviteMutation = useMutation({
   mutation: async (input: { inviteeIds: number[]; detail: string }) => {
     if (deviceId.value == null) throw new Error(t('device.invalidId'))
-    // One application per picked friend, sent sequentially in list order.
     for (const inviteeId of input.inviteeIds) {
       await inviteDeviceFriend(deviceId.value, inviteeId, input.detail)
     }
@@ -215,8 +210,7 @@ async function submit(): Promise<void> {
               </button>
             </template>
           </div>
-          <!-- Spans the list between the search row and the fixed action bar; move it
-               with their heights. The cap keeps the App's letter pitch on tall screens. -->
+
           <AzIndexRail
             v-if="visibleFriends.length >= RAIL_MIN_ROWS"
             class="fixed right-4 top-[7.5rem] bottom-[calc(env(safe-area-inset-bottom,0px)+5.25rem)] z-10 max-h-[23.5rem]"

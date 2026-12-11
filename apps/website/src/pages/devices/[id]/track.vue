@@ -30,21 +30,17 @@ import { subjectRows, type MapSubject } from '~/utils/map-subjects'
 import { buildAmapNavigationUrl } from '~/utils/shared-points'
 import { buildDayTrack, formatTrackPoint, formatTrackTime, toMapPoint } from '~/utils/track'
 
-/** Fallback center (Shenzhen) while there is no fix and no track point yet. */
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
 
 const route = useRoute()
 const { t } = useI18n({ useScope: 'global' })
-/** Native opens the date picker as the page appears, today preselected. */
 const calendarOpen = shallowRef(true)
 const selectedDate = shallowRef(today(getLocalTimeZone()).toString())
 const awaitingDate = shallowRef<string | null>(null)
-/** The date pill only appears once a day has actually been confirmed. */
 const dateConfirmed = shallowRef(false)
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
-/** Same key as the device-detail page, so the avatar pin shares its cache. */
 const { state: deviceState } = useQuery({
   key: () => ['device-management', 'device', deviceId.value],
   query: () => {
@@ -54,7 +50,6 @@ const { state: deviceState } = useQuery({
 })
 const device = computed(() => deviceState.value.data ?? null)
 
-/** The device's own fix, polled; a failure must not blank the track page. */
 const deviceRealtime = useDeviceRealtimeLocation(deviceId)
 const deviceFix = deviceRealtime.lastFix
 
@@ -71,12 +66,7 @@ const recent = computed(() => {
   return point ? toMapPoint(point) : null
 })
 const trackPoints = computed(() => buildDayTrack(trackState.value.data ?? []))
-/** The user's pick; null until a marker, a tab or the list chooses one. */
 const selection = shallowRef<{ key: 'me' | 'device' | 'track'; index?: number } | null>(null)
-/**
- * What the sheet shows before any pick, in the page's order of interest: the
- * day's last point, the device, then the phone.
- */
 const defaultSelection = computed(() => {
   if (trackPoints.value.length > 0)
     return { key: 'track' as const, index: trackPoints.value.length - 1 }
@@ -85,24 +75,13 @@ const defaultSelection = computed(() => {
   return null
 })
 const active = computed(() => selection.value ?? defaultSelection.value)
-/**
- * The two sheets have no closed state once a subject exists: the coordinate
- * sheet starts as the strip at the map's bottom, and a map interaction folds
- * whichever is open back down.
- */
 const panelCollapsed = shallowRef(true)
 const listCollapsed = shallowRef(false)
 const focus = shallowRef<AMapPoint | null>(null)
-/**
- * What covers the map while a sheet is open: the rendered sheet, flush with the
- * map's bottom edge. It grows with the tab, step and action rows, so it is
- * measured after each change; jsdom has no layout, hence the fallback.
- */
 const FALLBACK_PANEL_HEIGHT = 404
 const focusInsets = shallowRef({ top: 0, bottom: FALLBACK_PANEL_HEIGHT })
 const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
 
-/** The panel's rendered height, or the fallback when it has not painted yet. */
 function panelHeight(): number {
   const element = panelRef.value?.$el
   if (!(element instanceof HTMLElement)) return FALLBACK_PANEL_HEIGHT
@@ -118,17 +97,11 @@ const {
   clearCache: clearPointAddressCache,
 } = usePointAddress()
 
-/** The date the map shows, as native's `M/d` tag. */
 const dateLabel = computed(() => {
   const date = parseDate(selectedDate.value)
   return `${date.month}/${date.day}`
 })
 
-/**
- * The first fix after entry places the camera when the day has no track; later
- * polls move only the dot, so the user's pan and zoom survive. A device change
- * drops the frozen target.
- */
 const entryTarget = shallowRef<AMapPoint | null>(null)
 watch(
   [deviceId, recent],
@@ -146,11 +119,6 @@ const center = computed(
   () => trackPoints.value[trackPoints.value.length - 1] ?? entryTarget.value ?? DEFAULT_CENTER,
 )
 
-/**
- * The shared map chrome draws its locate-me button and viewer dot from the
- * phone's own fix, so this page has to provide one; the device's dot comes
- * from the realtime poll.
- */
 const realtime = useRealtimeLocation({
   source: createPageLocationSource(DEFAULT_CENTER),
   immediate: true,
@@ -228,20 +196,17 @@ const tabs = computed(() => {
 
 const activeRows = computed(() => (activeSubject.value ? subjectRows(activeSubject.value, t) : []))
 
-/** The track point the map and the drawer highlight; null on another tab. */
 const selectedTrackIndex = computed(() => {
   if (active.value?.key !== 'track' || trackPoints.value.length === 0) return null
   return active.value.index ?? trackPoints.value.length - 1
 })
 
-/** An open sheet owns the map bottom; the rail waits until both are folded. */
 const sheetExpanded = computed(
   () =>
     (activeSubject.value != null && !panelCollapsed.value) ||
     (listOpen.value && !listCollapsed.value),
 )
 
-/** Puts the shown subject mid-band; the sheet's height sets the band's bottom. */
 function focusSubject(): void {
   const subject = activeSubject.value
   if (!subject) return
@@ -249,7 +214,6 @@ function focusSubject(): void {
   focus.value = { lng: subject.point.lng, lat: subject.point.lat }
 }
 
-// Unfolding from the strip brings the shown subject back into the band.
 watch(panelCollapsed, (value, was) => {
   if (!was || value) return
   void nextTick(focusSubject)
@@ -261,15 +225,12 @@ function openSubject(next: { key: 'me' | 'device' | 'track'; index?: number }): 
   const subject = subjectAt(next)
   if (!subject) return
   selection.value = next
-  // The coordinate sheet replaces the point list, which only opens while it is folded.
   listOpen.value = false
   void loadPointAddress(subject.point)
   if (panelCollapsed.value) {
-    // Unfolding runs the watcher above, which measures and focuses the new subject.
     panelCollapsed.value = false
     return
   }
-  // The focus band depends on the sheet this subject renders, so measure it first.
   void nextTick(focusSubject)
 }
 
@@ -298,7 +259,6 @@ function selectFromList(index: number): void {
   selectPoint(index)
 }
 
-/** The rail's 轨迹点 tool: the list opens over the folded sheet, or packs up. */
 function toggleList(): void {
   if (listOpen.value) {
     listOpen.value = false
@@ -316,20 +276,17 @@ function openMePanel(): void {
   openSubject({ key: 'me' })
 }
 
-/** Whichever sheet is open folds back down to its strip when the map is used. */
 function collapseSheets(): void {
   if (listOpen.value) listCollapsed.value = true
   else panelCollapsed.value = true
 }
 
-/** 导航到 TA: opens AMap's route planner, with the phone's fix as the start when known. */
 function navigateToPoint(): void {
   const point = activeSubject.value?.point
   if (!point) return
   openExternalUrl(buildAmapNavigationUrl(point, myMarker.value))
 }
 
-/** A new day folds the sheet back to its strip and shows that day's last point. */
 function resetPointSelection(): void {
   selection.value = null
   panelCollapsed.value = true
@@ -340,10 +297,6 @@ function resetPointSelection(): void {
 
 watch(selectedDate, resetPointSelection)
 
-/**
- * An empty day reports through the bottom toast native uses, which times out on
- * its own: the map stays bare afterwards instead of holding a floating pill.
- */
 const emptyToast = shallowRef(false)
 let emptyToastTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -381,8 +334,6 @@ function confirmDate(date: string): void {
   selectedDate.value = date
   dateConfirmed.value = true
   calendarOpen.value = false
-  // Confirming the same day keeps the query key, so the watcher never fires and
-  // an empty day would stay silent; report it here instead.
   if (unchanged && trackState.value.status === 'success' && trackPoints.value.length === 0) {
     showEmptyToast()
     awaitingDate.value = null

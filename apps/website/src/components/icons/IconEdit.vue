@@ -1,8 +1,4 @@
-<script setup lang="ts">
-// The App's ic_edit vector, copied byte-identical from res/drawable/ic_edit.xml
-// inside vender/WL_V5.0.8_Code508_10201402.apk; native draws it at 16dp on the
-// avatar and 24dp beside the name.
-</script>
+<script setup lang="ts"></script>
 
 <template>
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

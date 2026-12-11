@@ -6,25 +6,21 @@ import { loginDebugAccount, probeDebugServer, readDebugSession } from '../src/de
 import type { DebugCredentials } from '../src/config.ts'
 import type { JsonValue } from '../src/json.ts'
 
-/** A fetch that always answers with one JSON status. */
 function fetchJson(status: number, body: JsonValue): FetchLike {
   return async () =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
 
-/** A fetch that always fails like a dead port does. */
 const fetchDead: FetchLike = async () => {
   throw new Error('ECONNREFUSED')
 }
 
-/** Records one request and answers with a canned response. */
 interface RecordedRequest {
   url: string
   method?: string
   body?: string
 }
 
-/** What one canned server exposes to a test. */
 interface RecordedExchange {
   requests: RecordedRequest[]
   fetchImpl: FetchLike

@@ -39,7 +39,6 @@ async function load(): Promise<{ member: GroupMember; canManage: boolean }> {
   ])
   const member = members.find((item) => item.userId === memberId.value)
   if (!member) throw new Error(t('device.noMatchingMembers'))
-  // Native lets a group admin manage members too, not just the creator.
   const group = groups.find((item) => item.groupId === groupId.value)
   return { member, canManage: (group?.isCreator ?? false) || (group?.isAdmin ?? false) }
 }
@@ -49,7 +48,6 @@ const { state, refetch: reload } = useQuery({
   query: load,
 })
 const member = computed(() => state.value.data?.member ?? null)
-/** The owner or an admin manages members, but never the device itself. */
 const canManage = computed(
   () =>
     (state.value.data?.canManage ?? false) &&
@@ -109,7 +107,6 @@ async function transferOwner(): Promise<void> {
     <main class="p-4">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <template v-if="member">
-          <!-- The name carries the header; read-only facts sit on the background as centred `key：value` lines. -->
           <section class="flex flex-col items-center py-4">
             <Avatar :name="member.nick" :src="member.avatar" size="2xl" />
             <p class="mt-3 text-small text-text-secondary">

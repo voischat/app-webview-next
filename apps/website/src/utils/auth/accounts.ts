@@ -1,6 +1,5 @@
 import type { SavedAccount } from './types'
 
-/** User IDs merge Bridge and password sign-ins; legacy credentials merge by account name. */
 export function mergeAccount(accounts: SavedAccount[], incoming: SavedAccount): SavedAccount[] {
   const matches = accounts.filter(
     (saved) =>

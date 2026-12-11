@@ -6,12 +6,10 @@ import type { AMapPoint } from '~/composables/useAMap'
 const WGS84_SEMI_MAJOR = 6378245
 const WGS84_ECC_SQUARED = 0.006693421622965943
 
-/** Great-circle distance in meters between two GCJ-02 map points. */
 export function distanceMeters(a: AMapPoint, b: AMapPoint): number {
   return distance(point([a.lng, a.lat]), point([b.lng, b.lat]), { units: 'meters' })
 }
 
-/** [west, south, east, north] over a non-empty point set, AMap's `Bounds` order. */
 export function boundsOf(points: AMapPoint[]): [number, number, number, number] {
   const [west, south, east, north] = bbox(
     featureCollection(points.map((one) => point([one.lng, one.lat]))),
@@ -19,7 +17,6 @@ export function boundsOf(points: AMapPoint[]): [number, number, number, number] 
   return [west!, south!, east!, north!]
 }
 
-/** Latitude offset term of the standard WGS-84 to GCJ-02 approximation. */
 function transformLat(x: number, y: number): number {
   let ret = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x))
   ret += ((20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2) / 3
@@ -28,7 +25,6 @@ function transformLat(x: number, y: number): number {
   return ret
 }
 
-/** Longitude offset term of the same approximation. */
 function transformLng(x: number, y: number): number {
   let ret = 300 + x + 2 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x))
   ret += ((20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2) / 3
@@ -37,11 +33,6 @@ function transformLng(x: number, y: number): number {
   return ret
 }
 
-/**
- * Approximate WGS-84 to GCJ-02 conversion, precise to a few meters. AMap only
- * draws GCJ-02, so GPS points (coordType 1) are shifted before they go on the
- * map; the error is far below what a track polyline makes visible.
- */
 export function wgs84ToGcj02(lng: number, lat: number) {
   let dLat = transformLat(lng - 105, lat - 35)
   let dLng = transformLng(lng - 105, lat - 35)

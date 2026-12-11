@@ -1,44 +1,37 @@
 import type { ApiEndpoint, ApiParam, ApiShared, ApiSnapshot } from './types.ts'
 import { compareKeys } from './project.ts'
 
-/** An endpoint together with the key it is stored under. */
 export interface EndpointEntry {
   key: string
   endpoint: ApiEndpoint
 }
 
-/** One matching field and where it lives: `request body`, `response 成功`, ... */
 export interface FieldHit {
   scope: string
   param: ApiParam
 }
 
-/** An endpoint selected by a query plus the fields that matched. */
 export interface EndpointMatch {
   entry: EndpointEntry
   hits: FieldHit[]
 }
 
-/** Compact list row for humans and `--json`. */
 export interface EndpointSummary {
   key: string
   name: string
   description?: string
 }
 
-/** `--json` view of a matched endpoint: its key plus the endpoint fields. */
 export interface SelectedEndpoint extends ApiEndpoint {
   key: string
 }
 
-/** Lists every endpoint sorted by `METHOD /path`. */
 export function endpointEntries(snapshot: ApiSnapshot): EndpointEntry[] {
   return Object.keys(snapshot.endpoints)
     .sort(compareKeys)
     .map((key) => ({ key, endpoint: snapshot.endpoints[key] }))
 }
 
-/** Compact list rows, sorted by key. */
 export function listEntries(snapshot: ApiSnapshot): EndpointSummary[] {
   return endpointEntries(snapshot).map((entry) => {
     const summary: EndpointSummary = { key: entry.key, name: entry.endpoint.name }
@@ -49,12 +42,10 @@ export function listEntries(snapshot: ApiSnapshot): EndpointSummary[] {
   })
 }
 
-/** One list line in the `METHOD /path - name` form. */
 export function summaryLine(entry: EndpointEntry): string {
   return `${entry.key} - ${entry.endpoint.name}`
 }
 
-/** Finds endpoints whose key, name, description, or fields contain the query. */
 export function matchEndpoints(snapshot: ApiSnapshot, query: string): EndpointMatch[] {
   const needle = query.trim().toLowerCase()
   if (needle === '') return []
@@ -73,17 +64,14 @@ export function matchEndpoints(snapshot: ApiSnapshot, query: string): EndpointMa
   return matches
 }
 
-/** `--json` view: key plus endpoint fields for each match. */
 export function selectEndpoints(matches: EndpointMatch[]): SelectedEndpoint[] {
   return matches.map((match) => ({ key: match.entry.key, ...match.entry.endpoint }))
 }
 
-/** Full human view: endpoint, request, responses, and the shared rows. */
 export function formatShow(matches: EndpointMatch[], shared: ApiShared): string {
   return matches.map((match) => formatEndpoint(match.entry, shared)).join('\n\n---\n\n')
 }
 
-/** Search view: the endpoint line plus only the fields that matched. */
 export function formatSearch(matches: EndpointMatch[]): string {
   const blocks: string[] = []
   for (const match of matches) {
