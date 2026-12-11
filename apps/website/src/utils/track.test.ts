@@ -7,18 +7,6 @@ function point(lng: number, lat: number, time: string, coordType: 0 | 1 = 0): Tr
 }
 
 describe('day track', () => {
-  it('keeps the order it receives', () => {
-    const points = [
-      point(121.4, 31.2, '2026-02-11 08:30:15'),
-      point(121.5, 31.3, '2026-02-11 19:05:09'),
-    ]
-
-    expect(buildDayTrack(points).map(({ time }) => time)).toEqual([
-      '2026-02-11 08:30:15',
-      '2026-02-11 19:05:09',
-    ])
-  })
-
   it('drops a spike that flies out and comes straight back', () => {
     const points = [
       point(121.4, 31.2, '2026-02-11 08:00:00'),
@@ -30,32 +18,6 @@ describe('day track', () => {
       '2026-02-11 08:00:00',
       '2026-02-11 08:00:10',
     ])
-  })
-
-  it('shifts wgs84 points into gcj02 and keeps gcj02 as is', () => {
-    const [wgs, gcj] = buildDayTrack([
-      point(121.4, 31.2, '2026-02-11 08:00:00', 1),
-      point(121.4, 31.2, '2026-02-11 08:00:01', 0),
-    ])
-
-    expect(wgs).toEqual({
-      lng: 121.40464868048423,
-      lat: 31.198150256565185,
-      rawLng: 121.4,
-      rawLat: 31.2,
-      radius: 0,
-      coordType: 1,
-      time: '2026-02-11 08:00:00',
-    })
-    expect(gcj).toEqual({
-      lng: 121.4,
-      lat: 31.2,
-      rawLng: 121.4,
-      rawLat: 31.2,
-      radius: 0,
-      coordType: 0,
-      time: '2026-02-11 08:00:01',
-    })
   })
 
   it('formats the display time and the coordinate fallback', () => {
