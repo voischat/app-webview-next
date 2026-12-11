@@ -231,7 +231,8 @@ const sosSubjects = computed<MapSubject[]>(() =>
     key: 'sos',
     label: t('device.sosLocation'),
     point,
-    time: point.time ? formatTrackTime(point.time) : undefined,
+    // The SOS point keeps its full date: an alert may be older than today.
+    time: point.time || undefined,
     addressName: point.addressName,
     rawLng: point.rawLng,
     rawLat: point.rawLat,
