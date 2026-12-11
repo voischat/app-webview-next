@@ -1,5 +1,3 @@
-// Cloudflare Workers static-assets configuration for the docs site.
-// `pnpm --filter docs deploy` runs `nuxt generate && wrangler deploy`.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "docs",

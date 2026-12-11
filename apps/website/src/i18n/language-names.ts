@@ -1,12 +1,3 @@
-/**
- * English names for the language codes the AI translation backend returns.
- *
- * Intl.DisplayNames is missing from the Intl build on low-end devices, and a
- * missing constructor throws during render. These are the values that Intl
- * produces for each code, so an incomplete Intl still shows readable names
- * instead of raw codes. Covers the `GET /v2/ai-translation/languages` list.
- * Regenerate from a device with full Intl whenever the backend list grows.
- */
 export const ENGLISH_LANGUAGE_NAMES = new Map([
   ['af-ZA', 'Afrikaans (South Africa)'],
   ['am-ET', 'Amharic (Ethiopia)'],

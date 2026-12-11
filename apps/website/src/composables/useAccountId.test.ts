@@ -75,7 +75,6 @@ describe('account readiness', () => {
   })
 })
 
-/** A real bridge whose native replies the test releases by request index. */
 function deferredBridge() {
   const answers: Array<(raw: string) => void> = []
   const bridge = Bridge.create((_type, _data, onResponse) => {
@@ -88,10 +87,8 @@ function okAnswer(data: PageParams): string {
   return JSON.stringify({ errcode: 0, errmsg: 'ok', data })
 }
 
-/** Lets queued microtasks and the bridge's own promises settle. */
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-/** The real page-params store, answered by hand through `answers`. */
 function storeAccountState() {
   const { bridge, answers } = deferredBridge()
   const store = createPageParamsStore({ supported: () => true, whenReady: async () => bridge })

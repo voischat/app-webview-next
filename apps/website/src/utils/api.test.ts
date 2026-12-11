@@ -11,17 +11,14 @@ import {
 
 const TOKEN = 'selected-token'
 
-/** Selects an H5 session so `bridge.getAccessToken()` never reaches native. */
 function selectSession(token = TOKEN): void {
   useCredentialSession().selectSession({ token, userId: 1 })
 }
 
-/** A fetch double that answers each call with the given JSON body. */
 function jsonFetch(json: string, status = 200): ReturnType<typeof vi.fn> {
   return vi.fn(async () => new Response(json, { status }))
 }
 
-/** A fetch double that only settles when the request's signal aborts. */
 function hangingFetch(): ReturnType<typeof vi.fn> {
   return vi.fn(
     (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -44,7 +41,6 @@ describe('generateV2Query', () => {
 describe('weilaFetch', () => {
   beforeEach(() => {
     vi.stubGlobal('window', { location: { origin: 'http://localhost' } })
-    // The in-memory session ref has no storage backend in this environment.
     vi.spyOn(console, 'error').mockImplementation(() => {})
     useCredentialSession().session.value = null
   })

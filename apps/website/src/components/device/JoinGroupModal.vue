@@ -8,7 +8,6 @@ import { descriptionSchema, MAX_DESCRIPTION_LENGTH } from '~/utils/field-schema'
 
 const props = defineProps<{
   groupName: string
-  /** Audit groups join via an application carrying a reason (`detail`). */
   needsAudit: boolean
   loading: boolean
 }>()
@@ -23,7 +22,6 @@ const reason = shallowRef('')
 
 const reasonRules = computed(() =>
   descriptionSchema({
-    // An audit group asks for the reason; a direct join sends none.
     required: props.needsAudit ? t('validation.required') : undefined,
     tooLong: t('validation.descriptionTooLong', { max: MAX_DESCRIPTION_LENGTH }),
   }),

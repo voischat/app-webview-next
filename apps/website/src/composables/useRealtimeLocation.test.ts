@@ -16,9 +16,6 @@ import {
   type StartLocationRes,
 } from '~/utils/bridge/location-bridge'
 
-// The composable only reaches the real bridge when no test source is passed,
-// but the module graph still pulls these in; keep them inert under test. The
-// debug flag stays a vi.fn so the selection tests can flip it per case.
 vi.mock('~/composables/useWebviewBridge', () => ({ whenWebviewBridge: async () => null }))
 vi.mock('~/composables/useWebviewDebug', () => ({ isWebviewDebug: vi.fn(() => false) }))
 
@@ -29,10 +26,8 @@ afterEach(() => {
   vi.mocked(isWebviewDebug).mockReset()
 })
 
-/** An OK bridge answer around `data`. */
 const ok = <T>(data: T) => ({ errcode: 0, errmsg: 'ok', data })
 
-/** One GPS fix as the app would report it; only `time` varies between tests. */
 function fix(time: number): BridgeLocation {
   return {
     latitude: 31.2,
@@ -47,7 +42,6 @@ function fix(time: number): BridgeLocation {
   }
 }
 
-/** A transport double that answers every start and get until a test overrides it. */
 function fakeSource() {
   return {
     permissions: vi.fn(async (): Promise<{ granted: boolean } | null> => ({ granted: true })),
@@ -59,14 +53,9 @@ function fakeSource() {
   }
 }
 
-/** Browser permission error codes; anything but 1 is a transient failure. */
 const GEO_ERR_PERMISSION_DENIED = 1
 const GEO_ERR_POSITION_UNAVAILABLE = 2
 
-/**
- * A push-based geolocation double: the test fires success or error into the
- * registered watch and reads back what the source did with it.
- */
 function fakeGeolocation() {
   const watches: Array<{
     onFix: (position: GeolocationPosition) => void
@@ -96,18 +85,14 @@ function fakeGeolocation() {
 
 type FakeGeolocation = ReturnType<typeof fakeGeolocation>
 
-/** A desktop UA, so the real `isSupportBridge()` answers false. */
 const DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Vitest'
-/** A WebView UA, so the same check answers true. */
 const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 13; Mobile) Vitest'
 
-/** A permission status the source can await. */
 function permissionStatus(state: PermissionState) {
   // SAFETY: the source only reads `state` off the status object.
   return Promise.resolve({ state } as PermissionStatus)
 }
 
-/** A permissions API answering `state` for every query, or throwing when asked. */
 function permissionsApi(state: PermissionState | 'throw'): Permissions {
   const query = ({ name }: { name: string }) => {
     if (state === 'throw') throw new Error(`unsupported query ${name}`)
@@ -118,23 +103,16 @@ function permissionsApi(state: PermissionState | 'throw'): Permissions {
   return permissions
 }
 
-/**
- * Stubs the global navigator with the fake geolocation; pass a permissions API
- * for the probe tests, or none to model an engine without one. The desktop UA
- * keeps the real `isSupportBridge()` false, as a plain browser page would.
- */
 function stubNavigator(geo: FakeGeolocation, permissions?: Permissions) {
   const stubbed = { geolocation: geo, permissions, userAgent: DESKTOP_UA }
   if (!permissions) delete stubbed.permissions
   vi.stubGlobal('navigator', stubbed)
 }
 
-/** Stubs the page URL the override and the transport selection read. */
 function stubLocation(search: string, hash: string) {
   vi.stubGlobal('window', { location: { search, hash } })
 }
 
-/** A browser fix pushed into the watch; only the GPS coordinates matter. */
 function fireFix(geo: FakeGeolocation, lng: number, lat: number, time: number): void {
   // SAFETY: the watch callback only reads coords and timestamp; a full
   // GeolocationPosition adds nothing the source could observe.
@@ -152,20 +130,14 @@ function fireFix(geo: FakeGeolocation, lng: number, lat: number, time: number): 
   geo.watches.at(-1)!.onFix(position)
 }
 
-/** A browser error pushed into the watch. */
 function fireError(geo: FakeGeolocation, code: number, message: string): void {
   // SAFETY: the error callback only reads code and message.
   const error = { code, message } as GeolocationPositionError
   geo.watches.at(-1)!.onError(error)
 }
 
-/** Lets the start/poll promise chains settle before the next timer move. */
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
-/**
- * Minimal document double: `useEventListener` only needs an EventTarget, and
- * the composable only reads `visibilityState` when the event fires.
- */
 class FakeDocument extends EventTarget {
   visibilityState: 'visible' | 'hidden' = 'visible'
 }
@@ -178,7 +150,6 @@ beforeEach(() => {
   vi.useFakeTimers()
 })
 
-/** Wraps a composable in its own scope, as a component would. */
 function setup(...args: Parameters<typeof useRealtimeLocation>) {
   const scope = new EffectScope()
   const api = scope.run(() => useRealtimeLocation(...args))
@@ -270,8 +241,6 @@ describe('useRealtimeLocation', () => {
     api.start()
     await flush()
 
-    // The probe result is UI-only; the start call goes out regardless, and
-    // the pending native answer keeps the loop in its starting state.
     expect(source.start).toHaveBeenCalledOnce()
     expect(api.status.value).toBe('starting')
     expect(api.permission.value).toBe('denied')
@@ -326,7 +295,6 @@ describe('useRealtimeLocation', () => {
     doc.dispatchEvent(new Event('visibilitychange'))
     await flush()
 
-    // The contract forbids more calls in this run; refocus must not re-ask.
     expect(api.status.value).toBe('denied')
     expect(source.start).toHaveBeenCalledOnce()
 
@@ -357,7 +325,6 @@ describe('useRealtimeLocation', () => {
     const { scope, api } = setup({ source })
 
     api.start()
-    // 1 call + 3 retries at 5s intervals, then the loop gives up.
     await vi.advanceTimersByTimeAsync(20_000)
     expect(api.status.value).toBe('error')
     expect(source.start).toHaveBeenCalledTimes(4)
@@ -490,7 +457,6 @@ describe('browserLocationSource', () => {
     const source = browserLocationSource()!
 
     const start = source.start(5000, 30000)
-    // A transient error opens the session even before any fix exists.
     fireError(geo, GEO_ERR_POSITION_UNAVAILABLE, 'unavailable')
     await expect(start).resolves.toMatchObject({ errcode: 0 })
 
@@ -553,7 +519,6 @@ describe('browserLocationSource', () => {
     source.stop?.()
     await expect(held).resolves.toMatchObject({ errcode: LOCATION_ERR_INVALID })
 
-    // No watch means not running; a fresh start clears the fix cache.
     await expect(source.get()).resolves.toMatchObject({ errcode: LOCATION_ERR_INVALID })
     const restart = source.start(5000, 30000)
     fireFix(geo, 116.4, 39.9, 3000)
@@ -585,7 +550,6 @@ describe('browserLocationSource', () => {
     const held = source.start(5000, 30000)
     source.stop?.()
     await expect(held).resolves.toMatchObject({ errcode: LOCATION_ERR_INVALID })
-    // The watch the start just registered is exactly what stop released.
     expect(geo.clearWatch).toHaveBeenCalledOnce()
   })
 })
@@ -614,7 +578,6 @@ describe('useRealtimeLocation with the browser source', () => {
     const golden = wgs84ToGcj02(114.0668, 22.6305)
     expect(api.point.value).toMatchObject({ longitude: golden.lng, latitude: golden.lat })
 
-    // Past the renewal point the session renews without re-registering.
     await vi.advanceTimersByTimeAsync(26_000)
     expect(api.status.value).toBe('tracking')
     expect(geo.watchPosition).toHaveBeenCalledOnce()
@@ -625,8 +588,6 @@ describe('useRealtimeLocation with the browser source', () => {
     const geo = fakeGeolocation()
     stubNavigator(geo)
     const source = browserLocationSource()!
-    // A begin() spin would call start again; counting start, not the watch
-    // registration, is what catches it (a spin echoes without re-registering).
     const starts = vi.spyOn(source, 'start')
     const { scope, api } = setup({ source })
 
@@ -636,7 +597,6 @@ describe('useRealtimeLocation with the browser source', () => {
     expect(api.status.value).toBe('tracking')
     expect(starts).toHaveBeenCalledOnce()
 
-    // Polls keep answering 0 with no fix; no new begin() round may appear.
     await vi.advanceTimersByTimeAsync(20_000)
     expect(api.status.value).toBe('tracking')
     expect(api.point.value).toBeNull()
@@ -708,11 +668,9 @@ describe('the loop releasing its source', () => {
     const source = fakeSource()
     const { scope, api } = setup({ source })
 
-    // stop() while never started must not call the transport.
     api.stop()
     expect(source.stop).not.toHaveBeenCalled()
 
-    // begin() denial path.
     source.start.mockResolvedValueOnce({
       errcode: LOCATION_ERR_PERMISSION_DENIED,
       errmsg: 'denied',
@@ -721,7 +679,6 @@ describe('the loop releasing its source', () => {
     await flush()
     expect(source.stop).toHaveBeenCalledOnce()
 
-    // poll() denial path (a get that answers 1001 after tracking).
     source.start.mockResolvedValueOnce(ok({ interval: 5000, time: 30000 }))
     source.get.mockResolvedValueOnce(ok({ location: fix(1000) }))
     api.start()
@@ -730,7 +687,6 @@ describe('the loop releasing its source', () => {
     await vi.advanceTimersByTimeAsync(5000)
     expect(source.stop).toHaveBeenCalledTimes(2)
 
-    // Terminal error path: start answered -1 four times.
     source.start.mockResolvedValue({ errcode: LOCATION_ERR_INVALID, errmsg: 'refused' })
     api.start()
     await vi.advanceTimersByTimeAsync(20_000)
@@ -784,8 +740,6 @@ describe('createPageLocationSource', () => {
 
   it('forces the browser source on the debug server when the query asks for it', () => {
     const geo = fakeGeolocation()
-    // The debug server itself makes isSupportBridge() true; the override has
-    // to win over that, or the fallback could never be driven there.
     vi.mocked(isWebviewDebug).mockReturnValue(true)
     vi.stubGlobal('navigator', { geolocation: geo, userAgent: ANDROID_UA })
     stubLocation('', '#/devices/1/location?location-source=geolocation')
@@ -801,12 +755,10 @@ describe('createPageLocationSource', () => {
     stubLocation('', '#/devices/1/location?location-source=geolocation')
     vi.stubEnv('DEV', true)
 
-    // Not the debug server: the query is inert and dev picks the debug dot.
     const source = createPageLocationSource(center)!
     await expect(source.start(5000, 30000)).resolves.toMatchObject({ errmsg: 'debug' })
     expect(geo.watchPosition).not.toHaveBeenCalled()
 
-    // The debug server without the query: the bridge wins (it is `true` there).
     vi.mocked(isWebviewDebug).mockReturnValue(true)
     vi.stubGlobal('navigator', { geolocation: fakeGeolocation(), userAgent: ANDROID_UA })
     stubLocation('', '#/devices/1/location')

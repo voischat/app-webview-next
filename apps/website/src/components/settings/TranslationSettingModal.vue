@@ -34,8 +34,6 @@ const emit = defineEmits<{
 const { t } = useI18n({ useScope: 'global' })
 const state = shallowRef<TranslationState>(props.item.state)
 const skill = shallowRef<TranslationSkill>(props.item.skill)
-// An off row must not restore the pair the backend kept from before: enabling
-// starts from the Chinese-English default. Member overrides keep their pair.
 const startsOff = props.item.state === 0 && !props.memberOnly
 const source = shallowRef(startsOff ? 'zh-CN' : props.item.source || 'zh-CN')
 const target = shallowRef(startsOff ? 'en-US' : props.item.target || 'en-US')
@@ -120,7 +118,6 @@ function swapLanguages(): void {
 function confirm(): void {
   if (!canConfirm.value) return
 
-  // An off write carries no pair, so the backend caches none.
   const clearsPair = state.value === 0 && !props.memberOnly
   const keepsPair =
     props.memberOnly ||

@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { boundsOf, distanceMeters, wgs84ToGcj02 } from './coords'
 
-/**
- * Characterization goldens: today's track.vue output for mainland cities,
- * pinned before the formula moved, so the extraction stays bit-identical.
- */
 describe('wgs84ToGcj02', () => {
   it('shifts mainland GPS points by the known offsets', () => {
-    // toEqual still compares each number with Object.is, so the digits are exact.
     expect(wgs84ToGcj02(114.0668, 22.6305)).toEqual({
       lng: 114.07192836876777,
       lat: 22.627807751583635,

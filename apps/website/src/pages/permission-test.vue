@@ -13,7 +13,6 @@ import {
 
 const { t } = useI18n({ useScope: 'global' })
 
-/** Every group the native `get-permissions` handler knows (`WebPermissionBridge`). */
 const GROUPS: BridgePermissionName[] = [
   'location',
   'background-location',
@@ -36,10 +35,8 @@ interface StartLocationRequest {
   time: number
 }
 
-/** Per-group grant state from the latest answers; an absent key was never returned. */
 const grants = shallowRef<Partial<Record<BridgePermissionName, boolean>>>({})
 const querying = ref(false)
-/** True while a start-location is out; native may hold it on the dialog for a long time. */
 const waitingForStart = ref(false)
 const log = shallowRef<CallLogEntry[]>([])
 
@@ -56,7 +53,6 @@ function pushLog(protocol: string, request: string, response: string): void {
   log.value = [entry, ...log.value].slice(0, 50)
 }
 
-/** The bridge promise never settles when native stays silent; race a short wait. */
 function withBridge(): Promise<WebviewBridge | null> {
   return Promise.race([
     whenWebviewBridge(),
@@ -96,7 +92,6 @@ async function queryOne(name: BridgePermissionName): Promise<void> {
   absorbGrants(await callPermissions([name]))
 }
 
-/** Fires the location dialog chain on purpose: first ask, rationale, or the settings dialog. */
 async function callStartLocation(): Promise<void> {
   const request: StartLocationRequest = {
     interval: LOCATION_MIN_INTERVAL_MS,
@@ -115,7 +110,6 @@ async function callStartLocation(): Promise<void> {
   } catch (error) {
     pushLog('start-location', JSON.stringify(request), String(error))
   }
-  // A dialog-stranded call never answers; the flag only tracks the latest one.
   waitingForStart.value = false
 }
 

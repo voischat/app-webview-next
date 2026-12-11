@@ -21,8 +21,6 @@ const { showToast } = useToast()
 const queryCache = useQueryCache()
 const confirming = shallowRef(false)
 
-// Native opens this page with the activation code in the launch URL; it is not one
-// of the default page params native can answer, so the route query is the source.
 const uuidQuery = useRouteQuery<string | null>('uuid')
 const uuid = computed(() => uuidQuery.value ?? '')
 const codeKey = computed(() => ['bluetooth-ai-translate', 'code', uuid.value])
@@ -30,8 +28,6 @@ const codeKey = computed(() => ['bluetooth-ai-translate', 'code', uuid.value])
 const { state, refetch: reloadCode } = useQuery({
   key: codeKey,
   query: () => getBluetoothCodeInfo(uuid.value),
-  // Auth is the fetch layer's business: it waits for the token and reports a
-  // missing one, so the query only gates on its own input.
   enabled: () => uuid.value !== '',
 })
 
@@ -45,11 +41,6 @@ const account = computed(() => accountState.value.data ?? null)
 const activated = computed(() => info.value?.status === BLUETOOTH_ACTIVATED)
 const unactivated = computed(() => info.value?.status === BLUETOOTH_UNACTIVATED)
 
-/**
- * The one deadline a viewer acts on, so the same card reads correctly in both
- * states: before activation it is the last day to activate, afterwards what the
- * binding expires on.
- */
 const deadline = computed<string | null>(() => {
   const code = info.value
   if (!code) return null
@@ -81,8 +72,6 @@ const { mutateAsync: activate, isLoading: activating } = useMutation({
 async function confirmActivation(): Promise<void> {
   if (activating.value) return
   try {
-    // `activate` already reads the activated info back; seeding the cache with it
-    // keeps the page on one render instead of flashing a loading state.
     const activatedInfo: BluetoothCodeInfo = await activate()
     queryCache.setQueryData(codeKey.value, activatedInfo)
     confirming.value = false

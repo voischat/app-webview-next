@@ -6,19 +6,16 @@ import { defaultDataDir, snapshotPath, sourceUrl, type ApiSource } from './sourc
 import type { ApiSnapshot } from './types.ts'
 import type { ProjectedShare } from './project.ts'
 
-/** Where one snapshot was written and how large it is. */
 export interface SnapshotWrite {
   path: string
   bytes: number
 }
 
-/** One completed pull: the snapshot, its file, and its endpoint count. */
 export interface PullResult extends SnapshotWrite {
   snapshot: ApiSnapshot
   endpointCount: number
 }
 
-/** Wraps a projected share as the committed snapshot document. */
 export function createSnapshot(source: ApiSource, share: ProjectedShare): ApiSnapshot {
   return {
     source: sourceUrl(source),
@@ -28,7 +25,6 @@ export function createSnapshot(source: ApiSource, share: ProjectedShare): ApiSna
   }
 }
 
-/** Reads one committed snapshot; the path comes from this package, not cwd. */
 export function readSnapshot(source: ApiSource, dataDir = defaultDataDir()): ApiSnapshot {
   const path = snapshotPath(source, dataDir)
   let text: string
@@ -57,7 +53,6 @@ export function readSnapshot(source: ApiSource, dataDir = defaultDataDir()): Api
   }
 }
 
-/** Writes one snapshot as pretty JSON and reports its byte size. */
 export async function writeSnapshot(
   source: ApiSource,
   snapshot: ApiSnapshot,
@@ -70,7 +65,6 @@ export async function writeSnapshot(
   return { path, bytes: Buffer.byteLength(text) }
 }
 
-/** Pulls one share live and replaces its committed snapshot. */
 export async function pullSource(
   source: ApiSource,
   dataDir = defaultDataDir(),

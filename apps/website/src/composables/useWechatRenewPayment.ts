@@ -14,7 +14,6 @@ type RenewPaymentState =
   | { kind: 'creating' }
   | { kind: 'confirming'; order: RenewOrderResult }
   | { kind: 'paying'; order: RenewOrderResult }
-  /** WeChat paid; `serverConfirmed` is false when telling the server failed. */
   | { kind: 'success'; order: RenewOrderResult; serverConfirmed: boolean }
   | { kind: 'failed'; order: RenewOrderResult | null; message: string; canRetry: boolean }
 
@@ -23,10 +22,6 @@ export interface RenewPayParams {
   wxpayAppId: string
 }
 
-/**
- * Native's own app id, used only when it sends none. Native ignores the value on
- * Android, and an iOS build may ship a different one.
- */
 const DEFAULT_WXPAY_APP_ID = 'wx4cc2b3ab0de3dd13'
 
 export function renewPayParams(params: PageParams): RenewPayParams {
@@ -40,25 +35,17 @@ export interface UseWechatRenewPaymentOptions {
   payMethod: MaybeRefOrGetter<'wechat'>
   pkgName: MaybeRefOrGetter<string>
   wxpayAppId: MaybeRefOrGetter<string>
-  /** Runs after WeChat reported success, so the page can refetch its data. */
   onPaid?: () => void | Promise<void>
 }
 
 export interface WechatRenewPayment {
   state: ShallowRef<RenewPaymentState>
-  /** Create the order for one card and stop at the confirmation step. */
   start: (iccid: string) => Promise<void>
-  /** Pay an order the page already created and accepted. */
   payOrder: (order: RenewOrderResult) => Promise<void>
-  /** Pay the failed order again; each attempt asks for a fresh prepay. */
   retry: () => Promise<void>
   reset: () => void
 }
 
-/**
- * One renewal payment at a time. A pending order creation or payment owns the
- * state, so a second tap is ignored rather than starting a parallel attempt.
- */
 export function useWechatRenewPayment(options: UseWechatRenewPaymentOptions): WechatRenewPayment {
   const state = shallowRef<RenewPaymentState>({ kind: 'idle' })
 
@@ -97,8 +84,6 @@ export function useWechatRenewPayment(options: UseWechatRenewPaymentOptions): We
       })
       const outcome = await requestWechatPay(wechatOrder.prepay)
       if (outcome.kind === 'unsupported' || outcome.kind === 'timedOut') {
-        // A timed-out attempt may still have charged the user, so retrying
-        // could pay twice; its message points at the recharge records instead.
         state.value = { kind: 'failed', order, message: outcome.message, canRetry: false }
         return
       }
@@ -111,16 +96,12 @@ export function useWechatRenewPayment(options: UseWechatRenewPaymentOptions): We
       try {
         await confirmWechatPayment({ orderNo: wechatOrder.orderNo, tradeNo: wechatOrder.tradeNo })
       } catch {
-        // WeChat already took the money, so a failed confirmation lowers
-        // confidence in the record but does not undo the payment.
         serverConfirmed = false
       }
       state.value = { kind: 'success', order, serverConfirmed }
       try {
         await options.onPaid?.()
-      } catch {
-        // A page refetch must not turn a completed payment into a failure.
-      }
+      } catch {}
     } catch (error) {
       state.value = {
         kind: 'failed',

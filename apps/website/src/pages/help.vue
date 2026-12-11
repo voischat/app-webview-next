@@ -16,7 +16,6 @@ function openBackgroundHelp() {
     <PageHeader :title="t('help.title')" />
 
     <main class="p-4">
-      <!-- TODO: temporarily hidden, restore FAQ & playground sections when content is ready -->
       <h2 class="section-title mb-4">{{ t('help.backgroundHelp') }}</h2>
       <button
         type="button"

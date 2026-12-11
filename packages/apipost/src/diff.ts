@@ -1,13 +1,11 @@
 import type { ApiEndpoint, ApiParam, ApiSnapshot } from './types.ts'
 import { compareKeys } from './project.ts'
 
-/** One changed endpoint and the field-level lines describing the change. */
 export interface EndpointChange {
   key: string
   lines: string[]
 }
 
-/** Everything that differs between two snapshots of one share. */
 export interface SnapshotDiff {
   changed: EndpointChange[]
   added: string[]
@@ -32,7 +30,6 @@ const PARAM_FIELDS: { name: string; index: 1 | 2 | 3 }[] = [
   { name: 'required', index: 3 },
 ]
 
-/** Compares two snapshots by key; params compare by name, so order is not a change. */
 export function diffSnapshots(base: ApiSnapshot, live: ApiSnapshot): SnapshotDiff {
   const changed: EndpointChange[] = []
   const added: string[] = []
@@ -55,12 +52,10 @@ export function diffSnapshots(base: ApiSnapshot, live: ApiSnapshot): SnapshotDif
   return { changed, added, removed }
 }
 
-/** True when the live share matches the committed snapshot. */
 export function isEmptyDiff(diff: SnapshotDiff): boolean {
   return diff.changed.length === 0 && diff.added.length === 0 && diff.removed.length === 0
 }
 
-/** Formats one source's diff for the terminal; empty output means no changes. */
 export function formatSourceDiff(sourceId: string, diff: SnapshotDiff): string {
   if (isEmptyDiff(diff)) return `[${sourceId}] no API changes`
 
@@ -163,13 +158,11 @@ function compareParam(before: ApiParam, after: ApiParam): string[] {
   return changes
 }
 
-/** One field per line: a description's own newlines must not break the report. */
 function oneLine(value: string): string {
   const text = value.replaceAll('\r\n', '\\n').replaceAll('\n', '\\n')
   return text === '' ? '(empty)' : text
 }
 
-/** Compares the example line by line so its comments survive in the report. */
 function diffBodyExample(before: string[] | undefined, after: string[] | undefined): string[] {
   const oldLines = before ?? []
   const newLines = after ?? []
@@ -184,10 +177,8 @@ function diffBodyExample(before: string[] | undefined, after: string[] | undefin
   return lines
 }
 
-/** Examples are documentation-size; past this the report counts lines instead. */
 const MAX_EXAMPLE_LINES = 400
 
-/** Longest-common-subsequence diff, so an inserted line reports as one `+`. */
 function lineDiff(oldLines: string[], newLines: string[]): string[] {
   const width = newLines.length + 1
   const table = new Uint32Array((oldLines.length + 1) * width)

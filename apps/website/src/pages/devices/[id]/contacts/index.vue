@@ -22,7 +22,6 @@ const { state, refetch: reload } = useQuery({
   },
 })
 
-/** Native lists contacts by name in pinyin order, not by API order. */
 const contacts = computed(() =>
   [...(state.value.data ?? [])].sort((left, right) =>
     left.nick.localeCompare(right.nick, 'zh-Hans-CN'),
@@ -61,7 +60,7 @@ function openContact(contact: Friend): void {
         <h2 class="text-2nd-body font-semibold text-text-secondary">
           {{ t('device.addedContacts') }}
         </h2>
-        <!-- The recording leaves the card blank; the copy stays for screen readers only. -->
+
         <p v-if="state.status === 'success' && contacts.length === 0" class="sr-only">
           {{ t('device.emptyContacts') }}
         </p>

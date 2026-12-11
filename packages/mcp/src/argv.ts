@@ -1,13 +1,11 @@
 import type { CliOverrides } from './config.ts'
 
-/** What argv parsing produced: overrides, help, and the first misuse found. */
 export interface ParsedArgv {
   overrides: CliOverrides
   help: boolean
   error?: string
 }
 
-/** Reads the value for a flag that takes one, refusing to swallow a flag. */
 function valueAfter(
   argv: string[],
   index: number,
@@ -20,11 +18,6 @@ function valueAfter(
   return { value: next, next: index + 1 }
 }
 
-/**
- * Parses `--port`/`--events-file` style argv. A flag value that is missing or
- * looks like another flag is reported as `error` instead of being consumed,
- * so `--port --events-file x` still parses `x` for `--events-file`.
- */
 export function parseArgv(argv: string[]): ParsedArgv {
   const ports: number[] = []
   let eventsFile: string | undefined

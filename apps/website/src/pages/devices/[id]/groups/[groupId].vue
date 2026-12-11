@@ -41,8 +41,6 @@ async function load(): Promise<GroupInfo> {
   try {
     return await getGroupOverview(deviceId.value, groupId.value)
   } catch (error) {
-    // The API layer reports a group outside the device's list with a bare
-    // message; surface the same localized error the page always showed.
     if (error instanceof Error && error.message === 'group not found') {
       throw new Error(t('device.invalidGroup'))
     }
@@ -76,7 +74,6 @@ const nicknameMutation = useMutation({
   },
 })
 
-/** Owner exit dissolves the group server-side; one endpoint serves both roles. */
 const exitMutation = useMutation({
   mutation: () => {
     if (deviceId.value == null || groupId.value == null) {
@@ -88,7 +85,6 @@ const exitMutation = useMutation({
 
 const avatarUploading = shallowRef(false)
 const avatarInput = useTemplateRef<HTMLInputElement>('avatarInput')
-/** Picked but not cropped yet; holding it open is what keeps the crop dialog mounted. */
 const avatarFile = shallowRef<File | null>(null)
 
 function pickAvatar(): void {
@@ -99,7 +95,6 @@ function onAvatarChange(event: Event): void {
   const input = event.currentTarget
   if (!(input instanceof HTMLInputElement)) return
   avatarFile.value = input.files?.[0] ?? null
-  // Cleared so that picking the same file twice still fires a change event
   input.value = ''
 }
 
@@ -126,7 +121,6 @@ function onCropConfirmed(blob: Blob): void {
   void uploadAvatar(blob, 'avatar.jpg')
 }
 
-/** A file the WebView cannot decode still uploads, exactly as it did before cropping. */
 function onCropFailed(): void {
   const file = avatarFile.value
   if (file) void uploadAvatar(file, file.name)
@@ -169,8 +163,6 @@ async function exitGroup(): Promise<void> {
     await exitMutation.mutateAsync()
     exitConfirmation.value = false
     showToast(wasOwner ? t('device.groupDissolved') : t('device.groupLeft'))
-    // Two pages out: this group page and the group list behind it, so the list
-    // is only rebuilt for the next visit, never left showing the exited group.
     goBack(2)
     queryCache.invalidateQueries({ key: ['device-management', 'groups'] })
   } catch (error) {
@@ -187,7 +179,6 @@ async function exitGroup(): Promise<void> {
     <main class="p-4">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <template v-if="group">
-          <!-- The group name lives in the header, so the avatar stands alone here. -->
           <section class="flex flex-col items-center py-4">
             <input
               ref="avatarInput"
@@ -208,9 +199,7 @@ async function exitGroup(): Promise<void> {
               >
                 <Avatar :name="group.name" :src="group.avatar" size="xl" />
               </button>
-              <!-- Same translucent-disc layering as the device avatar badge:
-                   the opacity modifier on var() theme colours is a no-op, so
-                   the disc carries `opacity-60` itself. -->
+
               <span
                 v-if="isOwner"
                 class="pointer-events-none absolute bottom-0 right-0 z-10 h-7 w-7 flex items-center justify-center rounded-full text-primary-text text-small"
@@ -220,14 +209,13 @@ async function exitGroup(): Promise<void> {
                 <span class="relative i-ph-pencil-simple" />
               </span>
             </div>
-            <!-- Read-only facts sit on the background as centred `key：value` lines. -->
+
             <p class="mt-3 text-small text-text-secondary">
               {{ t('device.groupNumber', { number: group.num }) }}
             </p>
           </section>
 
           <section class="overflow-hidden panel">
-            <!-- Renaming is the only place an owner still sees the name; members read it from the header. -->
             <button
               v-if="isOwner"
               type="button"

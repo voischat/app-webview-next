@@ -10,12 +10,6 @@ import { usePageBack } from '~/composables/usePageBack'
 import { useAccounts } from '~/composables/useAccounts'
 import { ACCOUNT_COUNTRY_CODE, PHONE_COUNTRY_CODE } from '~/utils/auth/constants'
 
-/**
- * Signs in with an external account so a debug session runs as it. The native app
- * owns auth in production, and a browser cannot mint a token the `/v2` APIs accept,
- * so the page hands the credentials to the debug server, which signs in on the TCP
- * gateway. That is the same machinery `getDebugAccessToken` already reads.
- */
 const loginEnabled = import.meta.env.DEV || isWebviewDebug()
 
 const { t } = useI18n({ useScope: 'global' })

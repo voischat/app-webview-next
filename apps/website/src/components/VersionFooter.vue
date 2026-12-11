@@ -2,7 +2,6 @@
 import { useI18n } from 'vue-i18n'
 
 defineProps<{
-  /** Current website manifest version, without the release tag prefix. */
   version: string
 }>()
 

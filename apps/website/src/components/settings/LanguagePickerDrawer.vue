@@ -66,10 +66,6 @@ function selectLanguage(code: string): void {
 
     <DrawerBackdrop class="fixed inset-0 bg-black/35" />
 
-    <!--
-      The SDK renders this sheet without the SFC's scope id, so scoped CSS cannot
-      reach it: its height and safe-area padding have to stay utility classes.
-    -->
     <DrawerContent
       class="relative h-[68vh] max-h-[640px] flex flex-col rounded-t-[20px] bg-surface-elevated pb-[env(safe-area-inset-bottom,0px)] text-text-primary shadow-xl focus-visible:ring-2 focus-visible:ring-primary/40"
     >
@@ -137,7 +133,6 @@ function selectLanguage(code: string): void {
         </p>
       </div>
 
-      <!-- Covers the page when overscroll lifts the sheet's bottom edge. -->
       <span class="absolute inset-x-0 top-full h-12 bg-surface-elevated" aria-hidden="true" />
     </DrawerContent>
   </Drawer>

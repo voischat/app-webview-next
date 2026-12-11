@@ -29,7 +29,6 @@ const {
 } = useAccountId()
 const { withContext } = useNavigationContext()
 
-// Device flow enters here directly with ?login-id&name; show the device name as title
 const deviceName = computed(() => {
   const name = route.query.name
   return (Array.isArray(name) ? name[0] : name) || ''
@@ -40,7 +39,6 @@ const emptyText = computed(() =>
 )
 
 const inputError = computed<Error | null>(() => {
-  // While the read is pending the account is unknown, not invalid.
   if (accountStatus.value === 'pending') return null
   if (accountStatus.value === 'error') return accountError.value
   if (accountId.value == null) return new Error(t('translation.invalidLoginId'))

@@ -2,13 +2,10 @@
 import { useQRCode } from '@vueuse/integrations/useQRCode'
 
 const props = defineProps<{
-  /** What the code encodes. */
   value: string
-  /** Shown under the code so a sheet of them stays identifiable. */
   label: string
 }>()
 
-/** 512px keeps the code sharp when the card is scaled up on a desktop screen. */
 const src = useQRCode(() => props.value, { width: 512, margin: 2 })
 </script>
 

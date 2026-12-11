@@ -17,7 +17,6 @@ const props = withDefaults(
   defineProps<{
     file: File
     outputSize?: number
-    /**Modal title; the device page crops a device avatar, groups a group avatar.*/
     title?: string
   }>(),
   { outputSize: 512, title: undefined },
@@ -29,16 +28,10 @@ const emit = defineEmits<{
   failed: []
 }>()
 
-/** Zoom ceiling; past this the picked square is a handful of source pixels. */
 const MAX_ZOOM = 8
 
 const { t } = useI18n({ useScope: 'global' })
 const resolvedTitle = computed(() => props.title ?? t('device.cropAvatar'))
-/**
- * The file the preview and the upload both decode: props.file, or its
- * orientation-baked copy. Null until normalization settles, because swapping
- * the source under a mounted cropper would reset a gesture already in progress.
- */
 const sourceFile = shallowRef<File | null>(null)
 const url = useObjectUrl(sourceFile)
 const crop = shallowRef<ImageCrop>()
@@ -48,12 +41,8 @@ void normalizeImageOrientation(props.file).then((normalized) => {
 })
 const frameEl = useTemplateRef<HTMLDivElement>('frameEl')
 const { width: frameWidth } = useElementSize(frameEl)
-/** Height from the measured width squares the viewport; the SDK owns `position`. */
 const frameStyle = computed(() => `height:${frameWidth.value}px`)
 
-// The SDK reports a decode failure only as data-error, and the consumers upload
-// the original file on `failed`; without this bridge a corrupt file strands the
-// modal open. Report once, like the old img @error did.
 let reportedFailure = false
 useMutationObserver(
   frameEl,
@@ -68,12 +57,9 @@ useMutationObserver(
 async function confirmCrop(): Promise<void> {
   const current = crop.value
   const source = url.value
-  // One encode at a time; a second tap while it runs would upload twice.
   if (encoding.value || !current || !source) return
   encoding.value = true
   try {
-    // Encode the URL the preview rendered, not the File, so both use one decode
-    // path; see utils/image-orientation for the engines where they diverge.
     const file = await cropImage(source, current, {
       type: 'image/jpeg',
       quality: 0.85,
@@ -113,7 +99,7 @@ async function confirmCrop(): Promise<void> {
         >
           <ImageCropperImage alt="" />
           <ImageCropperSelection />
-          <!-- The circle is what survives the round avatar frame, so the corners read as discarded -->
+
           <span
             class="pointer-events-none absolute inset-0 rounded-full"
             :style="{

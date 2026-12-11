@@ -18,7 +18,6 @@ const { state, refetch: reload } = useQuery({
 })
 
 function openDevice(device: SmartDevice): void {
-  // 设备没有群组（后端确认），直接进入该设备的好友翻译设置
   router.push({
     path: '/settings/friends',
     query: { name: device.nick },

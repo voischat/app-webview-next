@@ -8,8 +8,6 @@ import type { DeviceFence } from '~/utils/device-api'
 import type { TrackMapPoint } from '~/utils/track'
 import MapCanvas from './MapCanvas.vue'
 
-// MapCanvas only needs the loader to resolve; the real SDK (and its script
-// injection) stays out of jsdom entirely.
 const loadAMapMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/composables/useAMap', async () => {
@@ -107,8 +105,6 @@ function mountMapCanvas(initial: {
   const trackSelections: number[] = []
   const picks: AMapPoint[] = []
   const interactions: number[] = []
-  // A literal in the render function would be a new object every render and
-  // trip MapCanvas's deep overlay watcher; real pages pass a stable computed.
   const center = shallowRef<AMapPoint>(initial.center ?? { lng: 116.39, lat: 39.9 })
   const host = document.createElement('div')
   document.body.append(host)
@@ -164,7 +160,6 @@ describe('MapCanvas me marker', () => {
     const { me } = mountMapCanvas({ me: null, track })
     await flush()
 
-    // The track dots exist; the viewer's dot does not until a fix arrives.
     expect(meMarkerCalls(fake.calls)).toHaveLength(0)
 
     me.value = { lng: 121.47, lat: 31.23 }
@@ -195,7 +190,6 @@ describe('MapCanvas me marker', () => {
     await nextTick()
 
     expect(meMarker?.setPosition).toEqual([[121.48, 31.24]])
-    // A GPS fix moves the dot only: no marker, overlay, or track redraw.
     expect(fake.calls.markers).toHaveLength(markersBefore)
     expect(fake.calls.adds).toHaveLength(addsBefore)
     expect(fake.calls.circles).toBe(circlesBefore)
@@ -219,7 +213,6 @@ describe('MapCanvas me marker', () => {
     await nextTick()
 
     expect(fake.calls.polylines).toBeGreaterThan(polylinesBefore)
-    // The redraw rebuilt the track overlays but never touched the viewer's dot.
     expect(fake.calls.removes.flat()).not.toContain(meMarker?.markerRef)
     expect(meMarkerCalls(fake.calls)).toHaveLength(1)
   })
@@ -257,7 +250,6 @@ describe('MapCanvas me marker', () => {
     await flush()
 
     const marker = meMarkerCalls(fake.calls)[0]
-    // The viewer owns the tap, so the dot stops it instead of passing it through.
     expect(marker?.bubble).toBe(false)
     marker?.clickHandlers[0]?.()
 
@@ -297,7 +289,6 @@ describe('MapCanvas shared points', () => {
     expect(pins[0]?.title).toBe('2026-12-08 10:00:00')
     expect(pins[0]?.position).toEqual([116.39, 39.9])
     expect(pins[1]?.position).toEqual([116.41, 39.92])
-    // Points arrive as pins, never as a route: no polyline joins them.
     expect(fake.calls.polylines).toBe(0)
     expect(pins[0]?.zIndex).toBe(110)
   })
@@ -321,7 +312,6 @@ describe('MapCanvas shared points', () => {
 
     expect(fake.calls.fits).toHaveLength(1)
     expect(fake.calls.fits[0]).toHaveLength(2)
-    // Pins hang past their tip, so the right rail gets more room than for a centred dot.
     expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 104])
   })
 
@@ -342,7 +332,6 @@ describe('MapCanvas shared points', () => {
     await flush()
 
     expect(fake.calls.fits).toHaveLength(1)
-    // The fence circle plus both pins.
     expect(fake.calls.fits[0]).toHaveLength(3)
   })
 
@@ -389,7 +378,6 @@ describe('MapCanvas shared points', () => {
     const fits = fake.calls.fits.length
     expect(fits).toBeGreaterThan(0)
 
-    // A same-URL navigation re-parses the query into a fresh array with the same points.
     points.value = SHARED.map((point) => ({ ...point }))
     await flush()
     await nextTick()
@@ -423,7 +411,6 @@ describe('MapCanvas track layer', () => {
     expect(layer.data).toHaveLength(6000)
     expect(layer.data[5999]?.index).toBe(5999)
     expect(layer.data[5999]?.lnglat).toEqual([114.18678, 22.69049])
-    // The dots never become DOM markers, so the page pays one layer, not 6000 nodes.
     expect(fake.calls.markers).toHaveLength(0)
     expect(fake.calls.polylines).toBe(1)
   })
@@ -525,7 +512,6 @@ describe('MapCanvas focus', () => {
     await flush()
     await nextTick()
 
-    // The lift belongs to the zoom the point lands at, not the view it leaves.
     expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([121.47, 31.23])
     expect(pixel?.getY()).toBeCloseTo(-150)
@@ -559,8 +545,6 @@ describe('MapCanvas focus', () => {
     await flush()
     await nextTick()
 
-    // The default insets leave 300px of the map's bottom; the fit stays inside
-    // that band plus the sides' breathing room.
     expect(fake.calls.bounds).toEqual([
       { southWest: [116.39, 39.9], northEast: [116.41, 39.92], avoid: [16, 316, 80, 104] },
     ])
@@ -624,7 +608,6 @@ describe('MapCanvas viewer entry fit', () => {
     mountFullEntry(NEAR_ME)
     await flush()
 
-    // One fence circle, one device marker, two shared pins, the track polyline, me.
     expect(fake.calls.fits).toHaveLength(1)
     expect(fake.calls.fits[0]).toHaveLength(6)
     expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 104])
@@ -661,7 +644,6 @@ describe('MapCanvas viewer entry fit', () => {
     expect(fake.calls.fits).toHaveLength(2)
     expect(fake.calls.fits[1]).toHaveLength(6)
 
-    // The me coordinates never enter the gate: a later fix does not refit.
     me.value = { lng: 116.406, lat: 39.916 }
     await flush()
     await nextTick()
@@ -727,7 +709,6 @@ describe('MapCanvas viewer taps', () => {
     const circle = fake.calls.circleCalls[0]
     circle?.clickHandlers[0]?.()
 
-    // The viewer owns the circle tap; a bubbling click would also collapse the sheet.
     expect(circle?.options.bubble).toBeFalsy()
     expect(fenceClicks).toHaveLength(1)
   })
@@ -743,8 +724,6 @@ describe('MapCanvas viewer taps', () => {
   })
 })
 
-/** The native event AMap hands a tap handler; AMap's custom-content markers
- * skip `touchstart.preventDefault`, so a touch also yields a ghost mouse event. */
 function tap(type: 'touchend' | 'mouseup'): AMapClickEvent {
   return { originEvent: new Event(type, { cancelable: true }) }
 }
@@ -856,7 +835,6 @@ describe('MapCanvas teardown', () => {
     mountMapCanvas({ track })
     await flush()
 
-    // The fake SDK draws no canvas; place the one AMap would create in the container.
     const container = active!.host.querySelector('.relative.z-0 > div')
     expect(container).not.toBeNull()
     container!.append(document.createElement('canvas'))
@@ -882,14 +860,12 @@ describe('MapCanvas teardown', () => {
   })
 })
 
-/** The shared point pins, told apart from other markers by their position. */
 function sharedPinCalls(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) =>
     SHARED_POSITIONS.has(`${marker.position[0]},${marker.position[1]}`),
   )
 }
 
-/** The marker records whose title is the viewer-location string. */
 function meMarkerCalls(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'My location')
 }

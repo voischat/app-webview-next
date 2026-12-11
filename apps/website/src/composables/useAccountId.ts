@@ -10,7 +10,6 @@ export function parseAccountId(value: string | null | undefined): number | null 
   return Number.isSafeInteger(id) ? id : null
 }
 
-/** An explicit account is ready even while unrelated native page params are pending or failed. */
 export function createAccountIdState(
   pageParams: PageParamsHandle,
   context: ShallowRef<H5NavigationContext>,

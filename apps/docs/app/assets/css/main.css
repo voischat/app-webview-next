@@ -16,11 +16,6 @@ html {
   font-family: var(--font-sans);
 }
 
-/*
- * The source documents contain 4-5 column tables whose cells hold long JSON
- * strings, so table and inline-code content must be able to wrap instead of
- * overflowing the page width.
- */
 .prose table {
   font-size: 0.8125rem;
   line-height: 1.45;

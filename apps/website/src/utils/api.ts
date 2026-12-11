@@ -1,5 +1,3 @@
-// @env browser
-
 import md5 from 'md5'
 import { i18n } from '~/i18n'
 import { useCredentialSession } from '~/utils/auth'
@@ -11,13 +9,10 @@ interface WeilaResponse<T> {
   data: T
 }
 
-/** Per-call deadline shared by `weilaFetch` and `weilaUpload`. */
 export interface TimeoutOptions {
-  /** Milliseconds before the HTTP call is aborted; falls back to the call's own default. */
   timeoutMs?: number
 }
 
-/** Request shape for `weilaFetch`. */
 export interface RequestOptions extends TimeoutOptions {
   method?: 'GET' | 'POST'
   body?: Record<string, string | number | boolean | readonly (string | number)[] | undefined>
@@ -26,22 +21,15 @@ export interface RequestOptions extends TimeoutOptions {
 const APP_ID = import.meta.env.VITE_APP_ID
 const APP_KEY = import.meta.env.VITE_APP_KEY
 
-/** Small JSON bodies get a shorter deadline than uploads. */
 const FETCH_TIMEOUT_MS = 15_000
-/** Uploads run on slow device networks, so they get a longer deadline. */
 const UPLOAD_TIMEOUT_MS = 30_000
 
-/** Server code that means the request's session token is no longer accepted. */
 export const AUTH_EXPIRED_ERRCODE = 31
 
-/** Local code for a call that passed its deadline; the server never sends it. */
 const TIMEOUT_ERRCODE = -1
 
-/** A failed `/v2` call, carrying the code the caller can branch on. */
 export class WeilaApiError extends Error {
-  /** Server `errcode`, the HTTP status, or `TIMEOUT_ERRCODE` for a local deadline. */
   readonly errcode: number
-  /** Raw server `errmsg` when the server answered, otherwise an empty string. */
   readonly errmsg: string
 
   constructor(errcode: number, errmsg: string, message: string) {
@@ -52,30 +40,22 @@ export class WeilaApiError extends Error {
   }
 }
 
-/** Picks the message a page can show for a failed call. */
 function errorMessage(errcode: number, errmsg: string): string {
   if (errcode === AUTH_EXPIRED_ERRCODE) return i18n.global.t('error.authExpired')
   return errmsg || i18n.global.t('error.description')
 }
 
-/**
- * Drops the explicitly selected H5 session when the server rejects its token, so the
- * next `bridge.getAccessToken()` asks native again instead of reusing a dead token.
- * A native-only session has no H5 selection, so it is left untouched.
- */
 function invalidateRejectedSession(errcode: number): void {
   if (errcode !== AUTH_EXPIRED_ERRCODE) return
   const { session } = useCredentialSession()
   if (session.value) session.value = null
 }
 
-/** Builds the error for a business `errcode` and invalidates a rejected H5 session first. */
 function serverFailure(errcode: number, errmsg: string): WeilaApiError {
   invalidateRejectedSession(errcode)
   return new WeilaApiError(errcode, errmsg, errorMessage(errcode, errmsg))
 }
 
-/** Builds the error for a non-2xx HTTP status. */
 function httpFailure(response: Response): WeilaApiError {
   return new WeilaApiError(
     response.status,
@@ -84,11 +64,6 @@ function httpFailure(response: Response): WeilaApiError {
   )
 }
 
-/**
- * Runs the HTTP call with a deadline. When the timer fires, `fetch` rejects with an
- * abort DOMException; that is replaced with a typed timeout so callers show a friendly
- * message. Non-timeout failures pass through unchanged.
- */
 async function fetchWithTimeout(
   timeoutMs: number,
   request: (signal: AbortSignal) => Promise<Response>,
@@ -107,7 +82,6 @@ async function fetchWithTimeout(
   }
 }
 
-/** Calls a `/v2` endpoint with auth query params and returns the parsed envelope. */
 export async function weilaFetch<T>(
   url: string,
   options: RequestOptions = {},
@@ -132,7 +106,6 @@ export async function weilaFetch<T>(
   return data
 }
 
-/** Uploads a file via `/v2/common/upload-file`; resolves to the hosted URL. */
 export async function weilaUpload(
   file: Blob,
   fileName: string,
@@ -142,7 +115,6 @@ export async function weilaUpload(
   formData.append('file', file, fileName)
   const url = await buildAuthUrl('/v2/common/upload-file')
 
-  // Content-Type must stay unset so the browser emits the multipart boundary
   const response = await fetchWithTimeout(options.timeoutMs ?? UPLOAD_TIMEOUT_MS, (signal) =>
     fetch(url, { method: 'POST', body: formData, signal }),
   )
@@ -165,7 +137,6 @@ async function buildAuthUrl(url: string): Promise<URL> {
   return urlWithAuth
 }
 
-/** Builds the signed `appid` / `et` / `sign` query the `/v2` endpoints expect. */
 export function generateV2Query(appid: string, appkey: string) {
   const et = Math.floor(Date.now() / 1000)
   const appSign = md5(`${et}${appkey}`)

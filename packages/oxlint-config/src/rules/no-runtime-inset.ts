@@ -26,7 +26,6 @@ function isStyleHolder(node: ESTree.Node): boolean {
 	return member !== null && !member.computed && propertyName(member.property) === "style";
 }
 
-/** Disallow `inset` in styles written at runtime, where the build cannot rewrite it. */
 export const noRuntimeInsetRule = defineRule({
 	meta: {
 		type: "problem",

@@ -66,8 +66,6 @@ async function choose(next: TrackFrequency): Promise<void> {
     <PageHeader :title="t('device.trackSetting')" />
     <main class="p-4">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
-        <!-- One panel, four rows, the dot on the right: native's single-group
-             radio list. The divider native draws stays out (no borders). -->
         <div
           v-if="state.data !== undefined"
           class="panel overflow-hidden"

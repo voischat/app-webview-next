@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// Starts the REA MCP server with the machine-local defaults that pi used to
-// compute through `!command` env values. Claude Code does not execute those, so
-// both agents launch this wrapper instead and .pi/mcp.json (symlinked as
-// .mcp.json) stays portable.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'

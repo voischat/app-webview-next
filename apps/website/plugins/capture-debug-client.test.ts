@@ -12,5 +12,5 @@ test('bridge debug client keeps the debug marker and event channel', () => {
   expect(source).toContain('/__debug/events')
   expect(source).toContain('🟢 WebView debug connected')
   expect(source).toContain("'vois-webview-debug'")
-  expect(source).toContain('?capture=bridge')
+  expect(source).toContain(".get('capture') === 'bridge'")
 })

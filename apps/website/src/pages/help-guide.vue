@@ -10,7 +10,6 @@ const { t } = useI18n()
 const { params } = usePageParams(HELP_PARAMS)
 
 const helpUrl = computed(() => {
-  // TODO(contract): the external help page's exact accepted fields are unconfirmed; update when known.
   const search = new URLSearchParams()
   for (const name of HELP_PARAMS) {
     const value = params.value[name]

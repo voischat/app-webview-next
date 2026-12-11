@@ -5,8 +5,6 @@ import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { usePageBack } from '~/composables/usePageBack'
 import { previewUrlHref, reloadPreview } from '~/utils/preview-url'
 
-// Debug-preview only. Loading it lazily keeps the dialog runtime out of the
-// shared PageHeader chunk that every route pulls in.
 const BaseModal = defineAsyncComponent(() => import('~/components/BaseModal.vue'))
 
 const { t } = useI18n()
@@ -14,12 +12,6 @@ const { t } = useI18n()
 withDefaults(
   defineProps<{
     title: string
-    /**
-     * Opt-out flag for the native tab roots: only a page that passes `:back="false"`
-     * hides the arrow. The default is kept next to the `back !== false` guard below:
-     * Vue casts an absent Boolean prop to `false`, so without the default a page that
-     * merely forgets the prop would lose its arrow.
-     */
     back?: boolean
   }>(),
   { back: true },
@@ -29,9 +21,7 @@ const { goBack } = usePageBack()
 
 const debugPreview = isWebviewDebug()
 const urlDialogOpen = shallowRef(false)
-/** The whole URL is one text field, so path, query and hash are all editable. */
 const urlDraft = shallowRef('')
-// Read when the dialog opens and never updated after: a confirm replaces the page.
 const currentUrl = shallowRef<URL | null>(null)
 const urlInput = useTemplateRef<HTMLInputElement>('urlInput')
 

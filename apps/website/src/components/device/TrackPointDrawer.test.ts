@@ -85,7 +85,6 @@ function mountDrawer(options: { points: TrackMapPoint[]; selectedIndex?: number 
   return { open, collapsed, selections }
 }
 
-/** The shared drawer's sheet while the list is open. */
 function sheet(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[role="region"][aria-label="Track points"]')
 }
@@ -160,7 +159,6 @@ describe('TrackPointDrawer', () => {
     grabber?.click()
     await flush()
 
-    // The grabber never closes the list; the page's rail does.
     expect(collapsed.value).toBe(true)
     expect(open.value).toBe(true)
     expect(sheet()?.classList.contains('base-drawer-collapsed')).toBe(true)
@@ -183,7 +181,6 @@ describe('TrackPointDrawer', () => {
     }
     const { open } = mountDrawer({ points, selectedIndex: 1 })
 
-    // Give the scroller and rows layout geometry before the watcher measures them.
     open.value = true
     await nextTick()
     const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')

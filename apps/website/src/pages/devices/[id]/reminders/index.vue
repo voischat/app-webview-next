@@ -22,7 +22,6 @@ const { state, refetch: reload } = useQuery({
   },
 })
 
-/** Native sorts by the clock time, not by creation order. */
 const reminders = computed(() =>
   [...(state.value.data ?? [])].sort((a, b) => a.time.localeCompare(b.time)),
 )

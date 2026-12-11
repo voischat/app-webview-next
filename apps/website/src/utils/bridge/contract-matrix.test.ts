@@ -12,19 +12,6 @@ import { createNativeClipboard, type ClipboardBridge } from './clipboard-bridge'
 import { createWechatPay, type WechatPayOutcome } from './payment-bridge'
 import type { BridgeErrorCode } from './types'
 
-/**
- * Protocol x reply shape coverage. Each cell is the outcome the adapter reports.
- *
- * | protocol          | success | native error | unknown action  | invalid JSON    | timeout  | late answer     |
- * | get-page-params   | values  | native 31    | invalid         | invalid         | timeout  | stays timed out |
- * | access-token read | token   | NATIVE_ERROR | BRIDGE_INVALID  | BRIDGE_INVALID  | TIMEOUT  | -               |
- * | write-clipboard   | true    | false        | false           | false           | false    | -               |
- * | wechat-app-prepay | paid    | failed 31    | unsupported     | failed          | timedOut | -               |
- *
- * Additional payment shapes: a success envelope without `wxpaycode` is a failure,
- * and a missing bridge is unsupported.
- */
-
 const TIMEOUT_MS = 100
 const CLIPBOARD_TEXT = '861490079048881'
 const UNKNOWN_ACTION = JSON.stringify({ success: false, message: 'Unknown action' })
@@ -37,19 +24,16 @@ const PREPAY: WechatPrepay = {
   sign: 'C380BEC2BFD727A4B6845133519F3AD6',
 }
 
-/** A real bridge that answers every dispatched request with `raw`. */
 function answeringBridge(raw: string): Bridge {
   return Bridge.create((_type, _data, onResponse) => onResponse?.(raw))
 }
 
-/** A real bridge whose native side throws, so the request rejects. */
 function throwingBridge(): Bridge {
   return Bridge.create(() => {
     throw new Error('bridge tore down')
   })
 }
 
-/** A real bridge the test answers later; `replies` releases one request at a time. */
 function deferredBridge() {
   const replies: Array<(raw: string) => void> = []
   const bridge = Bridge.create((_type, _data, onResponse) => {

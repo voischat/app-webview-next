@@ -11,7 +11,6 @@ import { parseJson } from '../src/json.ts'
 import type { McpTool } from '../src/mcp.ts'
 import { countryCodeForAccount, createDebugTools } from '../src/tools.ts'
 
-/** A fetch that never answers; events runs never need one. */
 const fetchDead: FetchLike = async () => {
   throw new Error('ECONNREFUSED')
 }
@@ -22,7 +21,6 @@ const FIXED_ACCOUNT: DebugCredentials = {
   countryCode: '86',
 }
 
-/** A resolved config for tool tests; only the fixed account varies per suite. */
 function testConfig(fixedAccount: DebugCredentials = FIXED_ACCOUNT): ResolvedConfig {
   return {
     ports: [1],
@@ -34,21 +32,18 @@ function testConfig(fixedAccount: DebugCredentials = FIXED_ACCOUNT): ResolvedCon
   }
 }
 
-/** Picks the named tool out of a tool set, so tests do not repeat the lookup. */
 function findTool(tools: McpTool[], name: string): McpTool {
   const found = tools.find((candidate) => candidate.name === name)
   if (found === undefined) throw new Error(`${name} tool missing`)
   return found
 }
 
-/** Writes a raw JSONL capture and builds every tool bound to it. */
 function allToolsOverLines(lines: string[]): McpTool[] {
   const eventsFile = join(mkdtempSync(join(tmpdir(), 'vois-mcp-')), 'events.jsonl')
   writeFileSync(eventsFile, `${lines.join('\n')}\n`)
   return createDebugTools({ ...testConfig(), eventsFile }, fetchDead)
 }
 
-/** Writes a raw JSONL capture and builds the events tool bound to it. */
 function toolsOverLines(lines: string[]): McpTool {
   return findTool(allToolsOverLines(lines), 'events')
 }
@@ -59,19 +54,16 @@ const capture = [
   { type: 'network', method: 'GET', url: '/c', receivedAt: 3 },
 ].map((event) => JSON.stringify(event))
 
-/** One request a fake debug server saw. */
 interface ServerRequest {
   url: string
   body?: string
 }
 
-/** What a fake debug server exposes to a test. */
 interface FakeServer {
   requests: ServerRequest[]
   fetchImpl: FetchLike
 }
 
-/** A fake debug server: answers the status probe and the login, recording both. */
 function fakeServer(): FakeServer {
   const requests: ServerRequest[] = []
   const fetchImpl: FetchLike = async (url, init) => {
@@ -85,7 +77,6 @@ function fakeServer(): FakeServer {
   return { requests, fetchImpl }
 }
 
-/** Reads the credentials the login tool posted to a fake server. */
 function postedCredentials(requests: ServerRequest[]): JsonValue | undefined {
   const login = requests.findLast((request) => request.url.endsWith('/__vois-bridge/login'))
   return parseJson(login?.body ?? '')

@@ -1,6 +1,3 @@
-// Chrome 70 parses this file, so it uses no optional chaining and no nullish
-// coalescing. capture-debug-client.ts prepends the plugin's full client source
-// as `voisFullDebugClientSource`; a page without `?capture=bridge` runs it.
 /* oxlint-disable anti-slop/no-runtime-typeof -- This client validates untyped
    CustomEvent details and serializes arbitrary values at the browser boundary,
    where no schema library is available. */
@@ -20,11 +17,6 @@
     return 'full'
   }
 
-  /**
-   * The default capture must start before the app's modules so it sees their
-   * first calls. An inserted module tag would load asynchronously; an inline
-   * classic script runs synchronously at insertion.
-   */
   function runFullClient(source) {
     var executable = source.replace(/^export \{\};[ \t]*$/m, '')
     var script = document.createElement('script')
@@ -89,7 +81,6 @@
   }
 
   var mode = captureMode()
-  // Lets the compat sweep prove the page took the bridge branch, not the full one.
   window.__voisDebugCapture = mode
   if (mode === 'bridge') captureBridge()
   else runFullClient(voisFullDebugClientSource)

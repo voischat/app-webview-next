@@ -11,7 +11,6 @@ const props = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
-/** The sheet's strip state: a map interaction collapses it, the grabber opens it again. */
 const collapsed = defineModel<boolean>('collapsed', { default: false })
 
 const emit = defineEmits<{
@@ -30,8 +29,6 @@ watch(open, async (isOpen) => {
   if (rows.length === 0) return
   const target = props.selectedIndex == null ? rows[rows.length - 1] : rows[props.selectedIndex]
   if (!target) return
-  // Scroll the list container directly: scrollIntoView walks up into the
-  // overflow-hidden map viewport and pulls hidden sheets onto screen.
   box.scrollTop = Math.max(0, target.offsetTop - (box.clientHeight - target.offsetHeight) / 2)
 })
 </script>

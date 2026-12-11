@@ -54,7 +54,6 @@ const typeQuery = useRouteQuery<string | null>(
 const isAiTarget = computed(() => parseTranslationTargetType(typeQuery.value) === 'ai')
 
 const inputError = computed<Error | null>(() => {
-  // While the read is pending the account is unknown, not invalid.
   if (accountStatus.value === 'pending') return null
   if (accountStatus.value === 'error') return accountError.value
   if (accountId.value == null) return new Error(t('translation.invalidLoginId'))
@@ -103,13 +102,8 @@ async function retry(): Promise<void> {
   else await refetch()
 }
 
-// Skill 2 pins the pair to zh-CN <-> en-US but still lets the user flip which
-// side is the source, so only that direction toggle stays inline; the free-form
-// pair lives on the multi-translation page.
 const isZhEn = computed(() => item.value?.state === 1 && item.value.skill === 2)
 
-// Skill 0 is the off row the mode pickers pass; `state` decides what is active.
-// The multi row is one editor for both engines (3 and 4).
 const modes = computed(() => [
   { id: 'off', skill: 0 as const, label: t('translation.skills.off') },
   { id: 'basic', skill: 1 as const, label: t('translation.skills.basic') },
@@ -167,26 +161,6 @@ function swapLanguages(): void {
               {{ t('profile.userNumber', { id: item.number }) }}
             </span>
           </div>
-
-          <!-- Temporarily hidden: non-translation sections; restore by uncommenting -->
-          <!-- ponytail: media/location/notifications/remarks rows are UI-only placeholders per design; native owns these features
-        <div class="mt-2 panel">
-          <div
-            class="panel-row min-h-12 text-body"
-            aria-disabled="true"
-          >
-            {{ t('profile.media') }}
-            <span class="row-chevron" aria-hidden="true" />
-          </div>
-          <div
-            class="panel-row min-h-12 text-body"
-            aria-disabled="true"
-          >
-            {{ t('profile.location') }}
-            <span class="row-chevron" aria-hidden="true" />
-          </div>
-        </div>
-        -->
 
           <div class="mt-4 card">
             <div class="space-y-2" role="group" :aria-label="t('translation.mode')">
@@ -249,34 +223,6 @@ function swapLanguages(): void {
             </div>
           </div>
 
-          <!--
-        <div class="mt-4 panel">
-          <div
-            v-for="row in kind === 'friends'
-              ? ['profile.muteNotifications', 'profile.readReceipts', 'profile.stickOnTop']
-              : ['profile.muteNotifications', 'profile.readReceipts']"
-            :key="row"
-            class="panel-row min-h-12 text-body"
-            aria-disabled="true"
-          >
-            {{ t(row) }}
-            <span
-              class="relative h-7 w-12 flex-none rounded-full bg-fill"
-              aria-hidden="true"
-            >
-          <span class="absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white shadow" />
-            </span>
-          </div>
-          <div
-            class="panel-row min-h-12 text-body"
-            aria-disabled="true"
-          >
-            {{ t('profile.editRemarks') }}
-            <span class="row-chevron" aria-hidden="true" />
-          </div>
-        </div>
-        -->
-
           <RouterLink
             v-if="kind === 'groups'"
             :to="{
@@ -289,26 +235,6 @@ function swapLanguages(): void {
             {{ t('profile.members') }}
             <span class="row-chevron" aria-hidden="true" />
           </RouterLink>
-
-          <!--
-        <div class="mt-4 panel">
-          <div class="min-h-12 flex items-center px-4 text-body" aria-disabled="true">
-            {{ t('profile.clearHistory') }}
-          </div>
-          <RouterLink
-            :to="{
-              path: kind === 'friends' ? '/report-user' : '/report-group',
-              query: { id: item.id },
-            }"
-            class="min-h-12 flex items-center px-4 text-body text-danger"
-          >
-            {{ t('profile.report') }}
-          </RouterLink>
-          <div class="min-h-12 flex items-center px-4 text-body text-danger" aria-disabled="true">
-            {{ t(kind === 'friends' ? 'profile.block' : 'profile.exitGroup') }}
-          </div>
-        </div>
-        -->
         </template>
       </QueryState>
     </main>

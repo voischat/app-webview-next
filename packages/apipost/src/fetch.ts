@@ -2,10 +2,8 @@ import { API_ORIGIN, type ApiSource } from './sources.ts'
 import { projectShare, type ProjectedShare } from './project.ts'
 import type { ApiEnvelope, RawDetails, RawTree } from './types.ts'
 
-/** Injectable fetch, so tests and callers can replace the network. */
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>
 
-/** Pulls one share's tree, details, and compact endpoint map from ApiPost. */
 export async function fetchShare(
   source: ApiSource,
   fetchImpl: FetchLike = fetch,

@@ -81,11 +81,37 @@ tester.run('no-template-inset', inset, {
   ],
 })
 
-it('registers both template rules', () => {
+it('registers every template rule', () => {
   expect(Object.keys(templateRules.rules).sort()).toEqual([
+    'no-markup-comments',
     'no-scoped-slot-selector',
     'no-template-inset',
   ])
+})
+
+tester.run('no-markup-comments', templateRules.rules['no-markup-comments'], {
+  valid: [
+    '<template><div /></template>',
+    '<template><div /></template>\n<style>.x { color: red }</style>',
+    '<script setup lang="ts">const url = "https://example.test/#/a"</script><template><div /></template>',
+  ],
+  invalid: [
+    {
+      code: '<template><!-- narration --><div /></template>',
+      errors: [{ messageId: 'comment' }],
+      output: '<template><div /></template>',
+    },
+    {
+      code: '<template><div /></template>\n<style>/* narration */.x { color: red }</style>',
+      errors: [{ messageId: 'comment' }],
+      output: '<template><div /></template>\n<style>.x { color: red }</style>',
+    },
+    {
+      code: '<template><!-- a --><div /><!-- b --></template>',
+      errors: [{ messageId: 'comment' }, { messageId: 'comment' }],
+      output: '<template><div /></template>',
+    },
+  ],
 })
 
 const sfcWithStyle = (style: string, template = '<div />') => ({

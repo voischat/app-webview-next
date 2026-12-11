@@ -390,13 +390,7 @@
     "startChatTimeout": "Starting the chat timed out. Please try again."
   },
   "profile": {
-    "media": "Media, links, docs",
     "location": "Location",
-    "muteNotifications": "Mute notifications",
-    "readReceipts": "Read receipts",
-    "stickOnTop": "Stick on top",
-    "editRemarks": "Edit remarks",
-    "clearHistory": "Clear chat history",
     "report": "Report",
     "block": "Block",
     "exitGroup": "Exit group",

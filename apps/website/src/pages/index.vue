@@ -7,8 +7,6 @@ import SavedLoginAccounts from '~/components/login/SavedLoginAccounts.vue'
 
 const { t } = useI18n({ useScope: 'global' })
 const loginEnabled = import.meta.env.DEV || isWebviewDebug()
-// Test tools ride the same gate: permission callbacks and URL interception only
-// make sense with the real App or the debug pipeline attached.
 const testToolsEnabled = loginEnabled
 </script>
 
@@ -16,8 +14,6 @@ const testToolsEnabled = loginEnabled
   <div class="page flex flex-col">
     <PageHeader :title="t('home.title')" />
     <main class="flex-1 p-4">
-      <!-- Decorative hero glyph: the page title already names the screen, so the
-           icon is hidden from assistive tech rather than announced twice. -->
       <div class="mb-6 flex justify-center">
         <span class="i-ph-compass text-6xl text-primary" aria-hidden="true" />
       </div>

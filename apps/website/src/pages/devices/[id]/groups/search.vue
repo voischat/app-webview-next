@@ -21,7 +21,6 @@ const { showToast } = useToast()
 const keyword = shallowRef('')
 const searchedKeyword = shallowRef('')
 const selected = shallowRef<Group | null>(null)
-/** Groups whose join application was sent from this page; pending state is page-local. */
 const appliedIds = shallowRef<Set<number>>(new Set())
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
@@ -36,8 +35,6 @@ async function loadJoined(): Promise<Group[]> {
   return getDeviceGroups(deviceId.value)
 }
 
-// The backend matches the whole group number, and an empty `key` returns every
-// group on the platform, so neither query runs before a search is submitted.
 const { state, refetch: reload } = useQuery({
   key: () => ['device-management', 'group-search', deviceId.value, searchedKeyword.value],
   query: loadResults,

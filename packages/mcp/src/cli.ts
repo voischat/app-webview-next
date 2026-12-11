@@ -24,7 +24,6 @@ VITE_APP_ID / VITE_APP_KEY in ~/.vois/.env) are required by the "api" tool and
 have no built-in fallback.
 `
 
-/** Runs the stdio loop: one JSON-RPC message per line in, one per line out. */
 async function main(): Promise<void> {
   const { overrides, help, error } = parseArgv(process.argv.slice(2))
   if (error !== undefined) {

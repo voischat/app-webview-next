@@ -9,7 +9,6 @@ import {
 
 const deviceUserId = 10100464
 
-/** A bridge whose every request is answered by `answer`, with the call recorded. */
 function bridgeDouble(answer: () => Promise<NativeSessionAnswer>) {
   const request = vi.fn(answer)
   const bridge: SessionBridge = { request }

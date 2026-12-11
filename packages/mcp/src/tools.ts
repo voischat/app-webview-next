@@ -25,7 +25,6 @@ import { callVoisApi } from './api.ts'
 import type { McpTool } from './mcp.ts'
 import { textResult } from './mcp.ts'
 
-/** How to start the debug server, included wherever a server is missing. */
 const START_HINT = [
   'No debug server answered. Start one as a background process with:',
   '  cd apps/website && vp dev --host --port 3021',
@@ -33,36 +32,25 @@ const START_HINT = [
   '  vp run preview:production',
 ].join('\n')
 
-/**
- * How to supply the signing pair. It has no built-in fallback because this
- * repository is public; `~/.vois/.env` is the machine-local source.
- */
 const SIGNING_PAIR_HINT = [
   'API signing needs the app pair. Set VOIS_APP_ID and VOIS_APP_KEY, or put',
   'VITE_APP_ID and VITE_APP_KEY in ~/.vois/.env, then reconnect this server.',
 ].join('\n')
 
-/** Reads an optional object argument. */
 function readObjectArg(args: Record<string, JsonValue>, key: string): JsonObject | undefined {
   return asJsonObject(readValue(args, key))
 }
 
-/** Formats a byte count for the status lines. */
 function formatBytes(sizeBytes: number): string {
   if (sizeBytes < 1024) return `${sizeBytes} B`
   return `${(sizeBytes / 1024).toFixed(1)} KB`
 }
 
-/** Formats how long the debug session has been up. */
 function formatUptime(startedAt: number, now: number): string {
   const minutes = Math.max(0, Math.round((now - startedAt) / 60_000))
   return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${minutes % 60}m`
 }
 
-/**
- * Probes the configured ports and returns the first live server, keeping the
- * configured order so a stable setup always answers from the same port.
- */
 async function firstAliveStatus(
   config: ResolvedConfig,
   fetchImpl: FetchLike,
@@ -71,7 +59,6 @@ async function firstAliveStatus(
   return statuses.find((status) => status !== null) ?? null
 }
 
-/** Builds the six debug tools, all bound to one resolved configuration. */
 export function createDebugTools(config: ResolvedConfig, fetchImpl: FetchLike = fetch): McpTool[] {
   return [
     statusTool(config, fetchImpl),
@@ -83,10 +70,8 @@ export function createDebugTools(config: ResolvedConfig, fetchImpl: FetchLike = 
   ]
 }
 
-/** What reading the configured capture yields, or why it could not be read. */
 type CaptureRead = { events: DebugEvent[]; skipped: number } | { error: string }
 
-/** Reads the configured events file once, for the tools that summarize it. */
 function readCapture(config: ResolvedConfig): CaptureRead {
   if (config.eventsFile === '') {
     return { error: 'No events file configured. Pass --events-file or run inside the repository.' }
@@ -98,7 +83,6 @@ function readCapture(config: ResolvedConfig): CaptureRead {
   }
 }
 
-/** `status`: which debug servers are alive and how much they captured. */
 function statusTool(config: ResolvedConfig, fetchImpl: FetchLike): McpTool {
   return {
     name: 'status',
@@ -141,7 +125,6 @@ function statusTool(config: ResolvedConfig, fetchImpl: FetchLike): McpTool {
   }
 }
 
-/** Reads an optional integer-list argument. */
 function readNumberListArg(args: Record<string, JsonValue>, key: string): number[] | undefined {
   return decodeField(
     v.pipe(v.array(v.pipe(v.number(), v.integer())), v.minLength(1)),
@@ -149,7 +132,6 @@ function readNumberListArg(args: Record<string, JsonValue>, key: string): number
   )
 }
 
-/** `events`: read what the pages did, filtered, credentials withheld. */
 function eventsTool(config: ResolvedConfig): McpTool {
   return {
     name: 'events',
@@ -204,7 +186,6 @@ function eventsTool(config: ResolvedConfig): McpTool {
   }
 }
 
-/** `agreement`: does a rendered value agree with the reply or response behind it? */
 function agreementTool(config: ResolvedConfig): McpTool {
   return {
     name: 'agreement',
@@ -236,20 +217,13 @@ function agreementTool(config: ResolvedConfig): McpTool {
   }
 }
 
-/** Mainland mobile numbers, the only accounts that log in with country code `86`. */
 const MAINLAND_MOBILE = /^1[3-9]\d{9}$/
 
-/**
- * Country code a login needs, derived as `useAccounts.signIn` does: `86` for a
- * mainland mobile number and `0` for a 微喇号. `undefined` leaves the choice to
- * the configured default in `config.ts`.
- */
 export function countryCodeForAccount(account: string): string | undefined {
   if (account === '') return undefined
   return MAINLAND_MOBILE.test(account) ? '86' : '0'
 }
 
-/** Fills in the country code: the explicit one, then the account's rule, then `fallback`. */
 function withCountryCode(
   account: string,
   password: string,
@@ -263,7 +237,6 @@ function withCountryCode(
   }
 }
 
-/** `login`: switch or refresh the account the debug session signs in as. */
 function loginTool(config: ResolvedConfig, fetchImpl: FetchLike): McpTool {
   return {
     name: 'login',
@@ -318,7 +291,6 @@ function loginTool(config: ResolvedConfig, fetchImpl: FetchLike): McpTool {
   }
 }
 
-/** `token`: verify the mint pipeline without exposing the token itself. */
 function tokenTool(config: ResolvedConfig, fetchImpl: FetchLike): McpTool {
   return {
     name: 'token',
@@ -338,14 +310,12 @@ function tokenTool(config: ResolvedConfig, fetchImpl: FetchLike): McpTool {
   }
 }
 
-/** Hashes the token so it can be compared across calls without showing it. */
 async function digestFingerprint(token: string): Promise<string> {
   const data = new TextEncoder().encode(token)
   const digest = await crypto.subtle.digest('SHA-256', data)
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-/** `api`: call the /v2 HTTP API as the signed-in debug account. */
 function apiTool(config: ResolvedConfig, fetchImpl: FetchLike): McpTool {
   return {
     name: 'api',
@@ -399,10 +369,8 @@ function apiTool(config: ResolvedConfig, fetchImpl: FetchLike): McpTool {
   }
 }
 
-/** How much rendered API output one tool result may carry. */
 const API_OUTPUT_LIMIT = 12_000
 
-/** Reads the optional query-parameter record. */
 function readQueryArg(
   args: Record<string, JsonValue>,
 ): Record<string, string | number> | undefined {

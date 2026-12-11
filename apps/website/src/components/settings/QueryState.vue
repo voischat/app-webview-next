@@ -7,10 +7,6 @@ const { t } = useI18n()
 const props = defineProps<{
   status: 'pending' | 'error' | 'success'
   error?: Error | null
-  /**
-   * The content stands on its own, so it renders before the data lands and after
-   * the query fails instead of the loading or error state.
-   */
   optional?: boolean
   empty?: boolean
   emptyText?: string

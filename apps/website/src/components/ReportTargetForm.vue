@@ -31,7 +31,6 @@ const schema = computed(() =>
   object({
     targetId: pipe(number(), integer(), minValue(1), safeInteger()),
     reasonIndex: pipe(number(), minValue(0), maxValue(reasons.value.length - 1)),
-    // The backend accepts an empty remark, so there is no nonEmpty rule.
     content: descriptionSchema({
       tooLong: t('validation.descriptionTooLong', { max: MAX_DESCRIPTION_LENGTH }),
     }),
@@ -69,8 +68,6 @@ async function handleSubmit(): Promise<void> {
     })
     data.value.content = ''
     resetErrors()
-    // Reporting a user also blocks them server-side, so the confirmation names where
-    // the block list lives instead of echoing the server's wording.
     modal.value = {
       type: 'success',
       message: props.target === 'user' ? t('reportTarget.user.success') : response.errmsg,
@@ -85,7 +82,6 @@ async function handleSubmit(): Promise<void> {
   }
 }
 
-/** Success confirm dismisses the page via native bridge; error just closes the modal. */
 function closeModal(): void {
   if (modal.value?.type === 'success') useWebviewBridge()?.send('close-page')
   modal.value = null

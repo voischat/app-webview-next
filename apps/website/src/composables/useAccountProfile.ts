@@ -6,21 +6,18 @@ import { useCredentialSession } from '~/utils/auth'
 import type { AccountProfile, CredentialSession, SavedAccount } from '~/utils/auth/types'
 import { bridge } from '~/utils/bridge'
 
-/** One finished profile read, tagged with the session that asked for it. */
 export interface ProfileResult {
   selected: CredentialSession | null
   token: string
   profile: AccountProfile
 }
 
-/** The session a result must match, plus the writes a matching result may cause. */
 export interface ProfileSink {
   session: CredentialSession | null
   rememberAccount: (account: SavedAccount, login: CredentialSession) => void
   selectSession: (login: CredentialSession) => void
 }
 
-/** Late profile responses may update only the session that requested them. */
 export function applyProfileResult(
   result: ProfileResult | null | undefined,
   sink: ProfileSink,
@@ -42,7 +39,6 @@ export function applyProfileResult(
   }
 }
 
-/** Keeps the account registry's profile in sync with the selected session. */
 export function useAccountProfile(): void {
   const { session, selectSession } = useCredentialSession()
   const { rememberAccount } = useAccountRegistry()

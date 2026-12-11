@@ -27,7 +27,6 @@ const props = withDefaults(
 const SIZE_CLASS = {
   sm: 'h-8 w-8 text-2nd-body',
   md: 'h-11 w-11 text-header',
-  /** Native's device-detail avatar is 56dp, between `md` and `lg`. */
   profile: 'h-14 w-14 text-subtitle',
   lg: 'h-16 w-16 text-title',
   xl: 'h-20 w-20 text-2xl',
@@ -49,7 +48,6 @@ const initial = computed(() => props.name.trim().slice(0, 1) || '?')
       class="absolute inset-0 h-full w-full object-cover transition-opacity duration-200"
     />
     <AvatarFallback v-slot="{ state }">
-      <!-- A src that has not bound its image yet is still in flight, so it gets the spinner. -->
       <span
         v-if="state.loadingStatus === 'loading' || (state.loadingStatus === 'idle' && src)"
         class="i-ph-spinner animate-spin"

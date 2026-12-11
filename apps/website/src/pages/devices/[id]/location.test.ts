@@ -10,8 +10,6 @@ import { wgs84ToGcj02 } from '~/utils/coords'
 import type { Device, DeviceFence, TrackFrequency, TrackPoint } from '~/utils/device-api'
 import LocationPage from './location.vue'
 
-// MapCanvas only needs the loader to resolve; the real SDK (and its script
-// injection) stays out of jsdom entirely.
 const loadAMapMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/composables/useAMap', async () => {
@@ -20,15 +18,11 @@ vi.mock('~/composables/useAMap', async () => {
     useAMap: () => ({
       ...useAMap(),
       loadAMap: loadAMapMock,
-      // The geocoder never answers, so a panel keeps its address skeleton until
-      // a test supplies a name; that is what makes "no skeleton" prove the
-      // page skipped the lookup.
       reverseGeocode: () => new Promise<string>(() => {}),
     }),
   }
 })
 
-/** The transport `createPageLocationSource` hands the page; each test fills it. */
 const locationSource = vi.hoisted(() => ({
   // SAFETY: the slot starts empty and only this file's mounts write a source.
   current: null as RealtimeLocationSource | null,
@@ -60,7 +54,6 @@ const toastMock = vi.hoisted(() => ({ showToast: vi.fn() }))
 
 vi.mock('~/composables/useToast', () => ({ useToast: () => toastMock }))
 
-/** The phone's own fix, a few kilometres from the device's last track point. */
 const FIX: BridgeLocation = {
   latitude: 22.66,
   longitude: 114.05,
@@ -119,19 +112,16 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-/** The current device marker: a redraw replaces the earlier generation. */
 function deviceMarker(calls: FakeAmapCalls): MarkerCall | undefined {
   return calls.markers.filter((marker) => marker.title === 'Device location').at(-1)
 }
 
-/** One shared pin, found by the position the App sent; the latest draw wins. */
 function pinAt(calls: FakeAmapCalls, lng: number, lat: number): MarkerCall | undefined {
   return calls.markers
     .filter((marker) => marker.position[0] === lng && marker.position[1] === lat)
     .at(-1)
 }
 
-/** The loop opens a session but never reports a fix, like the debug bridge. */
 function createEmptyLocationSource(): RealtimeLocationSource {
   return {
     async permissions() {
@@ -146,23 +136,16 @@ function createEmptyLocationSource(): RealtimeLocationSource {
   }
 }
 
-/** Mounts the page through the real router, query layer, and i18n messages. */
 async function mountLocation(
   options: {
     mode?: TrackFrequency
     url?: string
-    /** The device's realtime fix; RECENT by default. */
     fix?: TrackPoint | null
     source?: RealtimeLocationSource
-    /** Fails the fence + realtime queries, as for a device this account cannot read. */
     deviceDataError?: boolean
-    /** Leaves the fence + realtime queries pending forever. */
     deviceDataPending?: boolean
-    /** Fails only the realtime query; the fence and map stay usable. */
     fixError?: boolean
-    /** The fallback track point served while the realtime route fails. */
     fallbackFix?: TrackPoint | null
-    /** The device's fence; null by default. */
     fence?: DeviceFence | null
   } = {},
 ) {
@@ -197,7 +180,6 @@ async function mountLocation(
   return fake
 }
 
-/** The open point panel, if any. */
 function panelEl(): HTMLElement | null {
   return mounted?.host.querySelector<HTMLElement>('[role="region"]') ?? null
 }
@@ -206,12 +188,10 @@ function clickRail(label: string): void {
   mounted?.host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.click()
 }
 
-/** Where `point` sits after the last camera move, in pixels from the map's centre. */
 function offsetFromCentre(calls: FakeAmapCalls, point: [number, number]) {
   return calls.maps.at(-1)?.lngLatToContainer(point)
 }
 
-/** Clicks one of the panel's action buttons; the tab chips may share its label. */
 function clickAction(panel: HTMLElement | null, label: string): void {
   const button = [...(panel?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
     (candidate) => candidate.textContent?.trim() === label,
@@ -220,7 +200,6 @@ function clickAction(panel: HTMLElement | null, label: string): void {
   button.click()
 }
 
-/** The panel's tab labels, in order. */
 function tabLabels(panel: HTMLElement | null): string[] {
   return [...(panel?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])].map(
     (tab) => tab.textContent?.trim() ?? '',
@@ -246,7 +225,6 @@ describe('location page plain view', () => {
     )
     expect(settingsLink?.textContent).toContain('Settings')
 
-    // The shared-point tools belong to the SOS view only.
     expect(mounted?.host.querySelector('[aria-label="Share"]')).toBeNull()
   })
 
@@ -275,7 +253,6 @@ describe('location page plain view', () => {
     apiMocks.getDeviceTrackMode.mockResolvedValue('high')
     apiMocks.getDeviceRealtimeLocation.mockResolvedValue(RECENT)
     locationSource.current = createFakeLocationSource(FIX)
-    // Only the poll's timer is faked, so the mount's own flush still runs.
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     mounted = await mountPage(LocationPage, {
       path: '/devices/:id/location',
@@ -448,7 +425,6 @@ describe('location page shared view', () => {
     expect(panel?.getAttribute('aria-label')).toBe('SOS location')
     expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
     expect(panel?.textContent).toContain('1/2')
-    // The open sheet owns the map bottom, so the rail waits for the fold.
     expect(mounted?.host.querySelector('button[aria-label="Location"]')).toBeNull()
     expect(mounted?.host.querySelector('button[aria-label="Share"]')).toBeNull()
 
@@ -494,7 +470,6 @@ describe('location page shared view', () => {
     fake.calls.mapHandlers.click?.[0]?.()
     await flush()
 
-    // The sheet never closes: it folds until only the grabber strip is in view.
     expect(panelEl()).not.toBeNull()
     expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(true)
     expect(mounted?.host.querySelector('button[aria-label="Location"]')).not.toBeNull()
@@ -505,7 +480,6 @@ describe('location page shared view', () => {
 
     expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(false)
     expect(mounted?.host.querySelector('button[aria-label="Location"]')).toBeNull()
-    // Unfolding brings the shown point back into the band.
     const pixel = offsetFromCentre(fake.calls, [114.0668, 22.6305])
     expect(pixel?.getY()).toBeCloseTo(-137)
   })
@@ -516,7 +490,6 @@ describe('location page shared view', () => {
     await flush()
 
     const panel = panelEl()
-    // Only the first point carries the App's time, so this one has no time line.
     expect(panel?.getAttribute('aria-label')).toBe('SOS location')
     expect(panel?.textContent).not.toContain('10:00:00')
     expect(panel?.textContent).toContain('2/2')
@@ -534,8 +507,6 @@ describe('location page shared view', () => {
     await flush()
 
     expect(panelEl()?.textContent).toContain('2/2')
-    // The second pin is raised; the first opened as the page's default at the
-    // raised layer, so stepping only lowers it.
     expect(pinAt(fake.calls, 114.07, 22.635)?.zIndexes).toEqual([120])
     expect(pinAt(fake.calls, 114.0668, 22.6305)?.zIndexes).toEqual([110])
     const pixel = offsetFromCentre(fake.calls, [114.07, 22.635])
@@ -547,8 +518,6 @@ describe('location page shared view', () => {
 
     const panel = panelEl()
     expect(panel?.textContent).toContain('Riverside')
-    // The geocoder never answers in these tests, so only a skipped lookup can
-    // leave the panel without its skeleton.
     expect(panel?.querySelector('[data-address-skeleton]')).toBeNull()
   })
 
@@ -592,7 +561,6 @@ describe('location page shared view', () => {
     myTab?.click()
     await flush()
 
-    // The open sheet covers the map's bottom and the pill its top, so the fix lands between them.
     const pixel = offsetFromCentre(fake.calls, [114.05, 22.66])
     expect(pixel?.getX()).toBeCloseTo(0)
     expect(pixel?.getY()).toBeCloseTo(-137)
@@ -628,7 +596,6 @@ describe('location page shared view', () => {
   it('draws the pins although the device data fails', async () => {
     const fake = await mountLocation({ url: SHARED_URL, deviceDataError: true })
 
-    // An SOS recipient may not manage the device; the pins ride in the URL.
     expect(pinAt(fake.calls, 114.0668, 22.6305)).toBeDefined()
     expect(pinAt(fake.calls, 114.07, 22.635)).toBeDefined()
     expect(mounted?.host.textContent).not.toContain('权限受限')

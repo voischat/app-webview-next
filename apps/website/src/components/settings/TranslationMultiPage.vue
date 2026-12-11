@@ -62,7 +62,6 @@ const title = computed(() =>
 )
 
 const inputError = computed<Error | null>(() => {
-  // While the read is pending the account is unknown, not invalid.
   if (accountStatus.value === 'pending') return null
   if (accountStatus.value === 'error') return accountError.value
   if (accountId.value == null) return new Error(t('translation.invalidLoginId'))
@@ -108,13 +107,8 @@ const draft = shallowRef<TranslationSetting>({
   target: 'en-US',
 })
 
-// The toggle is the stored `state`; the backend keeps a multi skill (3 or 4)
-// on an off row, so deriving the toggle from skill would show a reopened page
-// as on.
 const enabled = computed(() => draft.value.state === 1)
 
-// The language list runs past 100 rows, so a tap beats a long flick back. The
-// offset clears the fixed footer instead of sitting under it.
 const BACK_TO_TOP_THRESHOLD = 600
 
 const { y: scrollY } = useWindowScroll()
@@ -205,7 +199,6 @@ watch(
 
 const options = computed(() => createTranslationLanguageOptions(languages.value, locale.value))
 const visibleOptions = computed(() => filterTranslationLanguageOptions(options.value, search.value))
-// The pair doubles as the tab list, so render both sides from one shape.
 const sides = computed(() => [
   { key: 'source' as const, code: draft.value.source },
   { key: 'target' as const, code: draft.value.target },
@@ -236,9 +229,6 @@ function swapLanguages(): void {
   draft.value = swapLanguagePair(draft.value)
 }
 
-// This page edits whichever multi-language engine the membership grants; the
-// save stamps the engine whose language list the draft was normalized against,
-// not a possibly newer membership read.
 async function save(nextDraft: TranslationSetting): Promise<boolean> {
   const skill = editorData.value?.skill
   if (accountId.value == null || !item.value || skill == null || saving.value) return false
@@ -260,8 +250,6 @@ async function save(nextDraft: TranslationSetting): Promise<boolean> {
   }
 }
 
-// The toggle is a setting of its own, so it persists on the spot instead of
-// waiting for the footer button.
 async function toggleEnabledAndSave(): Promise<void> {
   const skill = editorData.value?.skill
   if (skill == null || saving.value) return
@@ -311,8 +299,6 @@ async function done(): Promise<void> {
               />
             </div>
 
-            <!-- The pair is the tab switcher: the highlighted card decides which
-                 side the language list below edits, so no separate tab bar. -->
             <div class="mt-4 flex items-center space-x-2" :class="{ 'opacity-50': !enabled }">
               <template v-for="(side, index) in sides" :key="side.key">
                 <button

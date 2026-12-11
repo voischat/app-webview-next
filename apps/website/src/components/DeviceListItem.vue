@@ -12,7 +12,6 @@ const props = withDefaults(
     name: string
     product?: string
     online?: boolean
-    /** Raw wire reading: 1-100 is a percentage, above 100 means charging, 0 expired. */
     battery?: number
   }>(),
   {
@@ -34,7 +33,6 @@ const reading = computed(() => batteryReading(props.battery))
 
 <template>
   <li>
-    <!-- The button owns the card fill so the whole row is the tap target. -->
     <button
       type="button"
       class="w-full rounded-standard bg-surface-elevated p-4 flex items-center text-left active:bg-surface-field"

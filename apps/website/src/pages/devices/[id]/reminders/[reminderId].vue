@@ -23,7 +23,6 @@ import { reminderRepeatLabel } from '~/utils/reminder-repeat-label'
 const RING_DURATIONS = [30, 60, 120, 180, 300, 600]
 const REPEAT_COUNTS = [0, 1, 2, 3, 5, 10]
 const REPEAT_INTERVALS = [1, 2, 3, 5, 10]
-/** Native's picker: three presets plus a per-day custom rule. */
 const REPEATS: ReminderRepeat[] = ['once', 'daily', 'weekdays', 'custom']
 const DAY_KEYS = [
   'reminderDayMon',
@@ -45,7 +44,6 @@ const reminderId = computed(() => parseRouteParamId(route.params.reminderId))
 const isEdit = computed(() => reminderId.value != null)
 const editingContent = shallowRef(false)
 const contentDraft = shallowRef('')
-/** The "content is empty" prompt that stands between 确定 and an empty save. */
 const contentPrompt = shallowRef(false)
 const deleteConfirmation = shallowRef(false)
 
@@ -54,10 +52,8 @@ function currentTime(): string {
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
 }
 
-/** HH:mm (24h), straight from <input type="time">. */
 const time = shallowRef(currentTime())
 
-/** 12-hour display like the native app, e.g. 下午 5:32. */
 const timeLabel = computed(() => {
   const [hours, minutes] = time.value.split(':').map(Number)
   const hour12 = hours % 12 === 0 ? 12 : hours % 12
@@ -131,8 +127,6 @@ const removeMutation = useMutation({
 
 async function save(): Promise<void> {
   if (saveMutation.isLoading.value) return
-  // Native refuses an empty reminder before it writes, and offers the content
-  // editor instead of just refusing: 取消 stays here, 确定 opens the editor.
   if (content.value.trim().length === 0) {
     contentPrompt.value = true
     return
@@ -163,7 +157,6 @@ function repeatText(value: ReminderRepeat): string {
   return reminderRepeatLabel(t, value, repeatDays.value)
 }
 
-/** The picker lists presets by name, not by the currently chosen days. */
 function repeatOptionText(value: ReminderRepeat): string {
   if (value === 'custom') return t('device.reminderCustom')
   return reminderRepeatLabel(t, value, [])
@@ -222,7 +215,6 @@ const repeatRow: OptionRow = {
   },
 }
 
-/** The ring settings keep their native order: duration, count, interval. */
 const ringRows: OptionRow[] = [
   {
     key: 'ringDuration',
@@ -262,23 +254,16 @@ const ringRows: OptionRow[] = [
   },
 ]
 
-/** The content row opens the text editor rather than a single-select sheet. */
 const contentRow = { key: 'content', label: t('device.reminderContent') } as const
 type ContentRow = typeof contentRow
 type FormRow = OptionRow | ContentRow
 
-/**
- * Native's field order: 重复, 内容, then 响铃时长 / 重复响铃次数 / 重复响铃间隔.
- * The content row sits among the pickers, so the list is composed by hand.
- */
 const formRows: FormRow[] = [repeatRow, contentRow, ...ringRows]
 
-/** Which option row's picker sheet is open, if any. */
 const activeRow = shallowRef<OptionRow | null>(null)
 
 function rowText(row: FormRow): string {
   if (row.key === 'content') return content.value || t('device.notAvailable')
-  // The repeat row shows the rule itself (the chosen days), not an option label.
   if (row.key === 'repeat') return repeatText(repeat.value)
   const match = row.options.find((option) => option.value === row.current())
   return match ? match.text : t('device.notAvailable')
@@ -299,7 +284,6 @@ function openContentEditor(): void {
   editingContent.value = true
 }
 
-/** 确定 on the empty-content prompt: close it and open the editor it points at. */
 function editContentFromPrompt(): void {
   contentPrompt.value = false
   openContentEditor()
@@ -334,8 +318,7 @@ const headerTitle = computed(() =>
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <section class="card relative flex items-center justify-center py-6">
           <span class="text-title">{{ timeLabel }}</span>
-          <!-- Transparent overlay: the tap opens the system time picker (no IME),
-               while the visible text stays fully custom-styled. -->
+
           <input
             v-model="time"
             type="time"
@@ -345,7 +328,6 @@ const headerTitle = computed(() =>
           />
         </section>
 
-        <!-- Five separate rows, in the native order: 重复, 内容, then the ring settings. -->
         <div class="mt-4 space-y-3">
           <button
             v-for="row in formRows"
@@ -434,7 +416,6 @@ const headerTitle = computed(() =>
       </div>
     </BaseModal>
 
-    <!-- Native's empty-content check: 取消 stays on the form, 确定 opens the editor. -->
     <BaseModal
       v-if="contentPrompt"
       :title="t('device.reminderContentTitle')"

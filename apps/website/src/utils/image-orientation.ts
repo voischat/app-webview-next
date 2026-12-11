@@ -1,14 +1,3 @@
-/**
- * Bakes a photo's EXIF orientation into its pixels before the cropper sees it.
- *
- * The preview renders the file through an <img>, which applies EXIF orientation
- * from Chrome 81; createImageBitmap applies it only from 112, and on
- * Chrome/WebView 81-111 canvas draws of an oriented <img> paint a warped frame.
- * The crop rect then lands on a different region than the preview showed.
- * Normalizing once, before cropping, puts preview and crop on one pixel space.
- */
-
-/** Reads the first bytes of a file; FileReader rather than Blob.arrayBuffer, which the Chrome 70 floor predates. */
 function readHead(file: Blob, size: number): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -19,27 +8,23 @@ function readHead(file: Blob, size: number): Promise<ArrayBuffer> {
   })
 }
 
-/** Reads the EXIF orientation (1-8) of a JPEG; 1 when the tag is absent or unreadable. */
 export async function readExifOrientation(file: Blob): Promise<number> {
-  // The APP1 segment sits near the start; 256 KiB covers the ICC profiles cameras write first.
   const view = new DataView(await readHead(file, 256 * 1024))
   if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) return 1
   let offset = 2
   while (offset + 4 <= view.byteLength) {
     if (view.getUint8(offset) !== 0xff) return 1
     const marker = view.getUint8(offset + 1)
-    // Standalone markers carry no length.
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
       offset += 2
       continue
     }
-    // End of image, or entropy-coded data: no EXIF ahead.
     if (marker === 0xd9 || marker === 0xda) return 1
     const length = view.getUint16(offset + 2)
     if (length < 2 || offset + 2 + length > view.byteLength) return 1
     if (
       marker === 0xe1 &&
-      view.getUint32(offset + 4) === 0x45786966 && // "Exif"
+      view.getUint32(offset + 4) === 0x45786966 &&
       view.getUint16(offset + 8) === 0
     ) {
       return readTiffOrientation(view, offset + 10)
@@ -69,7 +54,6 @@ function readTiffOrientation(view: DataView, start: number): number {
   return 1
 }
 
-/** The canvas size and 2D transform that bake an EXIF orientation. */
 export function orientationTransform(
   orientation: number,
   sourceWidth: number,
@@ -102,7 +86,6 @@ export function orientationTransform(
   return { width, height, matrix }
 }
 
-/** The preview's own decode size; the cropper renders the file through the same path. */
 async function previewSize(file: Blob): Promise<{ width: number; height: number }> {
   const url = URL.createObjectURL(file)
   try {
@@ -115,19 +98,6 @@ async function previewSize(file: Blob): Promise<{ width: number; height: number 
   }
 }
 
-/**
- * An orientation-free copy of the file, or the file itself when the engine's
- * preview and bitmap decodes already agree. Failing open keeps the caller on
- * its engine's own decode, which at worst is the old behavior.
- *
- * Only quarter-turn orientations (5-8) are corrected: they are the ones whose
- * two decodes announce the disagreement in their sizes, except on square
- * photos, where both decodes match either way. 2-4 leave the size unchanged,
- * so an engine that applies them to the preview but not the bitmap cannot be
- * told apart from one that applies neither; passing those through keeps every
- * measured engine consistent except those rare cases on the same Chrome 81-111
- * band.
- */
 export async function normalizeImageOrientation(file: File): Promise<File> {
   const orientation = await readExifOrientation(file).catch(() => 1)
   if (orientation < 5) return file
@@ -139,13 +109,7 @@ export async function normalizeImageOrientation(file: File): Promise<File> {
     return file
   }
   try {
-    // Same sizes mean the engine applies the tag to the preview and the bitmap
-    // alike (modern Chrome, WebKit), or to neither (Chrome 80 and older): the
-    // upload already matches the preview.
     if (preview.width === bitmap.width && preview.height === bitmap.height) return file
-    // The bitmap is the raw pixel grid: createImageBitmap ignored the tag while
-    // the preview's <img> applied it. Bake the orientation into the pixels so
-    // the cropper, the preview and the upload all share one pixel space.
     const { width, height, matrix } = orientationTransform(orientation, bitmap.width, bitmap.height)
     const canvas = document.createElement('canvas')
     canvas.width = width

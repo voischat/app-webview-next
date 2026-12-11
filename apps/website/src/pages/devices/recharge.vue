@@ -27,7 +27,6 @@ const payment = useWechatRenewPayment({
 })
 
 const payState = payment.state
-/** Closing the paying dialog only hides it; the bridge result still lands. */
 const payingHidden = shallowRef(false)
 const confirmingOrder = computed(() =>
   payState.value.kind === 'confirming' ? payState.value.order : null,
@@ -40,7 +39,6 @@ const failedTitle = computed(() =>
 )
 const busy = computed(() => payState.value.kind === 'creating' || payState.value.kind === 'paying')
 
-/** The wire carries fen; the payment dialog shows yuan. */
 function formatAmount(amount: number): string {
   return `¥${(amount / 100).toFixed(2)}`
 }

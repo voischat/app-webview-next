@@ -6,7 +6,6 @@ const INSET =
 
 const STRINGS = /'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`/g
 
-/** What one line of `uno.blocklist.json` decodes into, one pattern and its replacement. */
 export type BlocklistEntry = [RegExp, { message: string }]
 
 interface BlockedUtility {
@@ -14,7 +13,6 @@ interface BlockedUtility {
   reason: string
 }
 
-/** Undo wrapper syntax so `md:!grid` is tested as `grid`, the way the engine sees it. */
 function normalizeClass(token: string): string {
   let depth = 0
   let variantEnd = -1
@@ -43,7 +41,6 @@ function blockedIn(value: string, blocklist: readonly BlocklistEntry[]): Blocked
   return found
 }
 
-/** The expression's source text; `getText` only takes ESTree nodes in its published types. */
 function expressionText(context: Rule.RuleContext, value: AST.VExpressionContainer): string {
   const expression = value.expression ?? value
   return context.sourceCode.text.slice(expression.range[0], expression.range[1])
@@ -57,7 +54,6 @@ function attributeName(node: AST.VAttribute | AST.VDirective): string {
   return ''
 }
 
-/** The template-body subset of vue-eslint-parser's services; other parsers leave it absent. */
 interface TemplateVisitor {
   VAttribute: (node: AST.VAttribute | AST.VDirective) => void
 }
@@ -75,7 +71,6 @@ const SCOPED_ATTRIBUTE = /(?:^|\s)scoped(?:\s|$)/
 const SLOT_SELECTOR = /\[data-slot\b/g
 const CSS_COMMENT = /\/\*[\s\S]*?\*\//g
 
-/** Blank CSS comments while keeping every offset, so a mention does not trip the scan. */
 function blankComments(css: string): string {
   return css.replace(CSS_COMMENT, (comment) => ' '.repeat(comment.length))
 }
@@ -162,9 +157,48 @@ const noScopedSlotSelector: Rule.RuleModule = {
   },
 }
 
+const HTML_COMMENT = /<!--[\s\S]*?-->/g
+const STYLE_BODY = /<style\b[^>]*>([\s\S]*?)<\/style>/g
+
+const noMarkupComments: Rule.RuleModule = {
+  meta: {
+    type: 'problem',
+    fixable: 'code',
+    docs: { description: 'Disallow HTML and CSS comments in Vue single-file components.' },
+    schema: [],
+    messages: {
+      comment: 'Comments are not allowed. Put the fact in a name, a type, a test, or a lint rule.',
+    },
+  },
+  create(context) {
+    const source = context.sourceCode
+    return {
+      Program() {
+        const report = (start: number, end: number) => {
+          context.report({
+            loc: { start: source.getLocFromIndex(start), end: source.getLocFromIndex(end) },
+            messageId: 'comment',
+            fix: (fixer) => fixer.removeRange([start, end]),
+          })
+        }
+        for (const match of source.text.matchAll(HTML_COMMENT)) {
+          report(match.index, match.index + match[0].length)
+        }
+        for (const block of source.text.matchAll(STYLE_BODY)) {
+          const bodyStart = (block.index ?? 0) + block[0].indexOf('>') + 1
+          for (const comment of (block[1] ?? '').matchAll(CSS_COMMENT)) {
+            report(bodyStart + comment.index, bodyStart + comment.index + comment[0].length)
+          }
+        }
+      },
+    }
+  },
+}
+
 export const templateRules = {
   meta: { name: 'vois-template' },
   rules: {
+    'no-markup-comments': noMarkupComments,
     'no-template-inset': noTemplateInset,
     'no-scoped-slot-selector': noScopedSlotSelector,
   },

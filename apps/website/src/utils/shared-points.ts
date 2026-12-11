@@ -3,18 +3,12 @@ import type { AMapPoint } from '~/composables/useAMap'
 import { wgs84ToGcj02 } from '~/utils/coords'
 import type { TrackMapPoint } from '~/utils/track'
 
-/** The most points one entry draws; parsing drops the rest. */
 export const MAX_SHARED_POINTS = 20
 
-/**
- * One App point and the entry's place name for it. Only the main point carries
- * the name; later points hold an empty string and let the page reverse-geocode.
- */
 export interface SharedPoint extends TrackMapPoint {
   addressName: string
 }
 
-/** The first value of a query key; vue-router repeats a key as an array. */
 function firstQueryValue(
   value: LocationQueryValue | LocationQueryValue[] | undefined,
 ): string | null {
@@ -27,13 +21,11 @@ interface RawPair {
   rawLat: number
 }
 
-/** One `lng,lat` pair in wire coordinates; null when malformed or out of range. */
 function parsePair(text: string): RawPair | null {
   const parts = text.split(',')
   if (parts.length !== 2) return null
   const lngText = parts[0]?.trim() ?? ''
   const latText = parts[1]?.trim() ?? ''
-  // `Number('')` is 0, so a blank part must fail before the numeric check.
   if (lngText === '' || latText === '') return null
   const rawLng = Number(lngText)
   const rawLat = Number(latText)
@@ -42,9 +34,7 @@ function parsePair(text: string): RawPair | null {
   return { rawLng, rawLat }
 }
 
-/** Unix milliseconds as local `YYYY-MM-DD HH:mm:ss`; '' for a missing or invalid value. */
 function formatSharedTime(value: string | null): string {
-  // A missing value reads as 0, so the positive check covers it too.
   const millis = Number(value)
   if (!Number.isInteger(millis) || millis <= 0) return ''
   const date = new Date(millis)
@@ -58,14 +48,6 @@ function formatSharedTime(value: string | null): string {
   return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
 }
 
-/**
- * Parse the App's `markers`, `time`, `coord`, and `address-name` query into map
- * points. Invalid pairs drop on their own; duplicates collapse, and the list
- * truncates to `MAX_SHARED_POINTS`. `coord=wgs84` converts the map position to
- * GCJ-02 while `rawLng`/`rawLat` keep the wire pair. Only the first point
- * carries the time and the place name; the others get empty strings, which
- * hides the panel's time row and falls back to reverse geocoding.
- */
 export function parseSharedPoints(query: LocationQuery): SharedPoint[] {
   const markers = firstQueryValue(query.markers)
   if (markers === null) return []
@@ -98,11 +80,6 @@ export function parseSharedPoints(query: LocationQuery): SharedPoint[] {
   return points
 }
 
-/**
- * AMap's URI route-planning page. `from` is optional because the page asks the
- * browser for its own location when the phone has no fix; `callnative=0` keeps
- * the native container from trying to launch the AMap app in place.
- */
 export function buildAmapNavigationUrl(to: AMapPoint, from?: AMapPoint | null): string {
   const parts = [`to=${to.lng.toFixed(6)},${to.lat.toFixed(6)}`]
   if (from) parts.push(`from=${from.lng.toFixed(6)},${from.lat.toFixed(6)}`)

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, shallowRef } from 'vue'
 import BaseDrawer from './BaseDrawer.vue'
 
-/** The sheet's height while a drag follows the pointer; jsdom lays nothing out. */
 const SHEET_HEIGHT = 300
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
@@ -54,7 +53,6 @@ function grabber(): HTMLButtonElement {
 
 const isFolded = () => drawerEl().classList.contains('base-drawer-collapsed')
 
-/** A pointer gesture on the grabber: down at 100, through each `moves` y, then up. */
 async function drag(moves: number[]): Promise<void> {
   const button = grabber()
   button.dispatchEvent(new MouseEvent('pointerdown', { clientY: 100, bubbles: true }))
@@ -65,7 +63,6 @@ async function drag(moves: number[]): Promise<void> {
   await flush()
 }
 
-/** jsdom lays nothing out, so a drag would read a zero height; give the sheet one. */
 function giveSheetHeight(): void {
   // SAFETY: the drawer reads only `height` from the rect during a drag.
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
@@ -92,7 +89,6 @@ describe('BaseDrawer', () => {
     grabber().click()
     await flush()
 
-    // No closed state: a tap only moves between open and the strip.
     expect(collapsed.value).toBe(true)
     expect(isFolded()).toBe(true)
     expect(grabber().getAttribute('aria-expanded')).toBe('false')
@@ -112,7 +108,6 @@ describe('BaseDrawer', () => {
     await drag([130, 160])
     expect(collapsed.value).toBe(true)
 
-    // Upward: the pointer ends above where it went down.
     await drag([60, 40])
     expect(collapsed.value).toBe(false)
   })

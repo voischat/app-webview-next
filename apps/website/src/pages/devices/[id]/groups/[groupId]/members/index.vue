@@ -43,7 +43,6 @@ function displayName(member: GroupMember): string {
   return member.nickname || member.nick
 }
 
-/** The server returns members in an unspecified order, so sort for a stable list. */
 function byDisplayName(left: GroupMember, right: GroupMember): number {
   return displayName(left).localeCompare(displayName(right), 'zh-Hans-CN')
 }

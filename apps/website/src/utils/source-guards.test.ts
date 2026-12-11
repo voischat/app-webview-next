@@ -3,11 +3,6 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vite-plus/test'
 
-/**
- * Repo rules a type checker cannot see. The failure names the replacement, so
- * the test is the instruction: no prose copy is needed beside it.
- */
-
 const SRC = fileURLToPath(new URL('..', import.meta.url))
 const SCRIPT_SETUP = /<script\s+setup\b/
 const COMPONENT_OBJECT = /\bdefineComponent\s*\(|\bsetup\s*\(/

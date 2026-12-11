@@ -17,38 +17,30 @@ import type {
   AMapSize,
 } from '~/composables/useAMap'
 
-/** What one FakeMarker did; the doubles below record into it as they run. */
 export interface MarkerCall {
   title: string
   position: [number, number]
   content?: string | HTMLElement
   bubble: boolean
-  /** The constructor zIndex; later changes land in `zIndexes`. */
   zIndex?: number
-  /** Every zIndex handed to `setOptions`, in call order. */
   zIndexes: number[]
   setPosition: [number, number][]
-  /** Tap handlers the component registered, invokable from a test. */
   clickHandlers: ((event?: AMapClickEvent) => void)[]
   markerRef: AMapMarker
 }
 
-/** What one FakeCircle did; tests invoke the handlers the component registered. */
 interface CircleCall {
   options: ConstructorParameters<AMapApi['Circle']>[0]
   clickHandlers: ((event?: AMapClickEvent) => void)[]
 }
 
-/** What one FakeMassMarks did; tests invoke the tap handlers it registered. */
 interface MassMarksCall {
   data: AMapMassData[]
   options: ConstructorParameters<AMapApi['MassMarks']>[1]
   clickHandlers: ((event?: AMapMassClickEvent) => void)[]
-  /** Whether setMap last received a map; the layer ignores map.add/map.remove. */
   attached: boolean
 }
 
-/** Recorded AMap interactions, shared by the fakes in `createFakeAmap`. */
 export interface FakeAmapCalls {
   maps: AMapMap[]
   adds: AMapOverlay[][]
@@ -56,21 +48,14 @@ export interface FakeAmapCalls {
   markers: MarkerCall[]
   massMarks: MassMarksCall[]
   circleCalls: CircleCall[]
-  /** Each `setFitView` call's overlay list, in call order. */
   fits: AMapOverlay[][]
-  /** Each `setFitView` call's avoid padding, in call order. */
   fitAvoids: number[][]
   circles: number
   polylines: number
-  /** Every camera move in order; tests read the last one after a tap. */
   setCenters: [number, number][]
-  /** Every zoom-and-centre move, in call order. */
   zoomCenters: { zoom: number; center: [number, number] }[]
-  /** Every bounds fit, in call order. */
   bounds: { southWest: [number, number]; northEast: [number, number]; avoid: number[] }[]
-  /** How many maps were destroyed. */
   destroys: number
-  /** Handlers registered on the map itself, by event name. */
   mapHandlers: Record<string, ((event?: AMapClickEvent) => void)[]>
 }
 
@@ -89,12 +74,9 @@ class FakePixel implements AMapPixel {
   }
 }
 
-/** The fake map's flat scale: one degree of longitude or latitude spans this many pixels at `BASE_ZOOM`. */
 const PIXELS_PER_DEGREE = 1000
-/** The zoom the fake map's projection is calibrated at; each level doubles the scale. */
 const BASE_ZOOM = 14
 
-/** A flat map around its latest centre, so pixel shifts turn into camera targets. */
 class FakeMap implements AMapMap {
   private center: [number, number]
   private zoom: number
@@ -213,7 +195,6 @@ class FakeMarker implements AMapMarker {
   setMap(_map: AMapMap | null): void {}
 }
 
-/** Circle stand-in; the call log keeps its options and click handlers. */
 class FakeCircle implements AMapCircle {
   call: CircleCall
   constructor(options: ConstructorParameters<AMapApi['Circle']>[0]) {
@@ -229,7 +210,6 @@ class FakeCircle implements AMapCircle {
   setMap(_map: AMapMap | null): void {}
 }
 
-/** Polyline stand-in; only the count matters to the tests. */
 class FakePolyline implements AMapOverlay {
   constructor(_options: ConstructorParameters<AMapApi['Polyline']>[0]) {
     if (activeCalls) activeCalls.polylines += 1
@@ -252,7 +232,6 @@ class FakeSize implements AMapSize {
   }
 }
 
-/** Mass-marks stand-in; keeps its data and tap handlers for the tests. */
 class FakeMassMarks implements AMapMassMarks {
   call: MassMarksCall
   constructor(data: AMapMassData[], options: ConstructorParameters<AMapApi['MassMarks']>[1]) {
@@ -278,14 +257,8 @@ class FakeGeocoder implements AMapGeocoder {
   ): void {}
 }
 
-/** The log the constructor doubles above record into; set per test. */
 let activeCalls: FakeAmapCalls | null = null
 
-/**
- * Builds an AMap namespace and the call log it records into, so a component
- * test can drive the map without the real SDK. One fake is live at a time; a
- * later call replaces the log older map instances were writing to.
- */
 export function createFakeAmap() {
   const calls: FakeAmapCalls = {
     maps: [],
@@ -306,8 +279,6 @@ export function createFakeAmap() {
   }
   activeCalls = calls
 
-  // The doubles are declared above the variable they use, so they read it at
-  // call time; only this function ever creates a fake.
   const MapCtor: AMapApi['Map'] = class extends FakeMap {
     constructor(...args: ConstructorParameters<AMapApi['Map']>) {
       super(...args)

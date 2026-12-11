@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Verify a vendored App package against docs/native/index.json and extract it for analysis.
-// Full output lands in .tmp/rev/<artifactId>/ and is never committed; see docs/native/README.md.
 
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -15,7 +13,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 const indexPath = path.join(repoRoot, 'docs/native/index.json')
 const workRoot = path.join(repoRoot, '.tmp/rev')
 
-/** Classes that carry the H5 contract; `--web` decompiles exactly these. */
 const WEB_CLASSES = [
   'com.voistech.chat.BuildConfig',
   'com.voistech.chat.config.UrlConstant',
@@ -123,13 +120,11 @@ if (!(await exists(packagePath)))
   fail(`package missing: ${artifact.package.vendoredPath} (keep vendored packages untracked)`)
 
 const kind = artifact.package.kind ?? 'apk'
-// An archive directory has no single digest; the index records its executable instead.
 const digestTarget = artifact.package.sha256
   ? packagePath
   : path.join(packagePath, artifact.package.executable?.path ?? '')
 const expectedDigest = artifact.package.sha256 ?? artifact.package.executable?.sha256
 
-// Only file-backed packages have a meaningful byte size in the index.
 if (artifact.package.sha256 !== undefined && artifact.package.size !== undefined) {
   const { size } = await stat(packagePath)
   if (size !== artifact.package.size) {
@@ -166,7 +161,6 @@ const commandExists = async (name) => {
 }
 if (!(await commandExists('jadx'))) fail('jadx not on PATH (brew install jadx)')
 
-/** jadx exits non-zero when individual classes fail to decompile; keep the log either way. */
 const jadx = async (args, logPath) => {
   try {
     const { stdout, stderr } = await run('jadx', args, { maxBuffer: 32 * 1024 * 1024 })

@@ -25,7 +25,6 @@ const queryCache = useQueryCache()
 const { showToast } = useToast()
 const keyword = shallowRef('')
 const selected = shallowRef<Group | null>(null)
-/** Groups whose join application was sent from this page; pending state is page-local. */
 const appliedIds = shallowRef<Set<number>>(new Set())
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))

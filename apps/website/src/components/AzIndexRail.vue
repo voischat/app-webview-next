@@ -4,7 +4,6 @@ import { shallowRef, useTemplateRef } from 'vue'
 const props = defineProps<{
   letters: readonly string[]
   label: string
-  /** Letters that have at least one matching row; the rest render dimmed. */
   available?: ReadonlySet<string>
 }>()
 
@@ -48,7 +47,6 @@ function onPointerMove(event: PointerEvent): void {
   if (dragging.value) track(event)
 }
 
-/** Jump once on release: each jump scrolls the list under the finger mid-drag. */
 function onPointerEnd(event: PointerEvent): void {
   if (!dragging.value) return
   dragging.value = false
@@ -92,7 +90,6 @@ function onPointerEnd(event: PointerEvent): void {
       }"
       role="status"
     >
-      <!-- The disc stays solid so the prompt keeps its shape; only the glyph dims. -->
       <span class="transition-opacity" :class="isAvailable(activeLetter) ? '' : 'opacity-40'">
         {{ activeLetter }}
       </span>

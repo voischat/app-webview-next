@@ -22,8 +22,6 @@ const router = createRouter({
   routes,
 })
 
-// Leaves whatever the WebView host loaded before this document out of the
-// back-button depth, so `goBack(2)` cannot pop into a host-owned page.
 markSessionStart()
 
 router.beforeEach((to) => {
@@ -38,14 +36,8 @@ app.use(createPinia())
 app.use(PiniaColada)
 app.config.errorHandler = (err) => {
   console.error('[app.errorHandler]', err)
-  // ponytail: global last-resort handler; ErrorBoundary onErrorCaptured catches per-route first
 }
 
-/**
- * The polyfill swaps out `Intl.Locale`/`Intl.DisplayNames` globally, so it has to
- * land before anything renders a language name. A failed chunk must not block the
- * boot: `translation-language.ts` falls back to its own table on its own.
- */
 async function mount(): Promise<void> {
   if (isWebviewDebug()) enableDebugBridge()
   void whenWebviewBridge()
@@ -56,9 +48,6 @@ async function mount(): Promise<void> {
   } catch (error) {
     console.error('[intl] polyfill failed to load', error)
   }
-  // Mount only after the first route resolved: App.vue's usePageParams observes
-  // route.path at setup, and observing START_LOCATION ('/') would send native a
-  // page-params request for a page that is never shown.
   await router.isReady()
   app.mount('#app')
 }
