@@ -294,7 +294,8 @@ async function navigateToPoint(): Promise<void> {
       longitude: subject.point.lng,
       latitude: subject.point.lat,
       coordType: 'gcj02',
-      name: subject.addressName || undefined,
+      name: subject.addressName || pointAddress.value || undefined,
+      address: pointAddress.value || undefined,
     })
     if (result.ok) return
   }
