@@ -1004,7 +1004,7 @@ H5 侧实现与行为说明：[/engineering/bridge-5.0.8-additions](/engineering
 
 | 端 | 状态 |
 | --- | --- |
-| Android | 5.1.0+510 的 `BridgeType` 只有八个类型；真机 VoiChat 5.1.1（code 511，2026-12-11）已实现两条协议：`get-feature-support` 回 `open-session` / `navigate-to` 均为 `true`，`navigate-to` 回 `0` 并打开 Google Maps。5.1.1 的 APK 证据待补 |
+| Android | 5.1.0+510 的 `BridgeType` 只有八个类型；真机 VoiChat 5.1.1（code 511，2026-12-11）已实现两条协议：probe 回 `open-session` / `navigate-to` 均为 `true`；`navigate-to` 回 `0` 并弹出地图选择（高德 / 百度 / 腾讯 / 系统），高德和百度都收到完整终点并打开路线页。5.1.1 的 APK 证据待补 |
 | iOS | 5.0.3 归档没有这两个动作；`iosamap` / `baidumap` 已在 `LSApplicationQueriesSchemes`，导航能力存在，桥接未接 |
 | H5 | 已实现：`apps/website/src/utils/bridge/feature-bridge.ts` 与 `navigation-bridge.ts`；位置 / 轨迹页的「导航到 TA」已接入，网页回退保留 |
 

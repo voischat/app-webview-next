@@ -204,11 +204,15 @@ export type FeatureKey = keyof BridgeProtocolMap
 
 ### 真机
 
-- Android：装高德 → 拉起高德；只有百度 → 拉起百度；都没装 → 网页回退；返回后页面还在。本机只装 Google Maps，高德 / 百度分支待测。
-- iOS：同上，`canOpenURL` 分支；确认高德和百度的 scheme。
+- 2026-12-11，Android 5.1.1（code 511）实测：probe 回 `open-session: true` / `navigate-to: true`；H5 发送完整 payload（`longitude`、`latitude`、`coordType`、`name`、`address`），原生回 `0` 并弹出「选择地图应用」（高德 / 百度 / 腾讯 / 交给系统）。
+- 高德地图：起点「我的位置」，终点为逆向地理地址，驾车。
+- 百度地图：起点「我的位置」，终点识别为「深圳艾为电气技术股份有限公司」，42 米 / 1 分钟。
+- 只装 Google Maps 时：打开 Google Maps，落点为 GCJ-02 对应的 WGS-84。
+- 腾讯地图和「交给系统」未测，AndroMeld Device Agent 读取超时。
+- iOS：`canOpenURL` 分支未测；确认高德和百度的 scheme。
 - 旧构建：点「导航到 TA」仍打开网页导航；「发起聊天」仍按现有行为提示升级。
-- 起点：真机在 A 点，导航从 A 点附近出发，而不是从 H5 记录的旧位置出发。
-- 2026-12-11，Android 5.1.1（code 511）实测：probe 回 `open-session: true` / `navigate-to: true`；`navigate-to` 回 `0`，在只装了 Google Maps 的机器上打开 Google Maps；Google Maps 的 WGS-84 坐标换回 GCJ-02 与发送点一致。证据在 `apps/website/.tmp/verify/navigate-to/android/`。
+- 起点：导航从 native 自己的当前位置出发，而不是 H5 记录的旧位置。
+- 证据在 `apps/website/.tmp/verify/navigate-to/android/`。
 
 ## 7. 开放问题
 
