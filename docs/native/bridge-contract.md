@@ -1,5 +1,5 @@
 ---
-description: 'H5 ↔ App 桥接的完整数据规格：通道与握手、响应信封、九条协议的请求/响应字段、错误码、页面参数目录、iOS 平台映射与一致性测试清单。'
+description: 'H5 ↔ App 桥接的完整数据规格：通道与握手、响应信封、各协议的请求/响应字段、错误码、页面参数目录、iOS 平台映射与一致性测试清单。'
 navigation:
   title: 'Bridge contract'
 ---
@@ -122,6 +122,8 @@ H5 目前只对定位的 `permission request in progress` 做字符串匹配，�
 | `wechat-app-prepay` | request | Android 5.0.4 | 暂无（H5 类型已声明） |
 | `ios-app-prepay` | request | iOS 待验证 | 暂无（H5 类型已声明） |
 | `open-session` | request | 待实现（Android 5.1.0+510 无此 type） | `devices/[id]` 底部「发起聊天」 |
+| `get-feature-support` | request | 待实现 | H5 feature flag（待实现） |
+| `navigate-to` | request | 待实现 | 位置 / 轨迹页「导航到 TA」（待实现） |
 
 > iOS 运行时（2026-11-09，VoisChat 5.0.6）：`get-page-params` ✅、`close-page` ✅；
 > `get-permissions` / `get-location` / `write-clipboard` / `wechat-app-prepay` ❌ 返回
@@ -585,6 +587,177 @@ iOS 5.0.6 对未注册的 action 回 `{ "success": false, "message": "Unknown ac
 
 H5 调用方是设备详情页底部的「发起聊天」：`session-id` 取设备的 `userId`，`session-type` 为 `SESSION_SINGLE`。
 
+### 3.11 `get-feature-support`（待实现）
+
+查询当前 App 构建实现了哪些桥接协议。H5 用它决定依赖原生能力的 UI 显示或隐藏，不再为每个功能先发一次可能失败的请求。
+
+请求：
+
+```json
+{
+  "type": "get-feature-support",
+  "data": { "features": ["open-session", "navigate-to"] }
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `features` | string[] | 否 | 要查询的功能键；省略或空数组表示「这个构建知道的全部」 |
+
+功能键就是第 2 节目录里的 `type` 字符串，区分大小写。当前目录：
+
+| 功能键 | 含义 |
+| --- | --- |
+| `close-page` | 关闭 WebView 页面 |
+| `get-page-params` | 读取页面参数 |
+| `start-location` | 打开手机 GPS 会话 |
+| `get-location` | 读取会话内最后一帧 |
+| `get-permissions` | 查询权限状态 |
+| `write-clipboard` | 写系统剪贴板 |
+| `read-clipboard` | 读系统剪贴板 |
+| `wechat-app-prepay` | Android 微信 App 支付 |
+| `ios-app-prepay` | iOS Apple IAP |
+| `open-session` | 打开原生聊天会话 |
+| `get-feature-support` | 本协议自身 |
+| `navigate-to` | 原生路线导航 |
+
+平台只把自己实现的键标为 `true`。Android 没有 `ios-app-prepay`，iOS 没有 `wechat-app-prepay`，查到时回 `false`。
+
+响应：
+
+```json
+{
+  "type": "get-feature-support",
+  "errcode": 0,
+  "errmsg": "",
+  "data": {
+    "features": {
+      "open-session": true,
+      "navigate-to": false
+    }
+  }
+}
+```
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `features` | object | 功能键 → 布尔值；请求里出现的每个键都必须有值 |
+
+行为要求：
+
+- 只要 handler 存在，`errcode` 恒为 `0`；查询失败不是协议错误。
+- `true` 表示这个构建注册了该 type 的 handler，并按本文档实现。它不保证单次操作成功：权限可能被拒，地图 App 可能没装，网络可能断开。
+- `false` 表示这个构建不支持该键。构建从未听过的键也回 `false`，不要省略。
+- 不带 `features` 或空数组时，返回这个构建知道的全部键；至少覆盖它的 `BridgeType` 集合。
+- 允许返回请求之外的额外键；H5 会忽略。
+- 纯查询：不弹窗、不申请权限、不启动定位、不打开页面。
+- 同一个 WebView 生命周期内结果不变，H5 会缓存；原生不需要为每次调用重新计算。
+- 不要用 App 版本号代替这个查询。灰度、热修、双端版本不同步都会让版本比较失真。
+
+失败：
+
+```json
+{ "type": "get-feature-support", "errcode": -1, "errmsg": "invalid features", "data": {} }
+```
+
+- `features` 出现但不是字符串数组，或包含空字符串 → `-1 "invalid features"`。
+- 其它框架级失败见 1.4。
+
+iOS 注意：
+
+- 从 handler 注册表生成答案，不要另维护一份手写列表。
+- 旧构建没有这个 type，会走 5.0.6 的 `{ "success": false, "message": "Unknown action" }`；H5 把它当作「探测不可用」，不是「全部不支持」。
+
+### 3.12 `navigate-to`（待实现）
+
+请原生打开路线导航，从起点到目标点。它替换 H5 现在打开的 `https://uri.amap.com/navigation` 网页。原生决定载体：已安装的高德或百度地图 App，或 App 内的地图页。
+
+请求：
+
+```json
+{
+  "type": "navigate-to",
+  "data": {
+    "destination": {
+      "longitude": 114.0668,
+      "latitude": 22.6305,
+      "coordType": "gcj02",
+      "name": "深圳市南山区科技园",
+      "address": "广东省深圳市南山区…"
+    },
+    "origin": {
+      "longitude": 114.05,
+      "latitude": 22.66,
+      "coordType": "gcj02"
+    },
+    "mode": "car"
+  }
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `destination` | object | 是 | 目标点 |
+| `destination.longitude` | number | 是 | 经度，度，`-180` 到 `180` |
+| `destination.latitude` | number | 是 | 纬度，度，`-90` 到 `90` |
+| `destination.coordType` | string | 是 | `gcj02` 或 `wgs84` |
+| `destination.name` | string | 否 | 目标名称，用于地图 App 显示 |
+| `destination.address` | string | 否 | 目标地址，用于地图 App 显示 |
+| `origin` | object | 否 | 起点；省略时原生用手机当前位置，或让地图 App 自己取 |
+| `origin.longitude` | number | 是（有 `origin` 时） | 同 `destination.longitude` |
+| `origin.latitude` | number | 是（有 `origin` 时） | 同 `destination.latitude` |
+| `origin.coordType` | string | 是（有 `origin` 时） | 同 `destination.coordType` |
+| `mode` | string | 否 | `car`（默认）、`walk`、`ride`、`bus` |
+
+坐标系规则：
+
+- H5 在 v1 总是发送 GCJ-02 地图坐标，`coordType` 为 `gcj02`。显式声明是为了不猜；原生不得对 `gcj02` 再做一次偏移。
+- 原生必须接受 `gcj02`。如果收到 `wgs84` 且无法转换，回 `-1 "invalid coord-type"`，不要按 GCJ-02 直接使用。
+- 起点用 H5 传来的 `origin`，不要用原生自己更新的定位替换它。没有 `origin` 时才用当前定位。
+
+响应：
+
+```json
+{ "type": "navigate-to", "errcode": 0, "errmsg": "", "data": {} }
+```
+
+- `errcode: 0` 表示导航界面已经呈现。原生在拉起外部 App 或打开 App 内页面之前或同时应答，不要等用户返程。
+- 只应答一次。外部 App 的启动结果、用户是否完成导航都不影响这条应答。
+
+失败：
+
+| 场景 | errcode | errmsg |
+| --- | --- | --- |
+| `destination` 缺失或字段非法 | `-1` | `invalid destination` |
+| `origin` 存在但字段非法 | `-1` | `invalid origin` |
+| `coordType` 不是 `gcj02` / `wgs84`，或原生不支持该坐标系 | `-1` | `invalid coord-type` |
+| `mode` 不在表内 | `-1` | `invalid mode` |
+| 没有可用的地图 App，也没有 App 内导航 | `-1` | `navigation unavailable` |
+| 旧构建不认识该 type | `-1` | `Unsupported type: navigate-to` |
+
+行为要求：
+
+1. 按 `mode` 规划从起点到 `destination` 的路线；v1 H5 只发 `car`。
+2. 不要关闭承载 H5 的 WebView。用户返回后应回到原页面。
+3. 外部 App 没装时，可以用 App 内地图页；两者都没有才回 `navigation unavailable`，让 H5 回退到网页导航。
+4. 没有 `origin` 且原生也拿不到当前定位时，仍然打开地图 App，只带终点；不要因此失败。
+5. `name` / `address` 只用于显示，缺失时不要报错。
+6. 本协议不需要 token、登录态或网络请求。
+7. 同一请求重复到达时，原生可以各打开一次；H5 会自己做点击节流。
+
+iOS 注意：
+
+- `LSApplicationQueriesSchemes` 已包含 `iosamap` 和 `baidumap`。先 `canOpenURL`，再 `openURL`。
+- 高德路线 scheme 支持起点、终点和驾车模式；具体参数以高德开放平台文档为准。百度同理。
+- 两个 App 都没装时回 `navigation unavailable`。是否用 Apple Maps 兜底由产品决定；中国区的坐标系行为需要真机确认。
+- 在调用 `openURL` 前应答，避免 WebView 被切到后台后回调丢失。
+
+Android 注意：
+
+- 用 `Intent` 拉起已安装的高德地图；`resolveActivity` 为空时再试百度。两者都没有且没有 App 内页面时回 `navigation unavailable`。
+- 高德、百度使用 GCJ-02，坐标原样传入。若只剩 Google Maps，需要先转 WGS-84；不转就不要拉起，回 `invalid coord-type` 或 `navigation unavailable`。
+- 应答在 `startActivity` 之前或同时发出。
+
 ## 4. 兼容与降级
 
 - **能力探测靠应答，不靠版本号。** 旧构建对不认识的 type 回 `-1 "Unsupported type: ..."`，H5 据此回落或显示错误。
@@ -592,6 +765,9 @@ H5 调用方是设备详情页底部的「发起聊天」：`session-id` 取设�
 - 缺剪贴板协议：H5 自动回落到浏览器剪贴板／临时选区。
 - 缺定位协议：位置页显示「我的位置未开始」或不可用状态，不影响轨迹、围栏和其余页面。
 - 缺 `open-session`：设备详情的「发起聊天」按钮保留，点击提示「当前 App 版本不支持发起聊天，请升级 App」，不影响其他页面。
+- 缺 `get-feature-support`：H5 把能力当未知，不阻塞页面；有网页回退的功能继续用回退，没有回退的保留探测前的行为（见 3.11）。
+- `get-feature-support` 回 `false`：H5 不再调用该协议，直接走回退或隐藏没有回退的 UI。
+- 缺 `navigate-to`：H5 回退到 `https://uri.amap.com/navigation` 网页导航（见 3.12）。
 - 没有推送通道：不要为实时位置设计事件；H5 用 `start-location` + `get-location` 轮询。
 - 页面参数缺失：H5 保留 `pending`/错误态，不会用 URL query 冒充；生产环境不读 URL 里的 token。
 - iOS 旧版本若只实现了 `close-page` / `get-page-params`，其余协议按「不支持」处理即可，H5 会降级。iOS 5.0.6 对未注册 action 的 `{ success: false, message: "Unknown action" }` 也会被 `open-session` 识别为「不支持」。
@@ -738,6 +914,21 @@ let text = UIPasteboard.general.string ?? ""       // read-clipboard
 - 打开的是 iOS 原生聊天页；应答 `0`。H5 会在应答后发送 `close-page`，iOS 按 3.1 关闭容器。
 - 5.0.3 归档的 `JSWebView` 有 `get-page-params`、`close-page` 和支付的处理符号，没看到打开会话的处理符号。Swift 的短字符串可能内联在指令流里，所以「没有」是推断，需要真机确认。iOS 原生 UI 已有「发送消息」文案（`device_smart_detail_send_message`、`user_info_send_message`），能力存在，桥接未接。
 
+### 5.8 能力查询
+
+- handler 注册表就是答案来源。注册了 `navigate-to` 就在 `get-feature-support` 里回 `true`；不要另写一份列表。
+- 请求带 `features` 时，为每个键回布尔值。没听过的键回 `false`，不要省略。
+- 纯查询，不要触发权限弹窗或定位。
+- 旧构建没有这个 type，H5 会把它当「未知」，不会崩。
+
+### 5.9 导航
+
+- 先看 `canOpenURL`（iOS）或 `resolveActivity`（Android），再决定拉起哪个 App。
+- 传入的坐标是 `coordType` 声明的坐标系。`gcj02` 不要再次偏移。
+- 有 `origin` 就用它；没有再用 `CLLocationManager` 的当前定位或让地图 App 自己取。
+- 在拉起外部 App 前应答 `0`。用户取消导航、外部 App 崩溃都不改变应答。
+- 没有可用载体时回 `-1 "navigation unavailable"`，H5 会打开网页导航。
+
 ## 6. 一致性测试清单
 
 ### 6.1 协议级测试向量
@@ -754,6 +945,13 @@ let text = UIPasteboard.general.string ?? ""       // read-clipboard
 | `get-permissions {params:["location","nope"]}` | `errcode:0`，只含 `location`，未知组省略 |
 | `write-clipboard {text:""}` | `errcode:-1`，`errmsg:"text is required"` |
 | `read-clipboard {}`（空剪贴板） | `errcode:0`，`data.text:""` |
+| `get-feature-support {features:["open-session","nope"]}` | `errcode:0`，两个键都有值；`open-session` 为 `true`，`nope` 为 `false` |
+| `get-feature-support {}` | `errcode:0`，包含构建实现的全部键 |
+| `get-feature-support {features:"open-session"}` | `errcode:-1`，`errmsg:"invalid features"` |
+| `navigate-to`（合法 `car` 请求） | `errcode:0`；导航界面打开 |
+| `navigate-to`（缺 `destination`） | `errcode:-1`，`errmsg:"invalid destination"` |
+| `navigate-to`（`latitude: 91`） | `errcode:-1`，`errmsg:"invalid destination"` |
+| `navigate-to`（`mode:"boat"`） | `errcode:-1`，`errmsg:"invalid mode"` |
 | `{"type":"nope","data":{}}` | `errcode:-1`，`errmsg:"Unsupported type: nope"` |
 | `{"data":{}}`（无 type） | `errcode:-1`，`errmsg:"Missing type field"` |
 
@@ -817,3 +1015,13 @@ H5 侧实现与行为说明：[/engineering/bridge-5.0.8-additions](/engineering
 - [/native/android/v5.1.0+510/readme](/native/android/v5.1.0+510/readme)
 
 旧构建点击「发起聊天」会收到 `Unsupported type: open-session`，H5 提示升级 App。原生实现后无需改 H5。
+
+### 7.4 `get-feature-support` 与 `navigate-to`（待原生实现）
+
+| 端 | 状态 |
+| --- | --- |
+| Android | 5.1.0+510 的 `BridgeType` 只有八个类型；两条协议都要新增，契约见 3.11、3.12 |
+| iOS | 5.0.3 归档没有这两个动作；`iosamap` / `baidumap` 已在 `LSApplicationQueriesSchemes`，导航能力存在，桥接未接 |
+| H5 | 待实现：能力查询模块、`navigate-to` 调用与网页回退；设计见 [/engineering/bridge-feature-support-and-navigation](/engineering/bridge-feature-support-and-navigation) |
+
+原生实现后无需改协议。H5 先发也能工作：探测失败按未知处理，导航失败回退网页。
