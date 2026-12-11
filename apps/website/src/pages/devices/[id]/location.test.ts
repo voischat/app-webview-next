@@ -103,6 +103,7 @@ const RECENT: TrackPoint = {
 const SHARED_MARKERS = '114.0668,22.6305;114.07,22.635'
 const SHARED_TIME = new Date(2026, 11, 8, 10, 0, 0).getTime()
 const SHARED_URL = `/devices/1848581/location?markers=${SHARED_MARKERS}&time=${SHARED_TIME}&coord=gcj02`
+const SINGLE_SHARED_URL = `/devices/1848581/location?markers=114.0668,22.6305&time=${SHARED_TIME}&coord=gcj02`
 const NAMED_SHARED_URL = `${SHARED_URL}&address-name=Riverside`
 
 let mounted: MountedPage | null = null
@@ -461,6 +462,15 @@ describe('location page shared view', () => {
     expect(mounted?.host.querySelector('button[aria-label="Share"]')).not.toBeNull()
     expect(mounted?.host.querySelector('button[aria-label="Add fence"]')).toBeNull()
     expect(mounted?.host.querySelector('a[aria-label="Track reporting settings"]')).toBeNull()
+  })
+
+  it('shows the full date and no counter for a lone shared point', async () => {
+    await mountLocation({ url: SINGLE_SHARED_URL })
+
+    const panel = panelEl()
+    expect(panel?.getAttribute('aria-label')).toBe('SOS location')
+    expect(panel?.textContent).toContain('2026-12-08 10:00:00')
+    expect(panel?.textContent).not.toContain('1/1')
   })
 
   it('opens the first shared point from the Location tool', async () => {

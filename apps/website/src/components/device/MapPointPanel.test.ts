@@ -202,12 +202,20 @@ describe('MapPointPanel tabs', () => {
 })
 
 describe('MapPointPanel stepping', () => {
-  it('hides the previous/next row for a single point', async () => {
+  it('hides the previous/next row and the counter for a single point', async () => {
     mountPanel({ step: { index: 0, count: 1 } })
     await flush()
 
     expect(buttonLabels()).not.toContain('Previous')
     expect(buttonLabels()).not.toContain('Next')
+    expect(panelEl().textContent).not.toContain('1/1')
+  })
+
+  it('shows the counter when the type has several points', async () => {
+    mountPanel({ step: { index: 0, count: 3 } })
+    await flush()
+
+    expect(panelEl().textContent).toContain('1/3')
   })
 
   it('steps through a multi-point type and disables the ends', async () => {
