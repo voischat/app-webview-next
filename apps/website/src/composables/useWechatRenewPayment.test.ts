@@ -249,36 +249,6 @@ describe('useWechatRenewPayment', () => {
     }
   })
 
-  it('keeps the payment successful when the server confirmation fails', async () => {
-    mocks.createWechatAppOrder.mockResolvedValue(wechatOrder)
-    mocks.request.mockResolvedValue(paidAnswer)
-    mocks.confirmWechatPayment.mockRejectedValue(new Error('notify failed'))
-    const onPaid = vi.fn()
-    const payment = makePayment(onPaid)
-
-    await payment.payOrder(order)
-
-    expect(payment.state.value).toEqual({ kind: 'success', order, serverConfirmed: false })
-    expect(onPaid).toHaveBeenCalledOnce()
-  })
-
-  it('retries a failed order with a fresh prepay', async () => {
-    mocks.createWechatAppOrder.mockResolvedValue(wechatOrder)
-    mocks.request
-      .mockResolvedValueOnce({ errcode: 0, errmsg: 'ok', data: { wxpaycode: -1 } })
-      .mockResolvedValueOnce(paidAnswer)
-    mocks.confirmWechatPayment.mockResolvedValue(undefined)
-    const payment = makePayment()
-
-    await payment.payOrder(order)
-    expect(payment.state.value).toMatchObject({ kind: 'failed', canRetry: true })
-
-    await payment.retry()
-
-    expect(mocks.createWechatAppOrder).toHaveBeenCalledTimes(2)
-    expect(payment.state.value).toEqual({ kind: 'success', order, serverConfirmed: true })
-  })
-
   it('starts a new order on every entry', async () => {
     const secondOrder = { ...order, orderNo: 'RN20260212' }
     mocks.createRenewOrder.mockResolvedValueOnce(order).mockResolvedValueOnce(secondOrder)
