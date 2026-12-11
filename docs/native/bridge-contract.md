@@ -670,7 +670,7 @@ iOS 注意：
 
 ### 3.12 `navigate-to`（待实现）
 
-请原生打开路线导航，从起点到目标点。它替换 H5 现在打开的 `https://uri.amap.com/navigation` 网页。原生决定载体：已安装的高德或百度地图 App，或 App 内的地图页。
+请原生打开路线导航，到目标点。起点固定为原生自己的当前位置（self location）。它替换 H5 现在打开的 `https://uri.amap.com/navigation` 网页。原生决定载体：已安装的高德或百度地图 App，或 App 内的地图页。
 
 请求：
 
@@ -678,42 +678,27 @@ iOS 注意：
 {
   "type": "navigate-to",
   "data": {
-    "destination": {
-      "longitude": 114.0668,
-      "latitude": 22.6305,
-      "coordType": "gcj02",
-      "name": "深圳市南山区科技园",
-      "address": "广东省深圳市南山区…"
-    },
-    "origin": {
-      "longitude": 114.05,
-      "latitude": 22.66,
-      "coordType": "gcj02"
-    },
-    "mode": "car"
+    "longitude": 114.0668,
+    "latitude": 22.6305,
+    "coordType": "gcj02",
+    "name": "深圳市南山区科技园",
+    "address": "广东省深圳市南山区…"
   }
 }
 ```
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `destination` | object | 是 | 目标点 |
-| `destination.longitude` | number | 是 | 经度，度，`-180` 到 `180` |
-| `destination.latitude` | number | 是 | 纬度，度，`-90` 到 `90` |
-| `destination.coordType` | string | 是 | `gcj02` 或 `wgs84` |
-| `destination.name` | string | 否 | 目标名称，用于地图 App 显示 |
-| `destination.address` | string | 否 | 目标地址，用于地图 App 显示 |
-| `origin` | object | 否 | 起点；省略时原生用手机当前位置，或让地图 App 自己取 |
-| `origin.longitude` | number | 是（有 `origin` 时） | 同 `destination.longitude` |
-| `origin.latitude` | number | 是（有 `origin` 时） | 同 `destination.latitude` |
-| `origin.coordType` | string | 是（有 `origin` 时） | 同 `destination.coordType` |
-| `mode` | string | 否 | `car`（默认）、`walk`、`ride`、`bus` |
+| `longitude` | number | 是 | 目标经度，度，`-180` 到 `180` |
+| `latitude` | number | 是 | 目标纬度，度，`-90` 到 `90` |
+| `coordType` | string | 是 | `gcj02` 或 `wgs84` |
+| `name` | string | 否 | 目标名称，用于地图 App 显示 |
+| `address` | string | 否 | 目标地址，用于地图 App 显示 |
 
 坐标系规则：
 
 - H5 在 v1 总是发送 GCJ-02 地图坐标，`coordType` 为 `gcj02`。显式声明是为了不猜；原生不得对 `gcj02` 再做一次偏移。
 - 原生必须接受 `gcj02`。如果收到 `wgs84` 且无法转换，回 `-1 "invalid coord-type"`，不要按 GCJ-02 直接使用。
-- 起点用 H5 传来的 `origin`，不要用原生自己更新的定位替换它。没有 `origin` 时才用当前定位。
 
 响应：
 
@@ -728,27 +713,26 @@ iOS 注意：
 
 | 场景 | errcode | errmsg |
 | --- | --- | --- |
-| `destination` 缺失或字段非法 | `-1` | `invalid destination` |
-| `origin` 存在但字段非法 | `-1` | `invalid origin` |
+| `longitude` / `latitude` 缺失或非法 | `-1` | `invalid destination` |
 | `coordType` 不是 `gcj02` / `wgs84`，或原生不支持该坐标系 | `-1` | `invalid coord-type` |
-| `mode` 不在表内 | `-1` | `invalid mode` |
 | 没有可用的地图 App，也没有 App 内导航 | `-1` | `navigation unavailable` |
 | 旧构建不认识该 type | `-1` | `Unsupported type: navigate-to` |
 
 行为要求：
 
-1. 按 `mode` 规划从起点到 `destination` 的路线；v1 H5 只发 `car`。
-2. 不要关闭承载 H5 的 WebView。用户返回后应回到原页面。
-3. 外部 App 没装时，可以用 App 内地图页；两者都没有才回 `navigation unavailable`，让 H5 回退到网页导航。
-4. 没有 `origin` 且原生也拿不到当前定位时，仍然打开地图 App，只带终点；不要因此失败。
-5. `name` / `address` 只用于显示，缺失时不要报错。
-6. 本协议不需要 token、登录态或网络请求。
-7. 同一请求重复到达时，原生可以各打开一次；H5 会自己做点击节流。
+1. 起点用原生自己的当前位置（self location），不要要求 H5 传起点。
+2. 按驾车模式规划到目标点的路线。v1 没有 `mode` 字段；需要步行、骑行或公交时再加。
+3. 不要关闭承载 H5 的 WebView。用户返回后应回到原页面。
+4. 外部 App 没装时，可以用 App 内地图页；两者都没有才回 `navigation unavailable`，让 H5 回退到网页导航。
+5. 原生拿不到自己的定位时，仍然打开地图 App，只带终点；不要因此失败。
+6. `name` / `address` 只用于显示，缺失时不要报错。
+7. 本协议不需要 token、登录态或网络请求。
+8. 同一请求重复到达时，原生可以各打开一次；H5 会自己做点击节流。
 
 iOS 注意：
 
 - `LSApplicationQueriesSchemes` 已包含 `iosamap` 和 `baidumap`。先 `canOpenURL`，再 `openURL`。
-- 高德路线 scheme 支持起点、终点和驾车模式；具体参数以高德开放平台文档为准。百度同理。
+- 高德路线 scheme 支持终点和驾车模式；起点交给 App 自己的当前位置。具体参数以高德开放平台文档为准。百度同理。
 - 两个 App 都没装时回 `navigation unavailable`。是否用 Apple Maps 兜底由产品决定；中国区的坐标系行为需要真机确认。
 - 在调用 `openURL` 前应答，避免 WebView 被切到后台后回调丢失。
 
@@ -756,6 +740,7 @@ Android 注意：
 
 - 用 `Intent` 拉起已安装的高德地图；`resolveActivity` 为空时再试百度。两者都没有且没有 App 内页面时回 `navigation unavailable`。
 - 高德、百度使用 GCJ-02，坐标原样传入。若只剩 Google Maps，需要先转 WGS-84；不转就不要拉起，回 `invalid coord-type` 或 `navigation unavailable`。
+- 起点用 App 自己的定位；`Intent` 里不传起点，让地图 App 使用当前位置。
 - 应答在 `startActivity` 之前或同时发出。
 
 ## 4. 兼容与降级
@@ -925,7 +910,7 @@ let text = UIPasteboard.general.string ?? ""       // read-clipboard
 
 - 先看 `canOpenURL`（iOS）或 `resolveActivity`（Android），再决定拉起哪个 App。
 - 传入的坐标是 `coordType` 声明的坐标系。`gcj02` 不要再次偏移。
-- 有 `origin` 就用它；没有再用 `CLLocationManager` 的当前定位或让地图 App 自己取。
+- 起点固定用 `CLLocationManager` 的当前定位；拿不到时仍然打开地图 App，只带终点。
 - 在拉起外部 App 前应答 `0`。用户取消导航、外部 App 崩溃都不改变应答。
 - 没有可用载体时回 `-1 "navigation unavailable"`，H5 会打开网页导航。
 
@@ -948,10 +933,9 @@ let text = UIPasteboard.general.string ?? ""       // read-clipboard
 | `get-feature-support {features:["open-session","nope"]}` | `errcode:0`，两个键都有值；`open-session` 为 `true`，`nope` 为 `false` |
 | `get-feature-support {}` | `errcode:0`，包含构建实现的全部键 |
 | `get-feature-support {features:"open-session"}` | `errcode:-1`，`errmsg:"invalid features"` |
-| `navigate-to`（合法 `car` 请求） | `errcode:0`；导航界面打开 |
-| `navigate-to`（缺 `destination`） | `errcode:-1`，`errmsg:"invalid destination"` |
+| `navigate-to`（合法请求） | `errcode:0`；导航界面打开，起点为原生当前位置 |
+| `navigate-to`（缺 `longitude`） | `errcode:-1`，`errmsg:"invalid destination"` |
 | `navigate-to`（`latitude: 91`） | `errcode:-1`，`errmsg:"invalid destination"` |
-| `navigate-to`（`mode:"boat"`） | `errcode:-1`，`errmsg:"invalid mode"` |
 | `{"type":"nope","data":{}}` | `errcode:-1`，`errmsg:"Unsupported type: nope"` |
 | `{"data":{}}`（无 type） | `errcode:-1`，`errmsg:"Missing type field"` |
 
