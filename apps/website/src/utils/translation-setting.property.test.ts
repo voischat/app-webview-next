@@ -90,7 +90,7 @@ describe('initialLanguagePair properties', () => {
           'zh-CN',
           'en-US',
         ])
-        expect(result).toMatchObject({ source: 'zh-CN', target: 'en-US' })
+        expect(result).toEqual({ state: 0, skill, source: 'zh-CN', target: 'en-US' })
       }),
     )
   })
@@ -101,8 +101,12 @@ describe('toggleMultiTranslationState properties', () => {
     fc.assert(
       fc.property(setting, multiSkill, zhEn, (stored, skill, list) => {
         const result = toggleMultiTranslationState(stored, skill, list)
-        expect(result.state).toBe(stored.state === 0 ? 1 : 0)
-        expect(result).toMatchObject({ source: 'zh-CN', target: 'en-US' })
+        expect(result).toEqual({
+          state: stored.state === 0 ? 1 : 0,
+          skill,
+          source: 'zh-CN',
+          target: 'en-US',
+        })
       }),
     )
   })
@@ -117,7 +121,7 @@ describe('toggleMultiTranslationState properties', () => {
           const off = toggleMultiTranslationState(stored, skill, list)
           expect(off.state).toBe(0)
           const on = toggleMultiTranslationState(off, skill, list)
-          expect(on).toMatchObject({ state: 1, source: 'zh-CN', target: 'en-US' })
+          expect(on).toEqual({ state: 1, skill, source: 'zh-CN', target: 'en-US' })
         },
       ),
     )
