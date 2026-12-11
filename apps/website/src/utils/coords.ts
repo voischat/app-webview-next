@@ -1,13 +1,15 @@
 import bbox from '@turf/bbox'
 import distance from '@turf/distance'
-import { featureCollection, point } from '@turf/helpers'
+import { earthRadius, featureCollection, point } from '@turf/helpers'
 import type { AMapPoint } from '~/composables/useAMap'
 
 const WGS84_SEMI_MAJOR = 6378245
 const WGS84_ECC_SQUARED = 0.006693421622965943
+const HALF_EARTH_CIRCUMFERENCE_M = Math.PI * earthRadius
 
 export function distanceMeters(a: AMapPoint, b: AMapPoint): number {
-  return distance(point([a.lng, a.lat]), point([b.lng, b.lat]), { units: 'meters' })
+  const meters = distance(point([a.lng, a.lat]), point([b.lng, b.lat]), { units: 'meters' })
+  return Number.isNaN(meters) ? HALF_EARTH_CIRCUMFERENCE_M : meters
 }
 
 export function boundsOf(points: AMapPoint[]): [number, number, number, number] {

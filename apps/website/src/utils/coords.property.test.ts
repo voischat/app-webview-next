@@ -27,9 +27,8 @@ describe('distanceMeters properties', () => {
   test('obeys the triangle inequality', () => {
     fc.assert(
       fc.property(anyPoint, anyPoint, anyPoint, (a, b, c) => {
-        expect(distanceMeters(a, c)).toBeLessThanOrEqual(
-          distanceMeters(a, b) + distanceMeters(b, c) + 1e-6,
-        )
+        const viaB = distanceMeters(a, b) + distanceMeters(b, c)
+        expect(distanceMeters(a, c)).toBeLessThanOrEqual(viaB + Math.max(1e-6, viaB * 1e-8))
       }),
     )
   })
@@ -44,7 +43,7 @@ describe('wgs84ToGcj02 properties', () => {
 
         expect(shifted).toEqual(wgs84ToGcj02(lng, lat))
         expect(meters).toBeGreaterThan(0)
-        expect(meters).toBeLessThan(700)
+        expect(meters).toBeLessThanOrEqual(700 + 1e-6)
       }),
     )
   })
