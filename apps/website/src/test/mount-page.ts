@@ -15,6 +15,7 @@ export interface MountedPage {
 export interface MountPageOptions {
   path: string
   url: string
+  name?: string
 }
 
 export async function mountPage(page: Component, options: MountPageOptions): Promise<MountedPage> {
@@ -22,7 +23,7 @@ export async function mountPage(page: Component, options: MountPageOptions): Pro
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: options.path, component: page },
+      { path: options.path, name: options.name, component: page },
       { path: '/:pathMatch(.*)*', component: { render: () => null } },
     ],
   })

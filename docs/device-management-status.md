@@ -3,6 +3,7 @@
 > 2026-11-10。本文描述**当前 main 与在途 lane** 的实际状态；历史计划、逐屏清单与验证细节见文末索引。
 > 状态：设备管理的 H5 复刻与 native UI/UX 对齐**已并入 main 并推送**（`714668c`）；充值续费 lane（按设备微信支付、待续费设备入口）已并入 main。
 > 2026-12-04：设备详情新增底部「发起聊天」CTA，`open-session` 协议已定义；原生 Android 5.1.0+510 / iOS 5.0.3 尚未实现该 type，当前构建点击提示升级 App。详见 `docs/native/bridge-contract.md` 第 3.10 节。
+> 2026-12-11：CTA 改按 `get-feature-support` 的 `open-session` flag 门控，仅明确 `true` 显示（unknown/false 隐藏）；同一规范覆盖 `navigate-to`（unknown 直接网页回退）。原生 5.1.1（code 511）实测 probe 回 `true`。
 
 ## 已完成（按屏，数值为实测）
 
@@ -16,7 +17,7 @@
 - 四张卡：信息卡 / 管理卡 / 位置卡（共享位置开关领行）/ 解除绑定卡；**卡间距 12**，信息行 **36**，菜单行 **56**。
 - 解除绑定是**红字行**，弹窗「提示 / 是否解除绑定设备？ / 取消 · 确定」。
 - 菜单能力门控已落地（详情口径）：按 `device-get-detail` 的 `location_support` / `reminder_support` 隐藏 共享位置 行与 提醒 行（缺字段视为支持）；`manager-get-all-device` 的相反值已无消费者。
-- 底部固定「发起聊天」CTA：48 高、全宽，调用 `open-session`，`session-id` = 设备 `userId`，`session-type` = 1。成功后发送 `close-page` 关闭 WebView；协议尚未在原生实现，旧构建点击提示「当前 App 版本不支持发起聊天，请升级 App」。
+- 底部「发起聊天」CTA：48 高、全宽，按 `get-feature-support` 的 `open-session` flag 显示（仅明确 `true` 显示，未知/不支持隐藏），调用 `open-session`，`session-id` = 设备 `userId`，`session-type` = 1。成功后发送 `close-page` 关闭 WebView；「当前 App 版本不支持发起聊天，请升级 App」提示保留为点击兜底。
 - 返回键 44×44，`left: 28`（与全站一致，见「全局」）。
 
 ### 联系人管理
@@ -92,7 +93,7 @@
 
 | 缺口 | 缺什么 | 阻塞在谁 |
 | --- | --- | --- |
-| 发起聊天 CTA | H5 已有底部 CTA；`open-session` 协议已定义，原生未实现该 type，点击提示升级 | 原生实现 `open-session`（Android / iOS） |
+| 发起聊天 CTA | H5 已按 `open-session` flag 门控：仅探测明确 `true` 显示，未知/不支持隐藏；升级提示保留为兜底 | 原生实现 `open-session`（Android / iOS），使探测可答 `true` |
 | PTT 浮钮 | 设备 tab 无 PTT | App 级原生化，WebView 内不做 |
 | 底部 tab | WebView 内无底栏 | 同上 |
 | 添加智能/蓝牙设备入口 | 「添加智能设备」三段卡缺失 | 原生域，不做 |

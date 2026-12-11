@@ -20,6 +20,7 @@ import rechargeIcon from '~/assets/icon_recharge.png'
 import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
 import { weilaUpload } from '~/utils/api'
 import { copyToClipboard } from '~/utils/bridge/clipboard-bridge'
+import { featureSupported } from '~/utils/bridge/feature-bridge'
 import { SESSION_TYPES } from '~/utils/bridge/session-bridge'
 import {
   getDeviceDetail,
@@ -172,6 +173,10 @@ async function copyText(value: string): Promise<void> {
   else showToast(t('device.copyFailed'), { type: 'error' })
 }
 
+const chatCtaVisible = computed(
+  () => device.value != null && featureSupported('open-session') === true,
+)
+
 function openDeviceChat(): void {
   const current = device.value
   if (current) void startChat({ id: current.userId, type: SESSION_TYPES.single })
@@ -223,7 +228,7 @@ function onCropFailed(): void {
   <div v-else class="page">
     <PageHeader :title="t('device.detailTitle')" />
 
-    <main class="p-4">
+    <main :class="chatCtaVisible ? 'p-4 pb-28' : 'p-4'">
       <QueryState
         :status="state.status"
         :error="state.error"
@@ -444,7 +449,7 @@ function onCropFailed(): void {
     </main>
 
     <footer
-      v-if="false"
+      v-if="chatCtaVisible"
       class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[env(safe-area-inset-bottom,0px)]"
     >
       <button type="button" class="btn-primary" :disabled="startingChat" @click="openDeviceChat">

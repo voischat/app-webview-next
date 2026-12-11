@@ -294,7 +294,7 @@ async function navigateToPoint(): Promise<void> {
   if (!subject) return
   navigating.value = true
   try {
-    if (featureSupported('navigate-to') !== false) {
+    if (featureSupported('navigate-to') === true) {
       const result = await navigateTo({
         longitude: subject.point.lng,
         latitude: subject.point.lat,

@@ -25,7 +25,7 @@ export function useOpenSession() {
 
   async function start(target: SessionTarget): Promise<void> {
     if (opening.value) return
-    if (featureSupported('open-session') === false) {
+    if (featureSupported('open-session') !== true) {
       showToast(t('device.startChatUnsupported'), { type: 'error' })
       return
     }

@@ -48,11 +48,11 @@ H5 现在判断一个桥接功能是否可用，只能真的调用一次，再�
 
 | 探测结果 | 含义 | 用法 |
 | --- | --- | --- |
-| `true` | 构建实现了该协议 | 调用原生 |
-| `false` | 构建明确不支持 | 走回退，或隐藏没有回退的 UI |
-| 查询失败（超时、旧构建、响应缺 `features`） | 未知 | 保留探测前的行为；有网页回退的用回退 |
+| `true` | 构建实现了该协议 | 调用原生；显示依赖原生能力的 UI |
+| `false` | 构建明确不支持 | 视为不支持 |
+| 查询失败（超时、旧构建、响应缺 `features`） | 未知，同样视为不支持 | 显示门控直接隐藏；有回退的走回退 |
 
-第一个需要 flag 的页面触发查询，模块级缓存；5 秒超时，不阻塞首屏。页面先用 `unknown` 渲染，答案到达后更新。
+只有明确的 `true` 才启用原生路径或显示门控 UI；`unknown` 与 `false` 一律按不支持处理。第一个需要 flag 的页面触发查询，模块级缓存；5 秒超时，不阻塞首屏。页面先按不支持渲染（隐藏或走回退），答案为 `true` 后再恢复。
 
 ### 响应解析
 
@@ -64,8 +64,8 @@ H5 现在判断一个桥接功能是否可用，只能真的调用一次，再�
 
 | 功能键 | 依赖的 UI | 不支持时 |
 | --- | --- | --- |
-| `open-session` | 设备详情「发起聊天」 | 隐藏；探测未知时保留现有「请升级 App」提示 |
-| `navigate-to` | 位置页 / 轨迹页「导航到 TA」 | 按钮保留，回退网页导航 |
+| `open-session` | 设备详情「发起聊天」 | 隐藏；仅探测明确为 `true` 时显示，`unknown` 与 `false` 都视为不支持 |
+| `navigate-to` | 位置页 / 轨迹页「导航到 TA」 | 按钮始终显示；仅明确 `true` 走 `navigate-to`，`unknown`/`false` 直接网页导航 |
 | `start-location` / `get-location` | 位置页实时红点 | 不显示实时状态（现有行为） |
 | `write-clipboard` | 复制按钮 | 回退浏览器剪贴板（现有行为） |
 | `get-permissions` | 定位等待文案 | 当作 `unknown`（现有行为） |
@@ -135,10 +135,9 @@ export type FeatureKey = keyof BridgeProtocolMap
 ### H5 点击流程
 
 ```
-能力 true  → navigate-to（5s 超时） → 成功：结束
-                                  → 失败：网页回退
-能力 false → 网页回退
-能力未知   → navigate-to → 失败：网页回退
+能力 true            → navigate-to（5s 超时） → 成功：结束
+                                            → 失败：网页回退
+能力 false 或未知    → 网页回退
 ```
 
 网页回退就是现在的 `buildAmapNavigationUrl` + `openExternalUrl`，不改。按钮始终显示，因为网页回退在所有构建上都可用。
@@ -183,7 +182,7 @@ export type FeatureKey = keyof BridgeProtocolMap
 
 ## 5. 上线顺序
 
-1. H5 先发：`get-feature-support` 失败时行为不变，`navigate-to` 失败时回退网页。
+1. H5 先发：`unknown` 视为不支持——门控 UI 隐藏，`navigate-to` 直接网页回退，逐调用的 `Unsupported type` 兜底保留。
 2. 原生实现并发布。
 3. 需要 flag 的新 UI 再打开；已有网页回退的 UI 不依赖原生。
 
@@ -200,7 +199,7 @@ export type FeatureKey = keyof BridgeProtocolMap
 ### DevServer
 
 - 调试桥对 `navigate-to` 回 `0`；capture 里能看到 send 记录。
-- 调试桥目前对未知 type 统一回 `{errcode:0,data:{}}`。`get-feature-support` 会因此落到「未知」，flag UI 保留现有行为，不会消失。若要验证 `true` / `false` 分支，给调试桥补一个答案，或在单元测试里覆盖。
+- 调试桥目前对未知 type 统一回 `{errcode:0,data:{}}`。`get-feature-support` 会因此落到「未知」，按不支持处理：flag 门控的 UI 不显示。若要验证 `true` / `false` 分支，给调试桥补一个答案，或在单元测试里覆盖。
 
 ### 真机
 
@@ -210,7 +209,7 @@ export type FeatureKey = keyof BridgeProtocolMap
 - 只装 Google Maps 时：打开 Google Maps，落点为 GCJ-02 对应的 WGS-84。
 - 腾讯地图：操作者实测可用；「交给系统」未测。
 - iOS：`canOpenURL` 分支未测；确认高德和百度的 scheme。
-- 旧构建：点「导航到 TA」仍打开网页导航；「发起聊天」仍按现有行为提示升级。
+- 旧构建：点「导航到 TA」仍打开网页导航；「发起聊天」按钮隐藏（探测未知视为不支持），升级提示保留为点击兜底。
 - 起点：导航从 native 自己的当前位置出发，而不是 H5 记录的旧位置。
 - 证据在 `apps/website/.tmp/verify/navigate-to/android/`。
 

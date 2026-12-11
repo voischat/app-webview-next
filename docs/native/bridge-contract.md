@@ -749,7 +749,7 @@ Android 注意：
 - 缺 `get-permissions`：H5 把权限状态当 `unknown`，只影响等待文案，不影响流程。
 - 缺剪贴板协议：H5 自动回落到浏览器剪贴板／临时选区。
 - 缺定位协议：位置页显示「我的位置未开始」或不可用状态，不影响轨迹、围栏和其余页面。
-- 缺 `open-session`：设备详情的「发起聊天」按钮保留，点击提示「当前 App 版本不支持发起聊天，请升级 App」，不影响其他页面。
+- 缺 `open-session`（或探测未知）：设备详情的「发起聊天」按钮按 `get-feature-support` 门控隐藏，仅探测明确为 `true` 时显示；「请升级 App」提示保留为点击兜底，不影响其他页面。
 - 缺 `get-feature-support`：H5 把能力当未知，不阻塞页面；有网页回退的功能继续用回退，没有回退的保留探测前的行为（见 3.11）。
 - `get-feature-support` 回 `false`：H5 不再调用该协议，直接走回退或隐藏没有回退的 UI。
 - 缺 `navigate-to`：H5 回退到 `https://uri.amap.com/navigation` 网页导航（见 3.12）。
