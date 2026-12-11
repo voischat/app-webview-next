@@ -1,0 +1,227 @@
+---
+description: '两个新桥接协议的设计与 H5 接入：get-feature-support 能力查询、navigate-to 原生导航；feature flag、回退矩阵、上线顺序与验收。字段定义以 /native/bridge-contract 的 3.11、3.12 为准。'
+---
+
+# Feature support 与「导航到 TA」桥接设计
+
+> 2026-12-11。本文设计两个协议，准备发给原生同事实现。完整字段、错误码和测试向量写在 [/native/bridge-contract](/native/bridge-contract) 的 3.11、3.12 节；本文说明为什么这样设计、H5 怎么接、按什么顺序上线。
+
+## 要解决的问题
+
+H5 现在判断一个桥接功能是否可用，只能真的调用一次，再匹配 `Unsupported type: <type>`。这个办法有两个缺点：
+
+1. UI 已经显示，用户点下去才知道不支持。
+2. 每加一个功能，都要先发一条可能失败的探测请求。
+
+「导航到 TA」现在是 `https://uri.amap.com/navigation?...` 网页。用户要的是打开手机上的地图 App 直接导航。网页不知道 iOS 和 Android 各装了哪个地图 App，也不该承担 scheme 差异。
+
+两个协议各解决一个。
+
+## 1. `get-feature-support`
+
+### 数据形状
+
+请求：
+
+```json
+{ "type": "get-feature-support", "data": { "features": ["open-session", "navigate-to"] } }
+```
+
+响应：
+
+```json
+{
+  "type": "get-feature-support",
+  "errcode": 0,
+  "errmsg": "",
+  "data": { "features": { "open-session": true, "navigate-to": false } }
+}
+```
+
+功能键就是协议名，和 `BridgeType` 一一对应。`true` 表示构建注册了 handler 并按契约实现。它不保证单次操作成功。
+
+### 为什么不用版本号
+
+版本号在灰度、热修、双端不同步时不可靠。`get-feature-support` 直接回答能力，和现有「能力探测靠应答，不靠版本号」的约定一致。逐调用的 `Unsupported type` 处理保留，作为兜底。
+
+### H5 三态
+
+| 探测结果 | 含义 | 用法 |
+| --- | --- | --- |
+| `true` | 构建实现了该协议 | 调用原生 |
+| `false` | 构建明确不支持 | 走回退，或隐藏没有回退的 UI |
+| 查询失败（超时、旧构建、响应缺 `features`） | 未知 | 保留探测前的行为；有网页回退的用回退 |
+
+第一个需要 flag 的页面触发查询，模块级缓存；5 秒超时，不阻塞首屏。页面先用 `unknown` 渲染，答案到达后更新。
+
+### 响应解析
+
+- `errcode: 0` 且 `data.features` 是对象：按对象取值。请求过但对象里缺的键按 `false` 处理。
+- `errcode: 0` 但 `data.features` 缺失或不是对象：按探测失败处理，不当作全部 `false`。调试桥目前对未知 type 就回 `{errcode:0,data:{}}`，这条规则让 DevServer 继续可用。
+- 非 0 或超时：按探测失败处理。
+
+### 功能 flag 表
+
+| 功能键 | 依赖的 UI | 不支持时 |
+| --- | --- | --- |
+| `open-session` | 设备详情「发起聊天」 | 隐藏；探测未知时保留现有「请升级 App」提示 |
+| `navigate-to` | 位置页 / 轨迹页「导航到 TA」 | 按钮保留，回退网页导航 |
+| `start-location` / `get-location` | 位置页实时红点 | 不显示实时状态（现有行为） |
+| `write-clipboard` | 复制按钮 | 回退浏览器剪贴板（现有行为） |
+| `get-permissions` | 定位等待文案 | 当作 `unknown`（现有行为） |
+
+这张表是 H5 的策略，不是协议的一部分。协议只回答能力。
+
+## 2. `navigate-to`
+
+### 数据形状
+
+请求：
+
+```json
+{
+  "type": "navigate-to",
+  "data": {
+    "destination": {
+      "longitude": 114.0668,
+      "latitude": 22.6305,
+      "coordType": "gcj02",
+      "name": "深圳市南山区科技园",
+      "address": "广东省深圳市南山区…"
+    },
+    "origin": { "longitude": 114.05, "latitude": 22.66, "coordType": "gcj02" },
+    "mode": "car"
+  }
+}
+```
+
+响应：
+
+```json
+{ "type": "navigate-to", "errcode": 0, "errmsg": "", "data": {} }
+```
+
+### 坐标
+
+H5 发送 GCJ-02 地图坐标，`coordType` 显式写 `gcj02`。原生不得二次偏移。
+
+起点用面板的 `myMarker`。它来自 `get-location`。如果 `realtime.coordType` 是 `wgs84`，H5 先用 `wgs84ToGcj02` 转换再发送。这一步顺手修掉现在网页 URL 直接传原始坐标的偏移问题。
+
+终点用面板当前点的 `point`（地图坐标，已是 GCJ-02），不要用 `rawLng` / `rawLat`。
+
+### H5 类型
+
+```ts
+import type { BridgeFn, BridgeProtocolMap } from '@vois/webview-bridge'
+
+export interface NavigatePoint {
+  longitude: number
+  latitude: number
+  coordType: 'gcj02' | 'wgs84'
+  name?: string
+  address?: string
+}
+
+export interface NavigateToRequest {
+  destination: NavigatePoint
+  origin?: Omit<NavigatePoint, 'name' | 'address'>
+  mode?: 'car' | 'walk' | 'ride' | 'bus'
+}
+
+declare module '@vois/webview-bridge' {
+  interface BridgeProtocolMap {
+    'get-feature-support': BridgeFn<
+      { features?: readonly string[] },
+      { errcode: number; errmsg: string; data?: { features?: Record<string, boolean> } }
+    >
+    'navigate-to': BridgeFn<NavigateToRequest, { errcode: number; errmsg: string }>
+  }
+}
+
+/** 每个协议都是一个功能键；加协议时 flag 联合类型自动扩展。 */
+export type FeatureKey = keyof BridgeProtocolMap
+```
+
+### H5 点击流程
+
+```
+能力 true  → navigate-to（5s 超时） → 成功：结束
+                                  → 失败：网页回退
+能力 false → 网页回退
+能力未知   → navigate-to → 失败：网页回退
+```
+
+网页回退就是现在的 `buildAmapNavigationUrl` + `openExternalUrl`，不改。按钮始终显示，因为网页回退在所有构建上都可用。
+
+### 成功与失败
+
+- 成功只表示导航界面已经呈现，不表示用户走完了路线。
+- 原生在拉起地图 App 前应答，避免 WebView 切后台后回调丢失。
+- 没有地图 App 且没有 App 内导航时回 `navigation unavailable`，H5 回退网页。
+- 原生不关闭 WebView。
+
+## 3. H5 改动点
+
+| 文件 | 改动 |
+| --- | --- |
+| `apps/website/src/utils/bridge/feature-bridge.ts` | 新增：能力查询、三态缓存、响应解析 |
+| `apps/website/src/utils/bridge/navigation-bridge.ts` | 新增：`navigate-to` 调用、超时、失败分类 |
+| `apps/website/src/pages/devices/[id]/location.vue` | 「导航到 TA」改走 `navigate-to`，保留网页回退 |
+| `apps/website/src/pages/devices/[id]/track.vue` | 同上 |
+| `apps/website/src/pages/devices/[id].vue` | 「发起聊天」按 `open-session` flag 显示 |
+| `apps/website/src/utils/shared-points.ts` | 网页回退 URL 不变；坐标转换在调用方完成 |
+
+`@vois/webview-bridge` 的类型映射用 `declare module` 扩展，不需要改包本身。
+
+## 4. 原生实现清单
+
+### Android
+
+1. `BridgeType` 加 `get-feature-support` 和 `navigate-to`。
+2. `get-feature-support` 从 `jsBridgeHandlerMap` 的键集合生成布尔表；未知键回 `false`。
+3. `navigate-to` 解析并校验 `destination` / `origin` / `mode`，用 `resolveActivity` 选择高德或百度，拉起前应答。
+4. 没有可用地图 App 时回 `-1 "navigation unavailable"`。
+5. 旧构建不需要改，H5 会把 `Unsupported type: <type>` 当不支持。
+
+### iOS
+
+1. `uniBridgeCall` 的分发加两个 case。
+2. `get-feature-support` 从 handler 注册表生成答案。
+3. `navigate-to` 用 `canOpenURL` 检查 `iosamap` / `baidumap`，再 `openURL`。
+4. 旧构建的 `{ "success": false, "message": "Unknown action" }` 会被 H5 当作不支持。
+5. 两个地图 App 都没装时的兜底（Apple Maps）由产品决定。
+
+## 5. 上线顺序
+
+1. H5 先发：`get-feature-support` 失败时行为不变，`navigate-to` 失败时回退网页。
+2. 原生实现并发布。
+3. 需要 flag 的新 UI 再打开；已有网页回退的 UI 不依赖原生。
+
+这个顺序保证任何一端先发都不会坏。
+
+## 6. 验收
+
+### 单元测试
+
+- `get-feature-support`：有效响应、缺失键、非布尔值、超时、旧构建错误串、`data.features` 缺失。
+- 三态缓存：同一 WebView 只查一次；失败后不重复轰炸。
+- `navigate-to`：请求形状、坐标转换、5 秒超时、`Unsupported type`、`navigation unavailable`、网页回退 URL 不变。
+
+### DevServer
+
+- 调试桥对 `navigate-to` 回 `0`；capture 里能看到 send 记录。
+- 调试桥目前对未知 type 统一回 `{errcode:0,data:{}}`。`get-feature-support` 会因此落到「未知」，flag UI 保留现有行为，不会消失。若要验证 `true` / `false` 分支，给调试桥补一个答案，或在单元测试里覆盖。
+
+### 真机
+
+- Android：装高德 → 拉起高德；只有百度 → 拉起百度；都没装 → 网页回退；返回后页面还在。
+- iOS：同上，`canOpenURL` 分支；确认高德和百度的 scheme。
+- 旧构建：点「导航到 TA」仍打开网页导航；「发起聊天」仍按现有行为提示升级。
+- 坐标系：用一个 WGS-84 的实时定位做起点，确认导航起点没有偏移。
+
+## 7. 开放问题
+
+1. Android 用 App 内地图页还是外部地图 App？两者都符合契约，产品定。
+2. iOS 是否接受 Apple Maps 作为最后兜底？中国区坐标系需要确认。
+3. `mode` v1 是否只做 `car`？协议已留字段，H5 v1 只发 `car`。
+4. 是否要在 `get-feature-support` 里返回 App 版本供日志使用？协议不依赖它，先不加。
