@@ -24,6 +24,8 @@ import type { AMapPoint } from '~/composables/useAMap'
 import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
+import { featureSupported, probeFeatureSupport } from '~/utils/bridge/feature-bridge'
+import { navigateTo } from '~/utils/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceTrack } from '~/utils/device-api'
 import { openExternalUrl } from '~/utils/external-navigation'
 import { subjectRows, type MapSubject } from '~/utils/map-subjects'
@@ -34,6 +36,9 @@ const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
 
 const route = useRoute()
 const { t } = useI18n({ useScope: 'global' })
+
+void probeFeatureSupport()
+
 const calendarOpen = shallowRef(true)
 const selectedDate = shallowRef(today(getLocalTimeZone()).toString())
 const awaitingDate = shallowRef<string | null>(null)
@@ -281,10 +286,19 @@ function collapseSheets(): void {
   else panelCollapsed.value = true
 }
 
-function navigateToPoint(): void {
-  const point = activeSubject.value?.point
-  if (!point) return
-  openExternalUrl(buildAmapNavigationUrl(point, myMarker.value))
+async function navigateToPoint(): Promise<void> {
+  const subject = activeSubject.value
+  if (!subject) return
+  if (featureSupported('navigate-to') !== false) {
+    const result = await navigateTo({
+      longitude: subject.point.lng,
+      latitude: subject.point.lat,
+      coordType: 'gcj02',
+      name: subject.addressName || undefined,
+    })
+    if (result.ok) return
+  }
+  openExternalUrl(buildAmapNavigationUrl(subject.point, myMarker.value))
 }
 
 function resetPointSelection(): void {

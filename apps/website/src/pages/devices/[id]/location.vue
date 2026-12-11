@@ -23,6 +23,8 @@ import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocati
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import { useToast } from '~/composables/useToast'
+import { featureSupported, probeFeatureSupport } from '~/utils/bridge/feature-bridge'
+import { navigateTo } from '~/utils/bridge/navigation-bridge'
 import {
   getDeviceDetail,
   getDeviceFence,
@@ -42,6 +44,8 @@ const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
 const router = useRouter()
 const { showToast } = useToast()
+
+void probeFeatureSupport()
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
@@ -365,10 +369,19 @@ const myStatus = computed(() => {
   }
 })
 
-function navigateToPoint(): void {
-  const point = activeSubject.value?.point
-  if (!point) return
-  openExternalUrl(buildAmapNavigationUrl(point, myMarker.value))
+async function navigateToPoint(): Promise<void> {
+  const subject = activeSubject.value
+  if (!subject) return
+  if (featureSupported('navigate-to') !== false) {
+    const result = await navigateTo({
+      longitude: subject.point.lng,
+      latitude: subject.point.lat,
+      coordType: 'gcj02',
+      name: subject.addressName || undefined,
+    })
+    if (result.ok) return
+  }
+  openExternalUrl(buildAmapNavigationUrl(subject.point, myMarker.value))
 }
 
 const addConfirmation = shallowRef(false)

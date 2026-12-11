@@ -330,6 +330,7 @@ describe('track page location wiring', () => {
       ...(panelEl()?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? []),
     ].find((button) => button.textContent?.includes('Navigate to them'))
     navigate?.click()
+    await flush()
 
     expect(openExternalUrlMock).toHaveBeenCalledWith(
       'https://uri.amap.com/navigation?to=114.060500,22.647500&from=114.061000,22.648000&mode=car&policy=0&src=vois-webview&callnative=0',

@@ -571,6 +571,7 @@ describe('location page shared view', () => {
     await mountLocation({ url: SHARED_URL })
 
     clickAction(panelEl(), 'Navigate to them')
+    await flush()
 
     expect(openExternalUrlMock).toHaveBeenCalledWith(
       'https://uri.amap.com/navigation?to=114.066800,22.630500&from=114.050000,22.660000&mode=car&policy=0&src=vois-webview&callnative=0',
@@ -581,6 +582,7 @@ describe('location page shared view', () => {
     await mountLocation({ url: SHARED_URL, source: createEmptyLocationSource() })
 
     clickAction(panelEl(), 'Navigate to them')
+    await flush()
 
     expect(openExternalUrlMock).toHaveBeenCalledWith(
       'https://uri.amap.com/navigation?to=114.066800,22.630500&mode=car&policy=0&src=vois-webview&callnative=0',
