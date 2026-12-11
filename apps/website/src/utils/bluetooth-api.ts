@@ -8,7 +8,7 @@ export const BLUETOOTH_UNACTIVATED = 0
 export const BLUETOOTH_ACTIVATED = 1
 
 /** The account a code is bound to once activated. */
-export interface BluetoothActiveUser {
+interface BluetoothActiveUser {
   userId: number
   number: string
   nick: string

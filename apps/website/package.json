@@ -25,7 +25,6 @@
     "@ui-sdk/vue": "catalog:vue",
     "@valibot/i18n": "^1.3.0",
     "@vois/webview-bridge": "catalog:",
-    "@vue/runtime-vapor": "catalog:vue",
     "@vueuse/core": "catalog:vue",
     "@vueuse/integrations": "catalog:vue",
     "@vueuse/router": "catalog:vue",

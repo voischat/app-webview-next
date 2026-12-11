@@ -41,7 +41,7 @@ export function webviewClipboard(
 }
 
 /** The real browser clipboard: the async API plus the legacy command as a fallback. */
-export function browserClipboard(): ClipboardAccess {
+function browserClipboard(): ClipboardAccess {
   return {
     // A missing navigator.clipboard throws here, rejecting exactly like a blocked write does.
     writeText: async (text) => navigator.clipboard.writeText(text),
@@ -54,7 +54,7 @@ export function browserClipboard(): ClipboardAccess {
  * command. WebViews that block the async API often still honour this one.
  * Reports whether the command claimed success; the field is always removed.
  */
-export function copyViaSelection(text: string): boolean {
+function copyViaSelection(text: string): boolean {
   const field = document.createElement('textarea')
   field.value = text
   field.setAttribute('readonly', '')

@@ -9,7 +9,7 @@ import {
 } from '~/utils/device-api'
 import type { PageParams } from './usePageParams'
 
-export type RenewPaymentState =
+type RenewPaymentState =
   | { kind: 'idle' }
   | { kind: 'creating' }
   | { kind: 'confirming'; order: RenewOrderResult }

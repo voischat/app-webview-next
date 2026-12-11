@@ -29,7 +29,7 @@ export interface PageParams {
 export type PageParamsStatus = 'pending' | 'ready' | 'error'
 
 /** The app shell always needs native's theme + language. */
-export const BASE_PAGE_PARAM_NAMES = ['theme', 'lang'] as const
+const BASE_PAGE_PARAM_NAMES = ['theme', 'lang'] as const
 
 /** Which kind of failure ended a read, so a caller can react to the reason. */
 export type PageParamsErrorReason = 'timeout' | 'invalid' | 'native' | 'unavailable'

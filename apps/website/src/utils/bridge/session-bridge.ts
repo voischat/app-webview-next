@@ -30,18 +30,18 @@ export const SESSION_TYPES = {
   corpDept: 20,
 } as const
 
-export type SessionType = (typeof SESSION_TYPES)[keyof typeof SESSION_TYPES]
+type SessionType = (typeof SESSION_TYPES)[keyof typeof SESSION_TYPES]
 
 export type OpenSessionFailure = 'unavailable' | 'unsupported' | 'failed' | 'timeout'
 
 export type OpenSessionResult = { ok: true } | { ok: false; reason: OpenSessionFailure }
 
-export interface OpenSessionRequest {
+interface OpenSessionRequest {
   'session-id': string
   'session-type': SessionType
 }
 
-export interface OpenSessionResponse {
+interface OpenSessionResponse {
   errcode: number
   errmsg: string
 }

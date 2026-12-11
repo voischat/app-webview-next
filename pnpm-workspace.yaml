@@ -42,7 +42,6 @@ catalogs:
     tsrs: 7.1.0-beta.tsrs2
     typescript: ^7.0.2
     vite-plus: 1.7.0
-    vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
   docs:
     '@iconify-json/lucide': ^1.2.155
     '@nuxt/content': ^3.16.2

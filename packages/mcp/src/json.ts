@@ -69,11 +69,6 @@ export function readNumber(source: JsonObject, key: string): number | undefined 
   return decodeField(v.number(), source[key])
 }
 
-/** Reads an optional boolean field from a decoded object. */
-export function readBoolean(source: JsonObject, key: string): boolean | undefined {
-  return decodeField(v.boolean(), source[key])
-}
-
 /** Reads an optional nested JSON value from a decoded object. */
 export function readValue(source: JsonObject, key: string): JsonValue | undefined {
   return source[key]
