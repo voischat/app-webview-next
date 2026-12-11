@@ -16,6 +16,7 @@
     "verify:fast": "vp check && vp run lint:template && vp test",
     "verify:legacy": "node .pi/skills/verify-vois-compat/scripts/legacy.mjs",
     "verify:device": "node .pi/skills/verify-vois-compat/scripts/device.mjs",
+    "verify:formal": "node verification/renew-payment/verify.mjs",
     "release": "bumpp --recursive",
     "up": "vpx taze -Ir major",
     "i18n:check": "x18n check"
