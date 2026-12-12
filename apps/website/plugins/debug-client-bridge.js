@@ -7,6 +7,7 @@
   var TRAIL_LIMIT = 30
   var ERROR_TRAIL_LIMIT = 20
   var SCROLL_THROTTLE_MS = 300
+  var ERROR_REPEAT_MS = 30000
   var GESTURE_KINDS = [
     'pointerdown',
     'pointerup',
@@ -133,6 +134,7 @@
   function installDiagCapture() {
     var trail = []
     var scrollTimer = null
+    var errorRepeats = {}
 
     function route() {
       return window.location.hash || ''
@@ -161,15 +163,53 @@
     }
 
     function emitError(errorSource, message, stack) {
-      sendEvent({
+      var text = typeof message === 'string' ? message : String(message)
+      var payload = {
         type: 'error',
-        message: typeof message === 'string' ? message : String(message),
+        message: text,
         stack: typeof stack === 'string' ? stack : '',
         errorSource: errorSource,
         route: route(),
         trail: trail.slice(-ERROR_TRAIL_LIMIT),
-      })
+      }
+      var key = errorSource + '|' + text
+      var entry = errorRepeats[key]
+      if (entry === undefined) {
+        payload.repeatCount = 1
+        errorRepeats[key] = { count: 1, timer: null, payload: payload }
+        sendEvent(payload)
+        return
+      }
+      entry.count += 1
+      entry.payload = payload
+      if (entry.timer === null) {
+        entry.timer = setTimeout(function () {
+          entry.timer = null
+          flushErrorRepeat(entry)
+        }, ERROR_REPEAT_MS)
+      }
     }
+
+    function flushErrorRepeat(entry) {
+      if (entry.timer !== null) {
+        clearTimeout(entry.timer)
+        entry.timer = null
+      }
+      if (entry.count > 1) {
+        sendEvent(Object.assign({}, entry.payload, { repeatCount: entry.count }))
+        entry.count = 1
+      }
+    }
+
+    window.addEventListener(
+      'pagehide',
+      function () {
+        for (var key in errorRepeats) {
+          flushErrorRepeat(errorRepeats[key])
+        }
+      },
+      { passive: true },
+    )
 
     window.onerror = function (message, _source, _line, _column, error) {
       var stack = error && typeof error.stack === 'string' ? error.stack : ''
