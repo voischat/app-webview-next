@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+/* oxlint-disable anti-slop/no-runtime-typeof -- These scripts classify untyped debug-capture JSON at its boundary, where typeof is the only honest narrowing. */
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+import {
+  buildReport,
+  classify,
+  digestGroups,
+  formatReport,
+  renderDetail,
+  toReportJson,
+} from './diag-core.mjs'
+
+function localCapturePath() {
+  return join(process.cwd(), '.tmp', 'vois-webview-debug', 'events.jsonl')
+}
+
+function parseArgs(argv) {
+  const args = { detail: null, since: null, kind: null, json: false, digest: false }
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]
+    if (arg === '--detail') args.detail = argv[(index += 1)] ?? null
+    else if (arg === '--since') args.since = argv[(index += 1)] ?? null
+    else if (arg === '--kind') args.kind = argv[(index += 1)] ?? null
+    else if (arg === '--json') args.json = true
+    else if (arg === '--digest') args.digest = true
+    else if (arg.startsWith('--')) {
+      console.error(`unknown flag: ${arg}`)
+      process.exitCode = 2
+    }
+  }
+  return args
+}
+
+function readJsonl(file, into) {
+  if (!existsSync(file)) return
+  for (const line of readFileSync(file, 'utf8').split('\n')) {
+    if (line.trim() === '') continue
+    try {
+      const raw = JSON.parse(line)
+      if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) into.push(raw)
+    } catch {}
+  }
+}
+
+function loadEvents(mirrorRoot) {
+  const events = []
+  if (existsSync(mirrorRoot)) {
+    for (const entry of readdirSync(mirrorRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+      readJsonl(join(mirrorRoot, entry.name, 'events.jsonl'), events)
+    }
+  }
+  readJsonl(localCapturePath(), events)
+  return events
+}
+
+function sinceMs(value) {
+  if (value === null || value === undefined) return null
+  const numeric = Number(value)
+  if (Number.isFinite(numeric) && String(value).trim() !== '') return numeric
+  const parsed = Date.parse(value)
+  return Number.isNaN(parsed) ? null : parsed
+}
+
+function applyFilters(events, args) {
+  let entries = events
+    .map((event) => ({ event, found: classify(event) }))
+    .filter((entry) => entry.found !== null)
+  const since = sinceMs(args.since)
+  if (since !== null) {
+    entries = entries.filter(
+      (entry) => typeof entry.event.receivedAt === 'number' && entry.event.receivedAt >= since,
+    )
+  }
+  if (args.kind !== null) {
+    entries = entries.filter((entry) => entry.found.category.startsWith(args.kind))
+  }
+  if (args.detail !== null) {
+    entries = entries.filter((entry) => entry.found.fingerprint.startsWith(args.detail))
+  }
+  return entries
+}
+
+function main() {
+  const args = parseArgs(process.argv.slice(2))
+  const mirrorRoot = process.env.VOIS_DEBUG_MIRROR_DIR || join(homedir(), '.vois', 'webview-debug')
+
+  if (args.digest) {
+    const stateFile = join(mirrorRoot, '.digest-state.json')
+    let lastDigestAt = 0
+    if (existsSync(stateFile)) {
+      try {
+        const state = JSON.parse(readFileSync(stateFile, 'utf8'))
+        if (typeof state.lastDigestAt === 'number') lastDigestAt = state.lastDigestAt
+      } catch {
+        lastDigestAt = 0
+      }
+    }
+    const groups = buildReport(loadEvents(mirrorRoot))
+    const fresh = digestGroups(groups, lastDigestAt)
+    console.log(
+      fresh.length === 0
+        ? `no new findings since ${new Date(lastDigestAt).toISOString()}`
+        : formatReport(fresh),
+    )
+    mkdirSync(dirname(stateFile), { recursive: true })
+    writeFileSync(stateFile, `${JSON.stringify({ lastDigestAt: Date.now() }, null, 2)}\n`)
+    return
+  }
+
+  const entries = applyFilters(loadEvents(mirrorRoot), args)
+
+  if (args.detail !== null) {
+    console.log(renderDetail(entries.map((entry) => entry.event)))
+    return
+  }
+
+  const groups = buildReport(entries.map((entry) => entry.event))
+  if (args.json) {
+    console.log(JSON.stringify(toReportJson(groups), null, 2))
+    return
+  }
+  if (groups.length === 0) {
+    console.log('no findings')
+    return
+  }
+  console.log(formatReport(groups))
+}
+
+main()
