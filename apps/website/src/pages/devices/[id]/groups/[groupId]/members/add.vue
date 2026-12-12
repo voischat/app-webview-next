@@ -15,7 +15,7 @@ import {
   getGroupMembers,
   type Friend,
   type GroupMember,
-} from '~/utils/device-api'
+} from '~/api/device'
 
 const route = useRoute()
 const router = useRouter()

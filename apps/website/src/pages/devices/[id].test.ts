@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
-import type { Device } from '~/utils/device-api'
+import type { Device } from '~/api/device'
 import DetailPage from './[id].vue'
 
 const featureFlag = vi.hoisted(() => {
@@ -16,7 +16,7 @@ const featureFlag = vi.hoisted(() => {
   }
 })
 
-vi.mock('~/utils/bridge/feature-bridge', () => ({
+vi.mock('~/bridge/feature-bridge', () => ({
   probeFeatureSupport: vi.fn(async () => {}),
   featureSupported: (key: string) => (key === 'open-session' ? featureFlag.openSession : 'unknown'),
 }))
@@ -30,7 +30,7 @@ const apiMocks = vi.hoisted(() => ({
   updateDeviceShareLocation: vi.fn(),
 }))
 
-vi.mock('~/utils/device-api', () => apiMocks)
+vi.mock('~/api/device', () => apiMocks)
 
 vi.mock('~/composables/useWechatRenewPayment', () => ({
   renewPayParams: () => ({ pkgName: '', wxpayAppId: '' }),

@@ -14,7 +14,7 @@ import {
   addEmergencyFriendContact,
   getAddableEmergencyContacts,
   type EmergencyContact,
-} from '~/utils/device-api'
+} from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()

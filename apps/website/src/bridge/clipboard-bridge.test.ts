@@ -34,7 +34,7 @@ vi.mock('~/composables/useWebviewBridge', () => ({
   })),
 }))
 
-vi.mock('~/utils/bridge/feature-bridge', () => ({
+vi.mock('~/bridge/feature-bridge', () => ({
   featureSupported: (key: string) => (key === 'write-clipboard' ? gate.writeClipboard : 'unknown'),
 }))
 

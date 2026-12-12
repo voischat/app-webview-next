@@ -13,9 +13,9 @@ import {
 import { computed, effectScope, shallowRef, watch, type ComputedRef, type ShallowRef } from 'vue'
 import { useRoute, useRouter, type Router } from 'vue-router'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
-import { nativeLang, nativeTheme } from '~/constants'
-import { useCredentialSession } from '~/utils/auth'
-import { ACCESS_TOKEN_TIMEOUT_MS } from '~/utils/bridge/constants'
+import { nativeLang, nativeTheme } from '~/composables/useNativePreferences'
+import { useCredentialSession } from '~/auth'
+import { ACCESS_TOKEN_TIMEOUT_MS } from '~/bridge/constants'
 
 export const PAGE_PARAMS_TIMEOUT_MS = ACCESS_TOKEN_TIMEOUT_MS
 

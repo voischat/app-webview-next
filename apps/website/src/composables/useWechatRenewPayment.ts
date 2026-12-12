@@ -1,12 +1,12 @@
 import { isIOS } from '@vois/webview-bridge'
 import { shallowRef, toValue, type MaybeRefOrGetter, type ShallowRef } from 'vue'
-import { requestWechatPay } from '~/utils/bridge/payment-bridge'
+import { requestWechatPay } from '~/bridge/payment-bridge'
 import {
   confirmWechatPayment,
   createRenewOrder,
   createWechatAppOrder,
   type RenewOrderResult,
-} from '~/utils/device-api'
+} from '~/api/device'
 import type { PageParams } from './usePageParams'
 
 type RenewPaymentState =

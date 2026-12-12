@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import MultiTranslationPage from '~/pages/settings/friends/multi-translation.vue'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
-import type { TranslationTarget } from '~/utils/translation-api'
+import type { TranslationTarget } from '~/api/translation'
 
 const apiMocks = vi.hoisted(() => ({
   getTranslationMembership: vi.fn(),
@@ -11,7 +11,7 @@ const apiMocks = vi.hoisted(() => ({
   changeTranslationTarget: vi.fn(),
 }))
 
-vi.mock('~/utils/translation-api', () => ({
+vi.mock('~/api/translation', () => ({
   ...apiMocks,
   TRANSLATION_SKILL: { off: 0, basicZhEn: 1, premiumZhEn: 2, google: 3, qwen: 4 },
   isMultiTranslationSkill: (skill: number) => skill === 3 || skill === 4,

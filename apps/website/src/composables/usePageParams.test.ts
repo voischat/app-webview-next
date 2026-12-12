@@ -1,6 +1,6 @@
 import { Bridge } from '@vois/webview-bridge'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { nativeLang, nativeTheme } from '~/constants'
+import { nativeLang, nativeTheme } from '~/composables/useNativePreferences'
 import {
   createPageParamsStore,
   fetchPageParams,

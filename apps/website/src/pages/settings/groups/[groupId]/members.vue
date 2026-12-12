@@ -15,7 +15,7 @@ import {
   getTranslationLanguages,
   type TranslationSetting,
   type TranslationTarget,
-} from '~/utils/translation-api'
+} from '~/api/translation'
 
 const route = useRoute()
 const { t } = useI18n({ useScope: 'global' })

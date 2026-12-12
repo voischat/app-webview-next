@@ -23,19 +23,19 @@ import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocati
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import { useToast } from '~/composables/useToast'
-import { featureSupported, probeFeatureSupport } from '~/utils/bridge/feature-bridge'
-import { navigateTo } from '~/utils/bridge/navigation-bridge'
+import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
+import { navigateTo } from '~/bridge/navigation-bridge'
 import {
   getDeviceDetail,
   getDeviceFence,
   getDeviceTrackMode,
   type DeviceFence,
   type TrackFrequency,
-} from '~/utils/device-api'
+} from '~/api/device'
 import { openExternalUrl } from '~/utils/external-navigation'
-import { subjectRows, type MapSubject } from '~/utils/map-subjects'
-import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/shared-points'
-import { buildDayTrack, formatTrackPoint, formatTrackTime } from '~/utils/track'
+import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
+import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/geo/shared-points'
+import { buildDayTrack, formatTrackPoint, formatTrackTime } from '~/utils/geo/track'
 
 type PanelKey = 'me' | 'device' | 'sos' | 'fence'
 type PanelSelection = { key: PanelKey; index?: number }

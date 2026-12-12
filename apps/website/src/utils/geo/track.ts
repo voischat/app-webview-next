@@ -1,6 +1,6 @@
 import type { AMapPoint } from '~/composables/useAMap'
-import { distanceMeters, wgs84ToGcj02 } from '~/utils/coords'
-import type { TrackPoint } from '~/utils/device-api'
+import { distanceMeters, wgs84ToGcj02 } from '~/utils/geo/coords'
+import type { TrackPoint } from '~/api/device'
 
 export interface TrackMapPoint extends AMapPoint {
   rawLng: number

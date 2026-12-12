@@ -8,7 +8,7 @@ import Avatar from '~/components/Avatar.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import SearchField from '~/components/SearchField.vue'
 import QueryState from '~/components/settings/QueryState.vue'
-import { getGroupMembers, type GroupMember } from '~/utils/device-api'
+import { getGroupMembers, type GroupMember } from '~/api/device'
 
 type MemberSection = 'admin' | 'member'
 

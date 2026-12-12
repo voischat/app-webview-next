@@ -1,10 +1,10 @@
 import { watch } from 'vue'
 import { useQuery } from '@pinia/colada'
 import { useAccountRegistry } from '~/composables/useAccountRegistry'
-import { getAccountProfile } from '~/utils/account-api'
-import { useCredentialSession } from '~/utils/auth'
-import type { AccountProfile, CredentialSession, SavedAccount } from '~/utils/auth/types'
-import { bridge } from '~/utils/bridge'
+import { getAccountProfile } from '~/api/account'
+import { useCredentialSession } from '~/auth'
+import type { AccountProfile, CredentialSession, SavedAccount } from '~/auth/types'
+import { bridge } from '~/bridge'
 
 export interface ProfileResult {
   selected: CredentialSession | null

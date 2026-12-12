@@ -4,7 +4,7 @@ import {
   isMultiTranslationSkill,
   type MultiTranslationSkill,
   type TranslationSetting,
-} from './translation-api'
+} from '~/api/translation'
 import {
   initialLanguagePair,
   nextSettingForSkill,

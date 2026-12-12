@@ -1,6 +1,6 @@
 import { number, object, optional, parse, string } from 'valibot'
-import { weilaFetch } from '~/utils/api'
-import type { AccountProfile } from '~/utils/auth/types'
+import { weilaFetch } from '~/api/client'
+import type { AccountProfile } from '~/auth/types'
 
 const profileSchema = object({
   user: object({

@@ -14,7 +14,7 @@ import {
   type RenewOrderRecord,
   type RenewPaymentKind,
   type RenewPaymentState,
-} from '~/utils/device-api'
+} from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()

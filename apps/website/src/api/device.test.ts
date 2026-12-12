@@ -51,11 +51,11 @@ import {
   updateGroupName,
   updateGroupAvatar,
   updateMyGroupNickname,
-} from './device-api'
+} from './device'
 
 const weilaFetch = vi.hoisted(() => vi.fn())
 
-vi.mock('~/utils/api', () => ({ weilaFetch }))
+vi.mock('~/api/client', () => ({ weilaFetch }))
 
 const ok = <T>(data: T) => ({ errcode: 0, errmsg: 'ok', data })
 

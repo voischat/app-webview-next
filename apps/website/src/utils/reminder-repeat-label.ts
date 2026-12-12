@@ -1,4 +1,4 @@
-import type { ReminderRepeat } from '~/utils/device-api'
+import type { ReminderRepeat } from '~/api/device'
 
 type Translate = (key: string, named?: Record<string, string | number>) => string
 

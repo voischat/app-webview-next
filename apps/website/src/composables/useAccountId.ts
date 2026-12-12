@@ -1,8 +1,8 @@
 import { computed, type ShallowRef } from 'vue'
 import { useNavigationContext, type H5NavigationContext } from '~/composables/useNavigationContext'
 import { usePageParams, type PageParamsHandle } from '~/composables/usePageParams'
-import { useCredentialSession } from '~/utils/auth'
-import type { CredentialSession } from '~/utils/auth/types'
+import { useCredentialSession } from '~/auth'
+import type { CredentialSession } from '~/auth/types'
 
 export function parseAccountId(value: string | null | undefined): number | null {
   if (!value || !/^[1-9]\d*$/.test(value)) return null

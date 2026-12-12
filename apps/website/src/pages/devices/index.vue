@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 import DeviceListItem from '~/components/DeviceListItem.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
-import { getConnectedDevices, type Device } from '~/utils/device-api'
+import { getConnectedDevices, type Device } from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
 const router = useRouter()

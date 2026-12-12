@@ -17,7 +17,7 @@ import {
   removeDeviceReminder,
   updateDeviceReminder,
   type ReminderRepeat,
-} from '~/utils/device-api'
+} from '~/api/device'
 import { reminderRepeatLabel } from '~/utils/reminder-repeat-label'
 
 const RING_DURATIONS = [30, 60, 120, 180, 300, 600]

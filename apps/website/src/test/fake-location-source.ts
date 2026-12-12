@@ -1,5 +1,5 @@
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
-import type { BridgeLocation } from '~/utils/bridge/location-bridge'
+import type { BridgeLocation } from '~/bridge/location-bridge'
 
 const INTERVAL_MS = 5_000
 const TIME_MS = 30_000

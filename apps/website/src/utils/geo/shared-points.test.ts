@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { wgs84ToGcj02 } from '~/utils/coords'
+import { wgs84ToGcj02 } from '~/utils/geo/coords'
 import { buildAmapNavigationUrl, MAX_SHARED_POINTS, parseSharedPoints } from './shared-points'
 
 const TIME_MILLIS = new Date(2026, 10, 16, 8, 35, 12).getTime()

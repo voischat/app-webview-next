@@ -2,7 +2,7 @@
 import { nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDrawer from '~/components/BaseDrawer.vue'
-import { formatTrackPoint, formatTrackTime, type TrackMapPoint } from '~/utils/track'
+import { formatTrackPoint, formatTrackTime, type TrackMapPoint } from '~/utils/geo/track'
 
 const props = defineProps<{
   points: TrackMapPoint[]

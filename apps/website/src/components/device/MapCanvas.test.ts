@@ -4,8 +4,8 @@ import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import type { AMapClickEvent, AMapMassData, AMapPoint } from '~/composables/useAMap'
-import type { DeviceFence } from '~/utils/device-api'
-import type { TrackMapPoint } from '~/utils/track'
+import type { DeviceFence } from '~/api/device'
+import type { TrackMapPoint } from '~/utils/geo/track'
 import MapCanvas from './MapCanvas.vue'
 
 const loadAMapMock = vi.hoisted(() => vi.fn())

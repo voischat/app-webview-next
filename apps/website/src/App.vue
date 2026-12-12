@@ -8,9 +8,9 @@ import ToastHost from '~/components/ToastHost.vue'
 import { useLangQuery } from '~/composables/useLangQuery'
 import { usePageParams } from '~/composables/usePageParams'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
-import { nativeTheme } from '~/constants'
+import { nativeTheme } from '~/composables/useNativePreferences'
 import { useAccountProfile } from '~/composables/useAccountProfile'
-import { copyToClipboard } from '~/utils/bridge/clipboard-bridge'
+import { copyToClipboard } from '~/bridge/clipboard-bridge'
 
 const { t } = useI18n()
 const isDark = useDark({ storage: sessionStorage })

@@ -1,14 +1,14 @@
 import { computed } from 'vue'
 import { createGlobalState, useSessionStorage, useStorage } from '@vueuse/core'
-import { useCredentialSession } from '~/utils/auth'
-import { mergeAccount } from '~/utils/auth/accounts'
+import { useCredentialSession } from '~/auth'
+import { mergeAccount } from '~/auth/accounts'
 import {
   ACCOUNT_SESSIONS_KEY,
   BRIDGE_ACCOUNT_KEY,
   SAVED_ACCOUNTS_KEY,
   SAVED_LOGIN_CREDENTIALS_KEY,
-} from '~/utils/auth/constants'
-import type { CredentialSession, SavedAccount, SavedLoginCredentials } from '~/utils/auth/types'
+} from '~/auth/constants'
+import type { CredentialSession, SavedAccount, SavedLoginCredentials } from '~/auth/types'
 
 export const useAccountRegistry = createGlobalState(() => {
   const savedCredentials = useStorage<SavedLoginCredentials[]>(

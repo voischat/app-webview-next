@@ -1,7 +1,7 @@
 import { useQuery } from '@pinia/colada'
 import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
 import { shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
-import { getDeviceRealtimeLocation, getRecentTrackPoint, type TrackPoint } from '~/utils/device-api'
+import { getDeviceRealtimeLocation, getRecentTrackPoint, type TrackPoint } from '~/api/device'
 
 export const DEVICE_LOCATION_POLL_MS = 10_000
 

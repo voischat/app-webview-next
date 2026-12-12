@@ -9,7 +9,7 @@ import {
   type PageParamsStatus,
 } from './usePageParams'
 import type { H5NavigationContext } from './useNavigationContext'
-import type { CredentialSession } from '~/utils/auth/types'
+import type { CredentialSession } from '~/auth/types'
 
 describe('parseAccountId', () => {
   it('reads a positive safe integer', () => {

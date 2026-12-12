@@ -12,7 +12,7 @@ import {
   getTranslationTargets,
   type TranslationTarget,
   type TranslationTargetKind,
-} from '~/utils/translation-api'
+} from '~/api/translation'
 
 const props = defineProps<{
   kind: TranslationTargetKind

@@ -18,10 +18,10 @@ import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
 import rechargeIcon from '~/assets/icon_recharge.png'
 import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
-import { weilaUpload } from '~/utils/api'
-import { copyToClipboard } from '~/utils/bridge/clipboard-bridge'
-import { featureSupported } from '~/utils/bridge/feature-bridge'
-import { SESSION_TYPES } from '~/utils/bridge/session-bridge'
+import { weilaUpload } from '~/api/client'
+import { copyToClipboard } from '~/bridge/clipboard-bridge'
+import { featureSupported } from '~/bridge/feature-bridge'
+import { SESSION_TYPES } from '~/bridge/session-bridge'
 import {
   getDeviceDetail,
   getEmergencyContacts,
@@ -30,7 +30,7 @@ import {
   updateDeviceNick,
   updateDeviceShareLocation,
   type Device,
-} from '~/utils/device-api'
+} from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()

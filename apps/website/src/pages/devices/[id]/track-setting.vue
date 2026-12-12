@@ -7,7 +7,7 @@ import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
-import { getDeviceTrackMode, setDeviceTrackMode, type TrackFrequency } from '~/utils/device-api'
+import { getDeviceTrackMode, setDeviceTrackMode, type TrackFrequency } from '~/api/device'
 
 const route = useRoute()
 const { t } = useI18n({ useScope: 'global' })

@@ -8,7 +8,7 @@ import {
   featureState,
   probeFeatureSupport,
   type FeatureState,
-} from '~/utils/bridge/feature-bridge'
+} from '~/bridge/feature-bridge'
 
 const { t } = useI18n({ useScope: 'global' })
 

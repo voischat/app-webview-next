@@ -1,9 +1,9 @@
 import { useQueryCache } from '@pinia/colada'
 import { loginWithCredentials } from '@vois/webview-bridge/debug'
-import { useCredentialSession } from '~/utils/auth'
+import { useCredentialSession } from '~/auth'
 import { useAccountRegistry } from '~/composables/useAccountRegistry'
-import { ACCOUNT_COUNTRY_CODE, PHONE_COUNTRY_CODE } from '~/utils/auth/constants'
-import type { SavedAccount } from '~/utils/auth/types'
+import { ACCOUNT_COUNTRY_CODE, PHONE_COUNTRY_CODE } from '~/auth/constants'
+import type { SavedAccount } from '~/auth/types'
 
 export function useAccounts() {
   const { savedCredentials, accounts, sessions, currentKey, rememberAccount } = useAccountRegistry()

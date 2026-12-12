@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { i18n } from '~/i18n'
-import { useCredentialSession } from '~/utils/auth'
+import { useCredentialSession } from '~/auth'
 import {
   AUTH_EXPIRED_ERRCODE,
   WeilaApiError,
   generateV2Query,
   weilaFetch,
   weilaUpload,
-} from './api'
+} from './client'
 
 const TOKEN = 'selected-token'
 

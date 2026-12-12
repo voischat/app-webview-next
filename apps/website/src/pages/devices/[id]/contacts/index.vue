@@ -7,7 +7,7 @@ import { parseRouteParamId } from '~/composables/useRouteParamId'
 import Avatar from '~/components/Avatar.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
-import { getDeviceFriends, type Friend } from '~/utils/device-api'
+import { getDeviceFriends, type Friend } from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()

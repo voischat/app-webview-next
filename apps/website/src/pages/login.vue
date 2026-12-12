@@ -8,7 +8,7 @@ import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { useToast } from '~/composables/useToast'
 import { usePageBack } from '~/composables/usePageBack'
 import { useAccounts } from '~/composables/useAccounts'
-import { ACCOUNT_COUNTRY_CODE, PHONE_COUNTRY_CODE } from '~/utils/auth/constants'
+import { ACCOUNT_COUNTRY_CODE, PHONE_COUNTRY_CODE } from '~/auth/constants'
 
 const loginEnabled = import.meta.env.DEV || isWebviewDebug()
 
