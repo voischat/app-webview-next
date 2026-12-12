@@ -58,7 +58,7 @@ interface Boot {
 
 function boot(pageUrl: string): Boot {
   const dom = new JSDOM(HTML, { url: pageUrl, runScripts: 'dangerously' })
-  // SAFETY: jsdom's window carries only standard members; the shim adds the diag fields at runtime.
+  // SAFETY: the jsdom.d.ts shim declares window as the DOM Window interface; DiagWindow lists the members this test reads through the handle.
   const win = dom.window as DiagWindow
   const posted: PostedEvent[] = []
   win.fetch = vi.fn((_path: string, init: { body: string }) => {

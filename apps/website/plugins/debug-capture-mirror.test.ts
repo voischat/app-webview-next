@@ -86,18 +86,27 @@ test('middleware mirrors POSTed JSONL to the store with session enrichment', () 
   expect(JSON.parse(lines[1]!)).toMatchObject({ type: 'error', message: 'boom' })
 })
 
-test('middleware ignores non-event requests and swallows an unwritable store', () => {
+test('middleware ignores non-event requests, swallows an unwritable store, and warns once', () => {
   const storeDir = join(mkdtempSync(join(tmpdir(), 'vois-mirror-')), 'readonly')
   mkdirSync(storeDir)
   chmodSync(storeDir, 0o555)
   const storeFile = join(storeDir, 'events.jsonl')
   const middleware = mirrorMiddleware(storeFile, baseSession)
+  const warns = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
   expect(() =>
     runMiddleware(middleware, JSON.stringify({ type: 'gesture', gesture: 'click' })),
   ).not.toThrow()
   expect(existsSync(storeFile)).toBe(false)
+  expect(warns).toHaveBeenCalledTimes(1)
+  expect(String(warns.mock.calls[0])).toContain('store write failed')
 
+  expect(() =>
+    runMiddleware(middleware, JSON.stringify({ type: 'gesture', gesture: 'click' })),
+  ).not.toThrow()
+  expect(warns).toHaveBeenCalledTimes(1)
+
+  warns.mockRestore()
   chmodSync(storeDir, 0o755)
   rmSync(storeDir, { recursive: true })
 })

@@ -88,6 +88,7 @@ export function mirrorMiddleware(
   storeFile: string,
   session: DebugSession,
 ): Connect.NextHandleFunction {
+  let warnedStoreFailure = false
   const write = (body: string) => {
     try {
       const lines: string[] = []
@@ -98,8 +99,13 @@ export function mirrorMiddleware(
       if (lines.length === 0) return
       mkdirSync(dirname(storeFile), { recursive: true })
       appendFileSync(storeFile, `${lines.join('\n')}\n`)
-    } catch {
-      // SAFETY: a mirror failure must never affect the dev server or the debug plugin's own write
+    } catch (error) {
+      if (!warnedStoreFailure) {
+        warnedStoreFailure = true
+        console.warn(
+          `[vois-debug-capture-mirror] store write failed, diag events will not be mirrored: ${error instanceof Error ? error.message : error}`,
+        )
+      }
     }
   }
   return (request, _response, next) => {
