@@ -11,12 +11,7 @@ import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
 import { MAX_DESCRIPTION_LENGTH } from '~/utils/field-schema'
-import {
-  getDeviceFriends,
-  inviteDeviceFriend,
-  searchDeviceUsers,
-  type Friend,
-} from '~/utils/device-api'
+import { getDeviceFriends, inviteDeviceFriend, searchDeviceUsers, type Friend } from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()

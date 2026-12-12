@@ -1,4 +1,4 @@
-import { weilaFetch } from '~/utils/api'
+import { weilaFetch } from '~/api/client'
 
 export const BLUETOOTH_UNACTIVATED = 0
 export const BLUETOOTH_ACTIVATED = 1

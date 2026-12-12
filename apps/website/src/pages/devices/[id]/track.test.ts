@@ -4,8 +4,8 @@ import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
-import type { BridgeLocation } from '~/utils/bridge/location-bridge'
-import type { Device, TrackPoint } from '~/utils/device-api'
+import type { BridgeLocation } from '~/bridge/location-bridge'
+import type { Device, TrackPoint } from '~/api/device'
 import TrackPage from './track.vue'
 
 const loadAMapMock = vi.hoisted(() => vi.fn())
@@ -38,7 +38,7 @@ const apiMocks = vi.hoisted(() => ({
   deleteDeviceFence: vi.fn(),
 }))
 
-vi.mock('~/utils/device-api', () => apiMocks)
+vi.mock('~/api/device', () => apiMocks)
 
 const openExternalUrlMock = vi.hoisted(() => vi.fn())
 
@@ -56,7 +56,7 @@ const navigateFeature = vi.hoisted(() => {
   }
 })
 
-vi.mock('~/utils/bridge/feature-bridge', () => ({
+vi.mock('~/bridge/feature-bridge', () => ({
   probeFeatureSupport: vi.fn(async () => {}),
   featureSupported: (key: string) =>
     key === 'navigate-to' ? navigateFeature.supported : 'unknown',

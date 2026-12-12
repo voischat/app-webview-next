@@ -7,11 +7,11 @@ import {
   getTranslationMembership,
   getTranslationTarget,
   getTranslationTargets,
-} from './translation-api'
+} from './translation'
 
 const weilaFetch = vi.hoisted(() => vi.fn())
 
-vi.mock('~/utils/api', () => ({ weilaFetch }))
+vi.mock('~/api/client', () => ({ weilaFetch }))
 
 const friend = {
   user_id: 2,

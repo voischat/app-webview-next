@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
 import { useAccounts } from '~/composables/useAccounts'
-import type { SavedAccount } from '~/utils/auth/types'
+import type { SavedAccount } from '~/auth/types'
 
 defineProps<{ canAddAccount: boolean }>()
 

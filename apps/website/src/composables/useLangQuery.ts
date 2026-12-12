@@ -2,7 +2,7 @@ import { useSessionStorage } from '@vueuse/core'
 import { watch } from 'vue'
 
 import { DEFAULT_LOCALE, i18n, isSupportedLocale, type SupportedLocale } from '~/i18n'
-import { nativeLang } from '~/constants'
+import { nativeLang } from '~/composables/useNativePreferences'
 
 export function useLangQuery(): void {
   const storedLocale = useSessionStorage<SupportedLocale>('locale', DEFAULT_LOCALE)

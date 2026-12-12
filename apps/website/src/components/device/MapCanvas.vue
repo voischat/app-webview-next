@@ -24,10 +24,10 @@ import ringUrl from '~/assets/map/icon_user_share_location_circle.png'
 import devicePinUrl from '~/assets/map/ic_location_marker.png'
 import compassUrl from '~/assets/map/ic_compass.png'
 import myLocationUrl from '~/assets/map/ic_my_location.png'
-import type { DeviceFence } from '~/utils/device-api'
-import { boundsOf, distanceMeters } from '~/utils/coords'
-import { NEAR_ME_RADIUS_METERS } from '~/utils/map-subjects'
-import type { TrackMapPoint } from '~/utils/track'
+import type { DeviceFence } from '~/api/device'
+import { boundsOf, distanceMeters } from '~/utils/geo/coords'
+import { NEAR_ME_RADIUS_METERS } from '~/utils/geo/map-subjects'
+import type { TrackMapPoint } from '~/utils/geo/track'
 
 const props = withDefaults(
   defineProps<{

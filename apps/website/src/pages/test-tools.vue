@@ -2,9 +2,9 @@
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import PageHeader from '~/components/PageHeader.vue'
-import UrlInterceptTest from '~/components/UrlInterceptTest.vue'
+import UrlInterceptTest from '~/components/UrlIntercept.vue'
 import { useOpenSession } from '~/composables/useOpenSession'
-import { SESSION_TYPES } from '~/utils/bridge/session-bridge'
+import { SESSION_TYPES } from '~/bridge/session-bridge'
 
 const { t } = useI18n({ useScope: 'global' })
 const { opening: openingTestSession, start: startTestSession } = useOpenSession()
@@ -38,7 +38,7 @@ function openTestGroupSession(): void {
           <span class="row-chevron" aria-hidden="true" />
         </button>
       </nav>
-      <UrlInterceptTest class="mt-6" />
+      <UrlIntercept class="mt-6" />
     </main>
   </div>
 </template>

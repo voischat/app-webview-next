@@ -14,7 +14,7 @@ import {
   getBluetoothCodeInfo,
   getOwnAccount,
   type BluetoothCodeInfo,
-} from '~/utils/bluetooth-api'
+} from '~/api/bluetooth'
 
 const { t } = useI18n({ useScope: 'global' })
 const { showToast } = useToast()

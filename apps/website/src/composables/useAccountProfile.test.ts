@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { applyProfileResult, type ProfileResult, type ProfileSink } from './useAccountProfile'
-import type { AccountProfile, CredentialSession } from '~/utils/auth/types'
+import type { AccountProfile, CredentialSession } from '~/auth/types'
 
 const PROFILE: AccountProfile = {
   userId: 123,

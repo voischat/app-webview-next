@@ -2,12 +2,8 @@ import { shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '~/composables/useToast'
 import { useWebviewBridge } from '~/composables/useWebviewBridge'
-import { featureSupported, probeFeatureSupport } from '~/utils/bridge/feature-bridge'
-import {
-  openSession,
-  type OpenSessionFailure,
-  type SessionTarget,
-} from '~/utils/bridge/session-bridge'
+import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
+import { openSession, type OpenSessionFailure, type SessionTarget } from '~/bridge/session-bridge'
 
 const OPEN_SESSION_ERROR_KEYS = {
   unavailable: 'device.startChatUnavailable',

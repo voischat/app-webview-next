@@ -1,7 +1,7 @@
 import type { LocationQuery, LocationQueryValue } from 'vue-router'
 import type { AMapPoint } from '~/composables/useAMap'
-import { wgs84ToGcj02 } from '~/utils/coords'
-import type { TrackMapPoint } from '~/utils/track'
+import { wgs84ToGcj02 } from '~/utils/geo/coords'
+import type { TrackMapPoint } from '~/utils/geo/track'
 
 export const MAX_SHARED_POINTS = 20
 

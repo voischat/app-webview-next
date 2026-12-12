@@ -13,14 +13,9 @@ import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocati
 import { usePageBack } from '~/composables/usePageBack'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import { useToast } from '~/composables/useToast'
-import {
-  deleteDeviceFence,
-  getDeviceFence,
-  setDeviceFence,
-  type DeviceFence,
-} from '~/utils/device-api'
+import { deleteDeviceFence, getDeviceFence, setDeviceFence, type DeviceFence } from '~/api/device'
 import { MAX_NAME_LENGTH } from '~/utils/field-schema'
-import { toMapPoint } from '~/utils/track'
+import { toMapPoint } from '~/utils/geo/track'
 
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
 const MIN_RADIUS = 200

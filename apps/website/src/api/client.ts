@@ -1,7 +1,7 @@
 import md5 from 'md5'
 import { i18n } from '~/i18n'
-import { useCredentialSession } from '~/utils/auth'
-import { bridge } from '~/utils/bridge'
+import { useCredentialSession } from '~/auth'
+import { bridge } from '~/bridge'
 
 interface WeilaResponse<T> {
   errcode: number

@@ -1,4 +1,4 @@
-import { weilaFetch } from '~/utils/api'
+import { weilaFetch } from '~/api/client'
 
 export const TRANSLATION_SKILL = {
   off: 0,

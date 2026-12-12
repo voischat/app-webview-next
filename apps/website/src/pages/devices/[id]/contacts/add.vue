@@ -13,7 +13,7 @@ import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { usePageBack } from '~/composables/usePageBack'
 import { useToast } from '~/composables/useToast'
 import { MAX_DESCRIPTION_LENGTH } from '~/utils/field-schema'
-import { getDeviceFriends, getFriends, inviteDeviceFriend, type Friend } from '~/utils/device-api'
+import { getDeviceFriends, getFriends, inviteDeviceFriend, type Friend } from '~/api/device'
 import { INITIALS, sortContactsByInitial, type ContactEntry, type Initial } from '~/utils/pinyin'
 
 const { t } = useI18n({ useScope: 'global' })

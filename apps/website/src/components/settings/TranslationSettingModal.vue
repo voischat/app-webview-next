@@ -11,7 +11,7 @@ import {
   type TranslationSkill,
   type TranslationState,
   type TranslationTarget,
-} from '~/utils/translation-api'
+} from '~/api/translation'
 
 const props = withDefaults(
   defineProps<{

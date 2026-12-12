@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import type { TrackPoint } from './device-api'
+import type { TrackPoint } from '~/api/device'
 import { buildDayTrack, formatTrackPoint, formatTrackTime } from './track'
 
 function point(lng: number, lat: number, time: string, coordType: 0 | 1 = 0): TrackPoint {

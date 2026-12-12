@@ -1,7 +1,7 @@
 import { isAndroid, isIOS } from '@vois/webview-bridge'
 import type { WriteClipboard, WriteClipboardRes } from '@vois/webview-bridge'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
-import { featureSupported } from '~/utils/bridge/feature-bridge'
+import { featureSupported } from '~/bridge/feature-bridge'
 import { copyText, webviewClipboard } from '~/utils/clipboard'
 
 const NATIVE_CLIPBOARD_TIMEOUT_MS = 1_000

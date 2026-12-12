@@ -7,7 +7,7 @@ import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { usePageParams } from '~/composables/usePageParams'
 import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
-import { getRenewSimCards, type RenewSimCard } from '~/utils/device-api'
+import { getRenewSimCards, type RenewSimCard } from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
 const { params } = usePageParams(['pay-method', 'pkg-name', 'wxpay-appid'])

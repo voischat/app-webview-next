@@ -13,9 +13,9 @@ import {
   type GetLocationRes,
   type GetPermissionsRes,
   type StartLocationRes,
-} from '~/utils/bridge/location-bridge'
-import { featureSupported } from '~/utils/bridge/feature-bridge'
-import { wgs84ToGcj02 } from '~/utils/coords'
+} from '~/bridge/location-bridge'
+import { featureSupported } from '~/bridge/feature-bridge'
+import { wgs84ToGcj02 } from '~/utils/geo/coords'
 
 type RealtimeLocationStatus = 'idle' | 'starting' | 'tracking' | 'denied' | 'unsupported' | 'error'
 

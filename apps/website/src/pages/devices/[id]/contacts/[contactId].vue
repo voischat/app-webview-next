@@ -11,12 +11,7 @@ import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { usePageBack } from '~/composables/usePageBack'
 import { useToast } from '~/composables/useToast'
-import {
-  getDeviceFriends,
-  removeDeviceFriend,
-  updateFriendRemark,
-  type Friend,
-} from '~/utils/device-api'
+import { getDeviceFriends, removeDeviceFriend, updateFriendRemark, type Friend } from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()

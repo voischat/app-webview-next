@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { TrackMapPoint } from '~/utils/track'
+import type { TrackMapPoint } from '~/utils/geo/track'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'

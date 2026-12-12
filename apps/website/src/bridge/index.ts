@@ -3,7 +3,7 @@ import { getDebugAccessToken } from '@vois/webview-bridge/debug'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { createAppBridge } from './client'
-import { useCredentialSession } from '~/utils/auth'
+import { useCredentialSession } from '~/auth'
 
 export const bridge = createAppBridge({
   supported: isSupportBridge,

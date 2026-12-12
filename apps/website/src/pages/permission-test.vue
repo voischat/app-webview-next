@@ -9,7 +9,7 @@ import {
   LOCATION_MIN_INTERVAL_MS,
   type BridgePermissionName,
   type GetPermissionsRes,
-} from '~/utils/bridge/location-bridge'
+} from '~/bridge/location-bridge'
 
 const { t } = useI18n({ useScope: 'global' })
 

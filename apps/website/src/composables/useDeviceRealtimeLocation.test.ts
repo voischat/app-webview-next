@@ -3,7 +3,7 @@ import { PiniaColada } from '@pinia/colada'
 import { createPinia } from 'pinia'
 import { createApp, nextTick, shallowRef, type App } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import type { TrackPoint } from '~/utils/device-api'
+import type { TrackPoint } from '~/api/device'
 import { DEVICE_LOCATION_POLL_MS, useDeviceRealtimeLocation } from './useDeviceRealtimeLocation'
 
 const apiMocks = vi.hoisted(() => ({
@@ -11,7 +11,7 @@ const apiMocks = vi.hoisted(() => ({
   getRecentTrackPoint: vi.fn(),
 }))
 
-vi.mock('~/utils/device-api', () => apiMocks)
+vi.mock('~/api/device', () => apiMocks)
 
 const FIX: TrackPoint = {
   lng: 114.061,

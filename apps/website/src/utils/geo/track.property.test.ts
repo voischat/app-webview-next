@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vite-plus/test'
 import { wgs84ToGcj02 } from './coords'
-import type { TrackPoint } from './device-api'
+import type { TrackPoint } from '~/api/device'
 import { buildDayTrack } from './track'
 
 const trackPoint = fc.record({

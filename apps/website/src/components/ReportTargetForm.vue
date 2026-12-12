@@ -8,7 +8,7 @@ import ResultModal from '~/components/ResultModal.vue'
 import { parseAccountId } from '~/composables/useAccountId'
 import { useFormValidation } from '~/composables/useFormValidation'
 import { useWebviewBridge } from '~/composables/useWebviewBridge'
-import { weilaFetch } from '~/utils/api'
+import { weilaFetch } from '~/api/client'
 import { descriptionSchema, MAX_DESCRIPTION_LENGTH } from '~/utils/field-schema'
 
 const props = defineProps<{

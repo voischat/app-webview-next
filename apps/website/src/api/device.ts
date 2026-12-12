@@ -1,5 +1,5 @@
 import type { WechatPrepay } from '@vois/webview-bridge'
-import { weilaFetch } from '~/utils/api'
+import { weilaFetch } from '~/api/client'
 
 interface SimCard {
   iccid: string

@@ -6,7 +6,7 @@ import Avatar from '~/components/Avatar.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { useNavigationContext } from '~/composables/useNavigationContext'
-import { getSmartDevices, type SmartDevice } from '~/utils/translation-api'
+import { getSmartDevices, type SmartDevice } from '~/api/translation'
 
 const { t } = useI18n()
 const router = useRouter()

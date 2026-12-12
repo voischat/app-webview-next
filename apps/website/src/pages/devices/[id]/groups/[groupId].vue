@@ -12,7 +12,7 @@ import QueryState from '~/components/settings/QueryState.vue'
 import { usePageBack } from '~/composables/usePageBack'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
-import { weilaUpload } from '~/utils/api'
+import { weilaUpload } from '~/api/client'
 import {
   getGroupOverview,
   leaveDeviceGroup,
@@ -20,7 +20,7 @@ import {
   updateGroupName,
   updateMyGroupNickname,
   type GroupInfo,
-} from '~/utils/device-api'
+} from '~/api/device'
 
 type EditableField = 'name' | 'nickname'
 

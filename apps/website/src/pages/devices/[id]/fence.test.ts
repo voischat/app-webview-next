@@ -5,9 +5,9 @@ import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
-import type { BridgeLocation } from '~/utils/bridge/location-bridge'
-import { wgs84ToGcj02 } from '~/utils/coords'
-import type { TrackPoint } from '~/utils/device-api'
+import type { BridgeLocation } from '~/bridge/location-bridge'
+import { wgs84ToGcj02 } from '~/utils/geo/coords'
+import type { TrackPoint } from '~/api/device'
 import FencePage from './fence.vue'
 
 const loadAMapMock = vi.hoisted(() => vi.fn())
@@ -40,7 +40,7 @@ const apiMocks = vi.hoisted(() => ({
   deleteDeviceFence: vi.fn(),
 }))
 
-vi.mock('~/utils/device-api', () => apiMocks)
+vi.mock('~/api/device', () => apiMocks)
 
 const FIX: BridgeLocation = {
   latitude: 22.648,

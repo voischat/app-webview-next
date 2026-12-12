@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import Avatar from '~/components/Avatar.vue'
-import type { TranslationTarget, TranslationTargetKind } from '~/utils/translation-api'
+import type { TranslationTarget, TranslationTargetKind } from '~/api/translation'
 import { translationLanguageName } from '~/utils/translation-language'
 
 const props = withDefaults(

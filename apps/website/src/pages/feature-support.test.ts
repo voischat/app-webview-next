@@ -22,8 +22,8 @@ const featureControl = vi.hoisted(() => {
   }
 })
 
-vi.mock('~/utils/bridge/feature-bridge', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('~/utils/bridge/feature-bridge')>()
+vi.mock('~/bridge/feature-bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/bridge/feature-bridge')>()
   return {
     ...actual,
     probeFeatureSupport: vi.fn(async () => {}),
@@ -67,7 +67,7 @@ describe('feature-support page', () => {
     expect(items.at(-1)).toContain('navigate-to')
     expect(mounted?.host.textContent).toContain('simulated')
 
-    const { probeFeatureSupport } = await import('~/utils/bridge/feature-bridge')
+    const { probeFeatureSupport } = await import('~/bridge/feature-bridge')
     expect(vi.mocked(probeFeatureSupport)).toHaveBeenCalledOnce()
   })
 

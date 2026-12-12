@@ -6,7 +6,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
-import { getDeviceReminders } from '~/utils/device-api'
+import { getDeviceReminders } from '~/api/device'
 import { reminderRepeatLabel } from '~/utils/reminder-repeat-label'
 
 const { t } = useI18n({ useScope: 'global' })

@@ -7,14 +7,14 @@ import {
   useRealtimeLocation,
 } from './useRealtimeLocation'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
-import { wgs84ToGcj02 } from '~/utils/coords'
+import { wgs84ToGcj02 } from '~/utils/geo/coords'
 import {
   LOCATION_ERR_INVALID,
   LOCATION_ERR_PERMISSION_DENIED,
   type BridgeLocation,
   type GetLocationRes,
   type StartLocationRes,
-} from '~/utils/bridge/location-bridge'
+} from '~/bridge/location-bridge'
 
 vi.mock('~/composables/useWebviewBridge', () => ({ whenWebviewBridge: async () => null }))
 vi.mock('~/composables/useWebviewDebug', () => ({ isWebviewDebug: vi.fn(() => false) }))
@@ -38,7 +38,7 @@ const featureFlags = vi.hoisted(() => {
   }
 })
 
-vi.mock('~/utils/bridge/feature-bridge', () => ({
+vi.mock('~/bridge/feature-bridge', () => ({
   probeFeatureSupport: vi.fn(async () => {}),
   featureSupported: (key: string) =>
     key === 'start-location' ? featureFlags.startLocation : featureFlags.getLocation,

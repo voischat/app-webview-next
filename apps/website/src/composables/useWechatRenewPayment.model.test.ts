@@ -1,7 +1,7 @@
 import type { WechatPayRes } from '@vois/webview-bridge'
 import fc from 'fast-check'
 import { describe, expect, test, vi } from 'vite-plus/test'
-import type { RenewOrderResult } from '~/utils/device-api'
+import type { RenewOrderResult } from '~/api/device'
 import { useWechatRenewPayment, type WechatRenewPayment } from './useWechatRenewPayment'
 
 const mocks = vi.hoisted(() => ({
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   whenWebviewBridge: vi.fn(),
 }))
 
-vi.mock('~/utils/device-api', () => ({
+vi.mock('~/api/device', () => ({
   createRenewOrder: mocks.createRenewOrder,
   createWechatAppOrder: mocks.createWechatAppOrder,
   confirmWechatPayment: mocks.confirmWechatPayment,

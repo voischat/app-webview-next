@@ -8,7 +8,7 @@ import PageHeader from '~/components/PageHeader.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { usePageBack } from '~/composables/usePageBack'
 import { useToast } from '~/composables/useToast'
-import { addEmergencyPhoneContact } from '~/utils/device-api'
+import { addEmergencyPhoneContact } from '~/api/device'
 import { MAX_NAME_LENGTH, nameSchema } from '~/utils/field-schema'
 
 const { t } = useI18n({ useScope: 'global' })

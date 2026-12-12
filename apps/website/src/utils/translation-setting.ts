@@ -4,7 +4,7 @@ import {
   type MultiTranslationSkill,
   type TranslationSetting,
   type TranslationSkill,
-} from '~/utils/translation-api'
+} from '~/api/translation'
 import { translationLanguageSubtag } from '~/utils/translation-language'
 
 export const ZH_EN_LANGUAGES: readonly [string, string] = ['zh-CN', 'en-US']
