@@ -54,12 +54,12 @@ H5 现在判断一个桥接功能是否可用，只能真的调用一次，再�
 
 只有明确的 `true` 才启用原生路径或显示门控 UI；`unknown` 与 `false` 一律按不支持处理。第一个需要 flag 的页面触发查询，模块级缓存；5 秒超时，不阻塞首屏。页面先按不支持渲染（隐藏或走回退），答案为 `true` 后再恢复。
 
-非原生 WebView（UA 不是 Android / iOS，或调试服务器注入的 WebView）进入模拟模式：探测从不同步发请求，全部功能键直接按 `true` 填充。DevServer 上 flag 门控的 UI 因此全部显示，真实调用仍由调试桥应答；`/feature-support` 查询页会显示横幅说明这是模拟状态。
+非原生 WebView（UA 不是 Android / iOS，或调试服务器注入的 WebView）进入模拟模式：全部功能键先按 `true` 本地填充。没有桥的普通网页不发任何请求；有调试桥时（DevServer、调试服务器注入的 WebView）探测照常发送一次，应用的调试层把一份全 `true` 的 `data.features` 覆盖到调试桥的 `{errcode:0,data:{}}` 应答上，capture 里能看到一次真实的问答，状态与本地填充一致；调试桥缺席或应答超时/失败时回退本地填充。`/feature-support` 查询页会显示横幅说明这是模拟状态。
 
 ### 响应解析
 
 - `errcode: 0` 且 `data.features` 是对象：按对象取值。请求过但对象里缺的键按 `false` 处理。
-- `errcode: 0` 但 `data.features` 缺失或不是对象：按探测失败处理，不当作全部 `false`。调试桥目前对未知 type 就回 `{errcode:0,data:{}}`，这条规则让 DevServer 继续可用。
+- `errcode: 0` 但 `data.features` 缺失或不是对象：按探测失败处理，不当作全部 `false`。调试桥目前对未知 type 就回 `{errcode:0,data:{}}`；DevServer 上调试层会在页面解析前把 `data.features` 补全，这条规则兜住其余来源。
 - 非 0 或超时：按探测失败处理。
 
 ### 功能 flag 表
@@ -201,7 +201,8 @@ export type FeatureKey = keyof BridgeProtocolMap
 ### DevServer
 
 - 调试桥对 `navigate-to` 回 `0`；capture 里能看到 send 记录。
-- 非原生 WebView 走模拟模式：不发探测请求，全部键按 `true`，flag 门控的 UI（「发起聊天」等）直接显示；真实调用由调试桥应答（未知 type 回 `{errcode:0,data:{}}`）。`/feature-support` 页显示模拟横幅，可对照调试桥应答逐键查看状态。若要验证 `true` / `false` 分支，给调试桥补一个答案，或在单元测试里覆盖。
+- 调试桥对 `get-feature-support` 回 `{errcode:0,data:{}}`，应用的调试层在页面解析前把 `data.features` 补成全 `true`，所以 DevServer 上 capture 能看到一次 `get-feature-support` 问答。
+- 非原生 WebView 走模拟模式：有调试桥时探测发送一次（send / receive 各一条，answer 带全 `true` 的 12 键表）；没有桥的普通网页不发请求、本地填充。两种情况下全部键都按 `true`，flag 门控的 UI（「发起聊天」等）直接显示。`/feature-support` 页显示模拟横幅。若要验证 `true` / `false` 分支，给调试桥补一个真实答案，或在单元测试里覆盖。
 
 ### 真机
 

@@ -29,7 +29,7 @@
   },
   "featureSupport": {
     "title": "功能支持",
-    "simulatedBanner": "当前页面运行在非原生 WebView 中，所有功能按支持模拟，未发送真实桥接请求。",
+    "simulatedBanner": "当前页面运行在非原生 WebView 中，所有功能状态为模拟。",
     "supported": "支持",
     "unsupported": "不支持",
     "unknown": "未知",

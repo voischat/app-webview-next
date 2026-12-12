@@ -1,14 +1,9 @@
-import {
-  isAndroid,
-  isIOS,
-  isSupportBridge,
-  type BridgeFn,
-  type BridgeProtocolMap,
-} from '@vois/webview-bridge'
+import { isAndroid, isIOS, isSupportBridge, type BridgeFn } from '@vois/webview-bridge'
 import { shallowRef } from 'vue'
 import { boolean, number, object, optional, record, safeParse, string } from 'valibot'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
+import { APP_FEATURES, type FeatureKey } from './feature-catalog'
 
 const FEATURE_TIMEOUT_MS = 5_000
 
@@ -21,22 +16,7 @@ declare module '@vois/webview-bridge' {
   }
 }
 
-export type FeatureKey = keyof BridgeProtocolMap
-
-export const APP_FEATURES = [
-  'close-page',
-  'get-page-params',
-  'start-location',
-  'get-location',
-  'get-permissions',
-  'write-clipboard',
-  'read-clipboard',
-  'wechat-app-prepay',
-  'ios-app-prepay',
-  'open-session',
-  'get-feature-support',
-  'navigate-to',
-] as const satisfies readonly FeatureKey[]
+export { APP_FEATURES, type FeatureKey } from './feature-catalog'
 
 export type FeatureState = boolean | 'unknown'
 
@@ -121,8 +101,15 @@ export function createFeatureSupport(
   const state = shallowRef<FeatureStateMap>(mode === 'simulated' ? simulatedFeatureState() : {})
   let pending: Promise<void> | undefined
 
+  function fillSimulated(): void {
+    if (mode === 'simulated') state.value = simulatedFeatureState()
+  }
+
   async function run(): Promise<void> {
-    if (mode === 'simulated' || !source.supported()) return
+    if (!source.supported()) {
+      fillSimulated()
+      return
+    }
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
       const result = await Promise.race([
@@ -132,7 +119,9 @@ export function createFeatureSupport(
         }),
       ])
       if (result) state.value = result
+      else fillSimulated()
     } catch {
+      fillSimulated()
     } finally {
       clearTimeout(timer)
     }

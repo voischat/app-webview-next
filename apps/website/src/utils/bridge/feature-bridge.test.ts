@@ -175,11 +175,56 @@ describe('createFeatureSupport', () => {
     expect(request).toHaveBeenCalledTimes(1)
   })
 
-  it('answers every feature true in a non-native webview without a request', async () => {
+  it('probes the bridge in simulated mode and answers from the debug answer', async () => {
+    platform.android = false
+    const { bridge, request } = bridgeDouble(() =>
+      Promise.resolve(
+        answerWith({ 'open-session': true, 'navigate-to': false, 'extra-key': true }),
+      ),
+    )
+    const support = createFeatureSupport(source(() => Promise.resolve(bridge)))
+
+    await support.probe()
+
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(request).toHaveBeenCalledWith('get-feature-support', { features: APP_FEATURES })
+    expect(support.supported('open-session')).toBe(true)
+    expect(support.supported('navigate-to')).toBe(false)
+    expect(support.state()['extra-key']).toBe(true)
+  })
+
+  it('falls back to the local fill in simulated mode when the probe times out', async () => {
+    platform.android = false
+    vi.useFakeTimers()
+    const { bridge, request } = bridgeDouble(() => new Promise<NativeFeatureAnswer>(() => {}))
+    const support = createFeatureSupport(
+      source(() => Promise.resolve(bridge)),
+      5_000,
+    )
+
+    const probing = support.probe()
+    await vi.advanceTimersByTimeAsync(5_000)
+    await probing
+
+    expect(request).toHaveBeenCalledTimes(1)
+    for (const key of APP_FEATURES) expect(support.supported(key)).toBe(true)
+  })
+
+  it('falls back to the local fill in simulated mode when the request rejects', async () => {
+    platform.android = false
+    const { bridge } = bridgeDouble(() => Promise.reject(new Error('bridge gone')))
+    const support = createFeatureSupport(source(() => Promise.resolve(bridge)))
+
+    await support.probe()
+
+    for (const key of APP_FEATURES) expect(support.supported(key)).toBe(true)
+  })
+
+  it('fills every feature true in simulated mode with no bridge and no request', async () => {
     platform.android = false
     const request = vi.fn()
     const whenReady = vi.fn(() => Promise.resolve<FeatureBridge>({ request }))
-    const support = createFeatureSupport(source(whenReady))
+    const support = createFeatureSupport(source(whenReady, () => false))
 
     await support.probe()
 
@@ -197,7 +242,6 @@ describe('createFeatureSupport', () => {
 
     await support.probe()
 
-    expect(whenReady).not.toHaveBeenCalled()
     expect(support.mode()).toBe('simulated')
     expect(support.supported('open-session')).toBe(true)
   })
