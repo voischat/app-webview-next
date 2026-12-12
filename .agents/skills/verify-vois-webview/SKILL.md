@@ -100,6 +100,21 @@ Proof standards for this app:
 - **Dry runs and skips are not passes.** If a path could not be driven, record the attempt and the unmet precondition (`features/*Gotchas*`, and the run notes); never claim it through a different path, and never weaken a journey to make it pass.
 - **404s are findings, not noise.** `POST /v2/device/contacts` and `/v2/device/emergency-contacts` currently answer 404 against the real API. A feature that lands on _无法连接服务器_ with a 404 in the capture is reported as observed, with the endpoint and status.
 
+## Diag store
+
+The mirrored DevServer appends every captured event to a machine-level store, so errors and gesture trails survive worktree deletion:
+
+- Store: `~/.vois/webview-debug/<worktree-slug>/events.jsonl`, append-only; override with `VOIS_DEBUG_MIRROR_DIR`. Each line gains a `session` object (worktree slug, branch, commit, host, port, startedAt) added by `apps/website/plugins/debug-capture-mirror.ts`.
+- In full capture mode the page also records `gesture` events (pointerdown/up/cancel, touchstart/end, click, scroll throttled to 300 ms) and richer `error` events carrying `errorSource`, `route`, and the last 20 gesture breadcrumbs. `?capture=bridge` installs none of this.
+- Read the classified report: `cd apps/website && vp run diag`. Flags: `--json`, `--kind <category-prefix>`, `--since <iso-or-ms>`, `--detail <fingerprint-prefix>` (full redacted events incl. trail and stack). Findings group by a noise-stable fingerprint (digits/hex/uuids collapse), so the same error across ids, ports, and worktrees is one row.
+- Proactive review: `vp run diag:digest` prints fingerprints first seen since the last digest, then records the checkpoint. Cron example:
+
+```sh
+0 9 * * * cd /path/to/checkout/apps/website && node scripts/diag.mjs --digest
+```
+
+Output is redacted at the print boundary (`token`/`sign`/`appid`/`authorization`/`password` keys and query params), but `--detail` still prints full event internals — treat it as secret like `debug:logs`.
+
 ## Cleanup
 
 - Stop the DevServer this run started (its pane or pid). Leave the user's server and other panes alone.
