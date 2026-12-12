@@ -2,6 +2,94 @@
 import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 
+export type DiagValue =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | DiagValue[]
+  | { [key: string]: DiagValue }
+
+export type DiagClient = {
+  platform?: string
+  engine?: string
+  engineVersion?: string
+  osVersion?: string
+}
+
+export type DiagSession = {
+  worktree?: string
+  branch?: string
+  commit?: string
+  host?: string
+  port?: number
+  startedAt?: number
+  client?: DiagClient
+}
+
+export type DiagEvent = {
+  type?: string
+  receivedAt?: number
+  errorSource?: string
+  message?: string
+  stack?: string
+  direction?: string
+  protocol?: string
+  data?: { errcode?: string | number; errmsg?: string }
+  method?: string
+  status?: number
+  url?: string
+  level?: string
+  args?: DiagValue[]
+  gesture?: string
+  requestBody?: DiagValue
+  session?: DiagSession
+  trail?: { at: number; gesture: string; targetPath: string; route: string }[]
+}
+
+export type DiagFinding = {
+  category: string
+  fingerprint: string
+}
+
+export type DiagClassified = {
+  event: DiagEvent
+  found: DiagFinding
+}
+
+export interface DiagGroup {
+  fingerprint: string
+  category: string
+  count: number
+  firstSeen: number | null
+  lastSeen: number | null
+  worktrees: Set<string>
+  machines: Set<string>
+  devices: Set<string>
+  sample: DiagEvent
+}
+
+export interface DiagReportEntry {
+  fingerprint: string
+  category: string
+  count: number
+  firstSeen: number | null
+  lastSeen: number | null
+  worktrees: string[]
+  machines: string[]
+  devices: string[]
+  sample: DiagEvent
+}
+
+export type DiagRecentEntry = {
+  at: number
+  category: string
+  fingerprint: string
+  summary: string
+  trail?: DiagEvent['trail']
+}
+
 export const REDACT_KEYS = new Set([
   'access-token',
   'token',
@@ -15,23 +103,25 @@ const REDACTED = '[redacted]'
 const QUERY_PARAM_RE = /([?&](?:access-token|token|sign|appid|password)=)[^&#]*/gi
 const BARE_PARAM_RE = /\b(?:access-token|token|sign|appid|password)=[^\s&"']+/gi
 
-export function scrubText(text) {
+export function scrubText(text: string): string {
   return String(text)
     .replace(QUERY_PARAM_RE, `$1${REDACTED}`)
     .replace(BARE_PARAM_RE, (match) => `${match.split('=')[0]}=${REDACTED}`)
 }
 
-export function worktreeSlug(cwd) {
+export function worktreeSlug(cwd: string): string {
   const safe = basename(cwd).replace(/[^a-zA-Z0-9._-]+/g, '-')
   const digest = createHash('sha1').update(cwd).digest('hex').slice(0, 6)
   return `${safe}-${digest}`
 }
 
-export function redactValue(value) {
+export function redactValue(value: DiagEvent): DiagEvent
+export function redactValue(value: DiagValue): DiagValue
+export function redactValue(value: DiagValue): DiagValue {
   if (typeof value === 'string') return scrubText(value)
   if (Array.isArray(value)) return value.map(redactValue)
   if (value !== null && typeof value === 'object') {
-    const out = {}
+    const out: { [key: string]: DiagValue } = {}
     for (const [key, child] of Object.entries(value)) {
       out[key] = REDACT_KEYS.has(key.toLowerCase()) ? REDACTED : redactValue(child)
     }
@@ -44,7 +134,7 @@ const UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\
 const HEX_RUN_RE = /\b(?:0x)?[0-9a-f]{8,}\b/gi
 const QUOTED_RE = /(["'])(?:\\.|(?!\1)[^\\])*?\1/g
 
-export function normalizeMessage(text) {
+export function normalizeMessage(text: string): string {
   return String(text ?? '')
     .replace(QUOTED_RE, '"…"')
     .replace(UUID_RE, '<id>')
@@ -54,7 +144,7 @@ export function normalizeMessage(text) {
     .trim()
 }
 
-export function firstStackFrame(stack) {
+export function firstStackFrame(stack: string | undefined): string {
   if (!stack) return ''
   const lines = String(stack)
     .split('\n')
@@ -66,11 +156,11 @@ export function firstStackFrame(stack) {
   return lines[1] ?? ''
 }
 
-function statusClass(status) {
+function statusClass(status: number | undefined): string {
   return `${Math.floor(Number(status) / 100)}xx`
 }
 
-function urlPathTemplate(url) {
+function urlPathTemplate(url: string | undefined): string {
   const raw = String(url ?? '')
   try {
     return normalizeMessage(new URL(raw).pathname)
@@ -79,12 +169,18 @@ function urlPathTemplate(url) {
   }
 }
 
-function argsText(args) {
+function argsText(args: DiagValue[] | undefined): string {
   if (!Array.isArray(args)) return ''
   return args.map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' ')
 }
 
-const RULES = [
+type DiagRule = {
+  category: string | ((event: DiagEvent) => string)
+  matches: (event: DiagEvent) => boolean
+  parts: (event: DiagEvent) => [string, string]
+}
+
+const RULES: DiagRule[] = [
   {
     category: 'native-unknown-action',
     matches: (event) => {
@@ -133,14 +229,14 @@ const RULES = [
   },
 ]
 
-export function fingerprint(category, message, frame) {
+export function fingerprint(category: string, message: string, frame: string): string {
   return createHash('sha1')
     .update(`${category}|${normalizeMessage(message)}|${normalizeMessage(frame)}`)
     .digest('hex')
     .slice(0, 12)
 }
 
-export function classify(event) {
+export function classify(event: DiagEvent): DiagFinding | null {
   for (const rule of RULES) {
     if (!rule.matches(event)) continue
     const category = typeof rule.category === 'function' ? rule.category(event) : rule.category
@@ -150,13 +246,13 @@ export function classify(event) {
   return null
 }
 
-function clientDeviceTag(client) {
+function clientDeviceTag(client: DiagClient | undefined): string | null {
   if (client === null || typeof client !== 'object' || client.platform === undefined) return null
   return `${client.platform}/${client.engineVersion ?? '?'}`
 }
 
-export function buildReport(events) {
-  const groups = new Map()
+export function buildReport(events: DiagEvent[]): DiagGroup[] {
+  const groups = new Map<string, DiagGroup>()
   for (const event of events) {
     const found = classify(event)
     if (found === null) continue
@@ -192,18 +288,18 @@ export function buildReport(events) {
   )
 }
 
-export function digestGroups(groups, lastDigestAt) {
+export function digestGroups(groups: DiagGroup[], lastDigestAt: number): DiagGroup[] {
   return groups.filter((group) => group.firstSeen !== null && group.firstSeen > lastDigestAt)
 }
 
-function truncate(text, limit) {
+function truncate(text: string, limit: number): string {
   const single = String(text ?? '')
     .replace(/\s+/g, ' ')
     .trim()
   return single.length <= limit ? single : `${single.slice(0, limit)}…`
 }
 
-export function summarizeEvent(event, limit = 80) {
+export function summarizeEvent(event: DiagEvent, limit = 80): string {
   const clean = redactValue(event)
   if (clean.type === 'error') {
     return truncate(`${clean.errorSource ?? 'error'}: ${clean.message ?? ''}`, limit)
@@ -222,12 +318,12 @@ export function summarizeEvent(event, limit = 80) {
   return truncate(JSON.stringify(clean), limit)
 }
 
-function shortTime(ms) {
+function shortTime(ms: number | null): string {
   if (typeof ms !== 'number') return '-'
   return new Date(ms).toISOString().slice(0, 16).replace('T', ' ')
 }
 
-export function formatReport(groups) {
+export function formatReport(groups: DiagGroup[]): string {
   const header =
     'CATEGORY'.padEnd(30) +
     'COUNT'.padStart(5) +
@@ -248,7 +344,7 @@ export function formatReport(groups) {
   return [header, ...rows].join('\n')
 }
 
-export function toReportJson(groups) {
+export function toReportJson(groups: DiagGroup[]): DiagReportEntry[] {
   return groups.map((group) => ({
     fingerprint: group.fingerprint,
     category: group.category,
@@ -262,16 +358,16 @@ export function toReportJson(groups) {
   }))
 }
 
-export function renderDetail(events) {
+export function renderDetail(events: DiagEvent[]): string {
   return events.map((event) => JSON.stringify(redactValue(event), null, 2)).join('\n---\n')
 }
 
-function eventTime(event) {
+function eventTime(event: DiagEvent): number {
   return typeof event.receivedAt === 'number' ? event.receivedAt : 0
 }
 
-export function recentEntries(events, limit) {
-  const classified = []
+export function recentEntries(events: DiagEvent[], limit: number): DiagClassified[] {
+  const classified: DiagClassified[] = []
   for (const event of events) {
     const found = classify(event)
     if (found !== null) classified.push({ event, found })
@@ -280,7 +376,7 @@ export function recentEntries(events, limit) {
   return sorted.slice(Math.max(0, sorted.length - limit))
 }
 
-export function formatRecent(entries) {
+export function formatRecent(entries: DiagClassified[]): string {
   if (entries.length === 0) return 'no findings'
   const lines = entries.map((entry) => {
     const at = eventTime(entry.event)
@@ -292,7 +388,7 @@ export function formatRecent(entries) {
   return lines.join('\n')
 }
 
-export function toRecentJson(entries) {
+export function toRecentJson(entries: DiagClassified[]): DiagRecentEntry[] {
   return entries.map((entry) => ({
     at: eventTime(entry.event),
     category: entry.found.category,

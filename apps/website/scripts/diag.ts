@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { LOCAL_CAPTURE_SUBPATH } from '../../../packages/mcp/src/config.ts'
 import {
   buildReport,
   classify,
@@ -14,14 +15,27 @@ import {
   toRecentJson,
   toReportJson,
   worktreeSlug,
-} from './diag-core.mjs'
+  type DiagClassified,
+  type DiagEvent,
+} from './diag-core.ts'
 
-function localCapturePath() {
-  return join(process.cwd(), '.tmp', 'vois-webview-debug', 'events.jsonl')
+type DiagArgs = {
+  detail: string | null
+  since: string | null
+  kind: string | null
+  recent: boolean
+  recentCount: number
+  json: boolean
+  digest: boolean
+  notify: boolean
 }
 
-function parseArgs(argv) {
-  const args = {
+function localCapturePath(): string {
+  return join(process.cwd(), LOCAL_CAPTURE_SUBPATH)
+}
+
+function parseArgs(argv: string[]): DiagArgs {
+  const args: DiagArgs = {
     detail: null,
     since: null,
     kind: null,
@@ -54,7 +68,7 @@ function parseArgs(argv) {
   return args
 }
 
-function readJsonl(file, into) {
+function readJsonl(file: string, into: DiagEvent[]): void {
   if (!existsSync(file)) return
   for (const line of readFileSync(file, 'utf8').split('\n')) {
     if (line.trim() === '') continue
@@ -65,8 +79,8 @@ function readJsonl(file, into) {
   }
 }
 
-function loadEvents(mirrorRoot) {
-  const events = []
+function loadEvents(mirrorRoot: string): DiagEvent[] {
+  const events: DiagEvent[] = []
   let ownMirrored = false
   const slug = worktreeSlug(process.cwd())
   if (existsSync(mirrorRoot)) {
@@ -81,7 +95,7 @@ function loadEvents(mirrorRoot) {
   return events
 }
 
-function sinceMs(value) {
+function sinceMs(value: string | null): number | null {
   if (value === null || value === undefined) return null
   const numeric = Number(value)
   if (Number.isFinite(numeric) && String(value).trim() !== '') return numeric
@@ -89,10 +103,10 @@ function sinceMs(value) {
   return Number.isNaN(parsed) ? null : parsed
 }
 
-function applyFilters(events, args) {
+function applyFilters(events: DiagEvent[], args: DiagArgs): DiagClassified[] {
   let entries = events
     .map((event) => ({ event, found: classify(event) }))
-    .filter((entry) => entry.found !== null)
+    .filter((entry): entry is DiagClassified => entry.found !== null)
   const since = sinceMs(args.since)
   if (since !== null) {
     entries = entries.filter(
@@ -100,15 +114,17 @@ function applyFilters(events, args) {
     )
   }
   if (args.kind !== null) {
-    entries = entries.filter((entry) => entry.found.category.startsWith(args.kind))
+    const kind = args.kind
+    entries = entries.filter((entry) => entry.found.category.startsWith(kind))
   }
   if (args.detail !== null) {
-    entries = entries.filter((entry) => entry.found.fingerprint.startsWith(args.detail))
+    const detail = args.detail
+    entries = entries.filter((entry) => entry.found.fingerprint.startsWith(detail))
   }
   return entries
 }
 
-function readCheckpoint(stateFile, key) {
+function readCheckpoint(stateFile: string, key: string): number {
   try {
     const state = JSON.parse(readFileSync(stateFile, 'utf8'))
     if (typeof state[key] === 'number') return state[key]
@@ -116,7 +132,7 @@ function readCheckpoint(stateFile, key) {
   return 0
 }
 
-function webhookUrl(mirrorRoot) {
+function webhookUrl(mirrorRoot: string): string | null {
   if (process.env.VOIS_DIAG_WEBHOOK_URL) return process.env.VOIS_DIAG_WEBHOOK_URL
   const file = join(mirrorRoot, 'webhook.json')
   if (!existsSync(file)) return null
@@ -127,7 +143,7 @@ function webhookUrl(mirrorRoot) {
   return null
 }
 
-async function main() {
+async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2))
   const mirrorRoot = process.env.VOIS_DEBUG_MIRROR_DIR || join(homedir(), '.vois', 'webview-debug')
 
@@ -164,7 +180,7 @@ async function main() {
       mkdirSync(dirname(stateFile), { recursive: true })
       writeFileSync(stateFile, `${JSON.stringify({ lastNotifyAt: Date.now() }, null, 2)}\n`)
     } catch (error) {
-      console.error(`diag notify failed: ${error.message}`)
+      console.error(`diag notify failed: ${error instanceof Error ? error.message : String(error)}`)
       process.exitCode = 1
     }
     return

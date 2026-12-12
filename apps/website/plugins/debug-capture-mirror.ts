@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { homedir, hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Connect, Plugin } from 'vite-plus'
-import { worktreeSlug } from '../scripts/diag-core.mjs'
+import { worktreeSlug } from '../scripts/diag-core.ts'
 
 export { worktreeSlug }
 
