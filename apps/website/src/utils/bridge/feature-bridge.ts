@@ -148,7 +148,7 @@ function featureSupport(): FeatureSupport {
   return nativeFeatureSupport
 }
 
-export const probeFeatureSupport = () => featureSupport().probe
+export const probeFeatureSupport = (): Promise<void> => featureSupport().probe()
 
 export const featureSupported = (key: FeatureKey) => featureSupport().supported(key)
 
