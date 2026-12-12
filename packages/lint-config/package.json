@@ -1,8 +1,8 @@
 {
-  "name": "eslint-config",
+  "name": "lint-config",
   "version": "0.12.28",
   "private": true,
-  "description": "Repo-authored ESLint rules and the Vue template preset. Pins the TypeScript 6 parser API that typescript-eslint still supports.",
+  "description": "Repo-authored lint enforcement in one package: Oxlint rules loaded by the root Vite+ config, the Vue template ESLint preset, and the repo convention guard tests.",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -24,7 +24,11 @@
     "vue-eslint-parser": "catalog:build"
   },
   "devDependencies": {
-    "eslint": "catalog:build"
+    "@types/node": "catalog:tooling",
+    "@typescript/native-preview": "7.0.0-dev.20260707.2",
+    "eslint": "catalog:build",
+    "typescript": "catalog:tooling",
+    "unocss": "catalog:build"
   },
   "engines": {
     "node": ">=22.18.0"

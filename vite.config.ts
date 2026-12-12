@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import { customPlugin, customRules } from 'oxlint-config'
+import { customPlugin, customRules } from 'lint-config'
 import { configDefaults, defineConfig } from 'vite-plus'
 
 const websiteRequire = createRequire(new URL('./apps/website/package.json', import.meta.url))
@@ -22,7 +22,8 @@ export default defineConfig({
       '.agents/skills/**',
       '.claude/skills/**',
       '.pi/skills/**',
-      'packages/oxlint-config/src/**',
+      'packages/lint-config/src/rules/**',
+      'packages/lint-config/src/shared/**',
       'apps/docs/**',
       'docs/**/*.md',
       'api-reference/**',
@@ -71,8 +72,8 @@ export default defineConfig({
       },
       {
         files: [
-          'packages/oxlint-config/tests/no-runtime-inset.test.ts',
-          'packages/eslint-config/tests/template-rules.test.ts',
+          'packages/lint-config/tests/no-runtime-inset.test.ts',
+          'packages/lint-config/tests/template-rules.test.ts',
         ],
         rules: { 'anti-slop/no-runtime-inset': 'off' },
       },
@@ -82,7 +83,8 @@ export default defineConfig({
       '.agents/skills/**',
       '.claude/skills/**',
       '.pi/skills/**',
-      'packages/oxlint-config/src/**',
+      'packages/lint-config/src/rules/**',
+      'packages/lint-config/src/shared/**',
     ],
   },
   run: {

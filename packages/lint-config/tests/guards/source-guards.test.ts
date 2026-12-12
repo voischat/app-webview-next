@@ -3,7 +3,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vite-plus/test'
 
-const SRC = fileURLToPath(new URL('..', import.meta.url))
+const SRC = fileURLToPath(new URL('../../../../apps/website/src/', import.meta.url))
 const SCRIPT_SETUP = /<script\s+setup\b/
 const COMPONENT_OBJECT = /\bdefineComponent\s*\(|\bsetup\s*\(/
 

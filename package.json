@@ -31,7 +31,7 @@
     "bumpp": "^12.3.0",
     "commitlint": "catalog:tooling",
     "eslint-plugin-slop": "catalog:tooling",
-    "oxlint-config": "workspace:*",
+    "lint-config": "workspace:*",
     "taze": "catalog:tooling",
     "vite-plus": "catalog:tooling"
   },

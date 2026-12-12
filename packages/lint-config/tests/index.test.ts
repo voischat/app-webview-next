@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import manifest from '../package.json' with { type: 'json' }
 import plugin, { customPlugin, customRules } from '../src/index.ts'
 
-describe('oxlint-config', () => {
+describe('lint-config', () => {
   it('enables every rule the plugin registers', () => {
     const registered = Object.keys(plugin.rules).sort()
     const enabled = Object.keys(customRules)
