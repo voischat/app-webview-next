@@ -12,9 +12,8 @@ import { usePageBack } from '~/composables/usePageBack'
 import { useToast } from '~/composables/useToast'
 import {
   addEmergencyFriendContact,
-  getDeviceFriends,
-  getEmergencyContacts,
-  type Friend,
+  getAddableEmergencyContacts,
+  type EmergencyContact,
 } from '~/utils/device-api'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -24,24 +23,10 @@ const { goBack } = usePageBack()
 const { showToast } = useToast()
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
-interface AddFriendData {
-  friends: Friend[]
-  existingIds: number[]
-  friendsFull: boolean
-}
-
-async function load(): Promise<AddFriendData> {
+async function load(): Promise<EmergencyContact[]> {
   if (deviceId.value == null) throw new Error(t('device.invalidId'))
-  const [friends, emergency] = await Promise.all([
-    getDeviceFriends(deviceId.value),
-    getEmergencyContacts(deviceId.value),
-  ])
-  const existingIds = emergency.contacts
-    .filter((contact) => contact.type === 'friend')
-    .map((contact) => contact.userId)
-  const friendsFull =
-    emergency.quota.friendMax > 0 && existingIds.length >= emergency.quota.friendMax
-  return { friends, existingIds, friendsFull }
+  const list = await getAddableEmergencyContacts(deviceId.value)
+  return list.contacts.filter((contact) => contact.type === 'friend')
 }
 
 const { state, refetch: reload } = useQuery({
@@ -49,20 +34,18 @@ const { state, refetch: reload } = useQuery({
   query: load,
 })
 
-const existingIds = computed(() => new Set(state.value.data?.existingIds ?? []))
-const friendsFull = computed(() => state.value.data?.friendsFull ?? false)
 const keyword = shallowRef('')
-function byName(left: Friend, right: Friend): number {
-  return left.nick.localeCompare(right.nick, 'zh-Hans-CN')
+function byName(left: EmergencyContact, right: EmergencyContact): number {
+  return left.name.localeCompare(right.name, 'zh-Hans-CN')
 }
 
-const visibleFriends = computed(() => {
+const visibleContacts = computed(() => {
   const query = keyword.value.trim().toLowerCase()
-  const friends = [...(state.value.data?.friends ?? [])].sort(byName)
-  if (!query) return friends
-  return friends.filter(
-    (friend) =>
-      friend.nick.toLowerCase().includes(query) || friend.userNum.toLowerCase().includes(query),
+  const contacts = [...(state.value.data ?? [])].sort(byName)
+  if (!query) return contacts
+  return contacts.filter(
+    (contact) =>
+      contact.name.toLowerCase().includes(query) || contact.number.toLowerCase().includes(query),
   )
 })
 
@@ -74,11 +57,7 @@ const addMutation = useMutation({
 })
 
 async function addFriend(friendId: number): Promise<void> {
-  if (existingIds.value.has(friendId) || addMutation.isLoading.value) return
-  if (friendsFull.value) {
-    showToast(t('device.emergencyFriendsFull'), { type: 'error' })
-    return
-  }
+  if (addMutation.isLoading.value) return
   try {
     await addMutation.mutateAsync(friendId)
     await queryCache.invalidateQueries({ key: ['device-management', 'emergency-contacts'] })
@@ -102,33 +81,24 @@ async function addFriend(friendId: number): Promise<void> {
 
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <template v-if="state.data">
-          <template v-if="visibleFriends.length === 0">
+          <template v-if="visibleContacts.length === 0">
             <p class="py-12 text-center text-2nd-body text-text-secondary">
               {{ keyword.trim() ? t('device.noUsersFound') : t('device.noCandidates') }}
             </p>
-            <p
-              v-if="!keyword.trim() && !friendsFull"
-              class="px-4 text-center text-small text-text-secondary"
-            >
+            <p v-if="!keyword.trim()" class="px-4 text-center text-small text-text-secondary">
               {{ t('device.emergencyNeedsDeviceFriend') }}
             </p>
           </template>
           <ul v-else class="mt-4 overflow-hidden panel">
-            <li v-for="friend in visibleFriends" :key="friend.userId">
+            <li v-for="contact in visibleContacts" :key="contact.userId">
               <button
                 type="button"
                 class="min-h-16 w-full flex items-center px-4 text-left disabled:opacity-50"
-                :disabled="existingIds.has(friend.userId) || addMutation.isLoading.value"
-                @click="addFriend(friend.userId)"
+                :disabled="addMutation.isLoading.value"
+                @click="addFriend(contact.userId)"
               >
-                <Avatar :name="friend.nick" :src="friend.avatar" />
-                <span class="ml-3 min-w-0 flex-1 truncate text-body">{{ friend.nick }}</span>
-                <span
-                  v-if="existingIds.has(friend.userId)"
-                  class="ml-2 text-small text-text-secondary"
-                >
-                  {{ t('device.emergencyAlreadyAdded') }}
-                </span>
+                <Avatar :name="contact.name" :src="contact.avatar" />
+                <span class="ml-3 min-w-0 flex-1 truncate text-body">{{ contact.name }}</span>
               </button>
             </li>
           </ul>

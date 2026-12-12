@@ -10,6 +10,7 @@ import {
   createRenewOrder,
   createWechatAppOrder,
   deleteDeviceFence,
+  getAddableEmergencyContacts,
   getConnectedDevices,
   getDeviceDetail,
   getDeviceFence,
@@ -701,6 +702,31 @@ describe('device API', () => {
         quota: { friendMax: 5, phoneMax: 3, sosRemaining: 2 },
       })
       expect(weilaFetch).toHaveBeenCalledWith('/v2/subuser/emergency-contact-get', {
+        body: { user_id: 9 },
+      })
+    })
+
+    it('maps the addable contacts from the allow-list endpoint', async () => {
+      weilaFetch.mockResolvedValue(
+        ok({
+          contacts: [
+            { id: 0, name: '爸爸', number: '13800000000', type: 1 },
+            { id: 55, name: '小明', number: '6002', type: 2, avatar: 'http://cdn/m.png' },
+          ],
+          sos_friend_limit: 5,
+          sos_phone_limit: 3,
+          sos_times: 2,
+        }),
+      )
+
+      await expect(getAddableEmergencyContacts(9)).resolves.toEqual({
+        contacts: [
+          { type: 'phone', userId: 0, name: '爸爸', number: '13800000000', avatar: '' },
+          { type: 'friend', userId: 55, name: '小明', number: '6002', avatar: 'http://cdn/m.png' },
+        ],
+        quota: { friendMax: 5, phoneMax: 3, sosRemaining: 2 },
+      })
+      expect(weilaFetch).toHaveBeenCalledWith('/v2/subuser/emergency-contact-friend-allow-getall', {
         body: { user_id: 9 },
       })
     })
