@@ -1,6 +1,6 @@
 {
   "name": "eslint-config",
-  "version": "0.12.27",
+  "version": "0.12.28",
   "private": true,
   "description": "Repo-authored ESLint rules and the Vue template preset. Pins the TypeScript 6 parser API that typescript-eslint still supports.",
   "license": "MIT",

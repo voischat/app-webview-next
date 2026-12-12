@@ -1,6 +1,6 @@
 {
   "name": "mcp",
-  "version": "0.12.27",
+  "version": "0.12.28",
   "private": true,
   "description": "MCP server exposing the WebView debug pipeline: server status, captured events, debug login, and signed API calls.",
   "license": "MIT",
