@@ -18,7 +18,7 @@ function localCapturePath() {
 }
 
 function parseArgs(argv) {
-  const args = { detail: null, since: null, kind: null, json: false, digest: false }
+  const args = { detail: null, since: null, kind: null, json: false, digest: false, notify: false }
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '--detail') args.detail = argv[(index += 1)] ?? null
@@ -26,6 +26,7 @@ function parseArgs(argv) {
     else if (arg === '--kind') args.kind = argv[(index += 1)] ?? null
     else if (arg === '--json') args.json = true
     else if (arg === '--digest') args.digest = true
+    else if (arg === '--notify') args.notify = true
     else if (arg.startsWith('--')) {
       console.error(`unknown flag: ${arg}`)
       process.exitCode = 2
@@ -88,21 +89,32 @@ function applyFilters(events, args) {
   return entries
 }
 
-function main() {
+function readCheckpoint(stateFile, key) {
+  try {
+    const state = JSON.parse(readFileSync(stateFile, 'utf8'))
+    if (typeof state[key] === 'number') return state[key]
+  } catch {}
+  return 0
+}
+
+function webhookUrl(mirrorRoot) {
+  if (process.env.VOIS_DIAG_WEBHOOK_URL) return process.env.VOIS_DIAG_WEBHOOK_URL
+  const file = join(mirrorRoot, 'webhook.json')
+  if (!existsSync(file)) return null
+  try {
+    const config = JSON.parse(readFileSync(file, 'utf8'))
+    if (typeof config.url === 'string' && config.url !== '') return config.url
+  } catch {}
+  return null
+}
+
+async function main() {
   const args = parseArgs(process.argv.slice(2))
   const mirrorRoot = process.env.VOIS_DEBUG_MIRROR_DIR || join(homedir(), '.vois', 'webview-debug')
 
   if (args.digest) {
     const stateFile = join(mirrorRoot, '.digest-state.json')
-    let lastDigestAt = 0
-    if (existsSync(stateFile)) {
-      try {
-        const state = JSON.parse(readFileSync(stateFile, 'utf8'))
-        if (typeof state.lastDigestAt === 'number') lastDigestAt = state.lastDigestAt
-      } catch {
-        lastDigestAt = 0
-      }
-    }
+    const lastDigestAt = readCheckpoint(stateFile, 'lastDigestAt')
     const groups = buildReport(loadEvents(mirrorRoot))
     const fresh = digestGroups(groups, lastDigestAt)
     console.log(
@@ -112,6 +124,30 @@ function main() {
     )
     mkdirSync(dirname(stateFile), { recursive: true })
     writeFileSync(stateFile, `${JSON.stringify({ lastDigestAt: Date.now() }, null, 2)}\n`)
+    return
+  }
+
+  if (args.notify) {
+    const url = webhookUrl(mirrorRoot)
+    if (url === null) return
+    const stateFile = join(mirrorRoot, '.notify-state.json')
+    const lastNotifyAt = readCheckpoint(stateFile, 'lastNotifyAt')
+    const fresh = digestGroups(buildReport(loadEvents(mirrorRoot)), lastNotifyAt)
+    if (fresh.length === 0) return
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ newCount: fresh.length, findings: toReportJson(fresh) }),
+        signal: AbortSignal.timeout(10_000),
+      })
+      if (!response.ok) throw new Error(`webhook responded ${response.status}`)
+      mkdirSync(dirname(stateFile), { recursive: true })
+      writeFileSync(stateFile, `${JSON.stringify({ lastNotifyAt: Date.now() }, null, 2)}\n`)
+    } catch (error) {
+      console.error(`diag notify failed: ${error.message}`)
+      process.exitCode = 1
+    }
     return
   }
 
@@ -134,4 +170,4 @@ function main() {
   console.log(formatReport(groups))
 }
 
-main()
+await main()
