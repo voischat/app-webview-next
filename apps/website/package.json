@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev --host",
+    "diag": "node scripts/diag.mjs",
+    "diag:digest": "node scripts/diag.mjs --digest",
     "build": "tsrs --noEmit && vp build",
     "preview": "vp preview --host --port 5173 --debug",
     "debug:logs": "vois-webview-debug",
