@@ -2,7 +2,6 @@ import { isAndroid, isIOS, isSupportBridge, type BridgeFn } from '@vois/webview-
 import { shallowRef } from 'vue'
 import { boolean, number, object, optional, record, safeParse, string } from 'valibot'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
-import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { APP_FEATURES, type FeatureKey } from './feature-catalog'
 
 const FEATURE_TIMEOUT_MS = 5_000
@@ -70,7 +69,7 @@ function readFeatures(answer: NativeFeatureAnswer): FeatureStateMap | undefined 
 }
 
 function detectFeatureMode(): FeatureMode {
-  if (isAndroid() || isIOS()) return isWebviewDebug() ? 'simulated' : 'native'
+  if (isAndroid() || isIOS()) return 'native'
   return 'simulated'
 }
 

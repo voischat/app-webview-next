@@ -233,16 +233,13 @@ describe('createFeatureSupport', () => {
     for (const key of APP_FEATURES) expect(support.supported(key)).toBe(true)
   })
 
-  it('stays simulated on a native UA when the debug webview script is present', async () => {
-    // SAFETY: jsdom-free runner; stub the one DOM probe the mode detection makes.
-    vi.stubGlobal('document', { querySelector: () => ({}) })
+  it('stays native on a native UA when the debug webview script is present', async () => {
     platform.debugWebview = true
-    const whenReady = vi.fn(() => Promise.resolve(undefined))
-    const support = createFeatureSupport(source(whenReady))
+    const support = createFeatureSupport(source(() => Promise.resolve(undefined)))
 
     await support.probe()
 
-    expect(support.mode()).toBe('simulated')
-    expect(support.supported('open-session')).toBe(true)
+    expect(support.mode()).toBe('native')
+    expect(support.supported('open-session')).toBe('unknown')
   })
 })
