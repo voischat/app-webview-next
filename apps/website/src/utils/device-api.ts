@@ -554,11 +554,7 @@ export interface EmergencyContactList {
   quota: EmergencyQuota
 }
 
-export async function getEmergencyContacts(deviceId: number): Promise<EmergencyContactList> {
-  const response = await weilaFetch<EmergencyContactsDto>('/v2/subuser/emergency-contact-get', {
-    body: { user_id: deviceId },
-  })
-  const dto = response.data
+function toEmergencyContactList(dto: EmergencyContactsDto): EmergencyContactList {
   return {
     contacts: (dto.contacts ?? []).map(toEmergencyContact),
     quota: {
@@ -567,6 +563,21 @@ export async function getEmergencyContacts(deviceId: number): Promise<EmergencyC
       sosRemaining: dto.sos_times ?? 0,
     },
   }
+}
+
+export async function getEmergencyContacts(deviceId: number): Promise<EmergencyContactList> {
+  const response = await weilaFetch<EmergencyContactsDto>('/v2/subuser/emergency-contact-get', {
+    body: { user_id: deviceId },
+  })
+  return toEmergencyContactList(response.data)
+}
+
+export async function getAddableEmergencyContacts(deviceId: number): Promise<EmergencyContactList> {
+  const response = await weilaFetch<EmergencyContactsDto>(
+    '/v2/subuser/emergency-contact-friend-allow-getall',
+    { body: { user_id: deviceId } },
+  )
+  return toEmergencyContactList(response.data)
 }
 
 export async function addEmergencyFriendContact(deviceId: number, friendId: number): Promise<void> {
