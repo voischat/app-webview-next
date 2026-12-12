@@ -26,18 +26,26 @@ import {
   toRecentJson,
   toReportJson,
   worktreeSlug,
-} from './diag-core.mjs'
+  type DiagClient,
+  type DiagEvent,
+  type DiagSession,
+} from './diag-core.ts'
 
-const DIAG_CLI = fileURLToPath(new URL('./diag.mjs', import.meta.url))
+const DIAG_CLI = fileURLToPath(new URL('./diag.ts', import.meta.url))
 
 const CREDENTIAL_KEY_RE =
   /(?:access-token|token|sign|appid|authorization|password)(?:"\s*:\s*"|=)(?!\[redacted\])/gi
 
-function windowError(message, stack, receivedAt, session) {
+function windowError(
+  message: string,
+  stack: string,
+  receivedAt: number,
+  session?: DiagSession,
+): DiagEvent {
   return { type: 'error', errorSource: 'window', message, stack, receivedAt, session }
 }
 
-const SECRET_EVENT = {
+const SECRET_EVENT: DiagEvent = {
   type: 'network',
   method: 'GET',
   url: [
@@ -88,8 +96,8 @@ test('fingerprints are stable across id and digit noise and split different erro
     ),
   )
   expect(a).not.toBeNull()
-  expect(b.fingerprint).toBe(a.fingerprint)
-  expect(b.category).toBe('js-window-error')
+  expect(b?.fingerprint).toBe(a?.fingerprint)
+  expect(b?.category).toBe('js-window-error')
 
   const c = classify(
     windowError(
@@ -98,7 +106,7 @@ test('fingerprints are stable across id and digit noise and split different erro
       3,
     ),
   )
-  expect(c.fingerprint).not.toBe(a.fingerprint)
+  expect(c?.fingerprint).not.toBe(a?.fingerprint)
 
   expect(fingerprint('cat', 'same', 'frame')).toBe(fingerprint('cat', 'same', 'frame'))
 })
@@ -147,7 +155,7 @@ test('Unsupported native refusals classify as unknown-action with their protocol
     protocol: 'get-feature-support',
     data: { errcode: -1, errmsg: 'Unsupported type: get-device-list' },
   })
-  expect(plainRefusal.fingerprint).not.toBe(refused.fingerprint)
+  expect(plainRefusal?.fingerprint).not.toBe(refused?.fingerprint)
 
   expect(
     classify({
@@ -161,9 +169,10 @@ test('Unsupported native refusals classify as unknown-action with their protocol
 
 test('redaction strips credential keys and scrubs credential query params', () => {
   const clean = redactValue(SECRET_EVENT)
-  expect(clean.requestBody['access-token']).toBe('[redacted]')
-  expect(clean.requestBody.nested.authorization).toBe('[redacted]')
-  expect(clean.requestBody.nested.keep).toBe('me')
+  expect(clean.requestBody).toMatchObject({
+    'access-token': '[redacted]',
+    nested: { authorization: '[redacted]', keep: 'me' },
+  })
   expect(clean.url).toContain('token=[redacted]')
   expect(clean.url).toContain('sign=[redacted]')
   expect(JSON.stringify(clean)).not.toContain('sekret')
@@ -201,18 +210,22 @@ test('digest shows a finding once, then nothing, then a new finding again', () =
   expect(digestGroups(refreshed, 150)[0].sample.receivedAt).toBe(400)
 })
 
-function runCli(args, mirrorDir) {
+function runCli(args: string[], mirrorDir: string): string {
   return execFileSync('node', [DIAG_CLI, ...args], {
     encoding: 'utf8',
     env: { ...process.env, VOIS_DEBUG_MIRROR_DIR: mirrorDir },
   })
 }
 
-function tempMirror() {
+function tempMirror(): string {
   return mkdtempSync(join(tmpdir(), 'vois-diag-'))
 }
 
-function runNotify(args, mirrorDir, extraEnv = {}) {
+function runNotify(
+  args: string[],
+  mirrorDir: string,
+  extraEnv: Record<string, string> = {},
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = spawn('node', [DIAG_CLI, ...args], {
       cwd: mkdtempSync(join(tmpdir(), 'vois-diag-cwd-')),
@@ -235,7 +248,7 @@ test('the CLI wires digest show-once semantics end to end', () => {
   const slug = 'demo-abc123'
   mkdirSync(join(mirrorDir, slug), { recursive: true })
   const store = join(mirrorDir, slug, 'events.jsonl')
-  const line = (message, receivedAt) =>
+  const line = (message: string, receivedAt: number): string =>
     JSON.stringify(
       windowError(message, 'Error\n    at handler (app.js:9:9)', receivedAt, {
         worktree: slug,
@@ -292,7 +305,7 @@ test('notify posts redacted findings to the webhook and records its checkpoint o
   mkdirSync(join(mirrorDir, 'wt'), { recursive: true })
   writeFileSync(join(mirrorDir, 'wt', 'events.jsonl'), JSON.stringify(SECRET_EVENT) + '\n')
 
-  const bodies = []
+  const bodies: string[] = []
   const server = createServer((request, response) => {
     let text = ''
     request.on('data', (chunk) => {
@@ -303,10 +316,12 @@ test('notify posts redacted findings to the webhook and records its checkpoint o
       response.writeHead(200).end()
     })
   })
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  // SAFETY: the server was awaited into listening on a TCP port, so address() is an AddressInfo; the string form exists only for Unix-socket listeners.
+  const address = server.address() as { port: number }
   writeFileSync(
     join(mirrorDir, 'webhook.json'),
-    JSON.stringify({ url: `http://127.0.0.1:${server.address().port}/notify` }),
+    JSON.stringify({ url: `http://127.0.0.1:${address.port}/notify` }),
   )
   try {
     const first = await runNotify(['--notify'], mirrorDir)
@@ -340,9 +355,11 @@ test('notify with an unreachable webhook fails loudly and leaves the checkpoint 
   writeFileSync(join(mirrorDir, 'wt', 'events.jsonl'), JSON.stringify(SECRET_EVENT) + '\n')
 
   const server = createServer(() => {})
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const port = server.address().port
-  await new Promise((resolve) => server.close(resolve))
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  // SAFETY: the server was awaited into listening on a TCP port, so address() is an AddressInfo; the string form exists only for Unix-socket listeners.
+  const address = server.address() as { port: number }
+  const port = address.port
+  await new Promise<void>((resolve) => server.close(() => resolve()))
 
   const result = await runNotify(['--notify'], mirrorDir, {
     VOIS_DIAG_WEBHOOK_URL: `http://127.0.0.1:${port}/notify`,
@@ -375,7 +392,7 @@ test('the CLI report groups by fingerprint and detail prints the full redacted e
 test('report groups carry the client devices that produced them', () => {
   const mirrorDir = tempMirror()
   mkdirSync(join(mirrorDir, 'wt'), { recursive: true })
-  const session = {
+  const session: DiagSession = {
     worktree: 'wt-1',
     branch: 'main',
     commit: 'c',
@@ -383,7 +400,7 @@ test('report groups carry the client devices that produced them', () => {
     port: 3021,
     startedAt: 1,
   }
-  const event = (client) => ({
+  const event = (client?: DiagClient): DiagEvent => ({
     ...SECRET_EVENT,
     session: client === undefined ? session : { ...session, client },
   })
@@ -426,7 +443,7 @@ test('scrubbing redacts bare credential params in message and stack text', () =>
 })
 
 test('recent entries take the chronologically last events and keep file order for ties', () => {
-  const make = (message, receivedAt, trail) => ({
+  const make = (message: string, receivedAt: number, trail?: DiagEvent['trail']): DiagEvent => ({
     ...windowError(message, `Error\n    at x (${message}.js:1:1)`, receivedAt),
     trail,
   })
@@ -455,7 +472,7 @@ test('recent formatting prints time, category, fingerprint, summary, and the det
 
 test('recent json entries stay compact and keep the gesture trail when present', () => {
   const trail = [{ at: 1, gesture: 'click', targetPath: 'button#go', route: '#/login' }]
-  const events = [
+  const events: DiagEvent[] = [
     {
       ...windowError('with trail', 'Error\n    at a (a.js:1:1)', 1_700_000_000_000),
       trail,
@@ -489,7 +506,7 @@ test('the CLI --recent view defaults to 10 events and applies --json', () => {
   const mirrorDir = tempMirror()
   mkdirSync(join(mirrorDir, 'wt'), { recursive: true })
   const base = 1_700_000_000_000
-  const session = {
+  const session: DiagSession = {
     worktree: 'wt-1',
     branch: 'main',
     commit: 'c',
@@ -497,7 +514,7 @@ test('the CLI --recent view defaults to 10 events and applies --json', () => {
     port: 3021,
     startedAt: 0,
   }
-  const lines = []
+  const lines: string[] = []
   for (let index = 0; index < 12; index += 1) {
     lines.push(
       JSON.stringify(

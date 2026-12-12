@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev --host",
-    "diag": "node scripts/diag.mjs",
-    "diag:digest": "node scripts/diag.mjs --digest",
-    "diag:notify": "node scripts/diag.mjs --notify",
+    "diag": "vpx scripts/diag.ts",
+    "diag:digest": "vpx scripts/diag.ts --digest",
+    "diag:notify": "vpx scripts/diag.ts --notify",
     "build": "tsrs --noEmit && vp build",
     "preview": "vp preview --host --port 5173 --debug",
     "debug:logs": "vois-webview-debug",

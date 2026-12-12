@@ -110,7 +110,7 @@ The mirrored DevServer appends every captured event to a machine-level store, so
 - Proactive review: `vp run diag:digest` prints fingerprints first seen since the last digest, then records the checkpoint. Cron example:
 
 ```sh
-0 9 * * * cd /path/to/checkout/apps/website && node scripts/diag.mjs --digest
+0 9 * * * cd /path/to/checkout/apps/website && node scripts/diag.ts --digest
 ```
 
 Output is redacted at the print boundary (`token`/`sign`/`appid`/`authorization`/`password` keys and query params), but `--detail` still prints full event internals — treat it as secret like `debug:logs`.
