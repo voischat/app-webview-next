@@ -129,6 +129,33 @@ test('classifier routes bridge errcodes, unknown actions, network status, and co
   ).toBeNull()
 })
 
+test('Unsupported native refusals classify as unknown-action with their protocol and text', () => {
+  const refused = classify({
+    type: 'bridge',
+    direction: 'receive',
+    protocol: 'get-feature-support',
+    data: { errcode: -1, errmsg: 'Unsupported type: get-feature-support' },
+  })
+  expect(refused).toMatchObject({ category: 'native-unknown-action' })
+
+  const plainRefusal = classify({
+    type: 'bridge',
+    direction: 'receive',
+    protocol: 'get-feature-support',
+    data: { errcode: -1, errmsg: 'Unsupported type: get-device-list' },
+  })
+  expect(plainRefusal.fingerprint).not.toBe(refused.fingerprint)
+
+  expect(
+    classify({
+      type: 'bridge',
+      direction: 'receive',
+      protocol: 'get-page-params',
+      data: { errcode: 27, errmsg: '没有设备' },
+    }),
+  ).toMatchObject({ category: 'bridge-errcode:get-page-params:27' })
+})
+
 test('redaction strips credential keys and scrubs credential query params', () => {
   const clean = redactValue(SECRET_EVENT)
   expect(clean.requestBody['access-token']).toBe('[redacted]')

@@ -87,7 +87,14 @@ function argsText(args) {
 const RULES = [
   {
     category: 'native-unknown-action',
-    matches: (event) => event.type === 'bridge' && event.data?.errmsg === 'Unknown action',
+    matches: (event) => {
+      const errmsg = event.data?.errmsg
+      return (
+        event.type === 'bridge' &&
+        typeof errmsg === 'string' &&
+        (errmsg.startsWith('Unknown action') || errmsg.startsWith('Unsupported'))
+      )
+    },
     parts: (event) => [event.protocol ?? '', event.data?.errmsg ?? ''],
   },
   {
