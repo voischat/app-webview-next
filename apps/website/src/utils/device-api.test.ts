@@ -712,6 +712,7 @@ describe('device API', () => {
           contacts: [
             { id: 0, name: '爸爸', number: '13800000000', type: 1 },
             { id: 55, name: '小明', number: '6002', type: 2, avatar: 'http://cdn/m.png' },
+            { id: 66, name: '缺类型', number: '10000123' },
           ],
           sos_friend_limit: 5,
           sos_phone_limit: 3,
@@ -723,6 +724,7 @@ describe('device API', () => {
         contacts: [
           { type: 'phone', userId: 0, name: '爸爸', number: '13800000000', avatar: '' },
           { type: 'friend', userId: 55, name: '小明', number: '6002', avatar: 'http://cdn/m.png' },
+          { type: 'friend', userId: 66, name: '缺类型', number: '10000123', avatar: '' },
         ],
         quota: { friendMax: 5, phoneMax: 3, sosRemaining: 2 },
       })

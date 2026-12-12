@@ -49,6 +49,7 @@ Preconditions:
 - The two add entries live in one card (从通讯录添加 / 按条件查找添加) and the SOS pair in another (添加微喇联系人 / 添加电话联系人); the copy 从好友添加, 搜索并添加, and 添加好友 is gone.
 - Every add, remove, and remark call is a write on production data: `friend-invite`, `friend-delete`, `friend-change-remark`, `emergency-contact-add-friend`, `emergency-contact-add-phone`, `emergency-contact-delete`. Verify by safe observation — the request the confirm builds, the 已添加 marker, the disabled state, the validation message — and stop at the confirmation unless the run is explicitly about the write.
 - A device friend is keyed by `user_id`; an emergency contact is keyed by `number` plus `type` (a friend's `number` is the Weila number, a phone's is the phone). Deletion carries no id.
+- The allow-list endpoint omits `contacts.type` on the wire (observed on prod 2026-12-12) although its contract marks it required; every entry is a friend candidate, so the page reads a missing type as friend. An empty addable list on a device whose friends exist is a backend regression, not a page bug.
 - The contacts add and search pages look alike; read the URL or the header (从通讯录添加 vs 按条件查找添加) to tell them apart. The emergency friend picker is entered from 添加微喇联系人 and shares the 搜索联系人 field.
 - 消息免打扰, 共享我的位置, 文字和语音播报, and 清空聊天记录 do not exist on the contact detail. Do not look for them; there is no endpoint behind them.
 - Judge by `errcode`, not HTTP status. An empty list is a valid `errcode: 0` with an empty `friends` array.
