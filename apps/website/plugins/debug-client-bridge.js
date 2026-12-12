@@ -4,6 +4,17 @@
 ;(function () {
   var bridgeEventName = 'vois-webview-debug'
   var eventsPath = '/__debug/events'
+  var TRAIL_LIMIT = 30
+  var ERROR_TRAIL_LIMIT = 20
+  var SCROLL_THROTTLE_MS = 300
+  var GESTURE_KINDS = [
+    'pointerdown',
+    'pointerup',
+    'pointercancel',
+    'touchstart',
+    'touchend',
+    'click',
+  ]
 
   function hasBridgeCapture(query) {
     return new URLSearchParams(query).get('capture') === 'bridge'
@@ -83,5 +94,120 @@
   var mode = captureMode()
   window.__voisDebugCapture = mode
   if (mode === 'bridge') captureBridge()
-  else runFullClient(voisFullDebugClientSource)
+  else {
+    runFullClient(voisFullDebugClientSource)
+    installDiagCapture()
+  }
+
+  function elementLabel(node) {
+    var tagName = node.tagName || node.nodeName || '?'
+    var label = String(tagName).toLowerCase()
+    if (node.id) label += '#' + node.id
+    if (typeof node.className === 'string' && node.className.trim() !== '') {
+      label += '.' + node.className.trim().split(/\s+/)[0]
+    }
+    return label
+  }
+
+  function targetPath(target) {
+    var path = []
+    var node = target
+    while (node && path.length < 3) {
+      path.push(elementLabel(node))
+      node = node.parentElement
+    }
+    return path.join(' > ')
+  }
+
+  function installDiagCapture() {
+    var trail = []
+    var scrollTimer = null
+
+    function route() {
+      return window.location.hash || ''
+    }
+
+    function record(gesture, target, event) {
+      var entry = {
+        at: Date.now(),
+        gesture: gesture,
+        targetPath: targetPath(target),
+        route: route(),
+      }
+      trail.push(entry)
+      if (trail.length > TRAIL_LIMIT) trail.shift()
+      var payload = {
+        type: 'gesture',
+        gesture: gesture,
+        targetPath: entry.targetPath,
+        route: entry.route,
+      }
+      if (event && typeof event.clientX === 'number') {
+        payload.x = event.clientX
+        payload.y = event.clientY
+      }
+      sendEvent(payload)
+    }
+
+    function emitError(errorSource, message, stack) {
+      sendEvent({
+        type: 'error',
+        message: typeof message === 'string' ? message : String(message),
+        stack: typeof stack === 'string' ? stack : '',
+        errorSource: errorSource,
+        route: route(),
+        trail: trail.slice(-ERROR_TRAIL_LIMIT),
+      })
+    }
+
+    window.onerror = function (message, _source, _line, _column, error) {
+      var stack = error && typeof error.stack === 'string' ? error.stack : ''
+      emitError('window', message, stack)
+    }
+
+    window.addEventListener(
+      'unhandledrejection',
+      function (event) {
+        var reason = event && event.reason
+        var message = reason && typeof reason.message === 'string' ? reason.message : String(reason)
+        var stack = reason && typeof reason.stack === 'string' ? reason.stack : ''
+        emitError('unhandledrejection', message, stack)
+      },
+      { passive: true },
+    )
+
+    window.__voisDiagEmitError = function (payload) {
+      if (!payload || typeof payload !== 'object') return
+      emitError(
+        typeof payload.errorSource === 'string' ? payload.errorSource : 'vue',
+        payload.message,
+        payload.stack,
+      )
+    }
+
+    function makeListener(gesture) {
+      return function (event) {
+        record(gesture, event.target, event)
+      }
+    }
+
+    for (var i = 0; i < GESTURE_KINDS.length; i++) {
+      window.addEventListener(GESTURE_KINDS[i], makeListener(GESTURE_KINDS[i]), {
+        capture: true,
+        passive: true,
+      })
+    }
+
+    window.addEventListener(
+      'scroll',
+      function (event) {
+        if (scrollTimer !== null) return
+        scrollTimer = setTimeout(function () {
+          scrollTimer = null
+          record('scroll', event.target, event)
+        }, SCROLL_THROTTLE_MS)
+      },
+      { capture: true, passive: true },
+    )
+  }
 })()

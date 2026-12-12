@@ -34,8 +34,26 @@ app.use(router)
 app.use(i18n)
 app.use(createPinia())
 app.use(PiniaColada)
+declare global {
+  interface Window {
+    __voisDiagEmitError?: (payload: {
+      errorSource: string
+      message: string
+      stack?: string
+    }) => void
+  }
+}
+
 app.config.errorHandler = (err) => {
   console.error('[app.errorHandler]', err)
+  const diagEmit = window.__voisDiagEmitError
+  if (diagEmit !== undefined) {
+    diagEmit({
+      errorSource: 'vue',
+      message: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack : '',
+    })
+  }
 }
 
 async function mount(): Promise<void> {
