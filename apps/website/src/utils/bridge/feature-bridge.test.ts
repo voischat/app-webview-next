@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { computed } from 'vue'
 import {
   APP_FEATURES,
   createFeatureSupport,
@@ -6,6 +7,21 @@ import {
   type NativeFeatureAnswer,
   type NativeFeatureSource,
 } from './feature-bridge'
+
+const platform = vi.hoisted(() => ({ android: false, ios: false, debugWebview: false }))
+
+vi.mock('@vois/webview-bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@vois/webview-bridge')>()
+  return {
+    ...actual,
+    isAndroid: () => platform.android,
+    isIOS: () => platform.ios,
+  }
+})
+
+vi.mock('~/composables/useWebviewDebug', () => ({
+  isWebviewDebug: () => platform.debugWebview,
+}))
 
 function bridgeDouble(answer: () => Promise<NativeFeatureAnswer>) {
   const request = vi.fn(answer)
@@ -24,8 +40,16 @@ function answerWith(features: Record<string, boolean>): NativeFeatureAnswer {
   return { errcode: 0, errmsg: '', data: { features } }
 }
 
+beforeEach(() => {
+  platform.android = true
+})
+
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllGlobals()
+  platform.android = false
+  platform.ios = false
+  platform.debugWebview = false
 })
 
 describe('createFeatureSupport', () => {
@@ -42,6 +66,12 @@ describe('createFeatureSupport', () => {
     expect(request).toHaveBeenCalledWith('get-feature-support', { features: APP_FEATURES })
   })
 
+  it('asks for the whole contract catalog', () => {
+    expect(APP_FEATURES).toHaveLength(12)
+    expect(APP_FEATURES[0]).toBe('close-page')
+    expect(APP_FEATURES.at(-1)).toBe('navigate-to')
+  })
+
   it('reports a key missing from the answer as false', async () => {
     const { bridge } = bridgeDouble(() => Promise.resolve(answerWith({ 'open-session': true })))
     const support = createFeatureSupport(source(() => Promise.resolve(bridge)))
@@ -49,6 +79,33 @@ describe('createFeatureSupport', () => {
     await support.probe()
 
     expect(support.supported('navigate-to')).toBe(false)
+  })
+
+  it('keeps answer fields the catalog does not know', async () => {
+    const { bridge } = bridgeDouble(() =>
+      Promise.resolve(answerWith({ 'open-session': true, 'custom-future-key': false })),
+    )
+    const support = createFeatureSupport(source(() => Promise.resolve(bridge)))
+
+    await support.probe()
+
+    expect(support.state()['custom-future-key']).toBe(false)
+    expect(support.supported('open-session')).toBe(true)
+  })
+
+  it('exposes a reactive snapshot so readers re-render after the probe', async () => {
+    const { bridge } = bridgeDouble(() =>
+      Promise.resolve(answerWith({ 'open-session': true, 'custom-future-key': true })),
+    )
+    const support = createFeatureSupport(source(() => Promise.resolve(bridge)))
+    const snapshot = computed(() => support.state())
+
+    expect(snapshot.value['open-session']).toBeUndefined()
+
+    await support.probe()
+
+    expect(snapshot.value['open-session']).toBe(true)
+    expect(snapshot.value['custom-future-key']).toBe(true)
   })
 
   it('leaves every feature unknown without a feature map', async () => {
@@ -116,5 +173,32 @@ describe('createFeatureSupport', () => {
     await support.probe()
 
     expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers every feature true in a non-native webview without a request', async () => {
+    platform.android = false
+    const request = vi.fn()
+    const whenReady = vi.fn(() => Promise.resolve<FeatureBridge>({ request }))
+    const support = createFeatureSupport(source(whenReady))
+
+    await support.probe()
+
+    expect(whenReady).not.toHaveBeenCalled()
+    expect(support.mode()).toBe('simulated')
+    for (const key of APP_FEATURES) expect(support.supported(key)).toBe(true)
+  })
+
+  it('stays simulated on a native UA when the debug webview script is present', async () => {
+    // SAFETY: jsdom-free runner; stub the one DOM probe the mode detection makes.
+    vi.stubGlobal('document', { querySelector: () => ({}) })
+    platform.debugWebview = true
+    const whenReady = vi.fn(() => Promise.resolve(undefined))
+    const support = createFeatureSupport(source(whenReady))
+
+    await support.probe()
+
+    expect(whenReady).not.toHaveBeenCalled()
+    expect(support.mode()).toBe('simulated')
+    expect(support.supported('open-session')).toBe(true)
   })
 })

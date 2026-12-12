@@ -14,6 +14,7 @@ import {
   type GetPermissionsRes,
   type StartLocationRes,
 } from '~/utils/bridge/location-bridge'
+import { featureSupported } from '~/utils/bridge/feature-bridge'
 import { wgs84ToGcj02 } from '~/utils/coords'
 
 type RealtimeLocationStatus = 'idle' | 'starting' | 'tracking' | 'denied' | 'unsupported' | 'error'
@@ -38,6 +39,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T
     promise,
     new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
   ])
+}
+
+function supportsNativeLocation(): boolean {
+  return (
+    isSupportBridge() &&
+    featureSupported('start-location') === true &&
+    featureSupported('get-location') === true
+  )
 }
 
 function bridgeSource(): RealtimeLocationSource {
@@ -229,7 +238,7 @@ export function useRealtimeLocation(options: UseRealtimeLocationOptions = {}): U
     options.intervalMs ?? LOCATION_MIN_INTERVAL_MS,
   )
   const timeMs = Math.min(LOCATION_MAX_TIME_MS, options.timeMs ?? 30_000)
-  const source = options.source ?? (isSupportBridge() ? bridgeSource() : null)
+  const source = options.source ?? (supportsNativeLocation() ? bridgeSource() : null)
 
   const status = ref<RealtimeLocationStatus>('idle')
   const point = shallowRef<BridgeLocation | null>(null)
@@ -393,7 +402,7 @@ export function createPageLocationSource(center: {
   lat: number
 }): RealtimeLocationSource | null {
   if (isWebviewDebug() && debugGeolocationOverride()) return browserLocationSource()
-  if (isSupportBridge()) return bridgeSource()
+  if (supportsNativeLocation()) return bridgeSource()
   if (import.meta.env.DEV || isWebviewDebug()) return debugLocationSource(center)
   return browserLocationSource()
 }

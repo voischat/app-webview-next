@@ -19,11 +19,38 @@ import {
 vi.mock('~/composables/useWebviewBridge', () => ({ whenWebviewBridge: async () => null }))
 vi.mock('~/composables/useWebviewDebug', () => ({ isWebviewDebug: vi.fn(() => false) }))
 
+const featureFlags = vi.hoisted(() => {
+  let startLocation: boolean | 'unknown' = true
+  let getLocation: boolean | 'unknown' = true
+  return {
+    get startLocation() {
+      return startLocation
+    },
+    set startLocation(value: boolean | 'unknown') {
+      startLocation = value
+    },
+    get getLocation() {
+      return getLocation
+    },
+    set getLocation(value: boolean | 'unknown') {
+      getLocation = value
+    },
+  }
+})
+
+vi.mock('~/utils/bridge/feature-bridge', () => ({
+  probeFeatureSupport: vi.fn(async () => {}),
+  featureSupported: (key: string) =>
+    key === 'start-location' ? featureFlags.startLocation : featureFlags.getLocation,
+}))
+
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.mocked(isWebviewDebug).mockReset()
+  featureFlags.startLocation = true
+  featureFlags.getLocation = true
 })
 
 const ok = <T>(data: T) => ({ errcode: 0, errmsg: 'ok', data })
@@ -706,6 +733,42 @@ describe('createPageLocationSource', () => {
     const source = createPageLocationSource(center)!
     await expect(source.start(5000, 30000)).rejects.toThrow('bridge unavailable')
     expect(geo.watchPosition).not.toHaveBeenCalled()
+  })
+
+  it('skips the bridge until both location flags answer true', async () => {
+    featureFlags.startLocation = false
+    const geo = fakeGeolocation()
+    vi.stubGlobal('navigator', { geolocation: geo, userAgent: ANDROID_UA })
+    stubLocation('', '#/devices/1/location')
+    vi.stubEnv('DEV', false)
+
+    const source = createPageLocationSource(center)!
+    void source.start(5000, 30000)
+    expect(geo.watchPosition).toHaveBeenCalledOnce()
+  })
+
+  it('treats an unknown get-location flag as no bridge', async () => {
+    featureFlags.getLocation = 'unknown'
+    const geo = fakeGeolocation()
+    vi.stubGlobal('navigator', { geolocation: geo, userAgent: ANDROID_UA })
+    stubLocation('', '#/devices/1/location')
+    vi.stubEnv('DEV', false)
+
+    const source = createPageLocationSource(center)!
+    void source.start(5000, 30000)
+    expect(geo.watchPosition).toHaveBeenCalledOnce()
+  })
+
+  it('reports unsupported from the composable when the flags decline the bridge', () => {
+    featureFlags.startLocation = 'unknown'
+    vi.stubGlobal('navigator', { userAgent: ANDROID_UA })
+    stubLocation('', '#/devices/1/location')
+
+    const { scope, api } = setup()
+    api.start()
+
+    expect(api.status.value).toBe('unsupported')
+    scope.stop()
   })
 
   it('picks the debug dot in dev when no bridge exists', async () => {

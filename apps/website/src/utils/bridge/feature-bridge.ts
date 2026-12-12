@@ -1,7 +1,14 @@
-import { isSupportBridge, type BridgeFn, type BridgeProtocolMap } from '@vois/webview-bridge'
+import {
+  isAndroid,
+  isIOS,
+  isSupportBridge,
+  type BridgeFn,
+  type BridgeProtocolMap,
+} from '@vois/webview-bridge'
 import { shallowRef } from 'vue'
 import { boolean, number, object, optional, record, safeParse, string } from 'valibot'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
+import { isWebviewDebug } from '~/composables/useWebviewDebug'
 
 const FEATURE_TIMEOUT_MS = 5_000
 
@@ -16,13 +23,34 @@ declare module '@vois/webview-bridge' {
 
 export type FeatureKey = keyof BridgeProtocolMap
 
-export const APP_FEATURES = ['open-session', 'navigate-to'] as const satisfies readonly FeatureKey[]
+export const APP_FEATURES = [
+  'close-page',
+  'get-page-params',
+  'start-location',
+  'get-location',
+  'get-permissions',
+  'write-clipboard',
+  'read-clipboard',
+  'wechat-app-prepay',
+  'ios-app-prepay',
+  'open-session',
+  'get-feature-support',
+  'navigate-to',
+] as const satisfies readonly FeatureKey[]
 
 export type FeatureState = boolean | 'unknown'
+
+export type FeatureMode = 'native' | 'simulated'
+
+export interface FeatureStateMap {
+  [key: string]: boolean
+}
 
 export interface FeatureSupport {
   probe: () => Promise<void>
   supported: (key: FeatureKey) => FeatureState
+  mode: () => FeatureMode
+  state: () => Readonly<FeatureStateMap>
 }
 
 export interface NativeFeatureAnswer {
@@ -53,7 +81,7 @@ const answerSchema = object({
   data: optional(object({ features: optional(record(string(), boolean())) })),
 })
 
-function readFeatures(answer: NativeFeatureAnswer): Record<string, boolean> | undefined {
+function readFeatures(answer: NativeFeatureAnswer): FeatureStateMap | undefined {
   const decoded = safeParse(answerSchema, answer)
   if (!decoded.success) return undefined
   const { errcode, data } = decoded.output
@@ -61,17 +89,27 @@ function readFeatures(answer: NativeFeatureAnswer): Record<string, boolean> | un
   return data.features
 }
 
-async function queryFeatures(
-  source: NativeFeatureSource,
-): Promise<Partial<Record<FeatureKey, boolean>> | undefined> {
+function detectFeatureMode(): FeatureMode {
+  if (isAndroid() || isIOS()) return isWebviewDebug() ? 'simulated' : 'native'
+  return 'simulated'
+}
+
+function simulatedFeatureState(): FeatureStateMap {
+  const state: FeatureStateMap = {}
+  for (const key of APP_FEATURES) state[key] = true
+  return state
+}
+
+async function queryFeatures(source: NativeFeatureSource): Promise<FeatureStateMap | undefined> {
   const native = await source.whenReady()
   if (!native) return undefined
   const features = readFeatures(
     await native.request('get-feature-support', { features: APP_FEATURES }),
   )
   if (!features) return undefined
-  const state: Partial<Record<FeatureKey, boolean>> = {}
+  const state: FeatureStateMap = {}
   for (const key of APP_FEATURES) state[key] = features[key] === true
+  for (const key of Object.keys(features)) if (!(key in state)) state[key] = features[key]
   return state
 }
 
@@ -79,11 +117,12 @@ export function createFeatureSupport(
   source: NativeFeatureSource,
   timeoutMs: number = FEATURE_TIMEOUT_MS,
 ): FeatureSupport {
-  const state = shallowRef<Partial<Record<FeatureKey, boolean>>>({})
+  const mode = detectFeatureMode()
+  const state = shallowRef<FeatureStateMap>(mode === 'simulated' ? simulatedFeatureState() : {})
   let pending: Promise<void> | undefined
 
   async function run(): Promise<void> {
-    if (!source.supported()) return
+    if (mode === 'simulated' || !source.supported()) return
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
       const result = await Promise.race([
@@ -105,14 +144,25 @@ export function createFeatureSupport(
       return pending
     },
     supported: (key) => state.value[key] ?? 'unknown',
+    mode: () => mode,
+    state: () => state.value,
   }
 }
 
-const nativeFeatureSupport = createFeatureSupport({
-  supported: isSupportBridge,
-  whenReady: whenWebviewBridge,
-})
+let nativeFeatureSupport: FeatureSupport | undefined
 
-export const probeFeatureSupport = nativeFeatureSupport.probe
+function featureSupport(): FeatureSupport {
+  nativeFeatureSupport ??= createFeatureSupport({
+    supported: isSupportBridge,
+    whenReady: whenWebviewBridge,
+  })
+  return nativeFeatureSupport
+}
 
-export const featureSupported = nativeFeatureSupport.supported
+export const probeFeatureSupport = () => featureSupport().probe
+
+export const featureSupported = (key: FeatureKey) => featureSupport().supported(key)
+
+export const featureMode = () => featureSupport().mode()
+
+export const featureState = () => featureSupport().state()

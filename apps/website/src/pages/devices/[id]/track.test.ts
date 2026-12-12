@@ -44,6 +44,24 @@ const openExternalUrlMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/utils/external-navigation', () => ({ openExternalUrl: openExternalUrlMock }))
 
+const navigateFeature = vi.hoisted(() => {
+  let supported: boolean | 'unknown' = 'unknown'
+  return {
+    get supported() {
+      return supported
+    },
+    set supported(value: boolean | 'unknown') {
+      supported = value
+    },
+  }
+})
+
+vi.mock('~/utils/bridge/feature-bridge', () => ({
+  probeFeatureSupport: vi.fn(async () => {}),
+  featureSupported: (key: string) =>
+    key === 'navigate-to' ? navigateFeature.supported : 'unknown',
+}))
+
 const FIX: BridgeLocation = {
   latitude: 22.648,
   longitude: 114.061,
@@ -88,6 +106,7 @@ afterEach(() => {
   loadAMapMock.mockReset()
   locationSource.current = null
   openExternalUrlMock.mockReset()
+  navigateFeature.supported = 'unknown'
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
 
