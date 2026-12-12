@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -7,6 +7,7 @@ import {
   realpathSync,
   writeFileSync,
 } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -181,6 +182,24 @@ function tempMirror() {
   return mkdtempSync(join(tmpdir(), 'vois-diag-'))
 }
 
+function runNotify(args, mirrorDir, extraEnv = {}) {
+  return new Promise((resolve) => {
+    const child = spawn('node', [DIAG_CLI, ...args], {
+      cwd: mkdtempSync(join(tmpdir(), 'vois-diag-cwd-')),
+      env: { ...process.env, VOIS_DEBUG_MIRROR_DIR: mirrorDir, ...extraEnv },
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk
+    })
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk
+    })
+    child.on('close', (status) => resolve({ status, stdout, stderr }))
+  })
+}
+
 test('the CLI wires digest show-once semantics end to end', () => {
   const mirrorDir = tempMirror()
   const slug = 'demo-abc123'
@@ -225,6 +244,82 @@ test('the CLI wires digest show-once semantics end to end', () => {
   const thirdRun = runCli(['--digest'], mirrorDir)
   expect(thirdRun).toContain('TypeError')
   expect(thirdRun).not.toContain('RangeError')
+})
+
+test('notify without a configured webhook is silent, exits zero, and writes no state', async () => {
+  const mirrorDir = tempMirror()
+  mkdirSync(join(mirrorDir, 'wt'), { recursive: true })
+  writeFileSync(join(mirrorDir, 'wt', 'events.jsonl'), JSON.stringify(SECRET_EVENT) + '\n')
+
+  const result = await runNotify(['--notify'], mirrorDir)
+  expect(result.status).toBe(0)
+  expect(result.stdout).toBe('')
+  expect(existsSync(join(mirrorDir, '.notify-state.json'))).toBe(false)
+})
+
+test('notify posts redacted findings to the webhook and records its checkpoint on success', async () => {
+  const mirrorDir = tempMirror()
+  mkdirSync(join(mirrorDir, 'wt'), { recursive: true })
+  writeFileSync(join(mirrorDir, 'wt', 'events.jsonl'), JSON.stringify(SECRET_EVENT) + '\n')
+
+  const bodies = []
+  const server = createServer((request, response) => {
+    let text = ''
+    request.on('data', (chunk) => {
+      text += chunk
+    })
+    request.on('end', () => {
+      bodies.push(text)
+      response.writeHead(200).end()
+    })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  writeFileSync(
+    join(mirrorDir, 'webhook.json'),
+    JSON.stringify({ url: `http://127.0.0.1:${server.address().port}/notify` }),
+  )
+  try {
+    const first = await runNotify(['--notify'], mirrorDir)
+    expect(first.status).toBe(0)
+    expect(first.stdout).toBe('')
+    expect(bodies).toHaveLength(1)
+    const body = JSON.parse(bodies[0])
+    expect(body.newCount).toBe(1)
+    expect(body.findings).toHaveLength(1)
+    expect(body.findings[0]).toMatchObject({ category: 'network-status:5xx' })
+    expect(body.findings[0].sample.url).toContain('token=[redacted]')
+    expect(body.findings[0].sample.url).toContain('sign=[redacted]')
+    expect(body.findings[0].sample.requestBody['access-token']).toBe('[redacted]')
+    expect(CREDENTIAL_KEY_RE.test(bodies[0])).toBe(false)
+    expect(bodies[0]).not.toContain('sekret')
+    const state = JSON.parse(readFileSync(join(mirrorDir, '.notify-state.json'), 'utf8'))
+    expect(state.lastNotifyAt).toBeGreaterThan(0)
+
+    const second = await runNotify(['--notify'], mirrorDir)
+    expect(second.status).toBe(0)
+    expect(second.stdout).toBe('')
+    expect(bodies).toHaveLength(1)
+  } finally {
+    server.close()
+  }
+})
+
+test('notify with an unreachable webhook fails loudly and leaves the checkpoint untouched', async () => {
+  const mirrorDir = tempMirror()
+  mkdirSync(join(mirrorDir, 'wt'), { recursive: true })
+  writeFileSync(join(mirrorDir, 'wt', 'events.jsonl'), JSON.stringify(SECRET_EVENT) + '\n')
+
+  const server = createServer(() => {})
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const port = server.address().port
+  await new Promise((resolve) => server.close(resolve))
+
+  const result = await runNotify(['--notify'], mirrorDir, {
+    VOIS_DIAG_WEBHOOK_URL: `http://127.0.0.1:${port}/notify`,
+  })
+  expect(result.status).toBe(1)
+  expect(result.stderr).toContain('diag notify failed')
+  expect(existsSync(join(mirrorDir, '.notify-state.json'))).toBe(false)
 })
 
 test('the CLI report groups by fingerprint and detail prints the full redacted event', () => {
