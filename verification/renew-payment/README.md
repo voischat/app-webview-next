@@ -48,7 +48,7 @@ vp run verify:formal
 
 The first run installs TLC 1.7.4 and Temurin 25 through mise, so it needs network access. The
 gate is not part of `vp run ready` because it needs Java. Run it when
-`useWechatRenewPayment.ts` or `classifyWechatPay` in `apps/website/src/utils/bridge/payment-bridge.ts`
+`useWechatRenewPayment.ts` or `classifyWechatPay` in `apps/website/src/bridge/payment-bridge.ts`
 changes.
 
 The script also proves the check can fail. It generates two broken variants by removing each
@@ -63,6 +63,6 @@ inside a success, rendering, and frozen-JS cold starts are also out of scope.
 ## Coverage record
 
 Covered files: `apps/website/src/composables/useWechatRenewPayment.ts`, and the outcome
-mapping in `apps/website/src/utils/bridge/payment-bridge.ts`. Last confirmed against the
+mapping in `apps/website/src/bridge/payment-bridge.ts`. Last confirmed against the
 production code at commit `a5a36f6`; this change touches tests and verification only. Move
 that commit forward only after confirming the model still describes the code.

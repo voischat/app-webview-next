@@ -142,9 +142,9 @@ https://uri.amap.com/navigation?from=<myLng>,<myLat>&to=<lng>,<lat>&mode=car&pol
 
 | 文件 | 改动 |
 | --- | --- |
-| `apps/website/src/utils/shared-points.ts` | 新增：`SharedPoint`、`parseSharedPoints`（含 `address-name`）、`buildAmapNavigationUrl` |
-| `apps/website/src/utils/shared-points.test.ts` | 新增：解析边界、非法值、去重、上限、坐标转换、时间、地点名、导航 URL |
-| `apps/website/src/utils/map-subjects.ts` | `MapSubject` 新增可选 `addressName` |
+| `apps/website/src/utils/geo/shared-points.ts` | 新增：`SharedPoint`、`parseSharedPoints`（含 `address-name`）、`buildAmapNavigationUrl` |
+| `apps/website/src/utils/geo/shared-points.test.ts` | 新增：解析边界、非法值、去重、上限、坐标转换、时间、地点名、导航 URL |
+| `apps/website/src/utils/geo/map-subjects.ts` | `MapSubject` 新增可选 `addressName` |
 | `apps/website/src/utils/device-entry.ts` | 新增 `/devices/fence` 入口，重写时带上其余 query |
 | `apps/website/src/utils/device-entry.test.ts` | 补新入口、query 透传、无 id 回设备列表 |
 | `apps/website/src/components/device/MapCanvas.vue` | 新增 `points`、`selectedPointIndex` prop 和 `select-point` 事件；fit 纳入传入点 |

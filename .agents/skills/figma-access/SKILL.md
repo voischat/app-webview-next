@@ -21,6 +21,6 @@ The wrapper warms TemPad's background hub before starting the CLI, because a col
 - Read with `get_code` and `preferredLang: "vue"`. Over-budget screens return a shell plus direct child ids; fetch those individually instead of re-creating the layout.
 - Frames carry English screen names (the contacts picker is "Add members" / "Create group (selected member)").
 - Asset URLs are temporary loopback secrets; download immediately, never persist them.
-- `get_code` emits Tailwind, but this repo bans `gap-*` and `grid` utilities: convert them to `space-*`/flex layouts. The UnoCSS blocklist and `banned-utilities.test.ts` enforce that ban. Arbitrary values like `w-[375px]` map 1:1 to UnoCSS.
+- `get_code` emits Tailwind, but this repo bans `gap-*` and `grid` utilities: convert them to `space-*`/flex layouts. The UnoCSS blocklist and `packages/lint-config/tests/guards/banned-utilities.test.ts` enforce that ban. Arbitrary values like `w-[375px]` map 1:1 to UnoCSS.
 
 Implementation work uses the vendored `figma-design-to-code` skill; canvas authoring uses `design-in-figma`.

@@ -149,7 +149,7 @@ device tracker.
 
 ## H5 side
 
-`apps/website/src/utils/bridge/location-bridge.ts` declares the protocol types
+`apps/website/src/bridge/location-bridge.ts` declares the protocol types
 and error constants, and `apps/website/src/composables/useRealtimeLocation.ts`
 runs the loop. The product contract keeps native's dialog chain in charge:
 every mount and every refocus sends `start-location` unconditionally, and the

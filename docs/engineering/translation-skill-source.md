@@ -110,7 +110,7 @@ stateDiagram-v2
 | 位置 | 职责 |
 | --- | --- |
 | `apps/website/src/utils/translation-setting.ts` | `parseTranslationTargetType`、`resolveTranslationSkill`、草稿播种 |
-| `apps/website/src/utils/translation-api.ts` | membership 边界解析，`change-friend` / `change-group` 的 body 规则 |
+| `apps/website/src/api/translation.ts` | membership 边界解析，`change-friend` / `change-group` 的 body 规则 |
 | `apps/website/src/components/settings/TranslationMultiPage.vue` | 页面状态和查询接线 |
 | `apps/website/src/components/settings/TranslationProfilePage.vue` | 跳转链接的 query 规则 |
 

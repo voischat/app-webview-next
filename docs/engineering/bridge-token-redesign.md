@@ -9,7 +9,7 @@ description: '业务页面只调业务 API 的前提下，token 获取的统一�
 业务页面只调用业务 API，HTTP 层统一读取 token：
 
 ```ts
-import { bridge } from '~/utils/bridge'
+import { bridge } from '~/bridge'
 
 const token = await bridge.getAccessToken()
 ```
@@ -43,7 +43,7 @@ website 的 `usePageParams(names)` 读取原生固定的 web 默认参数（`the
 
 H5 内部选中、native 无法知道的设备流账号不向 native 重读，也不写回 query：它走按 history entry 隔离的导航上下文（`useNavigationContext`，存在 `history.state.h5Context`）。push 显式携带并继承当前 entry 的账号覆盖；前进/后退各自恢复对应 entry 的上下文；刷新由浏览器恢复当前 entry 的 state，宿主重建 history 时退回原生启动的 `login-id`，不会串用其他流程的账号。
 
-debug 会话由 app 层 adapter（`utils/bridge/debug-page-params`）把 URL 参数注入 `get-page-params` 应答：hash query 优先、outer search 兜底，只合并原生默认集合中非认证的字段（`access-token` 永不注入），该路径也不触发登录；页面专属参数仍由页面直接读 route query。
+debug 会话由 app 层 adapter（`bridge/debug-page-params`）把 URL 参数注入 `get-page-params` 应答：hash query 优先、outer search 兜底，只合并原生默认集合中非认证的字段（`access-token` 永不注入），该路径也不触发登录；页面专属参数仍由页面直接读 route query。
 
 两条 Web 调用链独立管理生命周期，但复用同一个原生协议：
 
