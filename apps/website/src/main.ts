@@ -6,6 +6,7 @@ import { createApp } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { routes } from 'vue-router/auto-routes'
 import App from '~/App.vue'
+import { installDiagBeacon } from '~/diag/beacon'
 import { i18n, SUPPORTED_LOCALES } from '~/i18n'
 import { needsIntlPolyfill } from '~/i18n/intl-polyfill-needed'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
@@ -36,9 +37,13 @@ app.use(createPinia())
 app.use(PiniaColada)
 app.config.errorHandler = (err) => {
   console.error('[app.errorHandler]', err)
+  if (window.__voisProdDiagEmit !== undefined) {
+    window.__voisProdDiagEmit(err instanceof Error ? err : String(err))
+  }
 }
 
 async function mount(): Promise<void> {
+  installDiagBeacon()
   if (isWebviewDebug()) enableDebugBridge()
   void whenWebviewBridge()
   installPopupStacking()
