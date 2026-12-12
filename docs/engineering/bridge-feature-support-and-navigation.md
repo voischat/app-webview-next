@@ -54,6 +54,8 @@ H5 现在判断一个桥接功能是否可用，只能真的调用一次，再�
 
 只有明确的 `true` 才启用原生路径或显示门控 UI；`unknown` 与 `false` 一律按不支持处理。第一个需要 flag 的页面触发查询，模块级缓存；5 秒超时，不阻塞首屏。页面先按不支持渲染（隐藏或走回退），答案为 `true` 后再恢复。
 
+非原生 WebView（UA 不是 Android / iOS，或调试服务器注入的 WebView）进入模拟模式：探测从不同步发请求，全部功能键直接按 `true` 填充。DevServer 上 flag 门控的 UI 因此全部显示，真实调用仍由调试桥应答；`/feature-support` 查询页会显示横幅说明这是模拟状态。
+
 ### 响应解析
 
 - `errcode: 0` 且 `data.features` 是对象：按对象取值。请求过但对象里缺的键按 `false` 处理。
@@ -66,8 +68,8 @@ H5 现在判断一个桥接功能是否可用，只能真的调用一次，再�
 | --- | --- | --- |
 | `open-session` | 设备详情「发起聊天」 | 隐藏；仅探测明确为 `true` 时显示，`unknown` 与 `false` 都视为不支持 |
 | `navigate-to` | 位置页 / 轨迹页「导航到 TA」 | 按钮始终显示；仅明确 `true` 走 `navigate-to`，`unknown`/`false` 直接网页导航 |
-| `start-location` / `get-location` | 位置页实时红点 | 不显示实时状态（现有行为） |
-| `write-clipboard` | 复制按钮 | 回退浏览器剪贴板（现有行为） |
+| `start-location` / `get-location` | 位置页实时红点 | 两个键都明确 `true` 才走桥接红点；否则维持现有回退（DEV 调试点或浏览器定位） |
+| `write-clipboard` | 复制按钮 | 仅 Android / iOS 且明确 `true` 才写系统剪贴板；`unknown`/`false` 回退浏览器剪贴板 |
 | `get-permissions` | 定位等待文案 | 当作 `unknown`（现有行为） |
 
 这张表是 H5 的策略，不是协议的一部分。协议只回答能力。
@@ -199,7 +201,7 @@ export type FeatureKey = keyof BridgeProtocolMap
 ### DevServer
 
 - 调试桥对 `navigate-to` 回 `0`；capture 里能看到 send 记录。
-- 调试桥目前对未知 type 统一回 `{errcode:0,data:{}}`。`get-feature-support` 会因此落到「未知」，按不支持处理：flag 门控的 UI 不显示。若要验证 `true` / `false` 分支，给调试桥补一个答案，或在单元测试里覆盖。
+- 非原生 WebView 走模拟模式：不发探测请求，全部键按 `true`，flag 门控的 UI（「发起聊天」等）直接显示；真实调用由调试桥应答（未知 type 回 `{errcode:0,data:{}}`）。`/feature-support` 页显示模拟横幅，可对照调试桥应答逐键查看状态。若要验证 `true` / `false` 分支，给调试桥补一个答案，或在单元测试里覆盖。
 
 ### 真机
 
