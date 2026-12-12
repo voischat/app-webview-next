@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { homedir, hostname } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { Connect, Plugin } from 'vite-plus'
+import { worktreeSlug } from '../scripts/diag-core.mjs'
+
+export { worktreeSlug }
 
 const EVENTS_PATHNAME = '/__debug/events'
 
@@ -14,12 +16,6 @@ export interface DebugSession {
   host: string
   port: number
   startedAt: number
-}
-
-export function worktreeSlug(cwd: string): string {
-  const safe = basename(cwd).replace(/[^a-zA-Z0-9._-]+/g, '-')
-  const digest = createHash('sha1').update(cwd).digest('hex').slice(0, 6)
-  return `${safe}-${digest}`
 }
 
 export interface GitIdentity {
@@ -52,7 +48,13 @@ export function enrichLine(line: string, session: DebugSession): string | null {
   }
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- JSON.parse hands back unknown; this is the boundary check.
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
-  return JSON.stringify(Object.assign({}, parsed, { session }))
+  // SAFETY: the checks above prove parsed is a JSON object, so its receivedAt field, when present, is a JSON value.
+  return JSON.stringify(
+    Object.assign({}, parsed, {
+      session,
+      receivedAt: (parsed as { receivedAt?: number }).receivedAt ?? Date.now(),
+    }),
+  )
 }
 
 interface MirrorServer {

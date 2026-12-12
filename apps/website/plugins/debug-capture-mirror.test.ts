@@ -43,14 +43,20 @@ test('worktreeSlug sanitizes the basename and hashes the absolute cwd', () => {
   expect(worktreeSlug('/tmp/other')).not.toBe(slug)
 })
 
-test('enrichLine attaches the session and skips malformed lines', () => {
-  expect(enrichLine('{"type":"gesture","gesture":"click"}', baseSession)).toBe(
-    JSON.stringify({
-      type: 'gesture',
-      gesture: 'click',
-      session: baseSession,
-    }),
+test('enrichLine attaches the session, stamps receipt time, and skips malformed lines', () => {
+  const stamped = JSON.parse(
+    // SAFETY: the input above is valid JSON, so enrichLine cannot return null here.
+    enrichLine('{"type":"gesture","gesture":"click"}', baseSession) as string,
   )
+  expect(stamped).toMatchObject({ type: 'gesture', gesture: 'click', session: baseSession })
+  expect(stamped.receivedAt).toEqual(expect.any(Number))
+
+  const preserved = JSON.parse(
+    // SAFETY: the input above is valid JSON, so enrichLine cannot return null here.
+    enrichLine('{"type":"error","receivedAt":123}', baseSession) as string,
+  )
+  expect(preserved.receivedAt).toBe(123)
+
   expect(enrichLine('not json', baseSession)).toBeNull()
   expect(enrichLine('[1,2]', baseSession)).toBeNull()
   expect(enrichLine('', baseSession)).toBeNull()
@@ -69,12 +75,14 @@ test('middleware mirrors POSTed JSONL to the store with session enrichment', () 
 
   const lines = readFileSync(storeFile, 'utf8').trim().split('\n')
   expect(lines).toHaveLength(2)
-  expect(JSON.parse(lines[0]!)).toEqual({
+  const first = JSON.parse(lines[0]!)
+  expect(first).toMatchObject({
     type: 'gesture',
     gesture: 'click',
     targetPath: 'button#go',
     session: baseSession,
   })
+  expect(first.receivedAt).toEqual(expect.any(Number))
   expect(JSON.parse(lines[1]!)).toMatchObject({ type: 'error', message: 'boom' })
 })
 
