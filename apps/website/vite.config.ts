@@ -10,6 +10,7 @@ import vueDevtools from 'vite-plugin-vue-devtools'
 import { voisBridgeAuth } from '@vois/webview-bridge/vite'
 import packageJson from './package.json' with { type: 'json' }
 import { captureDebugClient } from './plugins/capture-debug-client.ts'
+import { debugCaptureMirror } from './plugins/debug-capture-mirror.ts'
 import { vconsoleDev } from './plugins/vconsole-dev.ts'
 
 async function webviewDebugPlugin(preview: boolean) {
@@ -96,7 +97,12 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
     plugins: [
       ...(isPreview ? [vconsoleDev()] : []),
       voisBridgeAuth({ apiBase: process.env.VOIS_BRIDGE_API_BASE || apiTarget }),
-      ...(webviewDebug ? [captureDebugClient({ preview: debugPreview })] : []),
+      ...(webviewDebug
+        ? [
+            debugCaptureMirror({ preview: debugPreview }),
+            captureDebugClient({ preview: debugPreview }),
+          ]
+        : []),
       webviewDebug,
       vueDevtools(),
       VueRouter({ dts: 'src/route-map.d.ts' }),
