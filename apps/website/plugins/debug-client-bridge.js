@@ -77,6 +77,16 @@
     )
   }
 
+  function sendClientIdentity() {
+    sendEvent({
+      type: 'client',
+      userAgent: navigator.userAgent,
+      language: navigator.language,
+      screen: { w: screen.width, h: screen.height, dpr: window.devicePixelRatio },
+      route: window.location.hash || '',
+    })
+  }
+
   function captureBridge() {
     window.addEventListener(bridgeEventName, function (event) {
       if (!(event instanceof CustomEvent) || !isBridgeEvent(event.detail)) return
@@ -96,6 +106,7 @@
   if (mode === 'bridge') captureBridge()
   else {
     runFullClient(voisFullDebugClientSource)
+    sendClientIdentity()
     installDiagCapture()
   }
 

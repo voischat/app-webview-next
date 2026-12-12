@@ -5,7 +5,13 @@ import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
 import type { Connect } from 'vite-plus'
 import { expect, test, vi } from 'vite-plus/test'
-import { enrichLine, mirrorMiddleware, startSession, worktreeSlug } from './debug-capture-mirror.ts'
+import {
+  enrichLine,
+  mirrorMiddleware,
+  parseUserAgent,
+  startSession,
+  worktreeSlug,
+} from './debug-capture-mirror.ts'
 import type { DebugSession } from './debug-capture-mirror.ts'
 
 const baseSession: DebugSession = {
@@ -60,6 +66,77 @@ test('enrichLine attaches the session, stamps receipt time, and skips malformed 
   expect(enrichLine('not json', baseSession)).toBeNull()
   expect(enrichLine('[1,2]', baseSession)).toBeNull()
   expect(enrichLine('', baseSession)).toBeNull()
+})
+
+test('parseUserAgent classifies iOS, Android, and desktop webviews and leaves garbage unknown', () => {
+  const ios =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'
+  expect(parseUserAgent(ios)).toEqual({
+    platform: 'ios-webview',
+    engine: 'webkit',
+    engineVersion: '605.1.15',
+    osVersion: '18.1',
+  })
+
+  const android =
+    'Mozilla/5.0 (Linux; Android 12; M2102J20SG) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/107.0.5304.141 Mobile Safari/537.36'
+  expect(parseUserAgent(android)).toEqual({
+    platform: 'android-webview',
+    engine: 'chrome',
+    engineVersion: '107',
+    osVersion: '12',
+  })
+
+  const desktop =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  expect(parseUserAgent(desktop)).toEqual({
+    platform: 'desktop',
+    engine: 'chrome',
+    engineVersion: '131',
+    osVersion: '10.15.7',
+  })
+
+  expect(parseUserAgent('totally not a user agent')).toEqual({ platform: 'unknown' })
+})
+
+test('a client event stamps the session identity onto every later enriched line', () => {
+  const session: DebugSession = { ...baseSession }
+  const before = JSON.parse(
+    // SAFETY: the input above is valid JSON, so enrichLine cannot return null here.
+    enrichLine('{"type":"gesture","gesture":"click"}', session) as string,
+  )
+  expect(before.session.client).toBeUndefined()
+
+  const clientLine = enrichLine(
+    JSON.stringify({
+      type: 'client',
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+      language: 'zh-CN',
+    }),
+    session,
+  )
+  const client = JSON.parse(
+    // SAFETY: the input above is valid JSON, so enrichLine cannot return null here.
+    clientLine as string,
+  )
+  expect(client.session.client).toEqual({
+    platform: 'ios-webview',
+    engine: 'webkit',
+    engineVersion: '605.1.15',
+    osVersion: '18.1',
+  })
+
+  const after = JSON.parse(
+    // SAFETY: the input above is valid JSON, so enrichLine cannot return null here.
+    enrichLine('{"type":"error","message":"boom"}', session) as string,
+  )
+  expect(after.session.client).toEqual({
+    platform: 'ios-webview',
+    engine: 'webkit',
+    engineVersion: '605.1.15',
+    osVersion: '18.1',
+  })
 })
 
 test('middleware mirrors POSTed JSONL to the store with session enrichment', () => {
