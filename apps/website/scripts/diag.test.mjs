@@ -342,6 +342,51 @@ test('the CLI report groups by fingerprint and detail prints the full redacted e
   expect(runCli(['--kind', 'js-window'], mirrorDir)).toContain('no findings')
 })
 
+test('report groups carry the client devices that produced them', () => {
+  const mirrorDir = tempMirror()
+  mkdirSync(join(mirrorDir, 'wt'), { recursive: true })
+  const session = {
+    worktree: 'wt-1',
+    branch: 'main',
+    commit: 'c',
+    host: 'mac.local',
+    port: 3021,
+    startedAt: 1,
+  }
+  const event = (client) => ({
+    ...SECRET_EVENT,
+    session: client === undefined ? session : { ...session, client },
+  })
+  writeFileSync(
+    join(mirrorDir, 'wt', 'events.jsonl'),
+    [
+      JSON.stringify(event()),
+      JSON.stringify(
+        event({
+          platform: 'ios-webview',
+          engine: 'webkit',
+          engineVersion: '605.1.15',
+          osVersion: '18.1',
+        }),
+      ),
+      JSON.stringify(
+        event({
+          platform: 'android-webview',
+          engine: 'chrome',
+          engineVersion: '107',
+          osVersion: '12',
+        }),
+      ),
+    ].join('\n') + '\n',
+  )
+
+  const report = JSON.parse(runCli(['--json'], mirrorDir))
+  expect(report[0].devices).toEqual(['android-webview/107', 'ios-webview/605.1.15'])
+
+  const text = runCli([], mirrorDir)
+  expect(text).toContain('ios-webview/605.1.15')
+})
+
 test('scrubbing redacts bare credential params in message and stack text', () => {
   const marker = ['v4l', 'ue99'].join('')
   const out = scrubText(`Uncaught Error: fetch failed token=${marker} next=ok`)

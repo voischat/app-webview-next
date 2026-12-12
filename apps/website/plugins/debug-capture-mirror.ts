@@ -9,6 +9,13 @@ export { worktreeSlug }
 
 const EVENTS_PATHNAME = '/__debug/events'
 
+export interface ClientIdentity {
+  platform: 'ios-webview' | 'android-webview' | 'desktop' | 'unknown'
+  engine?: string
+  engineVersion?: string
+  osVersion?: string
+}
+
 export interface DebugSession {
   worktree: string
   branch: string
@@ -16,6 +23,7 @@ export interface DebugSession {
   host: string
   port: number
   startedAt: number
+  client?: ClientIdentity
 }
 
 export interface GitIdentity {
@@ -39,6 +47,41 @@ export function mirrorRootDir(): string {
   return process.env.VOIS_DEBUG_MIRROR_DIR || join(homedir(), '.vois', 'webview-debug')
 }
 
+export function parseUserAgent(userAgent: string): ClientIdentity {
+  const ios = /\bCPU iPhone OS (\d+(?:_\d+)*)\b/.exec(userAgent)
+  if (ios !== null) {
+    const webkit = /AppleWebKit\/([\d.]+)/.exec(userAgent)
+    return {
+      platform: 'ios-webview',
+      engine: 'webkit',
+      engineVersion: webkit === null ? '' : webkit[1],
+      osVersion: ios[1].replaceAll('_', '.'),
+    }
+  }
+  const android = /\bAndroid (\d+)\b/.exec(userAgent)
+  if (android !== null) {
+    const chrome = /Chrome\/(\d+)/.exec(userAgent)
+    return {
+      platform: 'android-webview',
+      engine: 'chrome',
+      engineVersion: chrome === null ? '' : chrome[1],
+      osVersion: android[1],
+    }
+  }
+  const desktopChrome = /Chrome\/(\d+)/.exec(userAgent)
+  if (desktopChrome !== null && !userAgent.includes('Mobile')) {
+    const os = /\b(?:Mac OS X (\d+[._]\d+(?:[._]\d+)*)|Windows NT (\d+\.\d+))\b/.exec(userAgent)
+    const osVersion = os === null ? '' : (os[1] ?? os[2] ?? '').replaceAll('_', '.')
+    return {
+      platform: 'desktop',
+      engine: 'chrome',
+      engineVersion: desktopChrome[1],
+      osVersion,
+    }
+  }
+  return { platform: 'unknown' }
+}
+
 export function enrichLine(line: string, session: DebugSession): string | null {
   let parsed: unknown
   try {
@@ -48,11 +91,16 @@ export function enrichLine(line: string, session: DebugSession): string | null {
   }
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- JSON.parse hands back unknown; this is the boundary check.
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
-  // SAFETY: the checks above prove parsed is a JSON object, so its receivedAt field, when present, is a JSON value.
+  // SAFETY: the checks above prove parsed is a JSON object, so each field read below is a JSON value when present.
+  const event = parsed as { type?: unknown; userAgent?: unknown; receivedAt?: unknown }
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the client payload arrives as raw JSON from the page; userAgent is read only as a string here.
+  if (event.type === 'client' && typeof event.userAgent === 'string') {
+    session.client = parseUserAgent(event.userAgent)
+  }
   return JSON.stringify(
-    Object.assign({}, parsed, {
+    Object.assign({}, event, {
       session,
-      receivedAt: (parsed as { receivedAt?: number }).receivedAt ?? Date.now(),
+      receivedAt: event.receivedAt ?? Date.now(),
     }),
   )
 }

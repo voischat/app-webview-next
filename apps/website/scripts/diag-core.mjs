@@ -143,6 +143,11 @@ export function classify(event) {
   return null
 }
 
+function clientDeviceTag(client) {
+  if (client === null || typeof client !== 'object' || client.platform === undefined) return null
+  return `${client.platform}/${client.engineVersion ?? '?'}`
+}
+
 export function buildReport(events) {
   const groups = new Map()
   for (const event of events) {
@@ -158,6 +163,7 @@ export function buildReport(events) {
         lastSeen: null,
         worktrees: new Set(),
         machines: new Set(),
+        devices: new Set(),
         sample: event,
       }
       groups.set(found.fingerprint, group)
@@ -168,6 +174,8 @@ export function buildReport(events) {
     if (at !== null && (group.lastSeen === null || at > group.lastSeen)) group.lastSeen = at
     group.worktrees.add(event.session?.worktree ?? '(local)')
     group.machines.add(event.session?.host ?? '(unknown)')
+    const deviceTag = clientDeviceTag(event.session?.client)
+    if (deviceTag !== null) group.devices.add(deviceTag)
   }
   return [...groups.values()].sort(
     (a, b) =>
@@ -218,11 +226,16 @@ export function formatReport(groups) {
     'COUNT'.padStart(5) +
     '  FIRST SEEN       LAST SEEN        WHERE                          SAMPLE'
   const rows = groups.map((group) => {
-    const where = `${group.worktrees.size}w/${group.machines.size}m ${[...group.worktrees][0] ?? ''}`
+    const devices = [...group.devices]
+    const base = `${group.worktrees.size}w/${group.machines.size}m ${[...group.worktrees][0] ?? ''}`
+    const width = devices.length === 0 ? 30 : 37
+    const where = (devices.length === 0 ? base : `${base} ${devices[0]}`)
+      .slice(0, width)
+      .padEnd(width)
     return (
       group.category.padEnd(30) +
       String(group.count).padStart(5) +
-      `  ${shortTime(group.firstSeen).padEnd(17)}${shortTime(group.lastSeen).padEnd(16)} ${where.padEnd(30)} ${summarizeEvent(group.sample)}`
+      `  ${shortTime(group.firstSeen).padEnd(17)}${shortTime(group.lastSeen).padEnd(16)} ${where} ${summarizeEvent(group.sample)}`
     )
   })
   return [header, ...rows].join('\n')
@@ -237,6 +250,7 @@ export function toReportJson(groups) {
     lastSeen: group.lastSeen,
     worktrees: [...group.worktrees].sort((a, b) => a.localeCompare(b)),
     machines: [...group.machines].sort((a, b) => a.localeCompare(b)),
+    devices: [...group.devices].sort((a, b) => a.localeCompare(b)),
     sample: redactValue(group.sample),
   }))
 }
