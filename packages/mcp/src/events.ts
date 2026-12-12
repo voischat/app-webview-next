@@ -10,6 +10,25 @@ import {
 } from './json.ts'
 import { redactText } from './redact.ts'
 
+export interface GestureBreadcrumb {
+  at: number
+  gesture: string
+  targetPath: string
+  route: string
+}
+
+export const GESTURE_KINDS = [
+  'pointerdown',
+  'pointerup',
+  'pointercancel',
+  'touchstart',
+  'touchend',
+  'click',
+  'scroll',
+] as const
+
+export const ERROR_SOURCES = ['window', 'unhandledrejection', 'vue', 'console'] as const
+
 export interface DebugEvent {
   type: string
   receivedAt?: number
@@ -34,9 +53,23 @@ export interface DebugEvent {
   protocol?: string
   callbackName?: string
   data?: JsonValue
+  gesture?: string
+  targetPath?: string
+  x?: number
+  y?: number
+  route?: string
+  errorSource?: string
+  trail?: GestureBreadcrumb[]
 }
 
-export const DEBUG_EVENT_TYPES = ['lifecycle', 'network', 'console', 'bridge', 'error'] as const
+export const DEBUG_EVENT_TYPES = [
+  'lifecycle',
+  'network',
+  'console',
+  'bridge',
+  'error',
+  'gesture',
+] as const
 
 const DebugEventSchema = v.object({
   type: v.string(),
@@ -62,6 +95,22 @@ const DebugEventSchema = v.object({
   protocol: v.optional(v.string()),
   callbackName: v.optional(v.string()),
   data: v.optional(JsonValueSchema),
+  gesture: v.optional(v.string()),
+  targetPath: v.optional(v.string()),
+  x: v.optional(v.number()),
+  y: v.optional(v.number()),
+  route: v.optional(v.string()),
+  errorSource: v.optional(v.string()),
+  trail: v.optional(
+    v.array(
+      v.object({
+        at: v.number(),
+        gesture: v.string(),
+        targetPath: v.string(),
+        route: v.string(),
+      }),
+    ),
+  ),
 })
 
 interface ParsedEventLine {
@@ -360,11 +409,17 @@ export function formatDebugEvent(event: DebugEvent): string {
     const callback = event.callbackName ? ` callback=${event.callbackName}` : ''
     return `${at}[bridge:${event.direction ?? '?'}] ${event.protocol ?? '?'}${callback} ${formatValue(event.data)}`
   }
+  if (event.type === 'gesture') {
+    const at2 = event.x === undefined || event.y === undefined ? '' : ` @ ${event.x},${event.y}`
+    const trail = event.trail === undefined ? '' : ` trail=${event.trail.length}`
+    return `${at}[gesture:${event.gesture ?? '?'}] ${event.targetPath ?? ''}${at2} ${event.route ?? ''}${trail}`
+  }
   if (event.type === 'error') {
     const where = event.source
       ? ` (${event.source}:${event.line ?? '?'}:${event.column ?? '?'})`
       : ''
-    return `${at}[JS ERROR] ${truncate(event.message ?? 'Unknown error')}${where}`
+    const origin = event.errorSource ? ` [${event.errorSource}]` : ''
+    return `${at}[JS ERROR${origin}] ${truncate(event.message ?? 'Unknown error')}${where}`
   }
   const raw = parseJson(JSON.stringify(event))
   return `${at}[${event.type}] ${raw === undefined ? '' : truncate(redactText(raw))}`
