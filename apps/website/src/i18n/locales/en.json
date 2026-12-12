@@ -293,7 +293,7 @@
     "emergencyContactSettings": "Emergency Contact Settings",
     "emergencyTipQuota": "· Up to {friendMax} Weila friends and {phoneMax} phone contacts.",
     "emergencyTipNotify": "· Let the person know promptly after adding or changing an emergency contact.",
-    "emergencyTipSos": "· Remaining SOS emergency call notifications: {sos}",
+    "emergencyTipSos": "· Remaining SOS emergency SMS notifications: {sos}",
     "emergencyContactRemove": "Remove Emergency Contact",
     "emergencyContactRemoveConfirm": "Remove {name} from emergency contacts?",
     "emergencyContactRemoved": "Emergency contact removed.",

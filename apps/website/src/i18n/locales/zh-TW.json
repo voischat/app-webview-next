@@ -293,7 +293,7 @@
     "emergencyContactSettings": "緊急聯絡人設定",
     "emergencyTipQuota": "·添加微喇好友的最大數量為{friendMax}，手機號數最大數量為{phoneMax}",
     "emergencyTipNotify": "·添加或修改緊急聯絡人後請及時告知對方",
-    "emergencyTipSos": "·剩餘SOS緊急電話通知次數為 {sos}",
+    "emergencyTipSos": "·剩餘 SOS 緊急簡訊通知次數為 {sos}",
     "emergencyContactRemove": "刪除緊急聯絡人",
     "emergencyContactRemoveConfirm": "確定要刪除緊急聯絡人{name}嗎？",
     "emergencyContactRemoved": "緊急聯絡人已刪除。",
