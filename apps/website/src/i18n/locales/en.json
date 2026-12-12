@@ -29,7 +29,7 @@
   },
   "featureSupport": {
     "title": "Feature support",
-    "simulatedBanner": "This page runs outside a native app WebView. Every feature is simulated as supported and no real bridge request is sent.",
+    "simulatedBanner": "This page runs outside a native app WebView. Every feature state is simulated.",
     "supported": "Supported",
     "unsupported": "Unsupported",
     "unknown": "Unknown",

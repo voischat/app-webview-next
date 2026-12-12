@@ -2,6 +2,7 @@ import { onBridgeReady, type WebviewBridge } from '@vois/webview-bridge'
 import type {} from '@vois/webview-bridge/vois'
 import { emitBridgeDebugEvent } from 'vite-plugin-vois-webview-debug/bridge'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
+import { mergeDebugFeatureAnswer } from '~/utils/bridge/debug-feature-support'
 import { debugUrlPageParams, mergeDebugPageParams } from '~/utils/bridge/debug-page-params'
 
 let bridge: WebviewBridge | undefined
@@ -24,7 +25,9 @@ function mirrored(native: WebviewBridge): WebviewBridge {
               args[1],
               debugUrlPageParams(window.location.search, window.location.hash),
             )
-          : response
+          : args[0] === 'get-feature-support'
+            ? mergeDebugFeatureAnswer(response)
+            : response
       emitBridgeDebugEvent({
         direction: 'receive',
         protocol: args[0],
@@ -37,7 +40,8 @@ function mirrored(native: WebviewBridge): WebviewBridge {
         ),
       })
       // SAFETY: a wrapper cannot restate the caller's generic; this is native's
-      // answer with debug URL params laid over `data` for get-page-params only.
+      // answer with debug URL params laid over `data` for get-page-params and a
+      // canned feature map laid over `data` for get-feature-support.
       return answered as never
     } catch (error) {
       emitBridgeDebugEvent({
