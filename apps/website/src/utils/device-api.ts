@@ -565,6 +565,12 @@ function toEmergencyContactList(dto: EmergencyContactsDto): EmergencyContactList
   }
 }
 
+function allowListContactWithMissingTypeAsFriend(
+  contact: EmergencyContactDto,
+): EmergencyContactDto {
+  return contact.type === undefined ? { ...contact, type: 2 } : contact
+}
+
 export async function getEmergencyContacts(deviceId: number): Promise<EmergencyContactList> {
   const response = await weilaFetch<EmergencyContactsDto>('/v2/subuser/emergency-contact-get', {
     body: { user_id: deviceId },
@@ -577,7 +583,9 @@ export async function getAddableEmergencyContacts(deviceId: number): Promise<Eme
     '/v2/subuser/emergency-contact-friend-allow-getall',
     { body: { user_id: deviceId } },
   )
-  return toEmergencyContactList(response.data)
+  const dto = response.data
+  const contacts = (dto.contacts ?? []).map(allowListContactWithMissingTypeAsFriend)
+  return toEmergencyContactList({ ...dto, contacts })
 }
 
 export async function addEmergencyFriendContact(deviceId: number, friendId: number): Promise<void> {
