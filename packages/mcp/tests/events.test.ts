@@ -113,6 +113,69 @@ test('formatDebugEvent truncates long values', () => {
   expect(formatted).toContain('(+')
 })
 
+test('readEventsFile decodes gesture events and error provenance', () => {
+  const content = [
+    JSON.stringify({
+      type: 'gesture',
+      gesture: 'click',
+      targetPath: 'button#submit.login',
+      x: 42,
+      y: 300,
+      route: '#/login',
+      receivedAt: 10,
+    }),
+    JSON.stringify({
+      type: 'error',
+      message: 'boom',
+      errorSource: 'window',
+      route: '#/login',
+      stack: 'Error: boom\n    at login (app.js:1:2)',
+      trail: [{ at: 9, gesture: 'pointerdown', targetPath: 'button#submit', route: '#/login' }],
+      receivedAt: 20,
+    }),
+  ].join('\n')
+  const { events, skipped } = readEventsFile(content)
+  expect(skipped).toBe(0)
+  expect(events[0]).toMatchObject({
+    type: 'gesture',
+    gesture: 'click',
+    targetPath: 'button#submit.login',
+    x: 42,
+    y: 300,
+    route: '#/login',
+  })
+  expect(events[1]).toMatchObject({
+    type: 'error',
+    errorSource: 'window',
+    route: '#/login',
+    trail: [{ gesture: 'pointerdown', targetPath: 'button#submit' }],
+  })
+})
+
+test('formatDebugEvent renders gestures and tags the error source', () => {
+  const { events } = readEventsFile(
+    [
+      JSON.stringify({
+        type: 'gesture',
+        gesture: 'scroll',
+        targetPath: 'div.list',
+        route: '#/devices',
+        receivedAt: 50,
+      }),
+      JSON.stringify({
+        type: 'error',
+        message: 'boom',
+        errorSource: 'unhandledrejection',
+        receivedAt: 60,
+      }),
+    ].join('\n'),
+  )
+  expect(formatDebugEvent(events[0]!)).toMatch(
+    /^\d{2}:\d{2}:\d{2} \[gesture:scroll\] div\.list #\/devices$/,
+  )
+  expect(formatDebugEvent(events[1]!)).toContain('[JS ERROR [unhandledrejection]] boom')
+})
+
 const bridgeEvents: DebugEvent[] = [
   {
     type: 'bridge',
