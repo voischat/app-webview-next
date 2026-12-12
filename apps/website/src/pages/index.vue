@@ -32,6 +32,10 @@ const testToolsEnabled = loginEnabled
           <span>{{ t('settings.title') }}</span>
           <span class="row-chevron" aria-hidden="true" />
         </RouterLink>
+        <RouterLink to="/feature-support" class="min-h-12 w-full nav-item">
+          <span>{{ t('home.featureSupport') }}</span>
+          <span class="row-chevron" aria-hidden="true" />
+        </RouterLink>
         <RouterLink v-if="testToolsEnabled" to="/test-tools" class="min-h-12 w-full nav-item">
           <span>{{ t('home.testTools') }}</span>
           <span class="row-chevron" aria-hidden="true" />

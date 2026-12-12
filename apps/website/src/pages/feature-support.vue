@@ -1,0 +1,65 @@
+<script setup lang="ts">
+import { computed, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+import PageHeader from '~/components/PageHeader.vue'
+import {
+  APP_FEATURES,
+  featureMode,
+  featureState,
+  probeFeatureSupport,
+  type FeatureState,
+} from '~/utils/bridge/feature-bridge'
+
+const { t } = useI18n({ useScope: 'global' })
+
+const catalog = new Set<string>(APP_FEATURES)
+const simulated = featureMode() === 'simulated'
+
+const rows = computed(() => {
+  const snapshot = featureState()
+  const extras = Object.keys(snapshot).filter((key) => !catalog.has(key))
+  return [...APP_FEATURES, ...extras].map((key) => ({ key, state: snapshot[key] ?? 'unknown' }))
+})
+
+function featureLabel(key: string): string {
+  return catalog.has(key) ? t(`featureSupport.features.${key}`) : key
+}
+
+function stateLabel(state: FeatureState): string {
+  if (state === true) return t('featureSupport.supported')
+  if (state === false) return t('featureSupport.unsupported')
+  return t('featureSupport.unknown')
+}
+
+function stateClass(state: FeatureState): string {
+  if (state === true) return 'text-primary'
+  if (state === false) return 'text-danger'
+  return 'text-text-secondary'
+}
+
+onMounted(() => {
+  void probeFeatureSupport()
+})
+</script>
+
+<template>
+  <div class="page">
+    <PageHeader :title="t('featureSupport.title')" />
+    <main class="space-y-6 p-4">
+      <p v-if="simulated" class="card text-small text-text-secondary">
+        {{ t('featureSupport.simulatedBanner') }}
+      </p>
+      <ul class="panel">
+        <li v-for="row in rows" :key="row.key" class="panel-row min-h-12 text-body">
+          <span class="min-w-0">
+            <span class="block">{{ featureLabel(row.key) }}</span>
+            <span class="block font-mono text-2nd-body">{{ row.key }}</span>
+          </span>
+          <span class="text-2nd-body" :class="stateClass(row.state)">
+            {{ stateLabel(row.state) }}
+          </span>
+        </li>
+      </ul>
+    </main>
+  </div>
+</template>

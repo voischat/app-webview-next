@@ -12,7 +12,8 @@
     "helpCenter": "帮助中心",
     "deviceManagement": "设备管理",
     "testTools": "测试工具",
-    "version": "版本 {version}"
+    "version": "版本 {version}",
+    "featureSupport": "功能支持"
   },
   "testTools": {
     "title": "测试工具",
@@ -25,6 +26,27 @@
     "urlInterceptScheme": "链接点击（自定义 scheme）",
     "urlInterceptTel": "链接点击（tel:）",
     "urlInterceptIframe": "隐藏 iframe（子帧）"
+  },
+  "featureSupport": {
+    "title": "功能支持",
+    "simulatedBanner": "当前页面运行在非原生 WebView 中，所有功能按支持模拟，未发送真实桥接请求。",
+    "supported": "支持",
+    "unsupported": "不支持",
+    "unknown": "未知",
+    "features": {
+      "close-page": "关闭页面",
+      "get-page-params": "读取页面参数",
+      "start-location": "开启定位",
+      "get-location": "读取位置",
+      "get-permissions": "查询权限",
+      "write-clipboard": "写入剪贴板",
+      "read-clipboard": "读取剪贴板",
+      "wechat-app-prepay": "微信支付",
+      "ios-app-prepay": "Apple 内购",
+      "open-session": "打开聊天",
+      "get-feature-support": "功能支持查询",
+      "navigate-to": "原生导航"
+    }
   },
   "login": {
     "title": "登录",
