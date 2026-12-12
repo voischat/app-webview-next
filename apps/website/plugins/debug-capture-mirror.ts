@@ -151,7 +151,7 @@ export function mirrorMiddleware(
       if (!warnedStoreFailure) {
         warnedStoreFailure = true
         console.warn(
-          `[vois-debug-capture-mirror] store write failed, diag events will not be mirrored: ${error instanceof Error ? error.message : error}`,
+          `[vois-debug-capture-mirror] store write failed, diag events will not be mirrored: ${error instanceof Error ? error.message : String(error)}`,
         )
       }
     }
