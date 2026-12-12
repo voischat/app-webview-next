@@ -73,6 +73,9 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
       cssTarget: chromeEsbuildTarget,
     },
     envDir: voisConfigDir,
+    optimizeDeps: {
+      rolldownOptions: { transform: { target: ['es2015', chromeEsbuildTarget] } },
+    },
     server: {
       host: true,
       port: 3021,
