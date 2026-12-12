@@ -12,7 +12,8 @@
     "helpCenter": "Help center",
     "deviceManagement": "Device management",
     "testTools": "Test tools",
-    "version": "Version {version}"
+    "version": "Version {version}",
+    "featureSupport": "Feature support"
   },
   "testTools": {
     "title": "Test tools",
@@ -25,6 +26,27 @@
     "urlInterceptScheme": "Link click (custom scheme)",
     "urlInterceptTel": "Link click (tel:)",
     "urlInterceptIframe": "Hidden iframe (subframe)"
+  },
+  "featureSupport": {
+    "title": "Feature support",
+    "simulatedBanner": "This page runs outside a native app WebView. Every feature is simulated as supported and no real bridge request is sent.",
+    "supported": "Supported",
+    "unsupported": "Unsupported",
+    "unknown": "Unknown",
+    "features": {
+      "close-page": "Close page",
+      "get-page-params": "Read page params",
+      "start-location": "Start location",
+      "get-location": "Read location",
+      "get-permissions": "Query permissions",
+      "write-clipboard": "Write clipboard",
+      "read-clipboard": "Read clipboard",
+      "wechat-app-prepay": "WeChat payment",
+      "ios-app-prepay": "Apple in-app purchase",
+      "open-session": "Open chat",
+      "get-feature-support": "Feature support query",
+      "navigate-to": "Native navigation"
+    }
   },
   "login": {
     "title": "Sign in",

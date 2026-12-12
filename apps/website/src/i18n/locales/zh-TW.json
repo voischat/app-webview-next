@@ -12,7 +12,8 @@
     "helpCenter": "說明中心",
     "deviceManagement": "裝置管理",
     "testTools": "測試工具",
-    "version": "版本 {version}"
+    "version": "版本 {version}",
+    "featureSupport": "功能支援"
   },
   "testTools": {
     "title": "測試工具",
@@ -25,6 +26,27 @@
     "urlInterceptScheme": "連結點擊（自訂 scheme）",
     "urlInterceptTel": "連結點擊（tel:）",
     "urlInterceptIframe": "隱藏 iframe（子影格）"
+  },
+  "featureSupport": {
+    "title": "功能支援",
+    "simulatedBanner": "當前頁面執行在非原生 WebView 中，所有功能按支援模擬，未發送真實橋接請求。",
+    "supported": "支援",
+    "unsupported": "不支援",
+    "unknown": "未知",
+    "features": {
+      "close-page": "關閉頁面",
+      "get-page-params": "讀取頁面參數",
+      "start-location": "開啟定位",
+      "get-location": "讀取位置",
+      "get-permissions": "查詢權限",
+      "write-clipboard": "寫入剪貼簿",
+      "read-clipboard": "讀取剪貼簿",
+      "wechat-app-prepay": "微信支付",
+      "ios-app-prepay": "Apple 內購",
+      "open-session": "開啟聊天",
+      "get-feature-support": "功能支援查詢",
+      "navigate-to": "原生導航"
+    }
   },
   "login": {
     "title": "登入",
