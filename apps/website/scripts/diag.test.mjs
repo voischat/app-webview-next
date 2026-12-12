@@ -17,10 +17,13 @@ import {
   classify,
   digestGroups,
   fingerprint,
+  formatRecent,
   normalizeMessage,
+  recentEntries,
   redactValue,
   renderDetail,
   scrubText,
+  toRecentJson,
   toReportJson,
   worktreeSlug,
 } from './diag-core.mjs'
@@ -420,6 +423,111 @@ test('scrubbing redacts bare credential params in message and stack text', () =>
   expect(out).toContain('token=[redacted]')
   expect(out).not.toContain(marker)
   expect(out).toContain('next=ok')
+})
+
+test('recent entries take the chronologically last events and keep file order for ties', () => {
+  const make = (message, receivedAt, trail) => ({
+    ...windowError(message, `Error\n    at x (${message}.js:1:1)`, receivedAt),
+    trail,
+  })
+  const events = [make('first', 300), make('oldest', 100), make('middle', 200)]
+  expect(recentEntries(events, 2).map((entry) => entry.event.message)).toEqual(['middle', 'first'])
+
+  const tied = [make('a', 200), make('b', 200), make('c', 100)]
+  expect(recentEntries(tied, 2).map((entry) => entry.event.message)).toEqual(['a', 'b'])
+  expect(recentEntries(tied, 1).map((entry) => entry.event.message)).toEqual(['b'])
+})
+
+test('recent formatting prints time, category, fingerprint, summary, and the detail hint', () => {
+  const event = windowError(
+    'Cannot read x of undefined',
+    'Error\n    at a (a.js:1:1)',
+    1_700_000_000_000,
+  )
+  const lines = formatRecent(recentEntries([event], 10)).split('\n')
+  expect(lines).toHaveLength(2)
+  expect(lines[0]).toMatch(
+    /^\d\d:\d\d {2}js-window-error\s{2,}[0-9a-f]{6} {2}window: Cannot read x of undefined/,
+  )
+  expect(lines[1]).toMatch(/^use --detail [0-9a-f]{6} for the full event$/)
+  expect(formatRecent(recentEntries([], 10))).toBe('no findings')
+})
+
+test('recent json entries stay compact and keep the gesture trail when present', () => {
+  const trail = [{ at: 1, gesture: 'click', targetPath: 'button#go', route: '#/login' }]
+  const events = [
+    {
+      ...windowError('with trail', 'Error\n    at a (a.js:1:1)', 1_700_000_000_000),
+      trail,
+    },
+    {
+      type: 'network',
+      method: 'GET',
+      url: 'https://h/v2/x',
+      status: 500,
+      receivedAt: 1_700_000_000_001,
+    },
+  ]
+  const entries = toRecentJson(recentEntries(events, 10))
+  expect(entries).toHaveLength(2)
+  expect(entries[0]).toMatchObject({
+    at: 1_700_000_000_000,
+    category: 'js-window-error',
+    trail,
+  })
+  expect(entries[0].fingerprint).toMatch(/^[0-9a-f]{6}$/)
+  expect(entries[1].trail).toBeUndefined()
+  expect(Object.keys(JSON.parse(JSON.stringify(entries[1])))).toEqual([
+    'at',
+    'category',
+    'fingerprint',
+    'summary',
+  ])
+})
+
+test('the CLI --recent view defaults to 10 events and applies --json', () => {
+  const mirrorDir = tempMirror()
+  mkdirSync(join(mirrorDir, 'wt'), { recursive: true })
+  const base = 1_700_000_000_000
+  const session = {
+    worktree: 'wt-1',
+    branch: 'main',
+    commit: 'c',
+    host: 'mac.local',
+    port: 3021,
+    startedAt: 0,
+  }
+  const lines = []
+  for (let index = 0; index < 12; index += 1) {
+    lines.push(
+      JSON.stringify(
+        windowError(
+          `recent probe ${index}`,
+          'Error\n    at x (x.js:1:1)',
+          base + index * 1000,
+          session,
+        ),
+      ),
+    )
+  }
+  writeFileSync(join(mirrorDir, 'wt', 'events.jsonl'), lines.join('\n') + '\n')
+
+  const out = runCli(['--recent'], mirrorDir)
+  const outLines = out.trim().split('\n')
+  expect(outLines).toHaveLength(11)
+  expect(outLines[0]).toMatch(
+    /^\d\d:\d\d {2}js-window-error\s{2,}[0-9a-f]{6} {2}window: recent probe 2/,
+  )
+  expect(outLines[9]).toContain('recent probe 11')
+  expect(outLines[10]).toMatch(/^use --detail [0-9a-f]{6} for the full event$/)
+
+  const recentJson = JSON.parse(runCli(['--recent', '2', '--json'], mirrorDir))
+  expect(recentJson).toHaveLength(2)
+  expect(recentJson[0]).toMatchObject({
+    at: base + 10_000,
+    category: 'js-window-error',
+  })
+  expect(recentJson[1].summary).toContain('recent probe 11')
 })
 
 test('worktreeSlug formulas stay identical between the mirror and the CLI', async () => {

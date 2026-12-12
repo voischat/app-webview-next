@@ -7,8 +7,11 @@ import {
   buildReport,
   classify,
   digestGroups,
+  formatRecent,
   formatReport,
+  recentEntries,
   renderDetail,
+  toRecentJson,
   toReportJson,
   worktreeSlug,
 } from './diag-core.mjs'
@@ -18,13 +21,29 @@ function localCapturePath() {
 }
 
 function parseArgs(argv) {
-  const args = { detail: null, since: null, kind: null, json: false, digest: false, notify: false }
+  const args = {
+    detail: null,
+    since: null,
+    kind: null,
+    recent: false,
+    recentCount: 10,
+    json: false,
+    digest: false,
+    notify: false,
+  }
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '--detail') args.detail = argv[(index += 1)] ?? null
     else if (arg === '--since') args.since = argv[(index += 1)] ?? null
     else if (arg === '--kind') args.kind = argv[(index += 1)] ?? null
-    else if (arg === '--json') args.json = true
+    else if (arg === '--recent') {
+      args.recent = true
+      const next = argv[index + 1]
+      if (next !== undefined && /^\d+$/.test(next)) {
+        args.recentCount = Number(next)
+        index += 1
+      }
+    } else if (arg === '--json') args.json = true
     else if (arg === '--digest') args.digest = true
     else if (arg === '--notify') args.notify = true
     else if (arg.startsWith('--')) {
@@ -148,6 +167,12 @@ async function main() {
       console.error(`diag notify failed: ${error.message}`)
       process.exitCode = 1
     }
+    return
+  }
+
+  if (args.recent) {
+    const entries = recentEntries(loadEvents(mirrorRoot), args.recentCount)
+    console.log(args.json ? JSON.stringify(toRecentJson(entries), null, 2) : formatRecent(entries))
     return
   }
 

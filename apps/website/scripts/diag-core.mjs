@@ -203,23 +203,23 @@ function truncate(text, limit) {
   return single.length <= limit ? single : `${single.slice(0, limit)}…`
 }
 
-export function summarizeEvent(event) {
+export function summarizeEvent(event, limit = 80) {
   const clean = redactValue(event)
   if (clean.type === 'error') {
-    return truncate(`${clean.errorSource ?? 'error'}: ${clean.message ?? ''}`, 80)
+    return truncate(`${clean.errorSource ?? 'error'}: ${clean.message ?? ''}`, limit)
   }
   if (clean.type === 'bridge') {
     const errcode = typeof clean.data?.errcode === 'number' ? ` errcode ${clean.data.errcode}` : ''
     const errmsg = clean.data?.errmsg === undefined ? '' : ` ${clean.data.errmsg}`
-    return truncate(`${clean.direction ?? '?'} ${clean.protocol ?? '?'}${errcode}${errmsg}`, 80)
+    return truncate(`${clean.direction ?? '?'} ${clean.protocol ?? '?'}${errcode}${errmsg}`, limit)
   }
   if (clean.type === 'network') {
-    return truncate(`${clean.method ?? 'GET'} ${clean.status ?? '?'} ${clean.url ?? ''}`, 80)
+    return truncate(`${clean.method ?? 'GET'} ${clean.status ?? '?'} ${clean.url ?? ''}`, limit)
   }
   if (clean.type === 'console') {
-    return truncate(argsText(clean.args), 80)
+    return truncate(argsText(clean.args), limit)
   }
-  return truncate(JSON.stringify(clean), 80)
+  return truncate(JSON.stringify(clean), limit)
 }
 
 function shortTime(ms) {
@@ -264,4 +264,40 @@ export function toReportJson(groups) {
 
 export function renderDetail(events) {
   return events.map((event) => JSON.stringify(redactValue(event), null, 2)).join('\n---\n')
+}
+
+function eventTime(event) {
+  return typeof event.receivedAt === 'number' ? event.receivedAt : 0
+}
+
+export function recentEntries(events, limit) {
+  const classified = []
+  for (const event of events) {
+    const found = classify(event)
+    if (found !== null) classified.push({ event, found })
+  }
+  const sorted = classified.sort((a, b) => eventTime(a.event) - eventTime(b.event))
+  return sorted.slice(Math.max(0, sorted.length - limit))
+}
+
+export function formatRecent(entries) {
+  if (entries.length === 0) return 'no findings'
+  const lines = entries.map((entry) => {
+    const at = eventTime(entry.event)
+    const time = at === 0 ? '--:--' : new Date(at).toTimeString().slice(0, 5)
+    return `${time}  ${entry.found.category.padEnd(30)}  ${entry.found.fingerprint.slice(0, 6)}  ${summarizeEvent(entry.event, 60)}`
+  })
+  const last = entries[entries.length - 1]
+  lines.push(`use --detail ${last.found.fingerprint.slice(0, 6)} for the full event`)
+  return lines.join('\n')
+}
+
+export function toRecentJson(entries) {
+  return entries.map((entry) => ({
+    at: eventTime(entry.event),
+    category: entry.found.category,
+    fingerprint: entry.found.fingerprint.slice(0, 6),
+    summary: summarizeEvent(entry.event),
+    trail: entry.event.trail,
+  }))
 }
