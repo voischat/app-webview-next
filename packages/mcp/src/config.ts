@@ -24,6 +24,8 @@ export interface CliOverrides {
 
 export const DEFAULT_PORTS = [3021, 5173, 8080]
 
+export const LOCAL_CAPTURE_SUBPATH = join('.tmp', 'vois-webview-debug', 'events.jsonl')
+
 export const DEFAULT_API_BASE = 'https://api.voischat.cn'
 
 const FIXED_ACCOUNT: DebugCredentials = {
@@ -104,7 +106,5 @@ function readPortList(raw: string | undefined): number[] | undefined {
 
 function defaultEventsFile(): string {
   const here = findRepoRoot(import.meta.dirname ?? '.')
-  return here === undefined
-    ? ''
-    : join(here, 'apps', 'website', '.tmp', 'vois-webview-debug', 'events.jsonl')
+  return here === undefined ? '' : join(here, 'apps', 'website', LOCAL_CAPTURE_SUBPATH)
 }

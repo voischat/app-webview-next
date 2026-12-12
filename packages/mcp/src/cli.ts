@@ -3,7 +3,7 @@ import { createInterface } from 'node:readline'
 import packageJson from '../package.json' with { type: 'json' }
 import type { JsonValue } from './json.ts'
 import { parseJson } from './json.ts'
-import { resolveConfig } from './config.ts'
+import { resolveConfig, DEFAULT_PORTS } from './config.ts'
 import { parseArgv } from './argv.ts'
 import { createDebugTools } from './tools.ts'
 import { createMcpHandler } from './mcp.ts'
@@ -14,7 +14,7 @@ Usage: vois-webview-mcp [--port <n>]... [--events-file <path>]
 
 Options:
   --port <n>          Debug server port to probe; repeatable. Falls back to
-                      $VOIS_DEBUG_PORTS, then 3021, 5173, 8080.
+                      $VOIS_DEBUG_PORTS, then ${DEFAULT_PORTS.join(', ')}.
   --events-file <p>   JSONL capture to read. Falls back to $VOIS_DEBUG_EVENTS_FILE,
                       then apps/website/.tmp/vois-webview-debug/events.jsonl.
 
