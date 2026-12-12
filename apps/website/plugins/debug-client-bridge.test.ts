@@ -203,3 +203,25 @@ test('full mode caps the emitted trail at 20 breadcrumbs', () => {
   expect(errors).toHaveLength(1)
   expect(errors[0]?.trail).toHaveLength(20)
 })
+
+test('full mode coalesces identical errors and flushes the repeat count on pagehide', () => {
+  const { posted, dispatch, doc, win } = boot('http://localhost:3021/#/login')
+  win.onerror?.('repeat boom', 'app.js', 1, 1)
+  win.onerror?.('repeat boom', 'app.js', 1, 1)
+  win.onerror?.('repeat boom', 'app.js', 1, 1)
+  win.onerror?.('other boom', 'app.js', 2, 2)
+
+  const errors = byType(posted, 'error')
+  expect(errors).toHaveLength(2)
+  expect(errors[0]).toMatchObject({
+    errorSource: 'window',
+    message: 'repeat boom',
+    repeatCount: 1,
+  })
+  expect(errors[1]).toMatchObject({ message: 'other boom', repeatCount: 1 })
+
+  dispatch(doc, 'pagehide')
+  const flushed = byType(posted, 'error')
+  expect(flushed).toHaveLength(3)
+  expect(flushed[2]).toMatchObject({ message: 'repeat boom', repeatCount: 3 })
+})
