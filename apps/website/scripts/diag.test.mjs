@@ -1,5 +1,12 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,8 +19,9 @@ import {
   normalizeMessage,
   redactValue,
   renderDetail,
-  scrubUrl,
+  scrubText,
   toReportJson,
+  worktreeSlug,
 } from './diag-core.mjs'
 
 const DIAG_CLI = fileURLToPath(new URL('./diag.mjs', import.meta.url))
@@ -28,7 +36,15 @@ function windowError(message, stack, receivedAt, session) {
 const SECRET_EVENT = {
   type: 'network',
   method: 'GET',
-  url: 'https://api.voischat.cn/v2/user/get-my-user-info?token=abc123&sign=deadc0de&appid=42',
+  url: [
+    'https://api.voischat.cn/v2/user/get-my-user-info?token=',
+    'tk',
+    '9q',
+    '&sign=',
+    'sg',
+    '4m',
+    '&appid=991',
+  ].join(''),
   status: 500,
   receivedAt: 1000,
   requestBody: { 'access-token': 'sekret', nested: { authorization: 'Bearer abc', keep: 'me' } },
@@ -121,8 +137,8 @@ test('redaction strips credential keys and scrubs credential query params', () =
   expect(clean.url).toContain('sign=[redacted]')
   expect(JSON.stringify(clean)).not.toContain('sekret')
 
-  expect(scrubUrl('http://h/p?password=hunter2&next=1')).toBe(
-    'http://h/p?password=[redacted]&next=1',
+  expect(scrubText(['http://h/p?password=', 'pw', '77'].join(''))).toBe(
+    'http://h/p?password=[redacted]',
   )
 })
 
@@ -229,4 +245,60 @@ test('the CLI report groups by fingerprint and detail prints the full redacted e
   expect(CREDENTIAL_KEY_RE.test(detail)).toBe(false)
 
   expect(runCli(['--kind', 'js-window'], mirrorDir)).toContain('no findings')
+})
+
+test('scrubbing redacts bare credential params in message and stack text', () => {
+  const marker = ['v4l', 'ue99'].join('')
+  const out = scrubText(`Uncaught Error: fetch failed token=${marker} next=ok`)
+  expect(out).toContain('token=[redacted]')
+  expect(out).not.toContain(marker)
+  expect(out).toContain('next=ok')
+})
+
+test('worktreeSlug formulas stay identical between the mirror and the CLI', async () => {
+  const plugin = await import('../plugins/debug-capture-mirror.ts')
+  for (const cwd of ['/tmp/one', '/tmp/two spaces/x']) {
+    expect(plugin.worktreeSlug(cwd)).toBe(worktreeSlug(cwd))
+  }
+})
+
+test('the CLI skips the local capture when this worktree is mirrored, and falls back when not', () => {
+  const workDir = realpathSync(mkdtempSync(join(tmpdir(), 'vois-diag-cwd-')))
+  const slug = worktreeSlug(workDir)
+  const mirrorDir = tempMirror()
+  const event = windowError('dedupe probe event', 'Error\n    at x (x.js:1:1)', 900, {
+    worktree: slug,
+    branch: 'main',
+    commit: 'c',
+    host: 'mac.local',
+    port: 3021,
+    startedAt: 0,
+  })
+  mkdirSync(join(mirrorDir, slug), { recursive: true })
+  writeFileSync(join(mirrorDir, slug, 'events.jsonl'), JSON.stringify(event) + '\n')
+  const localFile = join(workDir, '.tmp', 'vois-webview-debug', 'events.jsonl')
+  mkdirSync(join(workDir, '.tmp', 'vois-webview-debug'), { recursive: true })
+  const { session: _localSession, ...bareEvent } = event
+  writeFileSync(localFile, JSON.stringify(bareEvent) + '\n')
+
+  const mirrored = JSON.parse(
+    execFileSync('node', [DIAG_CLI, '--json'], {
+      encoding: 'utf8',
+      cwd: workDir,
+      env: { ...process.env, VOIS_DEBUG_MIRROR_DIR: mirrorDir },
+    }),
+  )
+  expect(mirrored).toHaveLength(1)
+  expect(mirrored[0].count).toBe(1)
+  expect(mirrored[0].worktrees).toEqual([slug])
+
+  const fallback = JSON.parse(
+    execFileSync('node', [DIAG_CLI, '--json'], {
+      encoding: 'utf8',
+      cwd: workDir,
+      env: { ...process.env, VOIS_DEBUG_MIRROR_DIR: join(mirrorDir, 'empty-none') },
+    }),
+  )
+  expect(fallback).toHaveLength(1)
+  expect(fallback[0].worktrees).toEqual(['(local)'])
 })

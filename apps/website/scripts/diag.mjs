@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* oxlint-disable anti-slop/no-runtime-typeof -- These scripts classify untyped debug-capture JSON at its boundary, where typeof is the only honest narrowing. */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
@@ -10,6 +10,7 @@ import {
   formatReport,
   renderDetail,
   toReportJson,
+  worktreeSlug,
 } from './diag-core.mjs'
 
 function localCapturePath() {
@@ -46,13 +47,17 @@ function readJsonl(file, into) {
 
 function loadEvents(mirrorRoot) {
   const events = []
+  let ownMirrored = false
+  const slug = worktreeSlug(process.cwd())
   if (existsSync(mirrorRoot)) {
     for (const entry of readdirSync(mirrorRoot, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name.startsWith('.')) continue
-      readJsonl(join(mirrorRoot, entry.name, 'events.jsonl'), events)
+      const file = join(mirrorRoot, entry.name, 'events.jsonl')
+      if (entry.name === slug && existsSync(file) && statSync(file).size > 0) ownMirrored = true
+      readJsonl(file, events)
     }
   }
-  readJsonl(localCapturePath(), events)
+  if (!ownMirrored) readJsonl(localCapturePath(), events)
   return events
 }
 

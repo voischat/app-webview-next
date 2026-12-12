@@ -1,5 +1,6 @@
 /* oxlint-disable anti-slop/no-runtime-typeof -- These scripts classify untyped debug-capture JSON at its boundary, where typeof is the only honest narrowing. */
 import { createHash } from 'node:crypto'
+import { basename } from 'node:path'
 
 export const REDACT_KEYS = new Set([
   'access-token',
@@ -12,13 +13,22 @@ export const REDACT_KEYS = new Set([
 
 const REDACTED = '[redacted]'
 const QUERY_PARAM_RE = /([?&](?:access-token|token|sign|appid|password)=)[^&#]*/gi
+const BARE_PARAM_RE = /\b(?:access-token|token|sign|appid|password)=[^\s&"']+/gi
 
-export function scrubUrl(text) {
-  return String(text).replace(QUERY_PARAM_RE, `$1${REDACTED}`)
+export function scrubText(text) {
+  return String(text)
+    .replace(QUERY_PARAM_RE, `$1${REDACTED}`)
+    .replace(BARE_PARAM_RE, (match) => `${match.split('=')[0]}=${REDACTED}`)
+}
+
+export function worktreeSlug(cwd) {
+  const safe = basename(cwd).replace(/[^a-zA-Z0-9._-]+/g, '-')
+  const digest = createHash('sha1').update(cwd).digest('hex').slice(0, 6)
+  return `${safe}-${digest}`
 }
 
 export function redactValue(value) {
-  if (typeof value === 'string') return scrubUrl(value)
+  if (typeof value === 'string') return scrubText(value)
   if (Array.isArray(value)) return value.map(redactValue)
   if (value !== null && typeof value === 'object') {
     const out = {}
