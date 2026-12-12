@@ -1,4 +1,4 @@
 import blocklist from './uno.blocklist.json' with { type: 'json' }
-import { templateConfig } from 'eslint-config'
+import { templateConfig } from 'lint-config'
 
 export default templateConfig({ blocklist, unoConfigPath: './uno.config.ts' })

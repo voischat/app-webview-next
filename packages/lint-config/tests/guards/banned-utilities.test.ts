@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { createGenerator } from 'unocss'
-import unoConfig from '../../uno.config'
+import unoConfig from '../../../../apps/website/uno.config.ts'
 
 describe('banned utilities', () => {
   it('blocks text-xs and keeps the text scale', async () => {
