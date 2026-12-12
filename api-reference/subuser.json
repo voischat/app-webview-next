@@ -371,6 +371,82 @@
         ]
       }
     },
+    "POST /v2/subuser/emergency-contact-friend-allow-getall": {
+      "name": "获取所有可添加紧急联系人",
+      "request": {
+        "body": [
+          [
+            "user_id",
+            "number",
+            "设备用户ID",
+            1
+          ]
+        ],
+        "bodyExample": [
+          "{",
+          "    \"user_id\": 1254040",
+          "}"
+        ]
+      },
+      "responses": {
+        "成功": [
+          [
+            "contacts",
+            "array",
+            "",
+            1
+          ],
+          [
+            "contacts.avatar",
+            "string",
+            "联系人头像(微喇好友有效)",
+            1
+          ],
+          [
+            "contacts.id",
+            "number",
+            "微喇好友为",
+            1
+          ],
+          [
+            "contacts.name",
+            "string",
+            "昵称",
+            1
+          ],
+          [
+            "contacts.number",
+            "string",
+            "微喇号或手机号",
+            1
+          ],
+          [
+            "contacts.type",
+            "number",
+            "类型 1 手机联系人 2 好友联系人",
+            1
+          ],
+          [
+            "sos_friend_limit",
+            "number",
+            "告警好友最大数量",
+            1
+          ],
+          [
+            "sos_phone_limit",
+            "number",
+            "告警手机号最大数量",
+            1
+          ],
+          [
+            "sos_times",
+            "number",
+            "手机号告警剩余次数",
+            1
+          ]
+        ]
+      }
+    },
     "POST /v2/subuser/emergency-contact-get": {
       "name": "获取紧急联系人信息",
       "request": {
@@ -1339,7 +1415,7 @@
       "request": {
         "bodyExample": [
           "{",
-          "\t\"user_id\": 441",
+          "\t\"user_id\": 1255092",
           "}"
         ]
       },
