@@ -83,6 +83,6 @@ recreated; the bounded retry surfaces that as the same retryable error state.
 
 ## H5 side
 
-`apps/website/src/utils/bridge/location-bridge.ts` declares the
+`apps/website/src/bridge/location-bridge.ts` declares the
 `get-permissions` types (`BridgePermissionName`, `GetPermissionsResponse`);
 `useRealtimeLocation` probes it on every start round for the UI label only.

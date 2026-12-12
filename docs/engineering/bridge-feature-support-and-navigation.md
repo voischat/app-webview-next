@@ -155,12 +155,12 @@ export type FeatureKey = keyof BridgeProtocolMap
 
 | 文件 | 改动 |
 | --- | --- |
-| `apps/website/src/utils/bridge/feature-bridge.ts` | 新增：能力查询、三态缓存、响应解析 |
-| `apps/website/src/utils/bridge/navigation-bridge.ts` | 新增：`navigate-to` 调用、超时、失败分类 |
+| `apps/website/src/bridge/feature-bridge.ts` | 新增：能力查询、三态缓存、响应解析 |
+| `apps/website/src/bridge/navigation-bridge.ts` | 新增：`navigate-to` 调用、超时、失败分类 |
 | `apps/website/src/pages/devices/[id]/location.vue` | 「导航到 TA」改走 `navigate-to`，保留网页回退 |
 | `apps/website/src/pages/devices/[id]/track.vue` | 同上 |
 | `apps/website/src/pages/devices/[id].vue` | 「发起聊天」按 `open-session` flag 显示 |
-| `apps/website/src/utils/shared-points.ts` | 网页回退 URL 不变 |
+| `apps/website/src/utils/geo/shared-points.ts` | 网页回退 URL 不变 |
 
 `@vois/webview-bridge` 的类型映射用 `declare module` 扩展，不需要改包本身。
 

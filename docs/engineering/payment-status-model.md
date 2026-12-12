@@ -21,7 +21,7 @@ description: '流量卡充值记录的支付/续费状态模型：接口码表�
 
 ## 边界解析
 
-`parseRenewOrderState(status, chargeStatus)`（`apps/website/src/utils/device-api.ts`）在 `toRenewOrderRecord` 里把二元组解析成 `RenewOrderState`：`payment` 和 `charge` 两个子状态各自独立解析，页面分别渲染，不读原始数字。
+`parseRenewOrderState(status, chargeStatus)`（`apps/website/src/api/device.ts`）在 `toRenewOrderRecord` 里把二元组解析成 `RenewOrderState`：`payment` 和 `charge` 两个子状态各自独立解析，页面分别渲染，不读原始数字。
 
 | 输入 | 输出 |
 | --- | --- |

@@ -22,11 +22,11 @@ description: 'App 5.0.8 桥接变更记录与 H5 侧接入说明：新增了哪 
 
 | 文件 | 职责 |
 | --- | --- |
-| `apps/website/src/utils/bridge/location-bridge.ts` | 定位 / 权限协议类型、钳制常量、错误码 |
+| `apps/website/src/bridge/location-bridge.ts` | 定位 / 权限协议类型、钳制常量、错误码 |
 | `apps/website/src/composables/useRealtimeLocation.ts` | 轮询循环、续期、退后台暂停、重试与错误状态、调试源 |
 | `apps/website/src/pages/devices/[id]/location.vue` | 位置页实时红点与底部状态条 |
 | `apps/website/src/pages/permission-test.vue` | dev/debug 权限测试页（6 组查询 + 弹窗链） |
-| `apps/website/src/utils/bridge/clipboard-bridge.ts` | 原生剪贴板写入 + 1s 超时 + 能力回落 |
+| `apps/website/src/bridge/clipboard-bridge.ts` | 原生剪贴板写入 + 1s 超时 + 能力回落 |
 | `apps/website/src/utils/clipboard.ts` | 统一复制回退链 |
 
 ### 定位轮询

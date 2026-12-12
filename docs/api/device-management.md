@@ -8,7 +8,7 @@ description: '设备管理接口的当前需求：以 api-reference/subuser.json
 
 - 快照：`api-reference/subuser.json`，44 个 `/v2/subuser/*` 接口。
 - 刷新：`vp run docs:apipost`。
-- 对比：`vp run docs:apipost:diff`；字段级契约在 `apps/website/src/utils/device-api.ts`。
+- 对比：`vp run docs:apipost:diff`；字段级契约在 `apps/website/src/api/device.ts`。
 - 查询：`vp run apipost -- show device-get-detail`、`vp run apipost -- search 提醒`。
 - 历史谈判记录保留在 git 历史里，不再维护长表。
 

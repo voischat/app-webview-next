@@ -87,7 +87,7 @@ refusal uses. The handler map also answers `-1` for a malformed body
 
 ## H5 side
 
-`apps/website/src/utils/bridge/clipboard-bridge.ts` declares both protocols and
+`apps/website/src/bridge/clipboard-bridge.ts` declares both protocols and
 owns `copyToClipboard`, the one copy path every screen uses:
 `write-clipboard` first, then `navigator.clipboard.writeText`, then a temporary
 selection (`copyText` in `apps/website/src/utils/clipboard.ts`, which is also
