@@ -9,6 +9,7 @@ import App from '~/App.vue'
 import { i18n, SUPPORTED_LOCALES } from '~/i18n'
 import { needsIntlPolyfill } from '~/i18n/intl-polyfill-needed'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
+import { installDebugSimulator, replaySimScript, shouldSimulate } from '~/bridge/debug-simulator'
 import { markSessionStart } from '~/composables/usePageBack'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
 import { deviceEntryTarget } from '~/utils/device-entry'
@@ -27,6 +28,10 @@ markSessionStart()
 router.beforeEach((to) => {
   const target = deviceEntryTarget(to.path, to.query)
   return target ? { ...target, replace: true } : undefined
+})
+
+router.afterEach(() => {
+  replaySimScript()
 })
 
 const app = createApp(App)
@@ -57,7 +62,13 @@ app.config.errorHandler = (err) => {
 }
 
 async function mount(): Promise<void> {
-  if (isWebviewDebug()) enableDebugBridge()
+  if (isWebviewDebug()) {
+    const simulator = enableDebugBridge(
+      undefined,
+      shouldSimulate(window.location.search, window.location.hash),
+    )
+    if (simulator) installDebugSimulator(simulator)
+  }
   void whenWebviewBridge()
   installPopupStacking()
 
