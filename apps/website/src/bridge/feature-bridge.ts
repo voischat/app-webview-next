@@ -31,6 +31,7 @@ export interface FeatureSupport {
   supported: (key: FeatureKey) => FeatureState
   mode: () => FeatureMode
   state: () => Readonly<FeatureStateMap>
+  applySimulated: () => void
 }
 
 export interface NativeFeatureAnswer {
@@ -76,10 +77,26 @@ function detectFeatureMode(): FeatureMode {
   return 'simulated'
 }
 
-function simulatedFeatureState(): FeatureStateMap {
+export interface SimulatedFeatureOverrides {
+  [key: string]: boolean
+}
+
+let simulatedOverrides: SimulatedFeatureOverrides = {}
+
+function allGrantedState(): FeatureStateMap {
   const state: FeatureStateMap = {}
   for (const key of APP_FEATURES) state[key] = true
   return state
+}
+
+function withSimulatedOverrides(state: FeatureStateMap): FeatureStateMap {
+  return { ...state, ...simulatedOverrides }
+}
+
+export function setSimulatedFeatureOverrides(overrides: SimulatedFeatureOverrides): void {
+  simulatedOverrides = { ...overrides }
+  const support = featureSupport()
+  if (support.mode() === 'simulated') support.applySimulated()
 }
 
 async function queryFeatures(source: NativeFeatureSource): Promise<FeatureStateMap | undefined> {
@@ -100,11 +117,14 @@ export function createFeatureSupport(
   timeoutMs: number = FEATURE_TIMEOUT_MS,
 ): FeatureSupport {
   const mode = detectFeatureMode()
-  const state = shallowRef<FeatureStateMap>(mode === 'simulated' ? simulatedFeatureState() : {})
+  const state = shallowRef<FeatureStateMap>(
+    mode === 'simulated' ? withSimulatedOverrides(allGrantedState()) : {},
+  )
   let pending: Promise<void> | undefined
+  let wireResult: FeatureStateMap | undefined
 
   function fillSimulated(): void {
-    if (mode === 'simulated') state.value = simulatedFeatureState()
+    if (mode === 'simulated') state.value = withSimulatedOverrides(wireResult ?? allGrantedState())
   }
 
   async function run(): Promise<void> {
@@ -120,8 +140,12 @@ export function createFeatureSupport(
           timer = setTimeout(() => resolve(undefined), timeoutMs)
         }),
       ])
-      if (result) state.value = result
-      else fillSimulated()
+      if (result) {
+        wireResult = result
+        state.value = mode === 'simulated' ? withSimulatedOverrides(result) : result
+      } else {
+        fillSimulated()
+      }
     } catch {
       fillSimulated()
     } finally {
@@ -137,6 +161,7 @@ export function createFeatureSupport(
     supported: (key) => state.value[key] ?? 'unknown',
     mode: () => mode,
     state: () => state.value,
+    applySimulated: fillSimulated,
   }
 }
 

@@ -1,4 +1,5 @@
 import type { DebugSimulator } from '@vois/webview-bridge/debug'
+import { setSimulatedFeatureOverrides } from '~/bridge/feature-bridge'
 
 const SIM_KEYS = [
   'sim-location',
@@ -6,6 +7,7 @@ const SIM_KEYS = [
   'sim-permissions',
   'sim-open-session',
   'sim-navigate',
+  'sim-features',
 ] as const
 
 type SimKey = (typeof SIM_KEYS)[number]
@@ -50,6 +52,7 @@ export interface SimScript {
   location: { latitude: number; longitude: number } | null | undefined
   permissions: Record<string, boolean>
   overrides: { openSession?: string; navigateTo?: string }
+  features: Record<string, boolean>
 }
 
 interface UnsupportedEnvelope {
@@ -93,7 +96,7 @@ function parseSimPoint(value: string): { latitude: number; longitude: number } |
   return { latitude: lat, longitude: lng }
 }
 
-function parseSimPermissions(value: string): SimPermissions {
+function parseSimFlags(value: string): SimPermissions {
   const pairs = value.split(',').flatMap((pair) => {
     const [name, flag] = pair.split(':')
     if (!name || (flag !== '0' && flag !== '1')) return []
@@ -107,6 +110,7 @@ export function simScript(inputs: SimInputs): SimScript {
     location: undefined,
     permissions: {},
     overrides: {},
+    features: {},
   }
 
   const requested =
@@ -114,7 +118,11 @@ export function simScript(inputs: SimInputs): SimScript {
   script.location = inputs['sim-noloc'] !== undefined ? null : requested
 
   if (inputs['sim-permissions'] !== undefined) {
-    script.permissions = parseSimPermissions(inputs['sim-permissions']!)
+    script.permissions = parseSimFlags(inputs['sim-permissions']!)
+  }
+
+  if (inputs['sim-features'] !== undefined) {
+    script.features = parseSimFlags(inputs['sim-features']!)
   }
 
   const openSession = inputs['sim-open-session']
@@ -154,5 +162,11 @@ export function installDebugSimulator(simulator: DebugSimulator): void {
 export function replaySimScript(): void {
   const simulator = window.__voisBridgeSim__
   if (!simulator) return
-  applySimScript(simulator, simScript(debugSimInputs(window.location.search, window.location.hash)))
+  const search = window.location.search
+  const hash = window.location.hash
+  simulator.resetScript()
+  simulator.setEnabled(shouldSimulate(search, hash))
+  const script = simScript(debugSimInputs(search, hash))
+  applySimScript(simulator, script)
+  setSimulatedFeatureOverrides(script.features)
 }
