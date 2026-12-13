@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, test } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, test } from 'vite-plus/test'
 import type { DebugSimulator } from '@vois/webview-bridge/debug'
+import {
+  createFeatureSupport,
+  featureSupported,
+  probeFeatureSupport,
+  setSimulatedFeatureOverrides,
+} from '~/bridge/feature-bridge'
 import {
   applySimScript,
   debugSimInputs,
@@ -20,6 +26,7 @@ interface RecordingSimulator extends DebugSimulator {
 function recordingSimulator(): RecordingSimulator {
   const log: string[] = []
   let lastLocation: { latitude: number; longitude: number } | null | undefined = undefined
+  let enabled = true
   return {
     log,
     get lastLocation() {
@@ -35,15 +42,24 @@ function recordingSimulator(): RecordingSimulator {
     override(protocol, answer) {
       log.push(`override(${String(protocol)}, ${JSON.stringify(answer)})`)
     },
+    setEnabled(next) {
+      enabled = next
+      log.push(`setEnabled(${next})`)
+    },
+    resetScript() {
+      log.push('resetScript()')
+    },
     clearClipboard() {
       log.push('clearClipboard()')
     },
     state() {
       return {
+        enabled,
         calls: [],
         clipboard: '',
         permissions: {},
         location: lastLocation === undefined ? null : lastLocation,
+        sessionOpen: false,
       }
     },
     resetCalls() {},
@@ -55,13 +71,14 @@ function atUrl(url: string): void {
   window.history.replaceState(null, '', url)
 }
 
-afterEach(() => {
-  installDebugSimulatorWindow(undefined)
+beforeEach(async () => {
+  await probeFeatureSupport()
 })
 
-function installDebugSimulatorWindow(simulator: DebugSimulator | undefined): void {
-  window.__voisBridgeSim__ = simulator
-}
+afterEach(() => {
+  window.__voisBridgeSim__ = undefined
+  setSimulatedFeatureOverrides({})
+})
 
 describe('debugSimInputs', () => {
   test('reads sim keys from the outer search', () => {
@@ -105,6 +122,7 @@ describe('simScript', () => {
       location: undefined,
       permissions: {},
       overrides: {},
+      features: {},
     })
   })
 
@@ -124,20 +142,21 @@ describe('simScript', () => {
     expect(simScript({ 'sim-location': 'abc' }).location).toBeUndefined()
   })
 
-  test('parses permissions, dropping malformed pairs', () => {
+  test('parses permissions and features, dropping malformed pairs', () => {
     expect(simScript({ 'sim-permissions': 'location:1,camera:0,garbage:x' }).permissions).toEqual({
       location: true,
       camera: false,
+    })
+    expect(simScript({ 'sim-features': 'open-session:0,navigate-to:1' }).features).toEqual({
+      'open-session': false,
+      'navigate-to': true,
     })
   })
 
   test('maps failure modes to overrides', () => {
     expect(
       simScript({ 'sim-open-session': 'unsupported', 'sim-navigate': 'fail' }).overrides,
-    ).toEqual({
-      openSession: 'unsupported',
-      navigateTo: 'fail',
-    })
+    ).toEqual({ openSession: 'unsupported', navigateTo: 'fail' })
   })
 
   test('an unrecognized failure mode keeps the built-in answer', () => {
@@ -158,6 +177,7 @@ describe('applySimScript', () => {
     expect(sim.lastLocation).toBeNull()
     expect(sim.log).toEqual(['setLocation(null)'])
   })
+
   test('overrides open-session with the framework unsupported envelope', () => {
     const sim = recordingSimulator()
     applySimScript(sim, simScript({ 'sim-open-session': 'unsupported' }))
@@ -181,47 +201,89 @@ describe('applySimScript', () => {
   })
 })
 
-describe('installDebugSimulator', () => {
-  test('scripts inputs from the live URL', () => {
+describe('replaySimScript', () => {
+  test('resets stale scripting and enables the simulator for a plain route', () => {
+    const sim = recordingSimulator()
+    atUrl('/')
+    window.__voisBridgeSim__ = sim
+    replaySimScript()
+    expect(sim.log).toEqual(['resetScript()', 'setEnabled(true)'])
+  })
+
+  test('scripts non-reset state again after the reset on every replay', () => {
     const sim = recordingSimulator()
     atUrl('/?sim-permissions=location:1')
-    installDebugSimulator(sim)
-    expect(sim.log).toEqual(['setPermissions({"location":true})'])
-  })
-
-  test('hangs the handle on the documented window key', () => {
-    const sim = recordingSimulator()
-    atUrl('/')
-    installDebugSimulator(sim)
-    expect(window.__voisBridgeSim__).toBe(sim)
-  })
-})
-
-describe('replaySimScript', () => {
-  test('applies inputs from a URL the SPA navigated to', () => {
-    const sim = recordingSimulator()
-    atUrl('/')
-    installDebugSimulator(sim)
-    expect(sim.log).toEqual([])
-
-    atUrl('/permission-test?sim-permissions=location:1,camera:0')
+    window.__voisBridgeSim__ = sim
     replaySimScript()
-    expect(sim.log).toEqual(['setPermissions({"location":true,"camera":false})'])
+    expect(sim.log).toEqual([
+      'resetScript()',
+      'setEnabled(true)',
+      'setPermissions({"location":true})',
+    ])
   })
 
-  test('a later route without sim inputs changes nothing', () => {
+  test('sim=0 disables the simulator mid-session', () => {
     const sim = recordingSimulator()
-    atUrl('/?sim-location=22.63,114.07')
-    installDebugSimulator(sim)
-    sim.log.length = 0
-
-    atUrl('/devices')
+    atUrl('/#/x?sim=0')
+    window.__voisBridgeSim__ = sim
     replaySimScript()
-    expect(sim.log).toEqual([])
+    expect(sim.log).toEqual(['resetScript()', 'setEnabled(false)'])
   })
 
   test('without a handle it does nothing', () => {
     atUrl('/?sim-location=22.63,114.07')
     expect(() => replaySimScript()).not.toThrow()
+  })
+
+  test('sim-features scripts the app-side feature state', () => {
+    const sim = recordingSimulator()
+    atUrl('/#/devices?sim-features=open-session:0')
+    window.__voisBridgeSim__ = sim
+    replaySimScript()
+    expect(featureSupported('open-session')).toBe(false)
+    expect(featureSupported('navigate-to')).toBe(true)
+  })
+
+  test('a probe result settling after the override keeps the scripted value', async () => {
+    setSimulatedFeatureOverrides({ 'open-session': false })
+    const support = createFeatureSupport({
+      supported: () => true,
+      whenReady: async () => ({
+        request: async () => ({
+          errcode: 0,
+          errmsg: '',
+          data: { features: { 'open-session': true, 'navigate-to': true } },
+        }),
+      }),
+    })
+    await support.probe()
+    expect(support.supported('open-session')).toBe(false)
+    expect(support.supported('navigate-to')).toBe(true)
+  })
+
+  test('a later route without sim-features restores the all-granted default', () => {
+    const sim = recordingSimulator()
+    atUrl('/?sim-features=open-session:0')
+    window.__voisBridgeSim__ = sim
+    replaySimScript()
+    expect(featureSupported('open-session')).toBe(false)
+
+    atUrl('/#/devices')
+    replaySimScript()
+    expect(featureSupported('open-session')).toBe(true)
+  })
+})
+
+describe('installDebugSimulator', () => {
+  test('scripts inputs from the live URL and hangs the handle on the window key', () => {
+    const sim = recordingSimulator()
+    atUrl('/?sim-permissions=location:1')
+    installDebugSimulator(sim)
+    expect(window.__voisBridgeSim__).toBe(sim)
+    expect(sim.log).toEqual([
+      'resetScript()',
+      'setEnabled(true)',
+      'setPermissions({"location":true})',
+    ])
   })
 })
