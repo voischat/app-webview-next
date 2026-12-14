@@ -1,15 +1,52 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url)).replace(/\/$/, '')
 const EVENTS_PATH = join(REPO_ROOT, 'apps/website/.tmp/vois-webview-debug/events.jsonl')
+const MIRROR_ROOT = join(homedir(), '.vois', 'webview-debug')
 const DEFAULT_PORTS = [3021, 5173, 8081]
 const MAX_CAPTURE_BYTES = 50 * 1024 * 1024
 const ANDROID_APP_PACKAGE = 'com.voistech.chat'
 const ANDROID_CDP_PROBE_PORT = 9223
+
+/**
+ * Ports seen in the diag mirror store's session lines. Each worktree picks
+ * its own server port, so the doctor discovers them instead of guessing.
+ * Dead ports simply do not answer the status probe.
+ */
+function discoveredPorts() {
+  const ports = new Set()
+  let entries = []
+  try {
+    entries = readdirSync(MIRROR_ROOT, { withFileTypes: true })
+  } catch {
+    return ports
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue
+    const file = join(MIRROR_ROOT, entry.name, 'events.jsonl')
+    if (!existsSync(file)) continue
+    try {
+      const size = statSync(file).size
+      const length = Math.min(size, 4096)
+      const buffer = Buffer.alloc(length)
+      const handle = openSync(file, 'r')
+      try {
+        readSync(handle, buffer, 0, length, size - length)
+      } finally {
+        closeSync(handle)
+      }
+      for (const match of buffer.toString('utf8').matchAll(/"port":\s*(\d+)/g)) {
+        ports.add(Number(match[1]))
+      }
+    } catch {}
+  }
+  return ports
+}
 
 function portsFromArgv(argv) {
   const ports = []
@@ -66,6 +103,7 @@ function summarizeCapture() {
   const bridgeDirections = {}
   const bridgeProtocols = new Set()
   const errcodes = {}
+  const clients = {}
   const recent = []
 
   for (const line of lines) {
@@ -78,6 +116,12 @@ function summarizeCapture() {
     const type = event.type ?? 'other'
     counts[type] = (counts[type] ?? 0) + 1
     const summary = { at: event.receivedAt ?? null, type }
+    if (typeof event.clientId === 'string') {
+      const client = clients[event.clientId] ?? { events: 0, userAgent: null }
+      client.events += 1
+      if (type === 'client' && typeof event.userAgent === 'string') client.userAgent = event.userAgent
+      clients[event.clientId] = client
+    }
     if (type === 'bridge') {
       const direction = event.direction ?? 'unknown'
       bridgeDirections[direction] = (bridgeDirections[direction] ?? 0) + 1
@@ -106,6 +150,7 @@ function summarizeCapture() {
     bridgeDirections,
     bridgeProtocols: [...bridgeProtocols].sort((left, right) => left.localeCompare(right)),
     nonZeroErrcodes: errcodes,
+    clients,
     recent: recent.slice(-5),
   }
 }
@@ -238,13 +283,18 @@ async function probeAndroid() {
 
 const argv = process.argv.slice(2)
 const json = argv.includes('--json')
-const ports = portsFromArgv(argv).length > 0 ? portsFromArgv(argv) : DEFAULT_PORTS
+const portsFromArgs = portsFromArgv(argv)
+const ports =
+  portsFromArgs.length > 0
+    ? portsFromArgs
+    : [...new Set([...DEFAULT_PORTS, ...discoveredPorts()])].sort((left, right) => left - right)
 
-const servers = []
-for (const port of ports) {
-  const status = await debugStatus(port)
-  if (status) servers.push({ port, ...status })
-}
+const probed = await Promise.all(
+  ports.map(async (port) => ({ port, status: await debugStatus(port) })),
+)
+const servers = probed
+  .filter((entry) => entry.status !== null)
+  .map((entry) => ({ port: entry.port, ...entry.status }))
 
 function sessionLabel(value) {
   return Number.isFinite(value) ? new Date(value).toISOString() : 'unknown'
@@ -300,6 +350,14 @@ if (json) {
       console.log(
         `non-zero errcodes: ${errcodes.map(([code, count]) => `${code} x${count}`).join(', ')}`,
       )
+    }
+    const clientEntries = Object.entries(capture.clients ?? {})
+    if (clientEntries.length > 0) {
+      console.log('capture clients (filter events by clientId when several devices share the file):')
+      for (const [id, info] of clientEntries) {
+        const ua = typeof info.userAgent === 'string' ? ` ${info.userAgent.slice(0, 70)}` : ''
+        console.log(`- ${id} (${info.events} events)${ua}`)
+      }
     }
   }
 
