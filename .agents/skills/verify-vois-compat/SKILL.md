@@ -149,7 +149,7 @@ apps/website/.tmp/verify/compat/
   device/android/…              # screenshots and captures from the AndroMeld drive
 ```
 
-`results.json` stores portable paths. Never copy `token`, `sign`, `appid`, `access-token`, or whole response bodies into an artifact.
+`results.json` stores portable paths. Local capture and evidence files may contain debug tokens — that is fine and redaction is not a goal; never copy `token`, `sign`, `appid`, `access-token`, or whole response bodies into anything that leaves the machine (PRs, chat, docs, external services).
 
 ## Cleanup
 
