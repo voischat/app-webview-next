@@ -65,10 +65,32 @@ if (traceEnabled) {
   }
 }
 
-function traceFinish(ok) {
-  // Atomics.wait is the synchronous sleep: the process is about to exit and
-  // the render needs a moment to land before the after shot.
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, TRACE_SETTLE_MS)
+function evaluateOnSocket(socket, expression) {
+  return new Promise((resolve) => {
+    const onMessage = (event) => {
+      const message = JSON.parse(String(event.data))
+      if (message.id === 7) {
+        socket.removeEventListener('message', onMessage)
+        resolve(message.result?.result?.value)
+      }
+    }
+    socket.addEventListener('message', onMessage)
+    socket.send(
+      JSON.stringify({ id: 7, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }),
+    )
+  })
+}
+
+async function traceFinish(ok) {
+  // A fixed sleep photographs blank shells after reloads; poll the page to a
+  // stable complete state, then one grace beat for the render.
+  const deadline = Date.now() + 6000
+  while (Date.now() < deadline) {
+    const state = await evaluateOnSocket(socket, 'document.readyState')
+    if (state === 'complete') break
+    await new Promise((resolve) => setTimeout(resolve, 300))
+  }
+  await new Promise((resolve) => setTimeout(resolve, TRACE_SETTLE_MS))
   const after = screenshot(`${traceStamp}-after`)
   appendFileSync(
     join(TRACE_DIR, 'trace.jsonl'),
@@ -126,15 +148,25 @@ try {
 const pages = (Array.isArray(targets) ? targets : []).filter(
   (entry) => entry?.type === 'page' && entry.webSocketDebuggerUrl,
 )
+// Entry URLs carry the access token in query and hash; never print them.
+function publicUrl(url) {
+  try {
+    const parsed = new URL(url)
+    return `${parsed.origin}${parsed.pathname}`
+  } catch {
+    return '<url>'
+  }
+}
+
 if (listOnly) {
-  console.log(JSON.stringify(pages.map(({ title, url }) => ({ title, url })), null, 1))
+  console.log(JSON.stringify(pages.map(({ title, url }) => ({ title, url: publicUrl(url) })), null, 1))
   process.exit(0)
 }
 
 const page = urlFilter === null ? pages[0] : pages.find((entry) => entry.url.includes(urlFilter))
 if (!page) {
   console.error(`no page target${urlFilter === null ? '' : ` matching ${urlFilter}`} at ${listUrl}`)
-  console.error(`known pages: ${JSON.stringify(pages.map((entry) => entry.url))}`)
+  console.error(`known pages: ${JSON.stringify(pages.map((entry) => publicUrl(entry.url)))}`)
   process.exit(1)
 }
 
@@ -149,16 +181,21 @@ function settle(code, output) {
   if (settled) return
   settled = true
   clearTimeout(timer)
-  if (traceEnabled) {
-    try {
-      traceFinish(code === 0)
-    } catch (error) {
-      console.error(`trace after-shot failed: ${String(error.message).split('\n')[0]}`)
-    }
+  const finish = () => {
+    if (output !== undefined) console.log(output)
+    socket.close()
+    process.exit(code)
   }
-  if (output !== undefined) console.log(output)
-  socket.close()
-  process.exit(code)
+  if (traceEnabled) {
+    traceFinish(code === 0)
+      .then(finish)
+      .catch((error) => {
+        console.error(`trace after-shot failed: ${String(error.message).split('\n')[0]}`)
+        finish()
+      })
+    return
+  }
+  finish()
 }
 
 socket.addEventListener('open', () => {

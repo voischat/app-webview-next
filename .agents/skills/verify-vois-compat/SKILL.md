@@ -34,7 +34,7 @@ This is `vp check && vp test`. `vp check` owns format, lint, and type checking; 
 
 The model-shaped tests from PR #24 are the reference for what belongs here. They assert observable contracts, not internals: `apps/website/src/bridge/contract-matrix.test.ts` walks protocol against reply shape (success, native error, unknown action, invalid JSON, timeout), `apps/website/src/api/device.test.ts` pins the API surface, and composables such as `usePageBack`, `usePageParams`, `useAccountId`, and `useNavigationContext` have their own contract tests. Add a cell to the matrix rather than a bespoke mock when a bridge behavior changes.
 
-Before deciding a behavior is covered, read `.pi/skills/verify-vois-webview/features/README.md`. L1 cannot see a click, a route, a real `/v2` response, or a bridge handshake, so those move to L2 or the feature skill.
+Before deciding a behavior is covered, read `.agents/skills/verify-vois-webview/features/README.md`. L1 cannot see a click, a route, a real `/v2` response, or a bridge handshake, so those move to L2 or the feature skill.
 
 ## L2 legacy sweep
 
@@ -93,20 +93,20 @@ The script is a doctor and checklist, not a phone driver. It probes `/__debug/st
 
 ### iOS
 
-Use `.pi/skills/verify-vois-native/SKILL.md` as the authority. The short path:
+Use `.agents/skills/verify-vois-native/SKILL.md` as the authority. The short path:
 
 ```sh
 idevice_id -l
 idevicedevmodectl list
 ios_webkit_debug_proxy -u <UDID>
 curl -s http://127.0.0.1:9222/json/list
-node .pi/skills/verify-vois-native/scripts/eval-ios.mjs 'location.hash = "#/devices"'
-node .pi/skills/verify-vois-native/scripts/send-ios.mjs Page.snapshotRect \
+node .agents/skills/verify-vois-native/scripts/eval-ios.mjs 'location.hash = "#/devices"'
+node .agents/skills/verify-vois-native/scripts/send-ios.mjs Page.snapshotRect \
   '{"x":0,"y":0,"width":414,"height":812,"coordinateSystem":"Viewport"}' \
   --out apps/website/.tmp/verify/compat/device/ios/device-list.png
 ```
 
-The debug entry is hardcoded to `http://192.168.1.87:5173/#/` and needs a debug server on `:5173`; append `?capture=bridge` for this layer. Read H5 content through the inspector, not the accessibility tree. In bridge mode the capture holds bridge events and one load marker, so enable the inspector's `Network` domain for request and response evidence. Judge bridge replies by `errcode`.
+The debug entry opens the Port Menu relay (`http://<mac-ip>:5173`); forward to this worktree's server with its `Open :<port>` link and append `?capture=bridge` for this layer. Read H5 content through the inspector, not the accessibility tree. In bridge mode the capture holds bridge events and one load marker, so enable the inspector's `Network` domain for request and response evidence. Judge bridge replies by `errcode`.
 
 ### Android
 
@@ -122,10 +122,11 @@ The flow depends on the device's Android version: AndroMeld only connects Androi
 
 1. Authorize USB debugging on the phone (`adb devices` shows `unauthorized` until the user accepts the prompt). The installed app must be a debug build (`dumpsys package com.voistech.chat | grep flags` shows `DEBUGGABLE`) — remote debugging follows `BuildConfig.DEBUG`.
 2. The app's debug entry (个人 → 调试 → web debug) opens `http://<mac-ip>:5173`, which is **Port Menu** — the user's relay page, always running, not a conflict. Port Menu lists every live dev/preview server and offers `Open :<port>` links that carry the entry params (cbts, token, page params) to any worktree URL. Each worktree runs its own server port (3021 = main checkout; this worktree used 3022): `cd apps/website && vp dev --host --port 3022`. Check the Mac IP with `ipconfig getifaddr en0` — it changes.
-3. Open the entry in the app: 个人 → 调试 → web debug. `VoisWebActivity` is not exported, so `am start` from adb is denied; navigation goes through the app UI. The entry URL carries the native page params (`pkg-name`, `device-type`, `theme`, `access-token`, `login-id`).
+3. Open the entry in the app: 个人 → 调试 → web debug. `VoisWebActivity` is not exported, so `am start` from adb is denied; navigation goes through the app UI. The entry URL carries the native page params (observed set varies by entry and build: `cbts`, `wxpay-appid`, `pkg-name`, `device-type`, `theme`, `access-token`, `lang`, `pay-method`, sometimes `login-id`).
 4. Attach CDP: `adb shell cat /proc/net/unix | grep webview_devtools_remote` finds the socket, then `node .agents/skills/verify-vois-compat/scripts/eval-android.mjs --list` forwards it and lists page targets. Drive with `node …/eval-android.mjs '<expression>'`; screenshots come from `adb exec-out screencap -p`.
 5. Read `apps/website/.tmp/vois-webview-debug/events.jsonl` for bridge/network/console events (the connected client logs `🟢 WebView debug connected` into logcat). Judge bridge replies by `errcode`.
-6. Web-debug entries run simulated feature mode by default (`vois-feature-simulation` on), so feature probes answer all-true even on the phone; the native reply still lands in the capture — VoiChat 5.1.1 answers `get-feature-support` with `errcode -1`. The `/feature-support` page's 调试模拟 switch (`localStorage vois-feature-simulation=off`) reveals the native truth.
+6. **Never screenshot or uiautomator-dump the Port Menu page**: it renders the incoming `access-token` in plain text. Take evidence only after the relay lands on the worktree server.
+7. Web-debug entries run simulated feature mode by default (`vois-feature-simulation` on), so feature probes answer all-true even on the phone; the native reply still lands in the capture — VoiChat 5.1.1 answers `get-feature-support` with `errcode -1`. The `/feature-support` page's 调试模拟 switch (`localStorage vois-feature-simulation=off`) reveals the native truth.
 7. Leaving the WebView: BACK pops the H5 hash history before the activity closes; `eval-android.mjs 'history.length'` counts the pops, so blind back-presses look like a loop but are not.
 
 - **The debug session's account follows the server session, not the phone's token.** The first authenticating client of a DevServer session mints the account (Port Menu probes every live server seconds after it starts, so a freshly started worktree server usually runs as the debug-mint account 疯狂星期五/12679166). Observed 2026-12-14: the same phone entry ran as 小喇 (16 devices) on a session it opened first, and as 疯狂星期五 (1 device) on a session Port Menu had already probed. For account-sensitive device verification, start the server so the phone is the first client, or switch the account from the H5 home's account list.
@@ -163,12 +164,12 @@ apps/website/.tmp/verify/compat/
 | Fast layer                 | `vp run verify:fast`                                                                |
 | Legacy sweep               | `vp run --no-cache verify:legacy [-- --target 64] [--skip-build] [--reuse-preview]` |
 | Device doctor and runbook  | `vp run verify:device [-- --json] [--port 3021]`                                    |
-| Sweep only                 | `node .pi/skills/verify-vois-compat/scripts/sweep.mjs --milestones 70`              |
-| Resolve/download a browser | `node .pi/skills/verify-vois-compat/scripts/resolve.mjs --milestones 70`            |
-| WebView debug doctor       | `node .pi/skills/verify-vois-webview/scripts/doctor.mjs`                            |
+| Sweep only                 | `node .agents/skills/verify-vois-compat/scripts/sweep.mjs --milestones 70`              |
+| Resolve/download a browser | `node .agents/skills/verify-vois-compat/scripts/resolve.mjs --milestones 70`            |
+| WebView debug doctor       | `node .agents/skills/verify-vois-webview/scripts/doctor.mjs`                            |
 | Android inspector evaluation | `node .agents/skills/verify-vois-compat/scripts/eval-android.mjs [--list] [--trace] ['<expression>']` — `--trace` saves before/after phone screenshots per step into `apps/website/.tmp/verify/trace/` |
-| iOS inspector evaluation   | `node .pi/skills/verify-vois-native/scripts/eval-ios.mjs '<expression>'`            |
-| iOS inspector method       | `node .pi/skills/verify-vois-native/scripts/send-ios.mjs <method> '<json>'`         |
+| iOS inspector evaluation   | `node .agents/skills/verify-vois-native/scripts/eval-ios.mjs '<expression>'`            |
+| iOS inspector method       | `node .agents/skills/verify-vois-native/scripts/send-ios.mjs <method> '<json>'`         |
 
 ## Troubleshooting
 
