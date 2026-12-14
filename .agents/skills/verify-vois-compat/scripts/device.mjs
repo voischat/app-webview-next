@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -7,6 +8,8 @@ const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url)).replac
 const EVENTS_PATH = join(REPO_ROOT, 'apps/website/.tmp/vois-webview-debug/events.jsonl')
 const DEFAULT_PORTS = [3021, 5173, 8081]
 const MAX_CAPTURE_BYTES = 50 * 1024 * 1024
+const ANDROID_APP_PACKAGE = 'com.voistech.chat'
+const ANDROID_CDP_PROBE_PORT = 9223
 
 function portsFromArgv(argv) {
   const ports = []
@@ -120,20 +123,118 @@ const iosRunbook = [
   'Follow .pi/skills/verify-vois-native/SKILL.md; it owns the iOS procedure.',
   'Check the device: idevice_id -l; idevicedevmodectl list; sim-use ios-device devices --json.',
   'Start the inspect channel: ios_webkit_debug_proxy -u <UDID>, then curl -s http://127.0.0.1:9222/json/list.',
-  'Open the debug entry in the app (debug server on :5173, LAN IP 192.168.1.87) with ?capture=bridge; read console and network over the inspector.',
+  'Open the debug entry in the app with ?capture=bridge; the entry lands on the Port Menu relay (:5173), which forwards to the worktree debug server; read console and network over the inspector.',
   'Drive JS: node .pi/skills/verify-vois-native/scripts/eval-ios.mjs \'location.hash = "#/devices"\'.',
   'Capture: node .pi/skills/verify-vois-native/scripts/send-ios.mjs Page.snapshotRect \'{"x":0,"y":0,"width":414,"height":812,"coordinateSystem":"Viewport"}\' --out apps/website/.tmp/verify/compat/device/ios/device-list.png',
   'Prove bridge behavior from events.jsonl; iOS 5.0.6 cannot do get-location, get-permissions, write-clipboard, or WeChat app pay.',
 ]
 
 const androidRunbook = [
-  'Use the existing AndroMeld MCP flow; no new Android suite. See docs/device-management-status.md:113 and docs/device-management-verification.md.',
-  'phone_connect with the task name, then phone_launch VoiChat.',
-  'Drive 设备 tab -> device row -> detail with phone_observe / phone_tap. The element-tree frame divided by 1.9216 equals CSS px.',
-  'Read apps/website/.tmp/vois-webview-debug/events.jsonl for bridge events (bridge mode keeps one load marker); network and console come from the inspector/CDP. Judge by errcode, not HTTP status.',
-  'Writes (unbind, fence, reminder) only on a sacrificial test device, and restore it afterwards.',
+  'Android 12+ drives through the AndroMeld MCP flow: phone_connect, phone_launch VoiChat, phone_observe / phone_tap (element frame / 1.9216 = CSS px).',
+  'Android 11 and below cannot use AndroMeld (it requires Android 12+): drive over adb + CDP with .agents/skills/verify-vois-compat/scripts/eval-android.mjs (see the adb section above).',
+  'The app debug entry lands on the Port Menu relay (:5173, always running); forward from there to this worktree\'s server (main checkout :3021, this worktree :3022) — Port Menu carries the entry params to any worktree URL.',
+  'Read apps/website/.tmp/vois-webview-debug/events.jsonl for bridge/network/console events; filter by client when several devices are attached (URL host and the client event\'s UA tell them apart). Judge by errcode, not HTTP status.',
+  'Screenshots on the adb path: adb exec-out screencap -p. Writes (unbind, fence, reminder) only on a sacrificial test device, and restore it afterwards.',
   'Native location, permission prompts, and payment need the real app; the DevServer has only stubs.',
 ]
+
+function adb(args, timeoutMs = 8000) {
+  return execFileSync('adb', args, { encoding: 'utf8', timeout: timeoutMs }).trimEnd()
+}
+
+async function cdpProbe(port, path) {
+  try {
+    const response = await fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(3000) })
+    if (!response.ok) return null
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Read-only probe of the adb real-device debug path (Android 11 and below,
+ * where AndroMeld does not reach). Reports state only; a missing or
+ * unauthorized phone degrades the report instead of failing the doctor.
+ */
+async function probeAndroid() {
+  const report = { devices: [], phone: null }
+  let table
+  try {
+    table = adb(['devices', '-l'])
+  } catch (error) {
+    report.error = `adb unavailable: ${String(error.message).split('\n')[0]}`
+    return report
+  }
+  report.devices = table
+    .split('\n')
+    .slice(1)
+    .filter((line) => line.trim().length > 0)
+    .map((line) => {
+      const [serial, state] = line.split(/\s+/)
+      return { serial, state }
+    })
+
+  const phone =
+    report.devices.find((device) => device.state === 'device') ??
+    report.devices.find((device) => device.state === 'unauthorized')
+  if (!phone) return report
+  if (phone.state === 'unauthorized') {
+    report.phone = { serial: phone.serial, state: 'unauthorized', hint: 'accept the USB debugging prompt on the phone' }
+    return report
+  }
+
+  const entry = { serial: phone.serial, state: 'device' }
+  try {
+    entry.android = adb(['-s', phone.serial, 'shell', 'getprop', 'ro.build.version.release'])
+  } catch {}
+  try {
+    const webview = adb(['-s', phone.serial, 'shell', 'dumpsys', 'webviewupdate'])
+    entry.webview = webview.match(/Current WebView package \(name, version\): \(([^)]+)\)/)?.[1] ?? 'unknown'
+  } catch {}
+  try {
+    const pkg = adb(['-s', phone.serial, 'shell', 'dumpsys', 'package', ANDROID_APP_PACKAGE])
+    entry.appVersion = pkg.match(/versionName=([^\s]+)/)?.[1] ?? 'not installed'
+    entry.appDebuggable = pkg.includes('DEBUGGABLE')
+  } catch {
+    entry.appVersion = 'dumpsys failed'
+  }
+  try {
+    const unix = adb(['-s', phone.serial, 'shell', 'cat', '/proc/net/unix'])
+    entry.devtoolsSockets = [...new Set([...unix.matchAll(/webview_devtools_remote_\d+/g)])].slice(0, 3)
+  } catch {
+    entry.devtoolsSockets = []
+  }
+
+  const socket = entry.devtoolsSockets?.[0]
+  if (!socket) {
+    entry.hint = 'no webview_devtools_remote socket; open an H5 page in the debug build first'
+    report.phone = entry
+    return report
+  }
+  try {
+    adb(['-s', phone.serial, 'forward', `tcp:${ANDROID_CDP_PROBE_PORT}`, `localabstract:${socket}`])
+    const version = await cdpProbe(ANDROID_CDP_PROBE_PORT, '/json/version')
+    if (version) {
+      const pages = await cdpProbe(ANDROID_CDP_PROBE_PORT, '/json/list')
+      entry.cdp = {
+        attachable: true,
+        browser: version.Browser,
+        pageTargets: Array.isArray(pages) ? pages.length : 'unknown',
+      }
+    } else {
+      entry.cdp = { attachable: false }
+    }
+  } catch {
+    entry.cdp = { attachable: false }
+  } finally {
+    try {
+      adb(['-s', phone.serial, 'forward', '--remove', `tcp:${ANDROID_CDP_PROBE_PORT}`])
+    } catch {}
+  }
+  report.phone = entry
+  return report
+}
 
 const argv = process.argv.slice(2)
 const json = argv.includes('--json')
@@ -161,6 +262,7 @@ const report = {
   debugServers: servers,
   warnings,
   capture,
+  android: await probeAndroid(),
   acceptance,
   runbook: { ios: iosRunbook, android: androidRunbook },
 }
@@ -207,7 +309,36 @@ if (json) {
   console.log('\niOS')
   for (const line of iosRunbook) console.log(`- ${line}`)
 
-  console.log('\nAndroid (AndroMeld MCP)')
+  console.log('\nAndroid (adb — the path for Android 11 and below; AndroMeld covers 12+)')
+  const android = report.android
+  if (android.error) {
+    console.log(`- ${android.error}`)
+  } else if (android.devices.length === 0) {
+    console.log('- no adb device attached (plug the phone in and accept the USB debugging prompt)')
+  } else {
+    for (const device of android.devices) {
+      console.log(`- adb device ${device.serial}: ${device.state}`)
+    }
+    const phone = android.phone
+    if (phone) {
+      if (phone.state === 'unauthorized') {
+        console.log(`- ${phone.serial}: unauthorized — ${phone.hint}`)
+      } else {
+        console.log(
+          `- ${phone.serial}: Android ${phone.android ?? '?'}, WebView ${phone.webview ?? '?'}, VoiChat ${phone.appVersion ?? '?'}${phone.appDebuggable ? ' (DEBUGGABLE)' : ' (release build — remote debugging off)'}`,
+        )
+        if (phone.cdp?.attachable) {
+          console.log(
+            `- CDP attachable on ${phone.devtoolsSockets[0]}: ${phone.cdp.browser}, ${phone.cdp.pageTargets} page target(s); drive with eval-android.mjs`,
+          )
+        } else if (phone.cdp && !phone.cdp.attachable) {
+          console.log(`- CDP not attachable on ${phone.devtoolsSockets[0]} (socket present but no answer)`)
+        } else if (phone.hint) {
+          console.log(`- ${phone.hint}`)
+        }
+      }
+    }
+  }
   for (const line of androidRunbook) console.log(`- ${line}`)
 
   console.log(
