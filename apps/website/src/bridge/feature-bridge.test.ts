@@ -66,10 +66,13 @@ describe('createFeatureSupport', () => {
     expect(request).toHaveBeenCalledWith('get-feature-support', { features: APP_FEATURES })
   })
 
-  it('asks for the whole contract catalog', () => {
-    expect(APP_FEATURES).toHaveLength(12)
-    expect(APP_FEATURES[0]).toBe('close-page')
-    expect(APP_FEATURES.at(-1)).toBe('navigate-to')
+  it('asks only for the gated contract catalog', () => {
+    expect(APP_FEATURES).toEqual([
+      'ios-app-prepay',
+      'open-session',
+      'get-feature-support',
+      'navigate-to',
+    ])
   })
 
   it('reports a key missing from the answer as false', async () => {

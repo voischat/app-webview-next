@@ -7,6 +7,7 @@ import {
   useRealtimeLocation,
 } from './useRealtimeLocation'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
+import { whenWebviewBridge } from '~/composables/useWebviewBridge'
 import { wgs84ToGcj02 } from '~/utils/geo/coords'
 import {
   LOCATION_ERR_INVALID,
@@ -16,41 +17,15 @@ import {
   type StartLocationRes,
 } from '~/bridge/location-bridge'
 
-vi.mock('~/composables/useWebviewBridge', () => ({ whenWebviewBridge: async () => null }))
+vi.mock('~/composables/useWebviewBridge', () => ({ whenWebviewBridge: vi.fn(async () => null) }))
 vi.mock('~/composables/useWebviewDebug', () => ({ isWebviewDebug: vi.fn(() => false) }))
-
-const featureFlags = vi.hoisted(() => {
-  let startLocation: boolean | 'unknown' = true
-  let getLocation: boolean | 'unknown' = true
-  return {
-    get startLocation() {
-      return startLocation
-    },
-    set startLocation(value: boolean | 'unknown') {
-      startLocation = value
-    },
-    get getLocation() {
-      return getLocation
-    },
-    set getLocation(value: boolean | 'unknown') {
-      getLocation = value
-    },
-  }
-})
-
-vi.mock('~/bridge/feature-bridge', () => ({
-  probeFeatureSupport: vi.fn(async () => {}),
-  featureSupported: (key: string) =>
-    key === 'start-location' ? featureFlags.startLocation : featureFlags.getLocation,
-}))
 
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.mocked(isWebviewDebug).mockReset()
-  featureFlags.startLocation = true
-  featureFlags.getLocation = true
+  vi.mocked(whenWebviewBridge).mockClear()
 })
 
 const ok = <T>(data: T) => ({ errcode: 0, errmsg: 'ok', data })
@@ -258,7 +233,7 @@ describe('useRealtimeLocation', () => {
     scope.stop()
   })
 
-  it('sends start-location unconditionally while the probe says off', async () => {
+  it('sends start-location even while permissions report denied', async () => {
     const source = fakeSource()
     source.permissions.mockResolvedValue({ granted: false })
     let resolveStart: (v: StartLocationRes) => void = () => {}
@@ -735,40 +710,25 @@ describe('createPageLocationSource', () => {
     expect(geo.watchPosition).not.toHaveBeenCalled()
   })
 
-  it('skips the bridge until both location flags answer true', async () => {
-    featureFlags.startLocation = false
+  it('uses the bridge on an App build without get-feature-support', async () => {
     const geo = fakeGeolocation()
     vi.stubGlobal('navigator', { geolocation: geo, userAgent: ANDROID_UA })
     stubLocation('', '#/devices/1/location')
-    vi.stubEnv('DEV', false)
+    const request = vi.fn(async () => ({
+      errcode: 0,
+      errmsg: '',
+      data: { interval: 5000, time: 30000 },
+    }))
+    // SAFETY: the location source only calls request; the rest of the bridge is unobservable here.
+    vi.mocked(whenWebviewBridge).mockResolvedValueOnce({ request } as never)
 
     const source = createPageLocationSource(center)!
-    void source.start(5000, 30000)
-    expect(geo.watchPosition).toHaveBeenCalledOnce()
-  })
+    const started = source.start(5000, 30000)
+    await flush()
 
-  it('treats an unknown get-location flag as no bridge', async () => {
-    featureFlags.getLocation = 'unknown'
-    const geo = fakeGeolocation()
-    vi.stubGlobal('navigator', { geolocation: geo, userAgent: ANDROID_UA })
-    stubLocation('', '#/devices/1/location')
-    vi.stubEnv('DEV', false)
-
-    const source = createPageLocationSource(center)!
-    void source.start(5000, 30000)
-    expect(geo.watchPosition).toHaveBeenCalledOnce()
-  })
-
-  it('reports unsupported from the composable when the flags decline the bridge', () => {
-    featureFlags.startLocation = 'unknown'
-    vi.stubGlobal('navigator', { userAgent: ANDROID_UA })
-    stubLocation('', '#/devices/1/location')
-
-    const { scope, api } = setup()
-    api.start()
-
-    expect(api.status.value).toBe('unsupported')
-    scope.stop()
+    expect(request).toHaveBeenCalledWith('start-location', { interval: 5000, time: 30000 })
+    expect(geo.watchPosition).not.toHaveBeenCalled()
+    await expect(started).resolves.toMatchObject({ errcode: 0 })
   })
 
   it('picks the debug dot in dev when no bridge exists', async () => {
