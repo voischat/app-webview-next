@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { mergeDebugFeatureAnswer } from './debug-feature-support'
 import { APP_FEATURES } from './feature-catalog'
 
 const allTrue = Object.fromEntries(APP_FEATURES.map((key) => [key, true]))
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('mergeDebugFeatureAnswer', () => {
   it('passes an answer that already carries features through untouched', () => {
@@ -12,6 +16,12 @@ describe('mergeDebugFeatureAnswer', () => {
 
   it('passes a non-zero errcode through untouched', () => {
     const response = { errcode: -1, errmsg: 'invalid features', data: {} }
+    expect(mergeDebugFeatureAnswer(response)).toBe(response)
+  })
+
+  it('passes the native answer through when the debug simulation is off', () => {
+    vi.stubGlobal('localStorage', { getItem: () => 'off' })
+    const response = { errcode: 0, errmsg: '', data: {} }
     expect(mergeDebugFeatureAnswer(response)).toBe(response)
   })
 

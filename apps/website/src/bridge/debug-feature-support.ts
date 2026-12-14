@@ -1,4 +1,5 @@
 import { looseObject, number, optional, record, safeParse, string, unknown } from 'valibot'
+import { isFeatureSimulationEnabled } from '~/composables/useWebviewDebug'
 import { APP_FEATURES } from './feature-catalog'
 
 const simulatedFeatures: Record<string, boolean> = Object.fromEntries(
@@ -10,6 +11,8 @@ const answerSchema = looseObject({ errcode: optional(number()) })
 const dataRecordSchema = record(string(), unknown())
 
 export function mergeDebugFeatureAnswer<Answer>(response: Answer): Answer {
+  if (!isFeatureSimulationEnabled()) return response
+
   const decoded = safeParse(answerSchema, response)
   if (!decoded.success || decoded.output.errcode !== 0) return response
 
