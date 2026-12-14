@@ -13,7 +13,7 @@ A device's reminder page lists the alarms set on it, tells the user when there a
 
 ## How to get to it (user POV)
 
-- Device detail → 提醒 (in-app link).
+- Device detail → 提醒 (in-app link; an anchor, `main a[href*="/reminders"]`, not a button).
 - Native deep link to `#/devices/<id>/reminders`.
 - The floating 新建提醒 button inside the page.
 
@@ -33,6 +33,8 @@ Preconditions:
 - **Proof.** Write `apps/website/.tmp/verify/device-reminders/mode-R/empty.aria.txt`, `new.png`, and `agreement.json` with `{ apiReminders: 0, domRows: 0, emptyText: "暂无提醒。" }`. Do not submit the form: 确定 writes a reminder to a real device.
 
 ## Gotchas
+
+- Read capability flags from `device-get-detail`, never from `manager-get-all-device`: the list response can report `reminder_support`/`location_support`/`emergency_support` as false for a device whose detail response reports true, and the UI renders the detail values.
 
 - The wheel time picker is not implemented. The 24px 下午 5:32 label is styled text over a transparent `<input type="time">` (`aria-label="时间"`), so a tap opens the browser/OS time control. A missing wheel is the current design, not a regression, and the accessible handle is the time input rather than a wheel column.
 - The form rows are 重复 → 内容 → 响铃时长 → 重复响铃次数 → 重复响铃间隔. 内容 sits among the pickers, so a run that looks for the content row last will not find it there.
