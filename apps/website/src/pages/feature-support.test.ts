@@ -22,6 +22,17 @@ const featureControl = vi.hoisted(() => {
   }
 })
 
+const shell = vi.hoisted(() => ({ native: false, debug: false }))
+
+vi.mock('@vois/webview-bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@vois/webview-bridge')>()
+  return { ...actual, isAndroid: () => shell.native, isIOS: () => false }
+})
+
+vi.mock('~/composables/useWebviewDebug', () => ({
+  isWebviewDebug: () => shell.debug,
+}))
+
 vi.mock('~/bridge/feature-bridge', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/bridge/feature-bridge')>()
   return {
@@ -39,6 +50,8 @@ afterEach(() => {
   mounted = null
   featureControl.mode = null
   featureControl.state = null
+  shell.native = false
+  shell.debug = false
 })
 
 function rowTexts(): string[] {
@@ -69,6 +82,18 @@ describe('feature-support page', () => {
 
     const { probeFeatureSupport } = await import('~/bridge/feature-bridge')
     expect(vi.mocked(probeFeatureSupport)).toHaveBeenCalledOnce()
+  })
+
+  it('names a native WebView on the debug server instead of calling it non-native', async () => {
+    shell.native = true
+    shell.debug = true
+    featureControl.mode = 'simulated'
+    featureControl.state = { 'open-session': true }
+    await mountFeatureSupport()
+
+    const text = mounted?.host.textContent ?? ''
+    expect(text).toContain("debug server's native WebView")
+    expect(text).not.toContain('outside a native app WebView')
   })
 
   it('renders the three states in catalog order with extra keys last', async () => {

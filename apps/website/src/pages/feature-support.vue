@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
+import { isAndroid, isIOS } from '@vois/webview-bridge'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '~/components/PageHeader.vue'
+import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import {
   APP_FEATURES,
   featureMode,
@@ -14,6 +16,15 @@ const { t } = useI18n({ useScope: 'global' })
 
 const catalog = new Set<string>(APP_FEATURES)
 const simulated = featureMode() === 'simulated'
+const debugServer = isWebviewDebug()
+const nativeContainer = isAndroid() || isIOS()
+const banner = !simulated
+  ? ''
+  : debugServer
+    ? nativeContainer
+      ? t('featureSupport.debugNativeBanner')
+      : t('featureSupport.debugBanner')
+    : t('featureSupport.simulatedBanner')
 
 const rows = computed(() => {
   const snapshot = featureState()
@@ -46,8 +57,8 @@ onMounted(() => {
   <div class="page">
     <PageHeader :title="t('featureSupport.title')" />
     <main class="space-y-6 p-4">
-      <p v-if="simulated" class="card text-small text-text-secondary">
-        {{ t('featureSupport.simulatedBanner') }}
+      <p v-if="banner" class="card text-small text-text-secondary">
+        {{ banner }}
       </p>
       <ul class="panel">
         <li v-for="row in rows" :key="row.key" class="panel-row min-h-12 text-body">
