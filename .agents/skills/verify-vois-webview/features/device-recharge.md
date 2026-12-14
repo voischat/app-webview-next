@@ -43,6 +43,8 @@ Preconditions:
 
 ## Gotchas
 
+- The recharge-records list accumulates real unpaid orders from repeated verification clicks. A long all-unpaid list is test residue, not a regression; do not clean it by paying, and do not treat order-count drift as a capture disagreement when the page was not reloaded.
+
 - 充值 and 支付 are real writes. Creating an order charges nothing, but 支付 inside the app moves real money when the bridge succeeds. Unless the run is explicitly about paying, stop at the confirm modal or the created order, and record the pay path as observed-but-not-paid.
 - One card, one order: `simcard-create-renew-order` takes a single `iccid`. The page has no multi-select; each card tap is one order.
 - The list carries no price; the only amount the API exposes is on a created order (`amount`, in fen) and on past records. The confirm modal appears only after the order is created, so do not assert a price before then.

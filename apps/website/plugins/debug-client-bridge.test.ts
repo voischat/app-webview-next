@@ -17,6 +17,7 @@ interface PostedBreadcrumb {
 interface PostedEvent {
   type: string
   clientId?: string
+  args?: string[]
   event?: string
   gesture?: string
   targetPath?: string
@@ -126,6 +127,25 @@ test('credential values in routes are redacted before posting', () => {
   dispatch(doc.getElementById('go')!, 'click')
   const gestures = byType(posted, 'gesture')
   expect(gestures[0]?.route).toBe('#/?access-token=<redacted>')
+})
+
+test('JSON strings inside events are unwrapped and redacted', async () => {
+  const { posted, win } = boot('http://localhost:3021/#/devices')
+  const fakeToken = 'a1b2c3d4'.repeat(4)
+  const inner = JSON.stringify({
+    data: { 'access-token': fakeToken, 'wxpay-appid': 'wx4cc2b3ab0de3dd13' },
+  })
+  const consoleBody = JSON.stringify({
+    type: 'console',
+    args: [JSON.stringify({ responseData: inner })],
+  })
+  await win.fetch?.('/__debug/events', { body: consoleBody })
+  const postedConsole = byType(posted, 'console')
+  expect(postedConsole).toHaveLength(1)
+  const args = postedConsole[0]?.args ?? []
+  expect(args[0]).not.toContain(fakeToken)
+  expect(args[0]).not.toContain('wx4cc2b3ab0de3dd13')
+  expect(args[0]).toContain('<redacted>')
 })
 
 test('the fetch wrapper injects clientId only on the events endpoint', async () => {
