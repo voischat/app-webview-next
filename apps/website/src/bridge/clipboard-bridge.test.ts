@@ -10,18 +10,9 @@ import {
 
 const imei = '861490079048881'
 
-const gate = vi.hoisted(() => {
-  let writeClipboard: boolean | 'unknown' = true
-  return {
-    native: true,
-    get writeClipboard() {
-      return writeClipboard
-    },
-    set writeClipboard(value: boolean | 'unknown') {
-      writeClipboard = value
-    },
-  }
-})
+const gate = vi.hoisted(() => ({
+  native: true,
+}))
 
 vi.mock('@vois/webview-bridge', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@vois/webview-bridge')>()
@@ -32,10 +23,6 @@ vi.mock('~/composables/useWebviewBridge', () => ({
   whenWebviewBridge: vi.fn(async () => ({
     request: vi.fn(async () => ({ errcode: 0, errmsg: '' })),
   })),
-}))
-
-vi.mock('~/bridge/feature-bridge', () => ({
-  featureSupported: (key: string) => (key === 'write-clipboard' ? gate.writeClipboard : 'unknown'),
 }))
 
 function bridgeDouble(answer: () => Promise<WriteClipboardRes>) {
@@ -56,7 +43,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.mocked(whenWebviewBridge).mockClear()
   gate.native = true
-  gate.writeClipboard = true
 })
 
 function stubBrowserClipboard(): ReturnType<typeof vi.fn> {
@@ -113,33 +99,13 @@ describe('createNativeClipboard', () => {
 })
 
 describe('copyToClipboard native gate', () => {
-  it('hands the copy to the App only when the probe answers true', async () => {
+  it('hands the copy to the App on a native UA', async () => {
     const browserWriteText = stubBrowserClipboard()
 
     await expect(copyToClipboard(imei)).resolves.toBe(true)
 
     expect(whenWebviewBridge).toHaveBeenCalledOnce()
     expect(browserWriteText).not.toHaveBeenCalled()
-  })
-
-  it('falls back to the browser clipboard while the probe is unknown', async () => {
-    gate.writeClipboard = 'unknown'
-    const browserWriteText = stubBrowserClipboard()
-
-    await expect(copyToClipboard(imei)).resolves.toBe(true)
-
-    expect(whenWebviewBridge).not.toHaveBeenCalled()
-    expect(browserWriteText).toHaveBeenCalledWith(imei)
-  })
-
-  it('falls back to the browser clipboard when the probe answers false', async () => {
-    gate.writeClipboard = false
-    const browserWriteText = stubBrowserClipboard()
-
-    await expect(copyToClipboard(imei)).resolves.toBe(true)
-
-    expect(whenWebviewBridge).not.toHaveBeenCalled()
-    expect(browserWriteText).toHaveBeenCalledWith(imei)
   })
 
   it('falls back to the browser clipboard on a plain browser UA', async () => {

@@ -61,9 +61,9 @@ describe('feature-support page', () => {
     await mountFeatureSupport()
 
     const items = rowTexts()
-    expect(items).toHaveLength(12)
+    expect(items).toHaveLength(4)
     for (const text of items) expect(text).toContain('Supported')
-    expect(items[0]).toContain('close-page')
+    expect(items[0]).toContain('ios-app-prepay')
     expect(items.at(-1)).toContain('navigate-to')
     expect(mounted?.host.textContent).toContain('simulated')
 
@@ -74,14 +74,14 @@ describe('feature-support page', () => {
   it('renders the three states in catalog order with extra keys last', async () => {
     featureControl.mode = 'native'
     featureControl.state = {
-      'close-page': true,
-      'get-page-params': false,
+      'ios-app-prepay': true,
+      'open-session': false,
       'custom-future-key': true,
     }
     await mountFeatureSupport()
 
     const items = rowTexts()
-    expect(items).toHaveLength(13)
+    expect(items).toHaveLength(5)
     expect(items[0]).toContain('Supported')
     expect(items[1]).toContain('Unsupported')
     expect(items[2]).toContain('Unknown')
@@ -95,7 +95,7 @@ describe('feature-support page', () => {
     await mountFeatureSupport()
 
     const items = rowTexts()
-    expect(items).toHaveLength(12)
+    expect(items).toHaveLength(4)
     for (const text of items) expect(text).toContain('Unknown')
     expect(mounted?.host.textContent).not.toContain('simulated')
   })
