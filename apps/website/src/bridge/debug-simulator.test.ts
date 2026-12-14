@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, test } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 import type { DebugSimulator } from '@vois/webview-bridge/debug'
 import {
   createFeatureSupport,
@@ -71,11 +71,22 @@ function atUrl(url: string): void {
   window.history.replaceState(null, '', url)
 }
 
+function stubStorage(initial: Record<string, string> = {}): void {
+  const map = new Map(Object.entries(initial))
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => map.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      map.set(key, value)
+    },
+  })
+}
+
 beforeEach(async () => {
   await probeFeatureSupport()
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   window.__voisBridgeSim__ = undefined
   setSimulatedFeatureOverrides({})
 })
@@ -271,6 +282,35 @@ describe('replaySimScript', () => {
     atUrl('/#/devices')
     replaySimScript()
     expect(featureSupported('open-session')).toBe(true)
+  })
+
+  test('replay merges persisted UI overrides with the URL script, URL winning per key', () => {
+    const sim = recordingSimulator()
+    stubStorage({
+      'vois-feature-overrides': JSON.stringify({ 'open-session': false, 'navigate-to': true }),
+    })
+    atUrl('/?sim-features=open-session:1')
+    window.__voisBridgeSim__ = sim
+    replaySimScript()
+    expect(featureSupported('open-session')).toBe(true)
+    expect(featureSupported('navigate-to')).toBe(true)
+  })
+
+  test('a later route keeps persisted UI keys and drops scripted ones', () => {
+    const sim = recordingSimulator()
+    stubStorage({
+      'vois-feature-overrides': JSON.stringify({ 'navigate-to': false }),
+    })
+    atUrl('/?sim-features=open-session:0')
+    window.__voisBridgeSim__ = sim
+    replaySimScript()
+    expect(featureSupported('open-session')).toBe(false)
+    expect(featureSupported('navigate-to')).toBe(false)
+
+    atUrl('/#/devices')
+    replaySimScript()
+    expect(featureSupported('open-session')).toBe(true)
+    expect(featureSupported('navigate-to')).toBe(false)
   })
 })
 

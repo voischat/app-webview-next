@@ -1,5 +1,6 @@
 import type { DebugSimulator } from '@vois/webview-bridge/debug'
 import { setSimulatedFeatureOverrides } from '~/bridge/feature-bridge'
+import { loadStoredFeatureOverrides } from './debug-feature-support'
 
 const SIM_KEYS = [
   'sim-location',
@@ -168,5 +169,5 @@ export function replaySimScript(): void {
   simulator.setEnabled(shouldSimulate(search, hash))
   const script = simScript(debugSimInputs(search, hash))
   applySimScript(simulator, script)
-  setSimulatedFeatureOverrides(script.features)
+  setSimulatedFeatureOverrides({ ...loadStoredFeatureOverrides(), ...script.features })
 }

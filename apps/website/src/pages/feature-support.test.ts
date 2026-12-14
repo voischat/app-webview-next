@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
+import { setFeatureOverride, setSimulatedFeatureOverrides } from '~/bridge/feature-bridge'
 import FeatureSupportPage from './feature-support.vue'
 
 const featureControl = vi.hoisted(() => {
@@ -51,6 +52,12 @@ vi.mock('~/bridge/feature-bridge', async (importOriginal) => {
   }
 })
 
+const setDebugFeatureOverride = vi.hoisted(() => vi.fn())
+
+vi.mock('~/bridge/debug-feature-support', () => ({
+  setDebugFeatureOverride,
+}))
+
 let mounted: MountedPage | null = null
 
 afterEach(() => {
@@ -61,12 +68,26 @@ afterEach(() => {
   shell.native = false
   shell.debug = false
   shell.simulationEnabled = true
+  setSimulatedFeatureOverrides({})
+  vi.mocked(setDebugFeatureOverride).mockClear()
 })
 
 function rowTexts(): string[] {
   return [...(mounted?.host.querySelectorAll('ul.panel > li') ?? [])].map(
     (row) => row.textContent ?? '',
   )
+}
+
+function rowButtons(): HTMLButtonElement[][] {
+  return [...(mounted?.host.querySelectorAll('ul.panel > li') ?? [])].map((row) => [
+    ...row.querySelectorAll('button'),
+  ])
+}
+
+function rowButton(row: number, ariaLabel: string): HTMLButtonElement {
+  const button = rowButtons()[row]?.find((el) => el.getAttribute('aria-label') === ariaLabel)
+  expect(button, `segment ${ariaLabel} on row ${row}`).toBeDefined()
+  return button!
 }
 
 async function mountFeatureSupport(): Promise<void> {
@@ -146,5 +167,63 @@ describe('feature-support page', () => {
     expect(items).toHaveLength(3)
     for (const text of items) expect(text).toContain('Unknown')
     expect(mounted?.host.textContent).not.toContain('simulated')
+  })
+
+  it('renders per-item override segments for catalog rows on a debug native WebView', async () => {
+    shell.native = true
+    shell.debug = true
+    featureControl.mode = 'simulated'
+    featureControl.state = { 'open-session': true, 'custom-future-key': true }
+    await mountFeatureSupport()
+
+    const buttons = rowButtons()
+    expect(buttons).toHaveLength(4)
+    for (const row of buttons.slice(0, 3)) expect(row).toHaveLength(3)
+    expect(buttons[3]).toHaveLength(0)
+    expect(rowButton(0, 'Follow the real native state').textContent).toContain('Follow')
+    expect(rowButton(0, 'Simulate as supported').textContent).toContain('Sim on')
+    expect(rowButton(0, 'Simulate as unsupported').textContent).toContain('Sim off')
+  })
+
+  it('hides the override segments when the debug simulation is off', async () => {
+    shell.native = true
+    shell.debug = true
+    shell.simulationEnabled = false
+    featureControl.mode = 'native'
+    featureControl.state = {}
+    await mountFeatureSupport()
+
+    for (const row of rowButtons()) expect(row).toHaveLength(0)
+  })
+
+  it('marks the persisted override segment selected', async () => {
+    shell.native = true
+    shell.debug = true
+    setFeatureOverride('open-session', false)
+    featureControl.mode = 'simulated'
+    featureControl.state = {}
+    await mountFeatureSupport()
+
+    expect(rowButton(0, 'Simulate as unsupported').classList.contains('chip-selected')).toBe(true)
+    expect(rowButton(0, 'Follow the real native state').classList.contains('chip-selected')).toBe(
+      false,
+    )
+    expect(rowButton(1, 'Follow the real native state').classList.contains('chip-selected')).toBe(
+      true,
+    )
+  })
+
+  it('routes a segment click through setDebugFeatureOverride', async () => {
+    shell.native = true
+    shell.debug = true
+    featureControl.mode = 'simulated'
+    featureControl.state = {}
+    await mountFeatureSupport()
+
+    rowButton(1, 'Simulate as supported').click()
+    expect(setDebugFeatureOverride).toHaveBeenCalledWith('get-feature-support', true)
+
+    rowButton(2, 'Follow the real native state').click()
+    expect(setDebugFeatureOverride).toHaveBeenCalledWith('navigate-to', null)
   })
 })
