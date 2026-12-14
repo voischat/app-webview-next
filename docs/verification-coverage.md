@@ -26,7 +26,7 @@ DevServer drive with the debug bridge. Device = real native bridge.
 | --- | --- | --- | --- | --- |
 | `get-page-params` | ✓ matrix | ✓ today | ✓ 2026-12-14 phone, 3× errcode 0 | — |
 | access token (mint / bridge) | ✓ matrix | ✓ doctor mints | ✓ phone ran authenticated as its account | — |
-| `get-feature-support` | ✓ pages/feature-support.test.ts | ✓ simulated all-true | ✗ **real app answered `errcode -1 Unsupported type`** (VoiChat 5.1.1, observed via doctor + diag history) | — |
+| `get-feature-support` | ✓ pages/feature-support.test.ts | ✓ simulated all-true | ✗ native 5.1.1 answers `errcode -1 Unsupported type` (2026-12-14, clientId-attributed); web-debug entries run the simulated overlay by default, so gates read all-true and the CTA shows — the `/feature-support` 调试模拟 switch (`vois-feature-simulation=off`) reveals native truth | — |
 | `open-session` + `close-page` | partial | ✓ today (desktop handshake send→receive→close-page) | ✗ (CTA hidden by the `-1` above; click-time fallback toast unverified) | — |
 | `get-permissions` | ✓ matrix | ✓ simulated | ✗ (`permission-test.vue` exists; never driven on device) | ✗ 5.0.6 lacks it |
 | `get-location` | ✓ matrix | ✓ simulated | ✗ never driven | ✗ 5.0.6 lacks it |
@@ -76,10 +76,11 @@ decompilation, not live.
   general sweep. The debug account's sacrificial device is not yet recorded.
 - **Backend**: `POST /v2/device/contacts` and `/emergency-contacts` answer 404 by
   design today (the UI's network-error state is the expected capture).
-- **`get-feature-support` on 5.1.1 answers `-1`**: real divergence from the
-  DevServer's simulated map. Needs a dedicated probe (is the real app's reply
-  shaped differently, or does the protocol postdate this build?) before any CTA
-  claim on device.
+- **`get-feature-support` on 5.1.1 answers `-1`** (confirmed by a cold-start
+  agent on 2026-12-14): the protocol is absent from this native build. The
+  simulated overlay masks it on every debug entry, so CTA claims on device are
+  claims about the simulation, not the app; use the 调试模拟 switch for native
+  truth. Cold-start round 1 score: 4/5.
 
 ## Fill plan
 

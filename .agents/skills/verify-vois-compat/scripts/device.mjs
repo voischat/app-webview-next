@@ -81,10 +81,13 @@ function tryJson(value) {
   }
 }
 
-/** Counts non-zero errcodes from a network body or a bridge reply. */
-function checkErrcode(body, errcodes) {
+/** Counts non-zero errcodes from a network body or a bridge reply, by source. */
+function checkErrcode(body, errcodes, source) {
   if (body && Number.isFinite(body.errcode) && body.errcode !== 0) {
-    errcodes[body.errcode] = (errcodes[body.errcode] ?? 0) + 1
+    const entry = errcodes[body.errcode] ?? { count: 0, sources: {} }
+    entry.count += 1
+    if (source) entry.sources[source] = (entry.sources[source] ?? 0) + 1
+    errcodes[body.errcode] = entry
   }
 }
 
@@ -133,7 +136,7 @@ function summarizeCapture() {
       if (protocol) bridgeProtocols.add(String(protocol))
       summary.direction = event.direction ?? null
       summary.protocol = protocol ?? null
-      checkErrcode(event.data, errcodes)
+      checkErrcode(event.data, errcodes, typeof protocol === 'string' ? protocol : 'bridge')
       summary.errcode = event.data?.errcode ?? null
     }
     if (type === 'network') {
@@ -164,7 +167,7 @@ const acceptance = [
   'The debug pipeline is live: /__debug/status answers or the L3 native bridge connects.',
   'A device row matches wl\\d{6,}|CF03|电量|Battery, or the screen agrees with the captured response.',
   'No app exceptions and no app-asset 404s; in bridge capture mode console and network come from the inspector/CDP.',
-  'UI at 375x812: header title, list, and buttons visible; no overlap and no horizontal overflow.',
+  'UI renders header title, list, and buttons at the viewport in use; no overlap and no horizontal overflow.',
   'Judge every reply by errcode, never by HTTP 200.',
 ]
 
@@ -184,6 +187,8 @@ const androidRunbook = [
   'The app debug entry lands on the Port Menu relay (:5173, always running); forward from there to this worktree\'s server (main checkout :3021, this worktree :3022) — Port Menu carries the entry params to any worktree URL.',
   'Read apps/website/.tmp/vois-webview-debug/events.jsonl for bridge/network/console events; filter by client when several devices are attached (URL host and the client event\'s UA tell them apart). Judge by errcode, not HTTP status.',
   'Screenshots on the adb path: adb exec-out screencap -p. Writes (unbind, fence, reminder) only on a sacrificial test device, and restore it afterwards.',
+  'Web-debug entries run simulated feature mode by default (feature probes answer all-true even on the phone); the native reply still lands in the capture (VoiChat 5.1.1: get-feature-support -> errcode -1). The /feature-support page 调试模拟 switch reveals native truth.',
+  "BACK pops the H5 hash history before the activity closes; eval-android.mjs 'history.length' counts the pops, so blind back-presses look like a loop but are not.",
   'Native location, permission prompts, and payment need the real app; the DevServer has only stubs.',
 ]
 
@@ -351,9 +356,11 @@ if (json) {
     }
     const errcodes = Object.entries(capture.nonZeroErrcodes)
     if (errcodes.length > 0) {
-      console.log(
-        `non-zero errcodes: ${errcodes.map(([code, count]) => `${code} x${count}`).join(', ')}`,
-      )
+      console.log('non-zero errcodes:')
+      for (const [code, info] of errcodes) {
+        const sources = Object.keys(info.sources).join(', ')
+        console.log(`- errcode ${code} x${info.count} (${sources})`)
+      }
     }
     const clientEntries = Object.entries(capture.clients ?? {})
     if (clientEntries.length > 0) {
