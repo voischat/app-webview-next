@@ -415,6 +415,23 @@ describe('MapCanvas track layer', () => {
     expect(fake.calls.polylines).toBe(1)
   })
 
+  it('draws track dots as markers when the map renders without WebGL', async () => {
+    const fake = createFakeAmap(false)
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { trackSelections } = mountMapCanvas({ track })
+    await flush()
+
+    expect(fake.calls.massMarks).toHaveLength(0)
+    const dots = fake.calls.markers.filter(
+      (marker) => marker.title === track[0]!.time || marker.title === track[1]!.time,
+    )
+    expect(dots).toHaveLength(track.length)
+    expect(dots[0]?.position).toEqual([116.39, 39.9])
+    expect(dots[1]?.position).toEqual([116.4, 39.91])
+    dots[1]?.clickHandlers[0]?.()
+    expect(trackSelections).toEqual([1])
+  })
+
   it('opens the tapped mass-marks item by its index', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)

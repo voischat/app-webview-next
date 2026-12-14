@@ -148,6 +148,7 @@ interface AMapMassOptions {
 }
 
 export interface AMapApi {
+  Browser: { isWebGL: boolean }
   Map: new (container: HTMLElement, options: AMapConstructorOptions) => AMapMap
   Marker: new (options: AMapMarkerOptions) => AMapMarker
   Circle: new (options: AMapCircleOptions) => AMapCircle

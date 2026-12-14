@@ -259,7 +259,7 @@ class FakeGeocoder implements AMapGeocoder {
 
 let activeCalls: FakeAmapCalls | null = null
 
-export function createFakeAmap() {
+export function createFakeAmap(webgl = true) {
   const calls: FakeAmapCalls = {
     maps: [],
     adds: [],
@@ -288,6 +288,7 @@ export function createFakeAmap() {
 
   return {
     amap: {
+      Browser: { isWebGL: webgl },
       Map: MapCtor,
       Marker: FakeMarker,
       Circle: FakeCircle,
