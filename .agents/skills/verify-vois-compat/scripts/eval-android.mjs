@@ -3,6 +3,7 @@
 //
 //   node eval-android.mjs '<expression>'
 //   node eval-android.mjs --list
+//   node eval-android.mjs --trace [--trace-dir <dir>] '<expression>'
 //   node eval-android.mjs --url '#/devices' '<expression>'
 //   ANDROID_SERIAL=<serial> ANDROID_WEBVIEW_PORT=9223 node eval-android.mjs '<expression>'
 //
@@ -16,6 +17,7 @@ import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import process from 'node:process'
+import { parseEvalArgs } from './lib/eval-android-args.mjs'
 
 const TRACE_SETTLE_MS = 1200
 const TIMEOUT_MS = 30_000
@@ -27,24 +29,12 @@ while (dir !== '/' && !existsSync(join(dir, 'pnpm-workspace.yaml'))) dir = dirna
 const DEFAULT_TRACE_DIR = join(dir, 'apps/website/.tmp/verify/trace')
 let TRACE_DIR = DEFAULT_TRACE_DIR
 
-const args = process.argv.slice(2)
-const listOnly = args.includes('--list')
-const traceEnabled = args.includes('--trace')
-const traceDirFlagIndex = args.indexOf('--trace-dir')
-const traceDirOverride = traceDirFlagIndex === -1 ? null : args[traceDirFlagIndex + 1]
-const urlFlagIndex = args.indexOf('--url')
-const urlFilter = urlFlagIndex === -1 ? null : args[urlFlagIndex + 1]
-const flagged = urlFlagIndex >= 0 ? [urlFlagIndex, urlFlagIndex + 1] : []
-const expression = args
-  .filter(
-    (arg, index) =>
-      arg !== '--trace' &&
-      arg !== '--list' &&
-      index !== traceDirFlagIndex &&
-      index !== traceDirFlagIndex + 1 &&
-      !flagged.includes(index),
-  )
-  .join(' ')
+const parsed = parseEvalArgs(process.argv.slice(2))
+const listOnly = parsed.listOnly
+let traceEnabled = parsed.traceEnabled
+const traceDirOverride = parsed.traceDirOverride
+const urlFilter = parsed.urlFilter
+const expression = parsed.expression
 if (traceDirOverride) TRACE_DIR = traceDirOverride
 
 if (!listOnly && !expression) {

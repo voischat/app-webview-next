@@ -19,7 +19,7 @@
 
   var clientId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
   window.__voisDebugClientId = clientId
-  var CREDENTIAL_QUERY = /(access-?token|token|sign|appid)=([^&"'\s]+)/g
+  var CREDENTIAL_QUERY = /(access-?token|token|sign|appid|login-id)=([^&"'\s]+)/g
   function scrubCredentials(value) {
     if (typeof value === 'string') return value.replace(CREDENTIAL_QUERY, '$1=<redacted>')
     if (Array.isArray(value)) {
