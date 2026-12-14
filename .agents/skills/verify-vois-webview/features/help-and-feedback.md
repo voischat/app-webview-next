@@ -35,5 +35,5 @@ Preconditions:
 - 提交 and 报告 are enabled with an empty textbox, so enabled state is not a validity signal.
 - The selected category is expressed by `chip-selected` / `chip-unselected` classes, not `aria-pressed`; there is no ARIA selected state to assert.
 - The counter is a separate node from the textbox: assert the cap on `textarea.value.length` and the user-visible number on the counter.
-- `#/help-guide` renders its article outside `main`; read the header for the screen title and the document body for the text.
+- `#/help-guide` renders its article inside an iframe (`/help/background/`) outside `main`: read the header for the screen title, and prove the article with a screenshot plus the iframe src — `body.innerText` does not cross iframes (on the adb path it reads ~22 characters).
 - The shared browser profile carries a translation extension whose toolbar (扇贝翻译, 选区翻译, 高亮单词, 语境测词, 禅模式, 自定义工具栏) appears in every snapshot. Ignore those nodes.
