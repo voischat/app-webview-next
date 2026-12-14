@@ -108,15 +108,23 @@ The debug entry is hardcoded to `http://192.168.1.87:5173/#/` and needs a debug 
 
 ### Android
 
-Use the existing AndroMeld MCP flow; there is no new Android suite. `docs/device-management-status.md:113` and `docs/device-management-verification.md` are the references.
+The flow depends on the device's Android version: AndroMeld only connects Android 12+ phones, so Android 11 and below debug through adb + CDP. `docs/device-management-status.md:113` and `docs/device-management-verification.md` are the references. Writes (unbind, fence, reminder) only on a sacrificial test device, and restore it afterwards. Native location, permission prompts, and payment need the real app; the DevServer has debug stubs only.
+
+**Android 12+ (AndroMeld):**
 
 1. `phone_connect` with the task name, then `phone_launch VoiChat`.
 2. Drive 设备 tab, then a device row, then detail with `phone_observe` and `phone_tap`. The element tree's frame divided by `1.9216` equals CSS px.
 3. Open the debug page with `?capture=bridge`. Read `apps/website/.tmp/vois-webview-debug/events.jsonl` for bridge events; network and console come from the inspector/CDP. Judge bridge replies by `errcode`, not HTTP status.
-4. Writes (unbind, fence, reminder) only on a sacrificial test device, and restore it afterwards.
-5. Native location, permission prompts, and payment need the real app. The DevServer has debug stubs only.
 
-L3 accepts the same UI predicates as L2. The proof additionally requires **UI and capture agreement**: the rendered device name or account must match the `responseBody` of the call that fed it, or a bridge reply's `data` when the bridge supplied it. The MCP `agreement` tool checks a bridge reply or a captured network body and redacts credentials first; in bridge mode, where network lives in the inspector, compare the inspector's response with the screen. A screenshot alone is not proof.
+**Android 11 and below (adb + CDP, proven on Mate 20 Pro / Android 10 / Huawei WebView 92):**
+
+1. Authorize USB debugging on the phone (`adb devices` shows `unauthorized` until the user accepts the prompt). The installed app must be a debug build (`dumpsys package com.voistech.chat | grep flags` shows `DEBUGGABLE`) — remote debugging follows `BuildConfig.DEBUG`.
+2. Start this worktree's DevServer on the app's debug port: `cd apps/website && vp dev --host --port 5173`. The app's debug entry (个人 → 调试 → web debug) hardcodes `http://<mac-ip>:5173`, so **port 5173 must serve this DevServer**; any other Vite app on 5173 loads instead (observed with port-menu-web). Check the Mac IP with `ipconfig getifaddr en0` — it changed in the past.
+3. Open the entry in the app: 个人 → 调试 → web debug. `VoisWebActivity` is not exported, so `am start` from adb is denied; navigation goes through the app UI. The entry URL carries the native page params (`pkg-name`, `device-type`, `theme`, `access-token`, `login-id`).
+4. Attach CDP: `adb shell cat /proc/net/unix | grep webview_devtools_remote` finds the socket, then `node .agents/skills/verify-vois-compat/scripts/eval-android.mjs --list` forwards it and lists page targets. Drive with `node …/eval-android.mjs '<expression>'`; screenshots come from `adb exec-out screencap -p`.
+5. Read `apps/website/.tmp/vois-webview-debug/events.jsonl` for bridge/network/console events (the connected client logs `🟢 WebView debug connected` into logcat). Judge bridge replies by `errcode`.
+
+L3 accepts the same UI predicates as L2. The proof additionally requires **UI and capture agreement**: the rendered device name or account must match the `responseBody` of the call that fed it, or a bridge reply's `data` when the bridge supplied it. The MCP `agreement` tool checks a bridge reply or a captured network body and redacts credentials first; in bridge mode, where network lives in the inspector, compare the inspector's response with the screen. A screenshot alone is not proof. On the adb path the capture records `network` bodies itself, so compare `events.jsonl` rows against the screen (proven 2026-12-14: `wl301010220087 M1 battery 40` on screen and in `manager-get-all-device`).
 
 ## Evidence
 
@@ -151,6 +159,7 @@ apps/website/.tmp/verify/compat/
 | Sweep only                 | `node .pi/skills/verify-vois-compat/scripts/sweep.mjs --milestones 70`              |
 | Resolve/download a browser | `node .pi/skills/verify-vois-compat/scripts/resolve.mjs --milestones 70`            |
 | WebView debug doctor       | `node .pi/skills/verify-vois-webview/scripts/doctor.mjs`                            |
+| Android inspector evaluation | `node .agents/skills/verify-vois-compat/scripts/eval-android.mjs [--list] ['<expression>']` |
 | iOS inspector evaluation   | `node .pi/skills/verify-vois-native/scripts/eval-ios.mjs '<expression>'`            |
 | iOS inspector method       | `node .pi/skills/verify-vois-native/scripts/send-ios.mjs <method> '<json>'`         |
 
