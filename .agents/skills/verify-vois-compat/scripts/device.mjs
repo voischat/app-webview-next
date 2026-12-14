@@ -1,11 +1,15 @@
 import { execFileSync } from 'node:child_process'
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
-const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url)).replace(/\/$/, '')
+// Walk up to the workspace root; counting ../ levels breaks on symlinked
+// script paths.
+let repoDir = dirname(fileURLToPath(import.meta.url))
+while (repoDir !== '/' && !existsSync(join(repoDir, 'pnpm-workspace.yaml'))) repoDir = dirname(repoDir)
+const REPO_ROOT = repoDir
 const EVENTS_PATH = join(REPO_ROOT, 'apps/website/.tmp/vois-webview-debug/events.jsonl')
 const MIRROR_ROOT = join(homedir(), '.vois', 'webview-debug')
 const DEFAULT_PORTS = [3021, 5173, 8081]
