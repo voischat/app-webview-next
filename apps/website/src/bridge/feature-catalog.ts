@@ -1,7 +1,6 @@
 import type { BridgeProtocolMap } from '@vois/webview-bridge'
 
 export const APP_FEATURES = [
-  'ios-app-prepay',
   'open-session',
   'get-feature-support',
   'navigate-to',
