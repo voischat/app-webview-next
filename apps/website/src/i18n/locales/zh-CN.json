@@ -30,6 +30,8 @@
   "featureSupport": {
     "title": "功能支持",
     "simulatedBanner": "当前页面运行在非原生 WebView 中，所有功能状态为模拟。",
+    "debugNativeBanner": "当前页面运行在调试服务器注入的原生 WebView 中，功能状态由调试层模拟为全部支持。",
+    "debugBanner": "当前页面运行在调试服务器中，功能状态由调试层模拟为全部支持。",
     "supported": "支持",
     "unsupported": "不支持",
     "unknown": "未知",
