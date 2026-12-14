@@ -17,6 +17,32 @@
     'click',
   ]
 
+  var clientId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
+  window.__voisDebugClientId = clientId
+  var realFetch = window.fetch
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : input && input.url
+    if (
+      url === eventsPath &&
+      init &&
+      typeof init.body === 'string' &&
+      init.body.charAt(0) === '{'
+    ) {
+      var patched
+      try {
+        var parsed = JSON.parse(init.body)
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          parsed.clientId = clientId
+          patched = JSON.stringify(parsed)
+        }
+      } catch {}
+      if (patched !== undefined) {
+        init = Object.assign({}, init, { body: patched })
+      }
+    }
+    return realFetch.call(this, input, init)
+  }
+
   function hasBridgeCapture(query) {
     return new URLSearchParams(query).get('capture') === 'bridge'
   }

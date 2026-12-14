@@ -16,6 +16,7 @@ interface PostedBreadcrumb {
 
 interface PostedEvent {
   type: string
+  clientId?: string
   event?: string
   gesture?: string
   targetPath?: string
@@ -36,6 +37,7 @@ interface GestureProps {
 
 interface DiagWindow {
   __voisDebugCapture?: string
+  __voisDebugClientId?: string
   __voisDiagEmitError?: (payload: { errorSource: string; message: string; stack: string }) => void
   onerror?: (
     message: Event | string,
@@ -105,6 +107,27 @@ test('bridge mode installs only the bridge listener and posts only the load mark
   expect(win.__voisDiagEmitError).toBeUndefined()
   expect(posted).toHaveLength(1)
   expect(posted[0]).toMatchObject({ type: 'lifecycle', event: 'load' })
+})
+
+test('every posted event carries the same clientId in both modes', () => {
+  const bridge = boot('http://localhost:3021/#/login?capture=bridge')
+  expect(bridge.win.__voisDebugClientId).toEqual(expect.any(String))
+  expect(bridge.posted[0]).toMatchObject({ clientId: bridge.win.__voisDebugClientId })
+
+  const full = boot('http://localhost:3021/#/devices')
+  full.dispatch(full.doc.getElementById('go')!, 'pointerdown')
+  const fullId = full.win.__voisDebugClientId
+  expect(fullId).toEqual(expect.any(String))
+  for (const event of full.posted) expect(event.clientId).toBe(fullId)
+})
+
+test('the fetch wrapper injects clientId only on the events endpoint', async () => {
+  const { posted, win } = boot('http://localhost:3021/#/devices')
+  await win.fetch?.('/__debug/events', { body: '{"type":"probe"}' })
+  await win.fetch?.('/v2/user/get-my-user-info', { body: '{"type":"probe2"}' })
+
+  expect(byType(posted, 'probe')).toMatchObject([{ clientId: win.__voisDebugClientId }])
+  expect(byType(posted, 'probe2')).toEqual([{ type: 'probe2' }])
 })
 
 test('full mode records gestures as events with a target path, coords, and route', () => {
