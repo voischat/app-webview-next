@@ -54,16 +54,6 @@ function screenshot(name) {
 
 let traceStamp = ''
 let traceBeforePath = ''
-if (traceEnabled) {
-  try {
-    mkdirSync(TRACE_DIR, { recursive: true })
-    traceStamp = new Date().toISOString().replace(/[:.]/g, '-')
-    traceBeforePath = screenshot(`${traceStamp}-before`)
-  } catch (error) {
-    console.error(`trace disabled (screenshot failed): ${String(error.message).split('\n')[0]}`)
-    traceEnabled = false
-  }
-}
 
 function evaluateOnSocket(socket, expression) {
   return new Promise((resolve) => {
@@ -91,6 +81,19 @@ async function traceFinish(ok) {
     await new Promise((resolve) => setTimeout(resolve, 300))
   }
   await new Promise((resolve) => setTimeout(resolve, TRACE_SETTLE_MS))
+  const currentUrl = String((await evaluateOnSocket(socket, 'location.href')) ?? '')
+  let relayInFront = false
+  try {
+    relayInFront = new URL(currentUrl).port === '5173'
+  } catch {}
+  if (relayInFront) {
+    appendFileSync(
+      join(TRACE_DIR, 'trace.jsonl'),
+      `${JSON.stringify({ at: Date.now(), expression, ok, before: traceBeforePath, after: null, note: 'after shot skipped: Port Menu in front' })}\n`,
+    )
+    console.log(`trace: ${traceBeforePath} + <after skipped: Port Menu in front>`)
+    return
+  }
   const after = screenshot(`${traceStamp}-after`)
   appendFileSync(
     join(TRACE_DIR, 'trace.jsonl'),
@@ -168,6 +171,29 @@ if (!page) {
   console.error(`no page target${urlFilter === null ? '' : ` matching ${urlFilter}`} at ${listUrl}`)
   console.error(`known pages: ${JSON.stringify(pages.map((entry) => publicUrl(entry.url)))}`)
   process.exit(1)
+}
+
+if (traceEnabled) {
+  const port = (() => {
+    try {
+      return new URL(page.url).port
+    } catch {
+      return ''
+    }
+  })()
+  if (port === '5173') {
+    console.error('trace disabled: the foreground page is the Port Menu relay (it renders the access token)')
+    traceEnabled = false
+  } else {
+    try {
+      mkdirSync(TRACE_DIR, { recursive: true })
+      traceStamp = new Date().toISOString().replace(/[:.]/g, '-')
+      traceBeforePath = screenshot(`${traceStamp}-before`)
+    } catch (error) {
+      console.error(`trace disabled (screenshot failed): ${String(error.message).split('\n')[0]}`)
+      traceEnabled = false
+    }
+  }
 }
 
 const socket = new WebSocket(page.webSocketDebuggerUrl)

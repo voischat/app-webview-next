@@ -121,6 +121,13 @@ test('every posted event carries the same clientId in both modes', () => {
   for (const event of full.posted) expect(event.clientId).toBe(fullId)
 })
 
+test('credential values in routes are redacted before posting', () => {
+  const { posted, dispatch, doc } = boot('http://localhost:3021/#/?access-token=' + 'e2etoken42')
+  dispatch(doc.getElementById('go')!, 'click')
+  const gestures = byType(posted, 'gesture')
+  expect(gestures[0]?.route).toBe('#/?access-token=<redacted>')
+})
+
 test('the fetch wrapper injects clientId only on the events endpoint', async () => {
   const { posted, win } = boot('http://localhost:3021/#/devices')
   await win.fetch?.('/__debug/events', { body: '{"type":"probe"}' })

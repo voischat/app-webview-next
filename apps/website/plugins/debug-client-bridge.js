@@ -19,6 +19,19 @@
 
   var clientId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
   window.__voisDebugClientId = clientId
+  var CREDENTIAL_QUERY = /(access-?token|token|sign|appid)=([^&"'\s]+)/g
+  function scrubCredentials(value) {
+    if (typeof value === 'string') return value.replace(CREDENTIAL_QUERY, '$1=<redacted>')
+    if (Array.isArray(value)) {
+      for (var i = 0; i < value.length; i++) value[i] = scrubCredentials(value[i])
+      return value
+    }
+    if (value && typeof value === 'object') {
+      for (var key in value) value[key] = scrubCredentials(value[key])
+      return value
+    }
+    return value
+  }
   var realFetch = window.fetch
   window.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : input && input.url
@@ -33,7 +46,7 @@
         var parsed = JSON.parse(init.body)
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           parsed.clientId = clientId
-          patched = JSON.stringify(parsed)
+          patched = JSON.stringify(scrubCredentials(parsed))
         }
       } catch {}
       if (patched !== undefined) {
