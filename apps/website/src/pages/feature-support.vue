@@ -12,10 +12,12 @@ import {
 import {
   APP_FEATURES,
   featureMode,
+  featureOverrides,
   featureState,
   probeFeatureSupport,
   type FeatureState,
 } from '~/bridge/feature-bridge'
+import { setDebugFeatureOverride } from '~/bridge/debug-feature-support'
 
 const { t } = useI18n({ useScope: 'global' })
 
@@ -25,6 +27,7 @@ const debugServer = isWebviewDebug()
 const nativeContainer = isAndroid() || isIOS()
 const simulationEnabled = isFeatureSimulationEnabled()
 const showSimulationToggle = debugServer && nativeContainer
+const showOverrideControls = showSimulationToggle && simulationEnabled
 const simulationOff = showSimulationToggle && !simulationEnabled
 const banner = !simulated
   ? ''
@@ -34,6 +37,20 @@ const banner = !simulated
       : t('featureSupport.debugBanner')
     : t('featureSupport.simulatedBanner')
 
+const overrideSegments = [
+  {
+    value: null,
+    label: t('featureSupport.overrideFollow'),
+    aria: t('featureSupport.overrideFollowAria'),
+  },
+  { value: true, label: t('featureSupport.overrideOn'), aria: t('featureSupport.overrideOnAria') },
+  {
+    value: false,
+    label: t('featureSupport.overrideOff'),
+    aria: t('featureSupport.overrideOffAria'),
+  },
+]
+
 function toggleSimulation(): void {
   setFeatureSimulation(!simulationEnabled)
   location.reload()
@@ -41,8 +58,13 @@ function toggleSimulation(): void {
 
 const rows = computed(() => {
   const snapshot = featureState()
+  const overrides = featureOverrides()
   const extras = Object.keys(snapshot).filter((key) => !catalog.has(key))
-  return [...APP_FEATURES, ...extras].map((key) => ({ key, state: snapshot[key] ?? 'unknown' }))
+  return [...APP_FEATURES, ...extras].map((key) => ({
+    key,
+    state: snapshot[key] ?? 'unknown',
+    override: catalog.has(key) ? (overrides[key] ?? null) : null,
+  }))
 })
 
 function featureLabel(key: string): string {
@@ -88,11 +110,24 @@ onMounted(() => {
       </p>
       <ul class="panel">
         <li v-for="row in rows" :key="row.key" class="panel-row min-h-12 text-body">
-          <span class="min-w-0">
-            <span class="block">{{ featureLabel(row.key) }}</span>
+          <span class="min-w-0 space-y-1">
+            <span class="block truncate">{{ featureLabel(row.key) }}</span>
             <span class="block font-mono text-2nd-body">{{ row.key }}</span>
+            <span v-if="showOverrideControls && catalog.has(row.key)" class="flex space-x-1">
+              <button
+                v-for="segment in overrideSegments"
+                :key="String(segment.value)"
+                type="button"
+                class="chip flex-none whitespace-nowrap"
+                :class="row.override === segment.value ? 'chip-selected' : 'chip-unselected'"
+                :aria-label="segment.aria"
+                @click="setDebugFeatureOverride(row.key, segment.value)"
+              >
+                {{ segment.label }}
+              </button>
+            </span>
           </span>
-          <span class="text-2nd-body" :class="stateClass(row.state)">
+          <span class="flex-none text-2nd-body" :class="stateClass(row.state)">
             {{ stateLabel(row.state) }}
           </span>
         </li>

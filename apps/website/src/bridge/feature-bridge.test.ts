@@ -1,8 +1,14 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { computed } from 'vue'
 import {
   APP_FEATURES,
   createFeatureSupport,
+  featureOverrides,
+  featureSupported,
+  probeFeatureSupport,
+  setFeatureOverride,
+  setSimulatedFeatureOverrides,
   type FeatureBridge,
   type NativeFeatureAnswer,
   type NativeFeatureSource,
@@ -57,6 +63,7 @@ afterEach(() => {
   platform.ios = false
   platform.debugWebview = false
   platform.simulationEnabled = true
+  setSimulatedFeatureOverrides({})
 })
 
 describe('createFeatureSupport', () => {
@@ -261,5 +268,51 @@ describe('createFeatureSupport', () => {
 
     expect(support.mode()).toBe('native')
     expect(support.supported('open-session')).toBe('unknown')
+  })
+})
+
+describe('setFeatureOverride', () => {
+  it('flips featureSupported per key and restores the base answer on null', async () => {
+    platform.android = false
+    await probeFeatureSupport()
+
+    setFeatureOverride('open-session', false)
+    expect(featureSupported('open-session')).toBe(false)
+    expect(featureSupported('navigate-to')).toBe(true)
+
+    setFeatureOverride('open-session', true)
+    expect(featureSupported('open-session')).toBe(true)
+
+    setFeatureOverride('open-session', null)
+    expect(featureSupported('open-session')).toBe(true)
+    expect(featureOverrides()).toEqual({})
+  })
+
+  it('keeps an override in memory in native mode while the answer stays native', async () => {
+    const { bridge } = bridgeDouble(() => Promise.resolve(answerWith({ 'open-session': true })))
+    const support = createFeatureSupport(source(() => Promise.resolve(bridge)))
+
+    setFeatureOverride('open-session', false)
+    await support.probe()
+
+    expect(support.mode()).toBe('native')
+    expect(support.supported('open-session')).toBe(true)
+    expect(featureOverrides()).toEqual({ 'open-session': false })
+  })
+
+  it('keeps an override set before the probe settles', async () => {
+    platform.android = false
+    setFeatureOverride('open-session', false)
+    const support = createFeatureSupport({
+      supported: () => true,
+      whenReady: async () => ({
+        request: async () => answerWith({ 'open-session': true, 'navigate-to': true }),
+      }),
+    })
+
+    await support.probe()
+
+    expect(support.supported('open-session')).toBe(false)
+    expect(support.supported('navigate-to')).toBe(true)
   })
 })

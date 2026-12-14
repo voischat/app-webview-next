@@ -99,6 +99,17 @@ export function setSimulatedFeatureOverrides(overrides: SimulatedFeatureOverride
   if (support.mode() === 'simulated') support.applySimulated()
 }
 
+export function setFeatureOverride(key: string, value: boolean | null): void {
+  if (value === null) delete simulatedOverrides[key]
+  else simulatedOverrides[key] = value
+  const support = featureSupport()
+  if (support.mode() === 'simulated') support.applySimulated()
+}
+
+export function featureOverrides(): Readonly<SimulatedFeatureOverrides> {
+  return simulatedOverrides
+}
+
 async function queryFeatures(source: NativeFeatureSource): Promise<FeatureStateMap | undefined> {
   const native = await source.whenReady()
   if (!native) return undefined
