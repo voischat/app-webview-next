@@ -21,8 +21,8 @@ Use this skill when the answer depends on the native container. Use `verify-vois
 - Web Inspector on the device: iOS 18 path is Settings > Apps > Safari > Advanced > Web Inspector.
 - VoisChat installed as a **Debug build, dev-signed** (`get-task-allow`), with `WKWebView.isInspectable = true`. Release and App Store builds never expose a target.
 - Restart the app after enabling Web Inspector. Inspectability is fixed when the WebView is created.
-- Mac LAN IP must be `192.168.1.87`. The app's debug entry is hardcoded to `http://192.168.1.87:5173/#/`.
-- A debug server on `:5173`: use the one already running, or `vp preview --host --port 5173 --debug` / `vp dev --host --port 5173`. Do not start a second server blindly; one capture file is shared per checkout.
+- The app's debug entry opens `http://<current-mac-ip>:5173` — Port Menu, the relay (the IP changes over time; check `ipconfig getifaddr en0`).
+- Run the worktree debug server on its own port (`cd apps/website && vp dev --host --port 3021`), then reach it from the device through Port Menu's `Open :<port>` links, which forward the entry params. Do not start a second server blindly; one capture file is shared per checkout.
 
 Tools:
 
@@ -60,7 +60,7 @@ curl -s http://127.0.0.1:9222/json/list | jq -r '.[] | [.type, .title, .url] | @
 
 ### 3. Open the debug entry in the app
 
-On the iPhone, launch VoisChat and reach the debug entry manually. The `sim-use` accessibility channel is unreliable on that control, so ask a human to tap it. The page must load `http://192.168.1.87:5173/#/` and log `WebView debug connected`.
+On the iPhone, launch VoisChat and reach the debug entry manually. The `sim-use` accessibility channel is unreliable on that control, so ask a human to tap it. The page must reach this worktree's server through Port Menu (`Open :<port>`) and log `WebView debug connected`.
 
 If `/json/list` is empty, restart the app, return to an H5 page, and list again.
 
