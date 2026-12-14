@@ -83,6 +83,7 @@ tester.run('no-template-inset', inset, {
 
 it('registers every template rule', () => {
   expect(Object.keys(templateRules.rules).sort()).toEqual([
+    'no-css-layer',
     'no-markup-comments',
     'no-scoped-slot-selector',
     'no-template-inset',
@@ -144,6 +145,48 @@ tester.run('no-scoped-slot-selector', templateRules.rules['no-scoped-slot-select
         "<style scoped>[data-slot='a'] { top: 0 } [data-slot='b'] { top: 1px }</style>",
       ),
       errors: [{ messageId: 'scopedSlot' }, { messageId: 'scopedSlot' }],
+    },
+  ],
+})
+
+tester.run('no-css-layer', templateRules.rules['no-css-layer'], {
+  valid: [
+    sfcWithStyle('<style>.toast { color: red }</style>'),
+    sfcWithStyle('<style>@media (min-width: 100px) { .toast { color: red } }</style>'),
+    sfcWithStyle('<style>@import "@vois/shared.css";</style>'),
+    sfcWithStyle('<style>@import "@vois/shared.css" screen;</style>'),
+    sfcWithStyle('<style>/* @layer ui-sdk stays out */.toast { color: red }</style>'),
+  ],
+  invalid: [
+    {
+      ...sfcWithStyle('<style>@layer ui-sdk { .toast { color: red } }</style>'),
+      errors: [{ messageId: 'cssLayer' }],
+    },
+    {
+      ...sfcWithStyle('<style>@layer ui-sdk;</style>'),
+      errors: [{ messageId: 'cssLayer' }],
+    },
+    {
+      ...sfcWithStyle('<style>@import "@vois/shared.css" layer(theme);</style>'),
+      errors: [{ messageId: 'cssLayer' }],
+    },
+    {
+      ...sfcWithStyle('<style>@import "@ui-sdk/core/layer.css";</style>'),
+      errors: [{ messageId: 'layeredSdkCss' }],
+    },
+    {
+      ...sfcWithStyle('<style scoped>@import "@ui-sdk/core/web.css";</style>'),
+      errors: [{ messageId: 'layeredSdkCss' }],
+    },
+    {
+      ...sfcWithStyle('<style>@import "@ui-sdk/core/layer.css" layer(theme);</style>'),
+      errors: [{ messageId: 'cssLayer' }, { messageId: 'layeredSdkCss' }],
+    },
+    {
+      ...sfcWithStyle(
+        '<style>@layer base { .a { top: 0 } } @layer ui-sdk { .b { top: 1px } }</style>',
+      ),
+      errors: [{ messageId: 'cssLayer' }, { messageId: 'cssLayer' }],
     },
   ],
 })

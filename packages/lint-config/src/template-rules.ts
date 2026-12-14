@@ -71,6 +71,11 @@ const SCOPED_ATTRIBUTE = /(?:^|\s)scoped(?:\s|$)/
 const SLOT_SELECTOR = /\[data-slot\b/g
 const CSS_COMMENT = /\/\*[\s\S]*?\*\//g
 
+export const CSS_LAYER_PATTERNS: [RegExp, 'cssLayer' | 'layeredSdkCss'][] = [
+  [/(?:@layer\b|@import\b[^;]*\blayer\s*\()/g, 'cssLayer'],
+  [/@ui-sdk\/core\/(?:layer|web)\.css/g, 'layeredSdkCss'],
+]
+
 function blankComments(css: string): string {
   return css.replace(CSS_COMMENT, (comment) => ' '.repeat(comment.length))
 }
@@ -157,6 +162,38 @@ const noScopedSlotSelector: Rule.RuleModule = {
   },
 }
 
+const noCssLayer: Rule.RuleModule = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Disallow CSS layers and layered SDK stylesheets in style blocks.' },
+    schema: [],
+    messages: {
+      cssLayer:
+        'Chrome below 99 drops every rule inside an `@layer` block. Write the rules unlayered.',
+      layeredSdkCss:
+        '`@ui-sdk/core/layer.css` and `web.css` ship layered rules with `:has`, `oklch`, and `light-dark` that Chrome 70 drops. Write the needed rules unlayered.',
+    },
+  },
+  create(context) {
+    const source = context.sourceCode
+    return {
+      Program() {
+        for (const block of source.text.matchAll(STYLE_BLOCK)) {
+          const bodyStart = (block.index ?? 0) + block[0].indexOf('>') + 1
+          const body = blankComments(block[2] ?? '')
+          const report = (messageId: string, match: RegExpExecArray) => {
+            const loc = source.getLocFromIndex(bodyStart + match.index)
+            context.report({ loc: { start: loc, end: loc }, messageId })
+          }
+          for (const [pattern, messageId] of CSS_LAYER_PATTERNS) {
+            for (const match of body.matchAll(pattern)) report(messageId, match)
+          }
+        }
+      },
+    }
+  },
+}
+
 const HTML_COMMENT = /<!--[\s\S]*?-->/g
 const STYLE_BODY = /<style\b[^>]*>([\s\S]*?)<\/style>/g
 
@@ -201,5 +238,6 @@ export const templateRules = {
     'no-markup-comments': noMarkupComments,
     'no-template-inset': noTemplateInset,
     'no-scoped-slot-selector': noScopedSlotSelector,
+    'no-css-layer': noCssLayer,
   },
 }

@@ -47,6 +47,23 @@ export default defineConfig({
       'slop/no-static-only-class': 'error',
       'slop/no-trivial-functions': 'error',
       'slop/no-trivial-type-aliases': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@ui-sdk/core/layer.css',
+              message:
+                'layer.css ships layered rules and syntax Chrome 70 drops. Write the needed CSS unlayered.',
+            },
+            {
+              name: '@ui-sdk/core/web.css',
+              message:
+                'web.css ships layered rules and syntax Chrome 70 drops. Write the needed CSS unlayered.',
+            },
+          ],
+        },
+      ],
       'no-restricted-properties': [
         'error',
         {
