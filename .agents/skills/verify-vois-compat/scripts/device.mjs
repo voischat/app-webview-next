@@ -172,12 +172,12 @@ const acceptance = [
 ]
 
 const iosRunbook = [
-  'Follow .pi/skills/verify-vois-native/SKILL.md; it owns the iOS procedure.',
+  'Follow .agents/skills/verify-vois-native/SKILL.md; it owns the iOS procedure.',
   'Check the device: idevice_id -l; idevicedevmodectl list; sim-use ios-device devices --json.',
   'Start the inspect channel: ios_webkit_debug_proxy -u <UDID>, then curl -s http://127.0.0.1:9222/json/list.',
   'Open the debug entry in the app with ?capture=bridge; the entry lands on the Port Menu relay (:5173), which forwards to the worktree debug server; read console and network over the inspector.',
-  'Drive JS: node .pi/skills/verify-vois-native/scripts/eval-ios.mjs \'location.hash = "#/devices"\'.',
-  'Capture: node .pi/skills/verify-vois-native/scripts/send-ios.mjs Page.snapshotRect \'{"x":0,"y":0,"width":414,"height":812,"coordinateSystem":"Viewport"}\' --out apps/website/.tmp/verify/compat/device/ios/device-list.png',
+  'Drive JS: node .agents/skills/verify-vois-native/scripts/eval-ios.mjs \'location.hash = "#/devices"\'.',
+  'Capture: node .agents/skills/verify-vois-native/scripts/send-ios.mjs Page.snapshotRect \'{"x":0,"y":0,"width":414,"height":812,"coordinateSystem":"Viewport"}\' --out apps/website/.tmp/verify/compat/device/ios/device-list.png',
   'Prove bridge behavior from events.jsonl; iOS 5.0.6 cannot do get-location, get-permissions, write-clipboard, or WeChat app pay.',
 ]
 
@@ -186,7 +186,7 @@ const androidRunbook = [
   'Android 11 and below cannot use AndroMeld (it requires Android 12+): drive over adb + CDP with .agents/skills/verify-vois-compat/scripts/eval-android.mjs (see the adb section above).',
   'The app debug entry lands on the Port Menu relay (:5173, always running); forward from there to this worktree\'s server (main checkout :3021, this worktree :3022) — Port Menu carries the entry params to any worktree URL.',
   'Read apps/website/.tmp/vois-webview-debug/events.jsonl for bridge/network/console events; filter by client when several devices are attached (URL host and the client event\'s UA tell them apart). Judge by errcode, not HTTP status.',
-  'Screenshots on the adb path: adb exec-out screencap -p. Writes (unbind, fence, reminder) only on a sacrificial test device, and restore it afterwards.',
+  'Screenshots on the adb path: adb exec-out screencap -p; add --trace --trace-dir <evidence dir> to eval-android to keep before/after shots inside the run\'s evidence directory. Writes (unbind, fence, reminder) only on a sacrificial test device, and restore it afterwards.',
   'Web-debug entries run simulated feature mode by default (feature probes answer all-true even on the phone); the native reply still lands in the capture (VoiChat 5.1.1: get-feature-support -> errcode -1). The /feature-support page 调试模拟 switch reveals native truth.',
   "BACK pops the H5 hash history before the activity closes; eval-android.mjs 'history.length' counts the pops, so blind back-presses look like a loop but are not.",
   'Native location, permission prompts, and payment need the real app; the DevServer has only stubs.',

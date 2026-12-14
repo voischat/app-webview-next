@@ -34,7 +34,7 @@ import {
 const DIAG_CLI = fileURLToPath(new URL('./diag.ts', import.meta.url))
 
 const CREDENTIAL_KEY_RE =
-  /(?:access-token|token|sign|appid|authorization|password)(?:"\s*:\s*"|=)(?!\[redacted\])/gi
+  /(?:access-token|token|sign|appid|authorization|password)(?:"\s*:\s*"|=)(?!<redacted>)/gi
 
 function windowError(
   message: string,
@@ -170,15 +170,15 @@ test('Unsupported native refusals classify as unknown-action with their protocol
 test('redaction strips credential keys and scrubs credential query params', () => {
   const clean = redactValue(SECRET_EVENT)
   expect(clean.requestBody).toMatchObject({
-    'access-token': '[redacted]',
-    nested: { authorization: '[redacted]', keep: 'me' },
+    'access-token': '<redacted>',
+    nested: { authorization: '<redacted>', keep: 'me' },
   })
-  expect(clean.url).toContain('token=[redacted]')
-  expect(clean.url).toContain('sign=[redacted]')
+  expect(clean.url).toContain('token=<redacted>')
+  expect(clean.url).toContain('sign=<redacted>')
   expect(JSON.stringify(clean)).not.toContain('sekret')
 
   expect(scrubText(['http://h/p?password=', 'pw', '77'].join(''))).toBe(
-    'http://h/p?password=[redacted]',
+    'http://h/p?password=<redacted>',
   )
 })
 
@@ -332,9 +332,9 @@ test('notify posts redacted findings to the webhook and records its checkpoint o
     expect(body.newCount).toBe(1)
     expect(body.findings).toHaveLength(1)
     expect(body.findings[0]).toMatchObject({ category: 'network-status:5xx' })
-    expect(body.findings[0].sample.url).toContain('token=[redacted]')
-    expect(body.findings[0].sample.url).toContain('sign=[redacted]')
-    expect(body.findings[0].sample.requestBody['access-token']).toBe('[redacted]')
+    expect(body.findings[0].sample.url).toContain('token=<redacted>')
+    expect(body.findings[0].sample.url).toContain('sign=<redacted>')
+    expect(body.findings[0].sample.requestBody['access-token']).toBe('<redacted>')
     expect(CREDENTIAL_KEY_RE.test(bodies[0])).toBe(false)
     expect(bodies[0]).not.toContain('sekret')
     const state = JSON.parse(readFileSync(join(mirrorDir, '.notify-state.json'), 'utf8'))
@@ -383,7 +383,7 @@ test('the CLI report groups by fingerprint and detail prints the full redacted e
   const detail = runCli(['--detail', report[0].fingerprint.slice(0, 6)], mirrorDir)
   const parsed = JSON.parse(detail)
   expect(parsed.status).toBe(500)
-  expect(parsed.requestBody['access-token']).toBe('[redacted]')
+  expect(parsed.requestBody['access-token']).toBe('<redacted>')
   expect(CREDENTIAL_KEY_RE.test(detail)).toBe(false)
 
   expect(runCli(['--kind', 'js-window'], mirrorDir)).toContain('no findings')
@@ -437,7 +437,7 @@ test('report groups carry the client devices that produced them', () => {
 test('scrubbing redacts bare credential params in message and stack text', () => {
   const marker = ['v4l', 'ue99'].join('')
   const out = scrubText(`Uncaught Error: fetch failed token=${marker} next=ok`)
-  expect(out).toContain('token=[redacted]')
+  expect(out).toContain('token=<redacted>')
   expect(out).not.toContain(marker)
   expect(out).toContain('next=ok')
 })

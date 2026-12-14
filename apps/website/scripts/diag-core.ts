@@ -95,15 +95,26 @@ export const REDACT_KEYS = new Set([
   'token',
   'sign',
   'appid',
+  'wxpay-appid',
+  'login-id',
   'authorization',
   'password',
 ])
 
-const REDACTED = '[redacted]'
-const QUERY_PARAM_RE = /([?&](?:access-token|token|sign|appid|password)=)[^&#]*/gi
-const BARE_PARAM_RE = /\b(?:access-token|token|sign|appid|password)=[^\s&"']+/gi
+const REDACTED = '<redacted>'
+const QUERY_PARAM_RE =
+  /([?&](?:access-token|token|sign|appid|wxpay-appid|login-id|password)=)[^&#]*/gi
+const BARE_PARAM_RE =
+  /\b(?:access-token|token|sign|appid|wxpay-appid|login-id|password)=[^\s&"']+/gi
 
 export function scrubText(text: string): string {
+  const head = text.charAt(0)
+  if (head === '{' || head === '[') {
+    try {
+      // SAFETY: JSON.parse returned an object or array (the head check above), both covered by DiagValue.
+      return JSON.stringify(redactValue(JSON.parse(text) as DiagValue))
+    } catch {}
+  }
   return String(text)
     .replace(QUERY_PARAM_RE, `$1${REDACTED}`)
     .replace(BARE_PARAM_RE, (match) => `${match.split('=')[0]}=${REDACTED}`)
