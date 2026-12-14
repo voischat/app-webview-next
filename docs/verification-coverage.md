@@ -28,8 +28,8 @@ DevServer drive with the debug bridge. Device = real native bridge.
 | access token (mint / bridge) | ✓ matrix | ✓ doctor mints | ✓ phone ran authenticated as its account | — |
 | `get-feature-support` | ✓ pages/feature-support.test.ts | ✓ simulated all-true | ✗ native 5.1.1 answers `errcode -1 Unsupported type` (2026-12-14, clientId-attributed); web-debug entries run the simulated overlay by default, so gates read all-true and the CTA shows — the `/feature-support` 调试模拟 switch (`vois-feature-simulation=off`) reveals native truth | — |
 | `open-session` + `close-page` | partial | ✓ today (desktop handshake send→receive→close-page) | ✓ 2026-12-14 cold-start round 2: real `SessionActivity` opened, capture sequence send→`errcode 0`→close-page (the probe protocol is absent, the session protocol is not) — observed from the detail CTA path and (cold-start round 5) from 测试工具's 测试群会话, which opened a real native group session; the plain main entry does not send it | — |
-| `get-permissions` | ✓ matrix | ✓ simulated | ✗ (`permission-test.vue` exists; never driven on device) | ✗ 5.0.6 lacks it |
-| `get-location` | ✓ matrix | ✓ simulated | ✗ never driven | ✗ 5.0.6 lacks it |
+| `get-permissions` | ✓ matrix | ✓ simulated | ✓ 2026-12-14 R10 on device (location: true) | ✗ 5.0.6 lacks it |
+| `get-location` | ✓ matrix | ✓ simulated | ✓ 2026-12-14 R10 on device (`start-location` interval 5000 → `get-location` gcj02) | ✗ 5.0.6 lacks it |
 | `write-clipboard` / `read-clipboard` | ✓ matrix | ✓ simulated | ✗ never driven on device | ✗ 5.0.6 lacks write |
 | `navigate-to` | — | ✗ not deliberately driven | ✗ | — |
 | WeChat pay (`pay-method=wechat`) | ✓ matrix payment cases | ✗ simulated only | ✗ needs a real transaction (safe observation only) | ✗ |
@@ -45,7 +45,7 @@ Huawei WebView 92) unless stated.
 | --- | --- | --- |
 | device-list | ✓ | ✓ 2026-12-14 (rows, agreement, relay) |
 | device-detail | ✓ (renewal entry too) | ✓ identity card + back-pop; CTA blocked by feature-support |
-| device-location (map, fence, track, track-setting) | ✗ not re-run today | ✗ **highest-value remaining gap**: real AMap + real points; the native app reports location |
+| device-location (map, fence, track, track-setting) | ✗ not re-run today | ✓ 2026-12-14 R10: AMap tiles + device marker + track 59/59 points double-agreed; real-native `get-permissions`/`start-location`/`get-location` errcode 0; fence read-only (`geofence-get`); fence write and track-setting still open |
 | device-recharge | ✓ entry only | ✓ 2026-12-14 R6: renewal empty state, 53/53 records field-exact |
 | device-reminders | ✗ | ✓ 2026-12-14 R8: empty state, form defaults, repeat/date sheets, empty-content dialog; writes skipped |
 | device-groups | ✗ | ✓ 2026-12-14 R7: group empty state, manager groups, group-number search; detail unreachable (no joined groups) |
@@ -84,9 +84,8 @@ decompilation, not live.
 
 ## Fill plan
 
-1. **Map pages on device** (location / fence / track / track-setting): drive with
-   `eval-android.mjs`, capture tiles + points, `errcode` from `track-get` /
-   `geofence-get`. Highest user value of the remaining gaps.
+1. ~~Map pages on device~~ done 2026-12-14 R10 (location + track + fence read-only;
+   `track-setting` and the fence WRITE path remain, write-red-lined).
 2. **Protocol probes on device**: `permission-test.vue`, `write-clipboard` via a
    test page, `close-page` (visible close), `navigate-to`.
 3. **Remaining desktop journeys**: 6 unrun features above, per their maps.
