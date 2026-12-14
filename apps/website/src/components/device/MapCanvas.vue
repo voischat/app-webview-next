@@ -404,28 +404,43 @@ function drawOverlays(): void {
     nextOverlays.push(trackPolyline)
   }
   if (props.track && props.track.length > 0) {
-    trackMarks = new amap.value.MassMarks(
-      props.track.map((point, index) => ({
-        lnglat: pointValue(point),
-        style: 0,
-        index,
-      })),
-      {
-        zIndex: 110,
-        style: {
-          url: TRACK_DOT_URL,
-          size: new amap.value.Size(16, 16),
-          anchor: new amap.value.Pixel(8, 8),
+    if (amap.value.Browser.isWebGL) {
+      trackMarks = new amap.value.MassMarks(
+        props.track.map((point, index) => ({
+          lnglat: pointValue(point),
+          style: 0,
+          index,
+        })),
+        {
           zIndex: 110,
+          style: {
+            url: TRACK_DOT_URL,
+            size: new amap.value.Size(16, 16),
+            anchor: new amap.value.Pixel(8, 8),
+            zIndex: 110,
+          },
         },
-      },
-    )
-    trackMarks.on('click', (event) => {
-      suppressGhostMouseClick(event)
-      const index = event?.data?.index
-      if (index !== undefined) emit('select-track-point', index)
-    })
-    trackMarks.setMap(map.value)
+      )
+      trackMarks.on('click', (event) => {
+        suppressGhostMouseClick(event)
+        const index = event?.data?.index
+        if (index !== undefined) emit('select-track-point', index)
+      })
+      trackMarks.setMap(map.value)
+    } else {
+      for (let index = 0; index < props.track.length; index++) {
+        const point = props.track[index]!
+        const marker = new amap.value.Marker({
+          position: pointValue(point),
+          title: point.time,
+          content: `<img src="${TRACK_DOT_URL}" alt="" style="width:16px;height:16px">`,
+          offset: [-8, -8],
+          zIndex: 110,
+        })
+        onOverlayTap(marker, () => emit('select-track-point', index))
+        nextOverlays.push(marker)
+      }
+    }
 
     const selected = props.selectedTrackIndex ?? null
     const selectedPoint = selected == null ? undefined : props.track[selected]
