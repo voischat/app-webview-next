@@ -1,6 +1,6 @@
 {
   "name": "lint-config",
-  "version": "0.12.28",
+  "version": "0.12.29",
   "private": true,
   "description": "Repo-authored lint enforcement in one package: Oxlint rules loaded by the root Vite+ config, the Vue template ESLint preset, and the repo convention guard tests.",
   "license": "MIT",
