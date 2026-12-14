@@ -52,6 +52,7 @@ export function templateConfig({ blocklist, unoConfigPath }: TemplateConfigInput
         'vois/no-template-inset': 'error',
         'vois/no-dynamic-blocked-utility': 'error',
         'vois/no-scoped-slot-selector': 'error',
+        'vois/no-css-layer': 'error',
       },
       settings: { unocss: { configPath: unoConfigPath } },
     },

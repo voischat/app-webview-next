@@ -39,6 +39,10 @@ Some properties pass the build and still vanish on old engines. `cssTarget` lowe
 
 `vois/no-scoped-slot-selector` (in `packages/lint-config/src/template-rules.ts`, tests in `packages/lint-config/tests/template-rules.test.ts`) bans `[data-slot]` selectors inside `<style scoped>` blocks. The legacy bundle, which engines below `import.meta.resolve` (Chrome < 105) load, does not forward a component's scope id to SDK-rendered roots, so such a selector silently never matches there. Write SDK slot rules in `apps/website/src/styles/base.css`; it holds the toast-region `translate` suppression this rule guards.
 
+## CSS layers
+
+`vois/no-css-layer` (in `packages/lint-config/src/template-rules.ts`, tests in `packages/lint-config/tests/template-rules.test.ts`) bans `@layer` at-rules, `layer(...)` import modifiers, and `@ui-sdk/core/layer.css` or `web.css` in every `<style>` block, scoped or not. `no-restricted-imports` in the root `vite.config.ts` lint rules closes the script path, which the ui-sdk skill's own styles page names as the alternative, and the source guard in `packages/lint-config/tests/guards/source-guards.test.ts` covers plain `.css` files such as `src/styles/base.css`. The template rule and the source guard share the exported table `CSS_LAYER_PATTERNS`. Chrome below 99 drops layered rules whole, and those stylesheets carry `:has`, `oklch`, and `light-dark`. Write the rules unlayered; `docs/engineering/ui-sdk-migration.md` owns the decision.
+
 ## Toolchain
 
 - `vp run lint:template` runs ESLint over `apps/website/src/**/*.vue`. `vp run ready`, `verify:fast`, CI, and the staged pre-commit check all include it.
