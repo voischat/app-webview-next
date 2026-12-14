@@ -174,6 +174,7 @@ export function useAMap() {
     const securityCode = import.meta.env.VITE_AMAP_SECURITY_CODE
     if (!key || !securityCode) throw new Error('AMap key is not configured')
 
+    window.forceWebGL = true
     window._AMapSecurityConfig = { securityJsCode: securityCode }
     loadingPromise = loadAMapSdk({
       key,
@@ -183,6 +184,7 @@ export function useAMap() {
       .then((amap) => {
         // SAFETY: the loader resolves the documented AMap JSAPI constructor namespace.
         amapInstance.value = amap as AMapApi
+        console.log('[map] webgl', amap.Browser.isWebGL)
         return amapInstance.value
       })
       .finally(() => {
@@ -213,6 +215,7 @@ export function useAMap() {
 
 declare global {
   interface Window {
+    forceWebGL?: boolean
     _AMapSecurityConfig?: {
       securityJsCode: string
     }
