@@ -27,7 +27,7 @@ DevServer drive with the debug bridge. Device = real native bridge.
 | `get-page-params` | ✓ matrix | ✓ today | ✓ 2026-12-14 phone, 3× errcode 0 | — |
 | access token (mint / bridge) | ✓ matrix | ✓ doctor mints | ✓ phone ran authenticated as its account | — |
 | `get-feature-support` | ✓ pages/feature-support.test.ts | ✓ simulated all-true | ✗ native 5.1.1 answers `errcode -1 Unsupported type` (2026-12-14, clientId-attributed); web-debug entries run the simulated overlay by default, so gates read all-true and the CTA shows — the `/feature-support` 调试模拟 switch (`vois-feature-simulation=off`) reveals native truth | — |
-| `open-session` + `close-page` | partial | ✓ today (desktop handshake send→receive→close-page) | ✓ 2026-12-14 cold-start round 2: real `SessionActivity` opened, capture sequence send→`errcode 0`→close-page (the probe protocol is absent, the session protocol is not) — observed only from the detail CTA path; the main web-debug entry does not send it | — |
+| `open-session` + `close-page` | partial | ✓ today (desktop handshake send→receive→close-page) | ✓ 2026-12-14 cold-start round 2: real `SessionActivity` opened, capture sequence send→`errcode 0`→close-page (the probe protocol is absent, the session protocol is not) — observed from the detail CTA path and (cold-start round 5) from 测试工具's 测试群会话, which opened a real native group session; the plain main entry does not send it | — |
 | `get-permissions` | ✓ matrix | ✓ simulated | ✗ (`permission-test.vue` exists; never driven on device) | ✗ 5.0.6 lacks it |
 | `get-location` | ✓ matrix | ✓ simulated | ✗ never driven | ✗ 5.0.6 lacks it |
 | `write-clipboard` / `read-clipboard` | ✓ matrix | ✓ simulated | ✗ never driven on device | ✗ 5.0.6 lacks write |
