@@ -15,6 +15,8 @@ The app ships to old Android WebViews, so compatibility is proven in three layer
 
 Boundaries, stated once so nobody overclaims:
 
+- Run all three `vp run verify:*` commands from the **workspace root**. From `apps/website` the task names do not resolve (observed 2026-12-14: `Task "verify:fast" not found`).
+
 - Production supports **Chrome 70**. `apps/website/vite.config.ts` defaults to `chrome 70`; `VOIS_CHROME_TARGET` exists only to re-measure the floor.
 - The measured floor is **Chrome 64**. The optional `--target 64` sweep is the lower bound.
 - **63 is known-blocked** by the `\p{Emoji}` regex in `polyfills-legacy`, which the 63 engine cannot parse. Do not claim 63.
