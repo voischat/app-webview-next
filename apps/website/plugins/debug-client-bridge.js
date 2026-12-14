@@ -19,42 +19,6 @@
 
   var clientId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
   window.__voisDebugClientId = clientId
-  var CREDENTIAL_QUERY = /(access-?token|token|sign|appid|wxpay-appid|login-id)=([^&"'\s]+)/g
-  var CREDENTIAL_KEYS = {
-    'access-token': 1,
-    token: 1,
-    sign: 1,
-    appid: 1,
-    'wxpay-appid': 1,
-    'login-id': 1,
-    authorization: 1,
-    password: 1,
-  }
-  function scrubString(text) {
-    var head = text.charAt(0)
-    if (head === '{' || head === '[') {
-      try {
-        return JSON.stringify(scrubCredentials(JSON.parse(text)))
-      } catch {}
-    }
-    return text.replace(CREDENTIAL_QUERY, '$1=<redacted>')
-  }
-  function scrubCredentials(value) {
-    if (typeof value === 'string') return scrubString(value)
-    if (Array.isArray(value)) {
-      for (var i = 0; i < value.length; i++) value[i] = scrubCredentials(value[i])
-      return value
-    }
-    if (value && typeof value === 'object') {
-      for (var key in value) {
-        value[key] = CREDENTIAL_KEYS[key.toLowerCase()]
-          ? '<redacted>'
-          : scrubCredentials(value[key])
-      }
-      return value
-    }
-    return value
-  }
   var realFetch = window.fetch
   window.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : input && input.url
@@ -69,7 +33,7 @@
         var parsed = JSON.parse(init.body)
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           parsed.clientId = clientId
-          patched = JSON.stringify(scrubCredentials(parsed))
+          patched = JSON.stringify(parsed)
         }
       } catch {}
       if (patched !== undefined) {

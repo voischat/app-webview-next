@@ -23,7 +23,7 @@ cd <worktree> && vp install
 
 ## Port Menu relay
 
-`~/i/port-menu-web` serves port 5173 permanently as the debug relay (Port Menu): debug builds on every platform open their H5 debug entry there, and its `Open :<port>` links forward the entry params (cbts, token, page params) to any running dev/preview server, so a device can reach any worktree. Never kill it or serve anything else on 5173; if it is down, restart with `cd ~/i/port-menu-web && nohup node_modules/.bin/vite`. Its live-server probes connect to DevServer sessions seconds after they start, and the first authenticating client of a session mints the session account. Its landing view renders incoming params — including the access token — in plain text on screen, so keep Port Menu out of screenshots, recordings, and evidence directories.
+`~/i/port-menu-web` serves port 5173 permanently as the debug relay (Port Menu): debug builds on every platform open their H5 debug entry there, and its `Open :<port>` links forward the entry params (cbts, token, page params) to any running dev/preview server, so a device can reach any worktree. Never kill it or serve anything else on 5173; if it is down, restart with `cd ~/i/port-menu-web && nohup node_modules/.bin/vite`. Its live-server probes connect to DevServer sessions seconds after they start, and the first authenticating client of a session mints the session account. Its landing view renders incoming params — including the access token — in plain text on screen; that is fine for local evidence, but never paste such screenshots or the values into chat, PRs, or other off-machine places.
 
 ## Skills and MCP for both agents
 

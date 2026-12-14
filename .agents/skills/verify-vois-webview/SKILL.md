@@ -76,7 +76,7 @@ Selectors: `loc=role:<role>[name*="…"]` first (screens carry ARIA labels: `返
 
 **Entry points.** Hash routes are legitimate user entry points — native opens the WebView by URL, so `#/devices/1848581` is how a real user lands there. What is not a user path: poking a composable, calling an internal setter, or replacing a click with a router push. Debug inputs ride the query (`?login-id=456`, `?hardware-id=441`; the hash query wins over the outer search and token fields are ignored).
 
-Never print auth parameters. Event URLs carry `token=`, `sign=`, `appid=`; response bodies carry real friend lists, IMEIs, and phone numbers.
+Local capture files (`events.jsonl`, the mirror stores, `.tmp` screenshots) are machine-local and gitignored; they may contain debug tokens and real account data, and redacting them is explicitly not a goal — do not build or demand redaction of them. The boundary is what leaves the machine: never paste token values into PRs, chat replies, commits, docs, or any external service. Never print auth parameters; event URLs carry `token=`, `sign=`, `appid=`; response bodies carry real friend lists, IMEIs, and phone numbers.
 
 ## Evidence
 

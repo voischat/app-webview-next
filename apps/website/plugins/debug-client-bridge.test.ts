@@ -122,32 +122,6 @@ test('every posted event carries the same clientId in both modes', () => {
   for (const event of full.posted) expect(event.clientId).toBe(fullId)
 })
 
-test('credential values in routes are redacted before posting', () => {
-  const { posted, dispatch, doc } = boot('http://localhost:3021/#/?access-token=' + 'e2etoken42')
-  dispatch(doc.getElementById('go')!, 'click')
-  const gestures = byType(posted, 'gesture')
-  expect(gestures[0]?.route).toBe('#/?access-token=<redacted>')
-})
-
-test('JSON strings inside events are unwrapped and redacted', async () => {
-  const { posted, win } = boot('http://localhost:3021/#/devices')
-  const fakeToken = 'a1b2c3d4'.repeat(4)
-  const inner = JSON.stringify({
-    data: { 'access-token': fakeToken, 'wxpay-appid': 'wx4cc2b3ab0de3dd13' },
-  })
-  const consoleBody = JSON.stringify({
-    type: 'console',
-    args: [JSON.stringify({ responseData: inner })],
-  })
-  await win.fetch?.('/__debug/events', { body: consoleBody })
-  const postedConsole = byType(posted, 'console')
-  expect(postedConsole).toHaveLength(1)
-  const args = postedConsole[0]?.args ?? []
-  expect(args[0]).not.toContain(fakeToken)
-  expect(args[0]).not.toContain('wx4cc2b3ab0de3dd13')
-  expect(args[0]).toContain('<redacted>')
-})
-
 test('the fetch wrapper injects clientId only on the events endpoint', async () => {
   const { posted, win } = boot('http://localhost:3021/#/devices')
   await win.fetch?.('/__debug/events', { body: '{"type":"probe"}' })
