@@ -66,21 +66,20 @@ H5 现在判断一个桥接功能是否可用，只能真的调用一次，再�
 
 ### 功能 flag 表
 
-`APP_FEATURES` 只保留需要 gate 的协议键：`open-session`、`navigate-to`、`ios-app-prepay`，外加查询协议自身 `get-feature-support`。其余八个历史协议——`close-page`、`get-page-params`、`start-location`、`get-location`、`get-permissions`、`write-clipboard`、`read-clipboard`、`wechat-app-prepay`——在所有受支持的 App 构建里都已实现，H5 直接按支持处理，不再查询 flag。
+`APP_FEATURES` 只保留需要 gate 的协议键：`open-session`、`navigate-to`，外加查询协议自身 `get-feature-support`。其余九个历史协议——`ios-app-prepay`、`close-page`、`get-page-params`、`start-location`、`get-location`、`get-permissions`、`write-clipboard`、`read-clipboard`、`wechat-app-prepay`——在所有受支持的 App 构建里都已实现，H5 直接按支持处理，不再查询 flag。
 
 | 功能键 | 依赖的 UI | 不支持时 |
 | --- | --- | --- |
 | `open-session` | 设备详情「发起聊天」 | 隐藏；仅探测明确为 `true` 时显示，`unknown` 与 `false` 都视为不支持 |
 | `navigate-to` | 位置页 / 轨迹页「导航到 TA」 | 按钮始终显示；仅明确 `true` 走 `navigate-to`，`unknown`/`false` 直接网页导航 |
-| `ios-app-prepay` | 内购入口（目录保留，H5 当前没有读取方） | 视为不支持 |
 
 历史协议的兜底是逐调用的：原生没有注册 handler 时按 `Unsupported type: <type>` 应答，H5 在调用点处理——剪贴板回退浏览器剪贴板，页面参数退回空值；定位进入可重试的错误态，App WebView 内没有可靠的浏览器定位回退，普通桌面浏览器仍走浏览器定位。
 
 ### 5.1.1 证据与生产回退问题
 
-2026-12-14 真机证据（VoisChat 5.1.1，Android 10，WebView Chrome 92）：`get-feature-support` 回 `{"errcode":-1,"errmsg":"Unsupported type: get-feature-support","data":{}}`，但同一构建里 `get-permissions(location)` 回 `true`、`start-location` 回 `0`、`get-location` 回 `0` 并返回真实定位。也就是说 5.1.1 没有实现查询协议，八个历史协议却全部可用。
+2026-12-14 真机证据（VoisChat 5.1.1，Android 10，WebView Chrome 92）：`get-feature-support` 回 `{"errcode":-1,"errmsg":"Unsupported type: get-feature-support","data":{}}`，但同一构建里 `get-permissions(location)` 回 `true`、`start-location` 回 `0`、`get-location` 回 `0` 并返回真实定位。也就是说 5.1.1 没有实现查询协议，九个历史协议却全部可用。
 
-旧版 H5 把 `start-location` / `get-location` 也挂在查询结果上，生产环境因此始终把桥接定位判为不支持，回退到 App WebView 内的浏览器定位并弹出拒绝提示；DevServer 的调试层把全部 flag 模拟为 `true`，所以本地看不到这个问题。修复方式就是把八个历史协议移出 catalog：它们按支持处理，逐调用的 `Unsupported type` 应答是唯一兜底。
+旧版 H5 把 `start-location` / `get-location` 也挂在查询结果上，生产环境因此始终把桥接定位判为不支持，回退到 App WebView 内的浏览器定位并弹出拒绝提示；DevServer 的调试层把全部 flag 模拟为 `true`，所以本地看不到这个问题。修复方式就是把九个历史协议移出 catalog：它们按支持处理，逐调用的 `Unsupported type` 应答是唯一兜底。
 
 这张表是 H5 的策略，不是协议的一部分。协议只回答能力。
 
@@ -142,7 +141,6 @@ declare module '@vois/webview-bridge' {
 
 /** 只有需要 gate 的协议进入 catalog；其余协议按支持处理。 */
 export const APP_FEATURES = [
-  'ios-app-prepay',
   'open-session',
   'get-feature-support',
   'navigate-to',
@@ -219,7 +217,7 @@ export type FeatureKey = (typeof APP_FEATURES)[number]
 
 - 调试桥对 `navigate-to` 回 `0`；capture 里能看到 send 记录。
 - 调试桥对 `get-feature-support` 回 `{errcode:0,data:{}}`，应用的调试层在页面解析前把 `data.features` 补成全 `true`，所以 DevServer 上 capture 能看到一次 `get-feature-support` 问答。
-- 非原生 WebView 走模拟模式：有调试桥时探测发送一次（send / receive 各一条，answer 带全 `true` 的 4 键表）；没有桥的普通网页不发请求、本地填充。两种情况下全部键都按 `true`，flag 门控的 UI（「发起聊天」等）直接显示。`/feature-support` 页显示模拟横幅。若要验证 `true` / `false` 分支，给调试桥补一个真实答案，或在单元测试里覆盖。
+- 非原生 WebView 走模拟模式：有调试桥时探测发送一次（send / receive 各一条，answer 带全 `true` 的 3 键表）；没有桥的普通网页不发请求、本地填充。两种情况下全部键都按 `true`，flag 门控的 UI（「发起聊天」等）直接显示。`/feature-support` 页显示模拟横幅。若要验证 `true` / `false` 分支，给调试桥补一个真实答案，或在单元测试里覆盖。
 
 ### 真机
 

@@ -34,7 +34,6 @@
     "unsupported": "不支持",
     "unknown": "未知",
     "features": {
-      "ios-app-prepay": "Apple 内购",
       "open-session": "打开聊天",
       "get-feature-support": "功能支持查询",
       "navigate-to": "原生导航"

@@ -67,12 +67,7 @@ describe('createFeatureSupport', () => {
   })
 
   it('asks only for the gated contract catalog', () => {
-    expect(APP_FEATURES).toEqual([
-      'ios-app-prepay',
-      'open-session',
-      'get-feature-support',
-      'navigate-to',
-    ])
+    expect(APP_FEATURES).toEqual(['open-session', 'get-feature-support', 'navigate-to'])
   })
 
   it('reports a key missing from the answer as false', async () => {
