@@ -5,7 +5,7 @@ description: 'Run the three-layer compatibility suite for the VOIS WebView app: 
 
 # Verify VOIS compatibility
 
-The app ships to old Android WebViews, so compatibility is proven in three layers. Each layer answers a different question, and a pass in one is not a pass in another.
+The app ships to old Android WebViews, so compatibility is proven in three layers. Each layer answers a different question, and a pass in one is not a pass in another. What each layer has actually proven, and the open gaps, live in `docs/verification-coverage.md` — update it when a sweep changes a status.
 
 | Layer | Entry point            | Engine                        | Bridge                    | Evidence                                           |
 | ----- | ---------------------- | ----------------------------- | ------------------------- | -------------------------------------------------- |

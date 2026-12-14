@@ -1,0 +1,96 @@
+# Verification coverage matrix
+
+What each layer proves, what has actually been proven, and where the gaps are.
+Statuses are evidence-based; a layer pass is never a pass for another layer.
+Last updated 2026-12-14 (Android ≤11 adb path built and cold-start tested).
+
+## Layers
+
+| Layer | Command (from workspace root) | Engine / bridge | Evidence home |
+| --- | --- | --- | --- |
+| L1 fast | `vp run verify:fast` | Node, real seams / fakes | CI on every PR |
+| L2 legacy | `vp run --no-cache verify:legacy [-- --target 64]` | desktop Chromium 70, fake bridge | `apps/website/.tmp/verify/compat/legacy/<target>/` |
+| L3 doctor | `vp run verify:device [-- --port N]` | live servers + adb probe + runbooks | stdout / `--json` |
+| L3 iOS | `.agents/skills/verify-vois-native/SKILL.md` | iPhone WebKit, real bridge | `.tmp/verify/compat/device/ios/` |
+| L3 Android 12+ | AndroMeld MCP flow | real WebView, real bridge | `.tmp/verify/compat/device/android/` |
+| L3 Android ≤11 | `.agents/skills/verify-vois-compat/scripts/eval-android.mjs` | real WebView, real bridge | `.tmp/verify/compat/device/android/` |
+| Behavioral | `.agents/skills/verify-vois-webview/SKILL.md` + `features/` | DevServer, fake bridge | `.tmp/verify/<feature-id>/` |
+| Production artifact | `vp run preview:production` (8080, `--debug`) | production build + debug plugin | run notes |
+
+## Bridge protocols × layers
+
+L1 = `apps/website/src/bridge/contract-matrix.test.ts` and page tests. Desktop =
+DevServer drive with the debug bridge. Device = real native bridge.
+
+| Protocol | L1 | Desktop | Android ≤11 device | iOS device |
+| --- | --- | --- | --- | --- |
+| `get-page-params` | ✓ matrix | ✓ today | ✓ 2026-12-14 phone, 3× errcode 0 | — |
+| access token (mint / bridge) | ✓ matrix | ✓ doctor mints | ✓ phone ran authenticated as its account | — |
+| `get-feature-support` | ✓ pages/feature-support.test.ts | ✓ simulated all-true | ✗ **real app answered `errcode -1 Unsupported type`** (VoiChat 5.1.1, observed via doctor + diag history) | — |
+| `open-session` + `close-page` | partial | ✓ today (desktop handshake send→receive→close-page) | ✗ (CTA hidden by the `-1` above; click-time fallback toast unverified) | — |
+| `get-permissions` | ✓ matrix | ✓ simulated | ✗ (`permission-test.vue` exists; never driven on device) | ✗ 5.0.6 lacks it |
+| `get-location` | ✓ matrix | ✓ simulated | ✗ never driven | ✗ 5.0.6 lacks it |
+| `write-clipboard` / `read-clipboard` | ✓ matrix | ✓ simulated | ✗ never driven on device | ✗ 5.0.6 lacks write |
+| `navigate-to` | — | ✗ not deliberately driven | ✗ | — |
+| WeChat pay (`pay-method=wechat`) | ✓ matrix payment cases | ✗ simulated only | ✗ needs a real transaction (safe observation only) | ✗ |
+| QR scan entry (`qrcode-scan`, `shared/qrcode/…`) | — | ✗ | ✗ | — |
+
+## Features × device
+
+The 12-feature map (`verify-vois-webview/features/`) is the behavioral checklist.
+Desktop status is today's sweep; device status is the real phone (Android 10,
+Huawei WebView 92) unless stated.
+
+| Feature | Desktop 2026-12-14 | Real device |
+| --- | --- | --- |
+| device-list | ✓ | ✓ 2026-12-14 (rows, agreement, relay) |
+| device-detail | ✓ (renewal entry too) | ✓ identity card + back-pop; CTA blocked by feature-support |
+| device-location (map, fence, track, track-setting) | ✗ not re-run today | ✗ **highest-value gap**: real AMap + real points; the native app reports location |
+| device-recharge | ✓ entry only | ✗ |
+| device-reminders | ✗ | ✗ |
+| device-groups | ✗ | ✗ |
+| device-contacts | ✗ | ✗ (two endpoints answer 404 on the real API) |
+| translation-settings | ✓ index/friends/6-of-6/groups/devices | ✗ |
+| account-switching | ✗ | ✗ |
+| help-and-feedback | ✓ all read paths, 60-char cap | ✗ |
+| report | ✓ forms render | ✗ |
+| bluetooth-activation | ✗ | ✗ (needs a scanned code / native scan path) |
+
+## Native entry points
+
+`docs/native/android/v5.0.4+504/entry-points.md` lists 8 native → H5 entries
+(help, settings, multi-translation, report-user, report-group, sub-hardware
+`webUrl`, debug, scanned `/shared/qrcode`). Only the **debug entry** has been
+driven live on a device (2026-12-14). The H5 side of help/settings/report is
+covered on desktop; the native param contract for each entry is proven only by
+decompilation, not live.
+
+## Known blockers
+
+- **iOS**: no iPhone attached (tooling present). The whole iOS L3 is stale until one is.
+- **Android 11 and 12+**: only an Android 10 device is on hand. The adb path is
+  version-generic (≤11); AndroMeld (12+) is untested in this lane. The 10 vs 11
+  difference is unproven either way until an 11 device is attached.
+- **Writes** (unbind, fence, reminder, feedback submit, payment): need a
+  sacrificial device and an explicit run scope; never drive them as part of a
+  general sweep. The debug account's sacrificial device is not yet recorded.
+- **Backend**: `POST /v2/device/contacts` and `/emergency-contacts` answer 404 by
+  design today (the UI's network-error state is the expected capture).
+- **`get-feature-support` on 5.1.1 answers `-1`**: real divergence from the
+  DevServer's simulated map. Needs a dedicated probe (is the real app's reply
+  shaped differently, or does the protocol postdate this build?) before any CTA
+  claim on device.
+
+## Fill plan
+
+1. **Map pages on device** (location / fence / track / track-setting): drive with
+   `eval-android.mjs`, capture tiles + points, `errcode` from `track-get` /
+   `geofence-get`. Highest user value of the remaining gaps.
+2. **Protocol probes on device**: `permission-test.vue`, `write-clipboard` via a
+   test page, `close-page` (visible close), `navigate-to`.
+3. **Remaining desktop journeys**: 6 unrun features above, per their maps.
+4. **5.1.1 feature-support investigation**: capture the raw reply, compare with
+   `docs/native/android/v5.1.0+510/session-bridge.md`.
+5. **Native entry sweep**: launch each of the 8 entries on a device and assert
+   the param contract (`get-page-params` receive vs the entry doc).
+6. **iOS + Android 11/12+**: blocked on hardware; run the existing runbooks when attached.
