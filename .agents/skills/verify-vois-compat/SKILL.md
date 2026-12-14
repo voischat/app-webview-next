@@ -89,7 +89,7 @@ vp run verify:device           # doctor + runbook, exits 1 when no debug server 
 vp run verify:device -- --json
 ```
 
-The script is a doctor and checklist, not a phone driver. It checks `/__debug/status` on ports 3021, 5173, and 8081, summarizes `apps/website/.tmp/vois-webview-debug/events.jsonl` by event type and bridge protocol, reports non-zero `errcode`s, and prints both runbooks. Actual driving stays with the agent through the existing channels.
+The script is a doctor and checklist, not a phone driver. It probes `/__debug/status` on the default ports plus every worktree port discovered from the diag mirror store, summarizes `apps/website/.tmp/vois-webview-debug/events.jsonl` by event type, bridge protocol, and per-client `clientId`, reports non-zero `errcode`s with their protocol, and prints both runbooks. Actual driving stays with the agent through the existing channels.
 
 ### iOS
 
@@ -125,6 +125,8 @@ The flow depends on the device's Android version: AndroMeld only connects Androi
 3. Open the entry in the app: 个人 → 调试 → web debug. `VoisWebActivity` is not exported, so `am start` from adb is denied; navigation goes through the app UI. The entry URL carries the native page params (`pkg-name`, `device-type`, `theme`, `access-token`, `login-id`).
 4. Attach CDP: `adb shell cat /proc/net/unix | grep webview_devtools_remote` finds the socket, then `node .agents/skills/verify-vois-compat/scripts/eval-android.mjs --list` forwards it and lists page targets. Drive with `node …/eval-android.mjs '<expression>'`; screenshots come from `adb exec-out screencap -p`.
 5. Read `apps/website/.tmp/vois-webview-debug/events.jsonl` for bridge/network/console events (the connected client logs `🟢 WebView debug connected` into logcat). Judge bridge replies by `errcode`.
+6. Web-debug entries run simulated feature mode by default (`vois-feature-simulation` on), so feature probes answer all-true even on the phone; the native reply still lands in the capture — VoiChat 5.1.1 answers `get-feature-support` with `errcode -1`. The `/feature-support` page's 调试模拟 switch (`localStorage vois-feature-simulation=off`) reveals the native truth.
+7. Leaving the WebView: BACK pops the H5 hash history before the activity closes; `eval-android.mjs 'history.length'` counts the pops, so blind back-presses look like a loop but are not.
 
 - **The debug session's account follows the server session, not the phone's token.** The first authenticating client of a DevServer session mints the account (Port Menu probes every live server seconds after it starts, so a freshly started worktree server usually runs as the debug-mint account 疯狂星期五/12679166). Observed 2026-12-14: the same phone entry ran as 小喇 (16 devices) on a session it opened first, and as 疯狂星期五 (1 device) on a session Port Menu had already probed. For account-sensitive device verification, start the server so the phone is the first client, or switch the account from the H5 home's account list.
 - **Events from several devices share one events.jsonl.** Since 2026-12-14 every event carries a `clientId` (one per page session, also on `window.__voisDebugClientId`); group by it, and the device doctor prints a per-client summary with the UA. Events captured before that date have no id — attribute those by URL host or the `client` event's UA.

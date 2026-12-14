@@ -60,7 +60,7 @@ Selectors: `loc=role:<role>[name*="…"]` first (screens carry ARIA labels: `返
 **Raw pipeline** (when the MCP server is unavailable):
 
 - `curl -s http://127.0.0.1:3021/__debug/status` → `{count, sizeBytes, sessionStartedAt, now}`. `sessionStartedAt` is the identity of the instance you launched: if it changed, the server restarted and everything captured before is stale.
-- `apps/website/.tmp/vois-webview-debug/events.jsonl` — one JSON object per line. `vp run website#debug:logs` prints it a human-readable way; **its output includes auth parameters verbatim and is secret**.
+- `apps/website/.tmp/vois-webview-debug/events.jsonl` — one JSON object per line. `vp run website#debug:logs` prints it a human-readable way; **its output includes auth parameters verbatim and is secret**. The raw file itself is the same class: network URLs carry `token=`, and response bodies hold account data — machine-local, gitignored, never copied into artifacts or screenshots.
 
 | Event       | Trigger                                                   |
 | ----------- | --------------------------------------------------------- |
