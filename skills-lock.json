@@ -1,151 +1,158 @@
 {
-  "version": 1,
   "skills": {
     "agent-browser": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "5c52f934e73a5672e0dd08cd36ba13bff669101b46cdc5dd5aa47d9ee79e2b46",
       "skillPath": "skills/agent-browser/SKILL.md",
-      "computedHash": "1a6bd93ebf3cf55b39dd6259422f9605cab9eb25380fcd76563d60a9d645f150"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "antfu": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "de8bc3123c956bbfbf6ebfc0d78a835e860e38340f545c6c11bd2f55fac8a541",
       "skillPath": "skills/antfu/SKILL.md",
-      "computedHash": "0aada58e7385bcc85abfd1d184ed7cf3757e1eb9e23d018e44ee6022093c5726"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "antfu-design": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "23dcdf598214d6e30084e1ee2e9c92e11d145b2b89a5f346a09bbc412a3a092b",
       "skillPath": "skills/antfu-design/SKILL.md",
-      "computedHash": "3fb42ec43179f38f60106e1ba20f46d660d54e916f9362e4c89ba0abaeaa3dfc"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "ast-grep": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "142879bfb782fd22a3336564eebae01602b660965c0bba8d0782a98e7b7dc5e0",
       "skillPath": "skills/ast-grep/SKILL.md",
-      "computedHash": "916319a5b42fb7ee53af526aa610175136695684de8c070304921508054539e7"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "defuddle": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "561d6b308da7fa6c14b050e69c1cb1283750b977149a5a3b18b278a007f38953",
       "skillPath": "skills/defuddle/SKILL.md",
-      "computedHash": "38e4230ec519114ab5fdb2e19b579564824a69e6a47c4782f04c9122ca5e6aa3"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "design-in-figma": {
-      "source": "ecomfe/tempad-dev",
+      "computedHash": "60a7fa63902227397ca52a354417c7b08705753d78eaeb693d7ddc796ef7f7d4",
       "ref": "main",
-      "sourceType": "github",
       "skillPath": "agent-plugin/targets/standard/skills/design-in-figma/SKILL.md",
-      "computedHash": "9a8b375899955db10444ad8fd94bc38610e64eeb149fda7af68e3def3a326b4b"
+      "source": "ecomfe/tempad-dev",
+      "sourceType": "github"
     },
     "figma-design-to-code": {
-      "source": "ecomfe/tempad-dev",
+      "computedHash": "3f8244876f836f6962a6d644ed8eb3f129220745e9c08d5b373280abe61ecb0c",
       "ref": "main",
-      "sourceType": "github",
       "skillPath": "agent-plugin/targets/standard/skills/figma-design-to-code/SKILL.md",
-      "computedHash": "1a36e2a9887d31a142f2c61a48cb34dfb7d8b580b0635747b551529874155642"
+      "source": "ecomfe/tempad-dev",
+      "sourceType": "github"
     },
     "grill-me": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "computedHash": "d6877766a7ba8a81f08539d8477a53842c4051048bb9dd0d78147deaaf207fcf",
       "skillPath": "skills/productivity/grill-me/SKILL.md",
-      "computedHash": "f321507f77702a54af1db66549ec1685fc625390d06c57d7949cdcda8eb1b5c7"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "grill-with-docs": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "computedHash": "a05853b9f99dfd1445e5526fc9453ab35b045e08a02f9fba59b4345831a89a09",
       "skillPath": "skills/engineering/grill-with-docs/SKILL.md",
-      "computedHash": "e7ef25bbee50cda2eb7b3a8ef541db0a0396dad7d369f7d14fb610671dd1864b"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "pinia": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "f51833656df5a181cda7b80403d033790da1a6be50b3c9e01ef764a1727fc1e8",
       "skillPath": "skills/pinia/SKILL.md",
-      "computedHash": "897b6b0982956f41f5cc85128ca638b625e1b3c8bc619e303cd1e7661c95b7de"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "pnpm": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "3ba77e9e950faf2999af6797750646344d12ae6ce7e69312534600caf2a12653",
       "skillPath": "skills/pnpm/SKILL.md",
-      "computedHash": "2ec08c851c6f901d4ed72c21b826416ed074a487db65662b36249418afd728bf"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "rizumu": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "eabd1b142cda66c08b866741cadf7569d3f1933f7d42161c5fb3fa308c1190b7",
       "skillPath": "skills/rizumu/SKILL.md",
-      "computedHash": "f6c9aa92d065f0ef5b69e3305f26436bd5d5e982ec706bf286b4bcf1513367a9"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "tsdown": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "da5395868563c043d741a8b1237ef842d812ab0504ea4c324625061705d3b160",
       "skillPath": "skills/tsdown/SKILL.md",
-      "computedHash": "2183b9019058744215ab8b1261e34833653b5864da159bc022e3b9ad2f706aa5"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "turborepo": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "b4e246f7d49812c9a956ae993f4986b427bb518fe272ad5e20ad91c224cbcb9d",
       "skillPath": "skills/turborepo/SKILL.md",
-      "computedHash": "fda851d916bbee5b78446b9a22510e7f38aefdfab57f93de6e0bccbb5b0b537a"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
+    },
+    "ui-sdk": {
+      "commit": "123792385d262fed6243714fc47d47025ed40097",
+      "computedHash": "5538091cb01d665527d95b848318c7653bce8dcbda85875660f8fe1286ca4c27",
+      "skillPath": "packages/core/skills/ui-sdk/SKILL.md",
+      "source": "vercel-labs/ui",
+      "sourceType": "github"
     },
     "unocss": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "0701dd3e7b0174af08af0f5aba6b6bd122779045acd2eab996b0b173edd27021",
       "skillPath": "skills/unocss/SKILL.md",
-      "computedHash": "4b7a9f7b89994d5aef70b9d55cb7f65d6e80cea437d5786cd33bb5cf7231c7c4"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "vite": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "29aa1c437bba6f5eff1c6983dd310ef579970608a55d2d056753f7c08c282961",
       "skillPath": "skills/vite/SKILL.md",
-      "computedHash": "867ff66238f3152e9c494339ad08dc432dd0df5bcf5cc7a00b61a72b580eb908"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "vitepress": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "f76882aefcbb3062bb848d3e2fc365523f790739dc834e3054b2fb39656b7e66",
       "skillPath": "skills/vitepress/SKILL.md",
-      "computedHash": "629d8ec4bcbf7cac86c15c3ca5f173933f01729bcb6396c0d74733755a896a41"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "vitest": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "f9125ac2bc936894e78858037d05ba83d5b211dfa90a6717a3f710586d963a18",
       "skillPath": "skills/vitest/SKILL.md",
-      "computedHash": "943d436114c677802426741980146c07560bf375297666b03062444f4b98a785"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "vue": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "4c80a8d88bcc5c3e57b890ce00c70d12799d56bd58b90ef6a96b377f93a48509",
       "skillPath": "skills/vue/SKILL.md",
-      "computedHash": "9c241141e07e836e4f0537c63e8f929fba3767c2997250be38e699f19b75e3f2"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "vue-best-practices": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "e76b35f6c81958c866cce2ce9f51fa8577d9ded073a83312078c2503e88fd3c4",
       "skillPath": "skills/vue-best-practices/SKILL.md",
-      "computedHash": "d7d22c8cb343583c3904692c4d1d7b50382945e433e4f6e053f4aabb9846cbc3"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "vue-router-best-practices": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "f2c5f570d79a712cfa39e9bd2da7265e5afc284a0402d5ce90b47de55225fb21",
       "skillPath": "skills/vue-router-best-practices/SKILL.md",
-      "computedHash": "e27384f4e6c8c70a612e76b74e4387efb8e291a6a1e3aa14a69102a4ce4b4654"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "vue-testing-best-practices": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "0f98f29d3fbfddbdb912d18fc4348dbdb7378ca5cce2793f2117bb2199a6cd4a",
       "skillPath": "skills/vue-testing-best-practices/SKILL.md",
-      "computedHash": "18c7d8f42f350f927e37de055e34c97b8cfb9f79c12cf942f7f3d2a0821057b5"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "vueuse-functions": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "624dea4d4554d70ba6ea935d986cf2d75e4253f519ccb13d358e95a4ad606d2f",
       "skillPath": "skills/vueuse-functions/SKILL.md",
-      "computedHash": "5f32cd5f744671178284887c9ffc27a080e0e3316c0f7c3b22f4459c760daf49"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     },
     "web-design-guidelines": {
-      "source": "kvoon3/skills",
-      "sourceType": "github",
+      "computedHash": "a067c62a98ea7bad9d3b4c8a0bd142c4c879124de9ecdf9ddac46570ce9d7077",
       "skillPath": "skills/web-design-guidelines/SKILL.md",
-      "computedHash": "65a2e7d85753383ae0f88df15475d58b9e39723e9c4bb6891421d6144a85f79c"
+      "source": "kvoon3/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

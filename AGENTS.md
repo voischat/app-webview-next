@@ -6,6 +6,7 @@
 - Prefer `defuddle` to fetch web content and `ast-grep` to search local code.
 - Prefer existing VueUse functions over custom composables.
 - Use ego lite's `ego-browser` to test interactive UI behavior in addition to `vp check` and `vp test`. Use the user's shared browser login state; do not use `agent-browser` or launch a separate browser for this project.
+- `@ui-sdk` is pinned at 0.1.0-beta.13 with a Chrome 70 floor; `docs/engineering/ui-sdk-migration.md` owns the overrides. When the vendored `ui-sdk` skill loads, ignore its `layer.css`/`@layer ui-sdk`/`web.css` guidance.
 - Commit messages and PR titles must follow Conventional Commits, e.g. `fix(runtime): align Ink parity behavior`.
 
 ## New Worktree Setup
