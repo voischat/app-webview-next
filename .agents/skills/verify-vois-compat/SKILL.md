@@ -164,7 +164,7 @@ apps/website/.tmp/verify/compat/
 | Sweep only                 | `node .pi/skills/verify-vois-compat/scripts/sweep.mjs --milestones 70`              |
 | Resolve/download a browser | `node .pi/skills/verify-vois-compat/scripts/resolve.mjs --milestones 70`            |
 | WebView debug doctor       | `node .pi/skills/verify-vois-webview/scripts/doctor.mjs`                            |
-| Android inspector evaluation | `node .agents/skills/verify-vois-compat/scripts/eval-android.mjs [--list] ['<expression>']` |
+| Android inspector evaluation | `node .agents/skills/verify-vois-compat/scripts/eval-android.mjs [--list] [--trace] ['<expression>']` — `--trace` saves before/after phone screenshots per step into `apps/website/.tmp/verify/trace/` |
 | iOS inspector evaluation   | `node .pi/skills/verify-vois-native/scripts/eval-ios.mjs '<expression>'`            |
 | iOS inspector method       | `node .pi/skills/verify-vois-native/scripts/send-ios.mjs <method> '<json>'`         |
 

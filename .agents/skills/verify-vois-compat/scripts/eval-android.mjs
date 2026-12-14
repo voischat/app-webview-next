@@ -12,19 +12,69 @@
 // (WebView.setWebContentsDebuggingEnabled follows BuildConfig.DEBUG).
 
 import { execFileSync } from 'node:child_process'
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import process from 'node:process'
 
+const TRACE_SETTLE_MS = 1200
 const TIMEOUT_MS = 30_000
+
+// Walk up to the workspace root; counting ../ levels breaks on symlinked
+// script paths.
+let dir = dirname(fileURLToPath(import.meta.url))
+while (dir !== '/' && !existsSync(join(dir, 'pnpm-workspace.yaml'))) dir = dirname(dir)
+const TRACE_DIR = join(dir, 'apps/website/.tmp/verify/trace')
 
 const args = process.argv.slice(2)
 const listOnly = args.includes('--list')
+const traceEnabled = args.includes('--trace')
 const urlFlagIndex = args.indexOf('--url')
 const urlFilter = urlFlagIndex === -1 ? null : args[urlFlagIndex + 1]
-const expression = (urlFlagIndex === -1 ? args : args.filter((_, index) => index !== urlFlagIndex && index !== urlFlagIndex + 1)).join(' ')
+const flagged = urlFlagIndex >= 0 ? [urlFlagIndex, urlFlagIndex + 1] : []
+const expression = args
+  .filter((arg, index) => arg !== '--trace' && arg !== '--list' && !flagged.includes(index))
+  .join(' ')
 
 if (!listOnly && !expression) {
-  console.error('usage: node eval-android.mjs [--list] [--url <substring>] [expression]')
+  console.error('usage: node eval-android.mjs [--list] [--trace] [--url <substring>] [expression]')
   process.exit(2)
+}
+
+function screenshot(name) {
+  const image = execFileSync('adb', ['exec-out', 'screencap', '-p'], {
+    encoding: 'buffer',
+    timeout: 15_000,
+    maxBuffer: 32 * 1024 * 1024,
+  })
+  const file = join(TRACE_DIR, `${name}.png`)
+  writeFileSync(file, image)
+  return file
+}
+
+let traceStamp = ''
+let traceBeforePath = ''
+if (traceEnabled) {
+  try {
+    mkdirSync(TRACE_DIR, { recursive: true })
+    traceStamp = new Date().toISOString().replace(/[:.]/g, '-')
+    traceBeforePath = screenshot(`${traceStamp}-before`)
+  } catch (error) {
+    console.error(`trace disabled (screenshot failed): ${String(error.message).split('\n')[0]}`)
+    traceEnabled = false
+  }
+}
+
+function traceFinish(ok) {
+  // Atomics.wait is the synchronous sleep: the process is about to exit and
+  // the render needs a moment to land before the after shot.
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, TRACE_SETTLE_MS)
+  const after = screenshot(`${traceStamp}-after`)
+  appendFileSync(
+    join(TRACE_DIR, 'trace.jsonl'),
+    `${JSON.stringify({ at: Date.now(), expression, ok, before: traceBeforePath, after })}\n`,
+  )
+  console.log(`trace: ${traceBeforePath} + ${after}`)
 }
 
 function adb(...argv) {
@@ -99,6 +149,13 @@ function settle(code, output) {
   if (settled) return
   settled = true
   clearTimeout(timer)
+  if (traceEnabled) {
+    try {
+      traceFinish(code === 0)
+    } catch (error) {
+      console.error(`trace after-shot failed: ${String(error.message).split('\n')[0]}`)
+    }
+  }
   if (output !== undefined) console.log(output)
   socket.close()
   process.exit(code)
