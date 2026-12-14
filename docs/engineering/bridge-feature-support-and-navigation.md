@@ -58,6 +58,8 @@ H5 现在判断一个桥接功能是否可用，只能真的调用一次，再�
 
 非原生 WebView（UA 不是 Android / iOS，或调试服务器注入的 WebView）进入模拟模式：全部功能键先按 `true` 本地填充。没有桥的普通网页不发任何请求；有调试桥时（DevServer、调试服务器注入的 WebView）探测照常发送一次，应用的调试层把一份全 `true` 的 `data.features` 覆盖到调试桥的 `{errcode:0,data:{}}` 应答上，capture 里能看到一次真实的问答，状态与本地填充一致；调试桥缺席或应答超时/失败时回退本地填充。`/feature-support` 查询页会显示横幅说明这是模拟状态。
 
+原生 UA 上的调试服务器可以关掉这层模拟。`/feature-support` 页的「调试模拟」开关写入 localStorage `vois-feature-simulation=off` 并 reload：`featureMode()` 变为 `native`，`get-feature-support` 的应答不再被补全，页面显示原生真实状态；调试采集和桥事件仍照常记录，因为 `isWebviewDebug()` 不变，只是 `mergeDebugFeatureAnswer()` 跳过合并。桌面调试服务器不受这个开关影响。
+
 ### 响应解析
 
 - `errcode: 0` 且 `data.features` 是对象：按对象取值。请求过但对象里缺的键按 `false` 处理。

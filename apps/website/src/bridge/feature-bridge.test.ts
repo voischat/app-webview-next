@@ -8,7 +8,12 @@ import {
   type NativeFeatureSource,
 } from './feature-bridge'
 
-const platform = vi.hoisted(() => ({ android: false, ios: false, debugWebview: false }))
+const platform = vi.hoisted(() => ({
+  android: false,
+  ios: false,
+  debugWebview: false,
+  simulationEnabled: true,
+}))
 
 vi.mock('@vois/webview-bridge', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@vois/webview-bridge')>()
@@ -21,6 +26,7 @@ vi.mock('@vois/webview-bridge', async (importOriginal) => {
 
 vi.mock('~/composables/useWebviewDebug', () => ({
   isWebviewDebug: () => platform.debugWebview,
+  isFeatureSimulationEnabled: () => platform.simulationEnabled,
 }))
 
 function bridgeDouble(answer: () => Promise<NativeFeatureAnswer>) {
@@ -50,6 +56,7 @@ afterEach(() => {
   platform.android = false
   platform.ios = false
   platform.debugWebview = false
+  platform.simulationEnabled = true
 })
 
 describe('createFeatureSupport', () => {
@@ -242,5 +249,17 @@ describe('createFeatureSupport', () => {
 
     expect(support.mode()).toBe('simulated')
     expect(support.supported('open-session')).toBe(true)
+  })
+
+  it('starts native on a native UA when the debug simulation is off', async () => {
+    platform.debugWebview = true
+    platform.simulationEnabled = false
+    const whenReady = vi.fn(() => Promise.resolve(undefined))
+    const support = createFeatureSupport(source(whenReady))
+
+    await support.probe()
+
+    expect(support.mode()).toBe('native')
+    expect(support.supported('open-session')).toBe('unknown')
   })
 })

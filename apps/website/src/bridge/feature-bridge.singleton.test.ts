@@ -14,6 +14,7 @@ vi.mock('~/composables/useWebviewBridge', () => ({
 }))
 vi.mock('~/composables/useWebviewDebug', () => ({
   isWebviewDebug: () => false,
+  isFeatureSimulationEnabled: () => true,
 }))
 
 const { APP_FEATURES, featureSupported, probeFeatureSupport } = await import('./feature-bridge')

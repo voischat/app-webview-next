@@ -3,7 +3,12 @@ import { computed, onMounted } from 'vue'
 import { isAndroid, isIOS } from '@vois/webview-bridge'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '~/components/PageHeader.vue'
-import { isWebviewDebug } from '~/composables/useWebviewDebug'
+import ToggleSwitch from '~/components/ToggleSwitch.vue'
+import {
+  isFeatureSimulationEnabled,
+  isWebviewDebug,
+  setFeatureSimulation,
+} from '~/composables/useWebviewDebug'
 import {
   APP_FEATURES,
   featureMode,
@@ -18,6 +23,9 @@ const catalog = new Set<string>(APP_FEATURES)
 const simulated = featureMode() === 'simulated'
 const debugServer = isWebviewDebug()
 const nativeContainer = isAndroid() || isIOS()
+const simulationEnabled = isFeatureSimulationEnabled()
+const showSimulationToggle = debugServer && nativeContainer
+const simulationOff = showSimulationToggle && !simulationEnabled
 const banner = !simulated
   ? ''
   : debugServer
@@ -25,6 +33,11 @@ const banner = !simulated
       ? t('featureSupport.debugNativeBanner')
       : t('featureSupport.debugBanner')
     : t('featureSupport.simulatedBanner')
+
+function toggleSimulation(): void {
+  setFeatureSimulation(!simulationEnabled)
+  location.reload()
+}
 
 const rows = computed(() => {
   const snapshot = featureState()
@@ -57,6 +70,19 @@ onMounted(() => {
   <div class="page">
     <PageHeader :title="t('featureSupport.title')" />
     <main class="space-y-6 p-4">
+      <div v-if="showSimulationToggle" class="card flex items-center justify-between space-x-4">
+        <span class="text-small text-text-secondary">{{
+          t('featureSupport.simulationToggle')
+        }}</span>
+        <ToggleSwitch
+          :checked="simulationEnabled"
+          :aria-label="t('featureSupport.simulationToggle')"
+          @change="toggleSimulation"
+        />
+      </div>
+      <p v-if="simulationOff" class="card text-small text-text-secondary">
+        {{ t('featureSupport.simulationOffBanner') }}
+      </p>
       <p v-if="banner" class="card text-small text-text-secondary">
         {{ banner }}
       </p>
