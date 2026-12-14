@@ -43,6 +43,9 @@ if (!listOnly && !expression) {
 }
 
 function screenshot(name) {
+  try {
+    execFileSync('adb', ['shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'], { timeout: 5000 })
+  } catch {}
   const image = execFileSync('adb', ['exec-out', 'screencap', '-p'], {
     encoding: 'buffer',
     timeout: 15_000,

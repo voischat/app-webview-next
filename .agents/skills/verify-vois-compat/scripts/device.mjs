@@ -82,11 +82,12 @@ function tryJson(value) {
 }
 
 /** Counts non-zero errcodes from a network body or a bridge reply, by source. */
-function checkErrcode(body, errcodes, source) {
+function checkErrcode(body, errcodes, source, clientId) {
   if (body && Number.isFinite(body.errcode) && body.errcode !== 0) {
-    const entry = errcodes[body.errcode] ?? { count: 0, sources: {} }
+    const entry = errcodes[body.errcode] ?? { count: 0, sources: {}, clients: {} }
     entry.count += 1
     if (source) entry.sources[source] = (entry.sources[source] ?? 0) + 1
+    if (clientId) entry.clients[clientId] = (entry.clients[clientId] ?? 0) + 1
     errcodes[body.errcode] = entry
   }
 }
@@ -136,7 +137,12 @@ function summarizeCapture() {
       if (protocol) bridgeProtocols.add(String(protocol))
       summary.direction = event.direction ?? null
       summary.protocol = protocol ?? null
-      checkErrcode(event.data, errcodes, typeof protocol === 'string' ? protocol : 'bridge')
+      checkErrcode(
+        event.data,
+        errcodes,
+        typeof protocol === 'string' ? protocol : 'bridge',
+        typeof event.clientId === 'string' ? event.clientId : null,
+      )
       summary.errcode = event.data?.errcode ?? null
     }
     if (type === 'network') {
@@ -186,7 +192,7 @@ const androidRunbook = [
   'Android 11 and below cannot use AndroMeld (it requires Android 12+): drive over adb + CDP with .agents/skills/verify-vois-compat/scripts/eval-android.mjs (see the adb section above).',
   'The app debug entry lands on the Port Menu relay (:5173, always running); forward from there to this worktree\'s server (main checkout :3021, this worktree :3022) — Port Menu carries the entry params to any worktree URL.',
   'Read apps/website/.tmp/vois-webview-debug/events.jsonl for bridge/network/console events; filter by client when several devices are attached (URL host and the client event\'s UA tell them apart). Judge by errcode, not HTTP status. Identical bridge receives coalesce for 30s, so a fresh navigation\'s structured receive can arrive late as one repeatCount row; the console copy answers immediately.',
-  'Screenshots on the adb path: adb exec-out screencap -p; add --trace --trace-dir <evidence dir> to eval-android to keep before/after shots inside the run\'s evidence directory. Writes (unbind, fence, reminder) only on a sacrificial test device, and restore it afterwards.',
+  'Screenshots on the adb path: adb exec-out screencap -p; add --trace --trace-dir <evidence dir> to eval-android to keep before/after shots inside the run\'s evidence directory. A sleeping screen yields a black PNG and a locked screen yields the lockscreen; unlock with a swipe and re-read the page clientId afterwards. Writes (unbind, fence, reminder) only on a sacrificial test device, and restore it afterwards.',
   'Web-debug entries run simulated feature mode by default (feature probes answer all-true even on the phone); the native reply still lands in the capture (VoiChat 5.1.1: get-feature-support -> errcode -1). The /feature-support page 调试模拟 switch reveals native truth.',
   "BACK pops the H5 hash history before the activity closes; eval-android.mjs 'history.length' counts the pops, so blind back-presses look like a loop but are not.",
   'Native location, permission prompts, and payment need the real app; the DevServer has only stubs.',
@@ -255,7 +261,9 @@ async function probeAndroid() {
   }
   try {
     const unix = adb(['-s', phone.serial, 'shell', 'cat', '/proc/net/unix'])
-    entry.devtoolsSockets = [...new Set([...unix.matchAll(/webview_devtools_remote_\d+/g)])].slice(0, 3)
+    entry.devtoolsSockets = [
+      ...new Set([...unix.matchAll(/webview_devtools_remote_\d+/g)].map((match) => match[0])),
+    ].slice(0, 3)
   } catch {
     entry.devtoolsSockets = []
   }
@@ -359,7 +367,11 @@ if (json) {
       console.log('non-zero errcodes:')
       for (const [code, info] of errcodes) {
         const sources = Object.keys(info.sources).join(', ')
-        console.log(`- errcode ${code} x${info.count} (${sources})`)
+        const clients = Object.entries(info.clients ?? {})
+          .map(([id, count]) => `${id}:${count}`)
+          .join(', ')
+        const detail = clients ? `${sources}; clients ${clients}` : sources
+        console.log(`- errcode ${code} x${info.count} (${detail})`)
       }
     }
     const clientEntries = Object.entries(capture.clients ?? {})
