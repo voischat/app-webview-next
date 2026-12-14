@@ -45,13 +45,13 @@ Huawei WebView 92) unless stated.
 | --- | --- | --- |
 | device-list | ✓ | ✓ 2026-12-14 (rows, agreement, relay) |
 | device-detail | ✓ (renewal entry too) | ✓ identity card + back-pop; CTA blocked by feature-support |
-| device-location (map, fence, track, track-setting) | ✗ not re-run today | ✗ **highest-value gap**: real AMap + real points; the native app reports location |
-| device-recharge | ✓ entry only | ✗ |
-| device-reminders | ✗ | ✗ |
-| device-groups | ✗ | ✗ |
-| device-contacts | ✗ | ✗ (two endpoints answer 404 on the real API) |
-| translation-settings | ✓ index/friends/6-of-6/groups/devices | ✗ |
-| account-switching | ✗ | ✗ |
+| device-location (map, fence, track, track-setting) | ✗ not re-run today | ✗ **highest-value remaining gap**: real AMap + real points; the native app reports location |
+| device-recharge | ✓ entry only | ✓ 2026-12-14 R6: renewal empty state, 53/53 records field-exact |
+| device-reminders | ✗ | ✓ 2026-12-14 R8: empty state, form defaults, repeat/date sheets, empty-content dialog; writes skipped |
+| device-groups | ✗ | ✓ 2026-12-14 R7: group empty state, manager groups, group-number search; detail unreachable (no joined groups) |
+| device-contacts | ✗ | ✓ 2026-12-14 R9: list, emergency quotas 3/2/5, add-picker 6 friends; writes skipped (the two 404 endpoints are different calls) |
+| translation-settings | ✓ index/friends/6-of-6/groups/devices | ✓ 2026-12-14 R5 |
+| account-switching | ✗ | ✓ 2026-12-14 R5 (home account list) |
 | help-and-feedback | ✓ all read paths, 60-char cap | ✗ |
 | report | ✓ forms render | ✗ |
 | bluetooth-activation | ✗ | ✗ (needs a scanned code / native scan path) |
