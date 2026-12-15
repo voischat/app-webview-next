@@ -8,9 +8,9 @@
 //   node prod-webview-capture.mjs --seconds 30 --reload            # reload then capture
 //   node prod-webview-capture.mjs --seconds 30 --bodies --match '/v2/' --out capture.jsonl
 //
-// URLs are written to the output file verbatim (machine-local, gitignored);
-// stdout only ever prints origin+path, never query strings — entry URLs carry
-// the access token.
+// URLs are redacted to origin+path at record time (the capture never writes
+// query strings, so entry URLs' access tokens never land in the output file);
+// stdout prints the same redacted form.
 
 import { execFileSync } from 'node:child_process'
 import { writeFileSync, appendFileSync } from 'node:fs'
