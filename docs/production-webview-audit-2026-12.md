@@ -69,6 +69,7 @@
 - **现象**：一次加载的 console 依次出现 `cb_1`（access-token）、`cb_2`（theme/lang）、`cb_3`（access-token）——token 被请求两次。
 - **复现**：任一生产页面加载，CDP Runtime 域看 console。
 - **建议**：H5 侧合并首次 boot 的 `get-page-params` 请求（token 拉取与页面参数读取共享一次调用）。
+- **决定（2026-12-15，KISS）**：评估后放弃。实测三次调用间隔 4/14ms、桥内同步零网络成本，总代价 <20ms/冷加载；修复 PR #97（约 200 行 bridge 核心时序逻辑 + 320 行测试）不合并、已关闭。3 次桥调用是可接受现状。
 
 ### C1 · Chrome < 105 全量双包加载（modern + legacy 都被请求）
 
@@ -177,5 +178,5 @@ B4 弹层 BACK（fix 车道）、B5 握手合并（fix 车道）、C1 双包 + C
 ## 修复 lane 落地（2026-12-15）
 
 - B4 弹层 BACK：PR #96 `fix/modal-history-back`（useModalHistory 组合式，BaseModal + TrackCalendarModal 双接入；测试先红后绿 25/25；ego-browser 真驱动 BACK 关面板/关解绑框，写操作零执行）
-- B5 握手合并：PR #97 `fix/boot-handshake-coalesce`（冷加载 3 次 → 1 次，payload 并集冻结一拍后发送；contract-matrix + 811 测试全绿；证据留档前后对比）
+- ~~B5 握手合并~~：**评估后放弃（KISS）** — PR #97 已关闭不合并，理由见 B5 节。
 - C1+C3 双包治理：PR #98 `fix/legacy-double-load`（`vois-legacy-probe-floor` 插件把 legacy 探针从 chrome 105 门槛改到 70 地板；Chromium 83/70 复现脚本 modern-only，64 地板仍走 legacy 完好；顺带修了 debug-client-bridge.js 的 optional catch 绑定破坏 64 sweep 的既有问题；preload-helper 75KB 查明是 Rolldown 把 Vue runtime-core 并进了共享块，命名误导非配置错误）
