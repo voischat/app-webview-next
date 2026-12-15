@@ -59,7 +59,8 @@
 - **现象**：`#/devices/<id>/track` 打开时 选择日期 面板自动展开；按 Android BACK **整个页面退回详情**，面板不关闭；点遮罩可关。
 - **root cause（源码级）**：该面板是 `src/components/device/TrackCalendarModal.vue`，直接用 `@ui-sdk/vue/dialog` 的 `Dialog`（非 BaseModal），同样没有任何 `pushState`/`popstate` 处理——不占历史栈，硬件 BACK 直接作用在路由上。`BaseModal`（位置页围栏弹窗、提醒表单弹窗、解绑确认等）也一样没有 history 处理，**两类弹层同风险**；只修 BaseModal 修不到轨迹面板。
 - **复现**：详情 → 轨迹记录 →（面板自动开，`24-track-sheet-open.png`）→ 按 BACK → 落在 设备详情（`09-prod-track.png` 拍到的正是 BACK 后的落地页）→ 重进点遮罩可关（`10-prod-track-map.png`）。
-- **空态措辞修正**：地图视图无空态提示（minor）；但 轨迹点 列表有 暂无轨迹记录（`26-track-points-list.png`）。另观测一次：日历标绿的 12/7 选中后 `track-get` 返回 **0 个轨迹点**——日历标记与点位数据不一致（后端侧，低严重级，与 B2 同类）。
+- **空态措辞修正**：地图视图无空态提示（minor）；但 轨迹点 列表有 暂无轨迹记录（`26-track-points-list.png`）。
+- **日历"标绿"误读撤回（2026-12-15 下午复核）**：`TrackCalendarModal.vue` 源码里没有任何"有数据日"标记逻辑——唯一的绿色是**当前选中日期**的 `data-selected` 径向渐变（干净截图 `27-track-sheet-clean.png`：仅 15 日/今天为绿，过去日期可选、未来日期置灰）。此前"日历把 12/7 标绿=有数据日"是遮罩下的截图误读；12/7 变绿只因为当时被选中，其 0 轨迹点属正常。**不存在日历标记与点位数据的后端不一致，撤回该条。**
 - **建议**：弹层打开时 `history.pushState` + `popstate` 关闭（或拦截 `onBackPressed` 的 bridge 协议），TrackCalendarModal 与 BaseModal 两条路都要改。
 - **另观测一次（native）**：轨迹页重进时弹出原生权限预检框（需要权限/位置信息，`24-track-sheet-open.png` 上层可见），而此前 `get-permissions` 桥已答 `location: true`——出现条件未定位（疑与蓝牙辅助定位申请相关），native 侧观测项。
 
@@ -124,7 +125,7 @@
 | device-list | ✓ 重载 capture：1 行，与响应一致 | capture-reload-devices.jsonl, 02/03 png |
 | device-detail | ✓ 身份卡字段逐一吻合；CTA 隐藏（B1；`get-feature-support -1` 证据在 capture-j2-rounds.jsonl console cb_4） | capture-j2-device-detail.jsonl + capture-j2-rounds.jsonl, 23 png |
 | device-location | ✓ AMap 瓦片 + `[map] webgl true` + native 定位 errcode 0 gcj02；围栏只读 `geofence-get []` | capture-j3, 07 png |
-| device-location/track | ✓ 渲染 + `track-get`；当日无轨迹（地图视图无空态提示，轨迹点列表有 暂无轨迹记录）；日历标绿的 12/7 选中后 0 个轨迹点（后端数据不一致，见 B4） | capture-j4-subpages.jsonl, 09/10/24/26 png |
+| device-location/track | ✓ 渲染 + `track-get`；当日无轨迹（地图视图无空态提示，轨迹点列表有 暂无轨迹记录；日历无数据日标记，选中历史日期得 0 点属正常） | capture-j4-subpages.jsonl, 09/10/24/26/27 png |
 | device-location/track-setting | ✓ 四档单选，高频选中（与 `track-get-mode: 3` 一致） | 08 png |
 | device-groups | ✓ 暂无群组 空态 | capture-j4-subpages.jsonl,11 png |
 | device-contacts | ✓ 添加入口两枚渲染 | capture-j4-subpages.jsonl,12 png |
@@ -156,17 +157,17 @@
 | N2 | 高·用户可感 | 5.1.0（本机实测）与 5.1.1（2026-12-14 真机）均无 `get-feature-support`/`open-session` 协议 → 线上设备详情页"发起聊天"按钮恒隐藏（H5 按 unknown→隐藏是契约行为，无需 H5 改）（B1） | 5.1.x 线补协议；补齐后按钮自动出现 |
 | N3 | 中 | 轨迹页重进弹"位置信息权限"原生预检框，而 H5 经 `get-permissions` 桥已答 `location: true`；触发条件未定位（疑蓝牙辅助定位申请），同日两次观测（B4 附注） | 排查该预检框的触发链 |
 | N4 | 低·文档 | 5.1.0 新增"设备 → 已绑定设备"入口直接打开线上 H5：`https://api.voischat.cn/vois-app-webview-next/?cbts=<ts>#/devices`（URL 无 token，token 走 `get-page-params` 桥） | 补入官方入口清单（v5.0.4 入口文档的 8 入口里没有它） |
-| N5 | 低·遗留核对 | 5.0.4 反编译记录 `SUB_HARDWARE_GROUP_SETTING_URL` 指向 `/devices/groups`，H5 仓库从无该路由（群组页实际在 `/devices/[id]/groups`） | 确认 5.1.0 该 URL 现值与调用点是否已改 |
+| N5 | 低·遗留核对 | 5.0.4 反编译记录 `SUB_HARDWARE_GROUP_SETTING_URL` 指向 `/devices/groups`，H5 仓库从无该路由（群组页实际在 `/devices/[id]/groups`）。2026-12-15 实查：当前 H5 main 无该路由亦无重定向 | 确认 5.1.0 该 URL 现值与调用点；若重定向做在原生侧或旧 H5 仓库，请指认位置 |
 | N6 | 低·iOS（如适用） | 5.0.6 iOS 桥缺 `get-permissions`/`get-location`/`write-clipboard`（2026-12 记录，iOS 设备现缺无法复测） | 新版 iOS 包核对同协议族覆盖 |
 
 ### 移交 backend（api.voischat.cn 团队）
 
 | # | 级别 | 事项 | 建议 |
 | --- | --- | --- | --- |
-| B-1 | 中 | 同一设备 `manager-get-all-device` 答 `location/reminder/emergency_support: false`，`device-get-detail` 答全 `true`（2026-12-15 DevServer 复现 + 生产真机 7 个 capture 一致；列表 UI 不读标志故用户无感） | 对齐两接口的支撑位装配 |
+| B-1 | 中 | 同一设备 `manager-get-all-device` 答 `location/reminder/emergency_support: false`，`device-get-detail` 答全 `true`（2026-12-15 DevServer 复现 + 生产真机 7 个 capture 一致；列表 UI 不读标志故用户无感） | **后端已在修（2026-12-15 反馈），修完待复测** |
 | B-2 | 中 | `device-get-detail` 无 `sim_card`：该 CF03 有充值订单（ICCID、¥29 未支付）却查无卡 → 详情页无缴费充值入口、待续费列表恒空；2026-10-20 首记，2026-12-15 生产复验仍在（B2） | 补 `sim_card` 装配或确认该机型卡状态 |
-| B-3 | 低 | 轨迹日历把 12/7 标绿（有数据日），选中后 `track-get` 返回 0 个轨迹点（H5 正确显示暂无） | 日历标记数据源与点位查询对齐 |
-| B-4 | 确认项 | `POST /v2/device/contacts` 与 `POST /v2/device/emergency-contacts` 自 2026-11-28 起一直 404（H5 的网络错误态按预期处理） | 确认是规划中未实现还是遗漏 |
+| ~~B-3~~ | ~~低~~ | **撤回**：日历"标绿"是选中态样式（`data-selected`），无数据日标记；12/7 的 0 轨迹点属正常。源码 + 干净截图证实 | 无 |
+| ~~B-4~~ | ~~确认项~~ | **过时**：两个 404 接口是 2026-11-28 旧构建所测；现役代码已迁移到 `/v2/subuser/emergency-contact-*` 系列（2026-12-15 全部 200 实测），`/v2/device/contacts`/`emergency-contacts` 在当前源码零调用 | 无需确认；后端可择期正式弃用旧路径 |
 | B-5 | 部署侧（若归后端/运维） | `/vois-app-webview-next/assets/*` 无 Cache-Control（内容寻址文件名可 `immutable, max-age=31536000`）且无 gzip/br；index.html 的 no-cache 正常（C2，2026-12-03 首记、12-15 复验仍在） | 网关加缓存头 + 压缩 |
 
 ### 不移交（本仓库内部处理）

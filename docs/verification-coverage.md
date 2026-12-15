@@ -18,6 +18,7 @@ WebView Chrome 83, release app 5.1.0; see
 | L3 Android ≤11 | `.agents/skills/verify-vois-compat/scripts/eval-android.mjs` | real WebView, real bridge | `.tmp/verify/compat/device/android/` |
 | Behavioral | `.agents/skills/verify-vois-webview/SKILL.md` + `features/` | DevServer, fake bridge | `.tmp/verify/<feature-id>/` |
 | Production artifact | `vp run preview:production` (8080, `--debug`) | production build + debug plugin | run notes |
+| Production live | `.agents/skills/verify-vois-production/SKILL.md` | deployed bundle + release app on a real phone, real bridge, CDP | `.tmp/verify/compat/device/android/prod-audit-*/` |
 
 ## Bridge protocols × layers
 
