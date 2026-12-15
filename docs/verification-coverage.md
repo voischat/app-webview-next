@@ -2,7 +2,9 @@
 
 What each layer proves, what has actually been proven, and where the gaps are.
 Statuses are evidence-based; a layer pass is never a pass for another layer.
-Last updated 2026-12-14 (Android ≤11 adb path built and cold-start tested).
+Last updated 2026-12-15 (production-webview audit on MI 8 / Android 10 /
+WebView Chrome 83, release app 5.1.0; see
+`docs/production-webview-audit-2026-12.md`).
 
 ## Layers
 
@@ -68,9 +70,17 @@ decompilation, not live.
 ## Known blockers
 
 - **iOS**: no iPhone attached (tooling present). The whole iOS L3 is stale until one is.
-- **Android 11 and 12+**: only an Android 10 device is on hand. The adb path is
-  version-generic (≤11); AndroMeld (12+) is untested in this lane. The 10 vs 11
+- **Android 11 and 12+**: two Android 10 devices have run the adb path (Mate 20
+  Pro / Huawei WebView 92, debug entry; MI 8 / WebView Chrome 83, production
+  entry, 2026-12-15). AndroMeld (12+) is untested in this lane. The 10 vs 11
   difference is unproven either way until an 11 device is attached.
+- **Production release builds expose `webview_devtools_remote`** (observed on
+  5.1.0, no DEBUGGABLE flag): CDP attach works against the production webview
+  and `prod-webview-capture.mjs` turns that into network/console evidence.
+  The "debug builds only" claim earlier in the Android runbook is wrong for
+  5.1.0. Production-webview findings (double chunk load on Chrome < 105,
+  missing `sim_card`, hidden chat CTA) live in
+  `docs/production-webview-audit-2026-12.md`.
 - **Writes** (unbind, fence, reminder, feedback submit, payment): need a
   sacrificial device and an explicit run scope; never drive them as part of a
   general sweep. The debug account's sacrificial device is not yet recorded.

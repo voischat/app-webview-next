@@ -1,0 +1,143 @@
+# 生产环境 Webview 审计（2026-12-15）
+
+> 2026-12-15，分支 `prod-webview-issue-audit`。本文是**生产环境 WebView 的首轮审计记录**：真机 Xiaomi MI 8（Android 10，系统 WebView **Chrome 83**）+ 生产正式包 **VoiChat 5.1.0**（非 debuggable），入口为 App 的 **设备 → 已绑定设备**。被测对象是线上部署包 `https://api.voischat.cn/vois-app-webview-next/`（生产基址，hash 路由）。所有写操作（解绑/续费/提醒/SOS/举报提交/共享位置开关）一律未执行，只做请求级与渲染级观察。截图与 capture 在 `apps/website/.tmp/verify/compat/device/android/prod-audit-2026-12/`（gitignored，机器本地）。决策日志见 `.audit/prod-webview-audit-2026-12.tsv`。
+
+## 结论速览
+
+| 类别 | 结论 |
+| --- | --- |
+| 生产部署 | **VERIFIED**：线上 = release v0.12.29，24 个 index 引用资产 SHA-256 逐一比对一致，其余 196 个 lazy chunk 尺寸 + Last-Modified 一致；`/__debug/client.js` 未被引用（404） |
+| 旅程 | 设备列表/详情/位置/轨迹/群组/联系人/SOS/提醒/充值记录/待续费/帮助/反馈表单/举报表单/互译设置全部在生产渲染成功，接口全 `errcode 0` |
+| 最重要的问题 | ① 正式包暴露 WebView 远程调试 + bridge 回复（含 access-token）进 console；② Chrome < 105 双包加载；③ hashed 资产无 Cache-Control、无压缩 |
+| 性能 | 入口点击 → 列表渲染：热 1003/1047/1053 ms（n=3），冷 1838 ms（n=1）；限制项是 H5 启动，不是原生容器（Displayed 89–96 ms）也不是 API（30–50 ms） |
+
+## 环境与取证方法
+
+- 设备：Xiaomi MI 8，Android 10，USB 连接，系统 WebView `83.0.4103.101`。之前的设备矩阵只有 Mate 20 Pro（Huawei WebView 92），Chrome 83 是新数据点。
+- App：`com.voistech.chat` 5.1.0，`pkgFlags` 无 `DEBUGGABLE`（正式包）。
+- 关键发现（取证能力）：**正式包同样暴露 `webview_devtools_remote_<pid>` socket**。runbook 此前断言"远程调试跟随 BuildConfig.DEBUG"被证伪。由此本次审计用 CDP 直连生产 WebView 做网络/console 取证，工具为新脚本 `.agents/skills/verify-vois-compat/scripts/prod-webview-capture.mjs`（Network/Runtime/Log 域，落 jsonl；stdout 只打 origin+path，绝不打 query——入口 URL 带 token）。
+- 入口实测：原生设备 tab 的 **已绑定设备** 直接打开 `https://api.voischat.cn/vois-app-webview-next/?cbts=<ts>#/devices`。该入口在 `docs/native/android/v5.0.4+504/entry-points.md` 的 8 个入口里没有记录，属于新入口（5.1.0 新增），本次实测补上了它的 URL 契约。
+
+## 发现清单（附复现路径）
+
+### A1 · 正式包开启 WebView 远程调试，bridge 回复带 access-token 进 console（native 侧）
+
+- **现象**：`adb shell cat /proc/net/unix | grep webview_devtools_remote` 在正式包上能找到 socket（pid 7864）。CDP 附着后 `Runtime.consoleAPICalled` 收到形如 `{"responseData":"{\"type\":\"get-page-params\",...,\"data\":{\"access-token\":\"…\"}}","responseId":"cb_N_…"}` 的日志——token 明文。
+- **归因**：该日志不在 H5 bundle 里（`.tmp/prod-fingerprint/` 下载的全部 prod chunk 与仓库源码 `rg responseData` 均无命中），也不进 logcat（grep 0 命中）——发射方是 **native 侧**（bridge dispatch 注入的 console 输出）。修复在 native 仓库。
+- **复现**（4 步，任何 USB 授权过的机器）：
+  1. `adb shell cat /proc/net/unix | grep webview_devtools_remote`
+  2. `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>`
+  3. `curl -s http://127.0.0.1:9222/json/version`（确认附着）
+  4. 任一 DevTools 客户端开 `Runtime` 域，等一次页面加载，console 即出现含 `access-token` 的 bridge 回复。
+- **影响**：物理接触 + USB 调试授权即可读用户会话 token。测试机上无妨，用户手机上是攻击面。
+- **建议**：native 侧 `setWebContentsDebuggingEnabled(BuildConfig.DEBUG)`（如果 5.1.0 是无条件开启）并移除 bridge 回复的 console 打印或按 DEBUG 门控。
+
+### B1 · 发起聊天 CTA 在生产隐藏（已知协议缺失的生产面确认）
+
+- **现象**：设备详情页没有 发起聊天 footer。`featureSupported('open-session')` 为 unknown：生产没有调试模拟层，native 5.1.0 对 `get-feature-support` 回 `errcode -1`（2026-12-14 已在 Mate 20 Pro 冷启动轮证实协议缺失）。
+- **生产含义**：**5.1.0 用户从设备详情无法发起聊天**——这是真实用户当前看到的行为，不再是"模拟层的声称"。
+- **复现**：设备 tab → 已绑定设备 → 点设备行 → 详情页无 footer 按钮。
+- **建议**：native 补 `open-session` 协议（5.1.x 线）；H5 侧行为正确（unknown → 隐藏），无需改。
+
+### B2 · `device-get-detail` 缺 `sim_card`：详情页无缴费入口、待续费列表为空（后端数据缺口，生产复验）
+
+- **现象**：该 CF03 的充值记录页有多笔 ¥29.00 订单（含 ICCID `898604…C0000874`，支付状态 未支付），但 `device-get-detail` 响应 15 个字段里**没有 `sim_card`** → 详情页按契约隐藏 卡ICCID/卡到期/卡片状态/缴费充值；`待续费设备` 页显示 暂无可续费的设备。
+- **溯源**：`docs/device-management-verification.md`（2026-10-20）已记录"`sim_card` 已在真实响应里缺失"。本次在生产 v0.12.29 + 5.1.0 复验：**仍然缺失**。H5 契约执行正确（"响应带 sim_card 才渲染"），缺口在后端数据。
+- **复现**：设备详情看型号行右侧（无 缴费充值）；打开 流量卡充值记录（有订单含 ICCID）；打开 待续费设备（空态）。三者对照即矛盾。
+- **建议**：后端补 `device-get-detail` 的 `sim_card` 装配（或确认该机型是否应视为有卡）。
+
+### B3 · 详情页偶发自动弹回列表（n=1，root cause 未定位）
+
+- **现象**：11:42:19 点设备行，11:42:20 `device-get-detail`/`emergency-contact-get` 全部 `errcode 0`，11:42:21.4 `manager-get-all-device`（列表重挂载）——**无任何输入**，详情页 ~1.4 s 后自己回到列表。当时 CDP capture 在附着，logcat 无 crash / activity 重建 / 导航日志，H5 源码无任何自动 `router.back` 路径（`[id].vue` / `usePageBack.ts` 均核查）。
+- **已排除的假设**：捕获工具附着（其后 3 轮带捕获的点入均不复现）；reload 后首点（3 轮 reload→tap 也不复现）；错误回跳（两个接口 `errcode 0`）。6 轮对照实验无复发。
+- **复现路径**：暂无稳定复现。观测面：设备详情打开后 1–2 s 内是否自行回列表。建议在 diag store（`vp run diag`）里留意 `#/devices/<id>` 页面短生命周期的指纹，以及在下一次真机轮次里加大轮数。
+- **状态**：open（偶发，单次，机制未知；如实记录，不猜）。
+
+### B4 · 轨迹页日期面板不拦截 Android BACK
+
+- **现象**：`#/devices/<id>/track` 打开时 选择日期 面板自动展开；按 Android BACK **整个页面退回详情**，面板不关闭；点遮罩可关。
+- **root cause（源码级）**：`src/components/BaseModal.vue` 没有任何 `pushState`/`popstate` 处理——所有基于它的弹层都不占历史栈，硬件 BACK 直接作用在路由上。位置页的围栏写弹窗等同类弹层同风险。
+- **复现**：详情 → 轨迹记录 →（面板自动开）→ 按 BACK → 落在 设备详情 而不是关闭面板。证据：`09-prod-track.png`（面板开）与 `10-prod-track-map.png`（遮罩点击关闭后）。
+- **建议**：弹层打开时 `history.pushState` + `popstate` 关闭（或拦截 `onBackPressed` 的 bridge 协议），H5 侧小改。
+
+### B5 · 每次页面加载 get-page-params 握手 3 次（access-token 请求 2 次）
+
+- **现象**：一次加载的 console 依次出现 `cb_1`（access-token）、`cb_2`（theme/lang）、`cb_3`（access-token）——token 被请求两次。
+- **复现**：任一生产页面加载，CDP Runtime 域看 console。
+- **建议**：H5 侧合并首次 boot 的 `get-page-params` 请求（token 拉取与页面参数读取共享一次调用）。
+
+### C1 · Chrome < 105 全量双包加载（modern + legacy 都被请求）
+
+- **现象**：Chrome 83 上 index 的 modern 入口先加载，随后三条 `import.meta.resolve not supported` 异常触发 `@vitejs/plugin-legacy` 回退，console 出现 `vite: loading legacy chunks…` 警告，**legacy 全套 chunk（polyfills-legacy/index-legacy/…）再加载一遍**。`import.meta.resolve` 到 Chrome 105 才可用 → **modern 包实际只服务 Chrome ≥ 105**，存量 WebView 用户每次冷启动都拉双份。
+- **量级**：index 引用的 24 个资源共 903,794 B（未压缩）；其中 modern ~600 KB + legacy ~400 KB 双份叠加（lazy chunk 另算，113 modern + 107 legacy 双套部署）。
+- **复现**：`node .agents/skills/verify-vois-compat/scripts/repro-legacy-fallback.mjs --milestone 83 --seconds 30 --url 'https://api.voischat.cn/vois-app-webview-next/'`（提交的脚本，sweep 缓存里有 Chromium 83）。**桌面复现 VERIFIED**：modern 20 + legacy 24 双份请求、3 条 `import.meta.resolve` 异常、legacy 警告出现，与真机一致。真机证据在 `capture-reload-devices.jsonl`（3 条异常 + 警告 + legacy 请求序列）。
+- **建议**：把 legacy 回退条件从 `import.meta.resolve` 换成更早可用的探测（如 `globalThis` 特性或构建期已知引擎矩阵），或在构建侧评估把 modern 目标降到存量引擎可跑、砍掉 legacy 套装——需要一次 build 配置评审，不在本 lane 改。
+
+### C2 · `/assets/*` 无 Cache-Control、无 gzip/br（2026-12-03 发现，本次复验仍在）
+
+- **现象**：`index.html` 有 `Cache-Control: no-cache`（304 协商正常，实测 81 ms），但全部 hashed chunk **既无 Cache-Control 也无 ETag/Vary，且不压缩**（客户端带 `Accept-Encoding: gzip, br` 仍返回明文）。浏览器靠 Last-Modified 启发式缓存（capture 里 `fromDiskCache: true`，10–27 ms）。
+- **建议**：服务端给 `/assets/*` 加 `Cache-Control: public, max-age=31536000, immutable` + gzip/br。内容寻址文件名天然安全。属部署/网关配置，不动仓库代码。
+
+### C3 · `preload-helper` chunk 75 KB，且被 modulepreload
+
+- **现象**：`preload-helper-CeN1V9X-.js` 75,232 B，远超 Vite 预加载助手的常规 ~1 KB，且在每次冷启动被 modulepreload。与 release zip 逐字节一致 → 是本仓库构建产物，不是部署问题。
+- **建议**：单独审一次这个 chunk 的构成（怀疑依赖被并进了 helper），本 lane 只记录。
+
+### C4 · 入口性能基线（生产，本机）
+
+| 度量 | 数值 | 方法 / 说明 |
+| --- | --- | --- |
+| 入口点击 → 已连接设备 可见（热） | 1003 / 1047 / 1053 ms（n=3，中位 1047） | agent-device `wait text` 轮询包住点按；HTTP 缓存为热（当天已访问） |
+| 同口径（冷 webview 进程） | 1838 ms（n=1） | force-stop 后整链路；n=1，注明 |
+| VoisWebActivity Displayed | +89 / +92 / +96 ms（logcat n=3） | 原生容器创建不是限制项 |
+| `manager-get-all-device` | 33–51 ms（多次） | CDP Network 时间戳 |
+| index.html 304 | 81 ms | capture |
+
+限制项分析：Displayed 90 ms + API 30–50 ms 排除原生容器与网络 → ~1 s 花在 H5 boot（HTML 协商 + chunk 加载 + Vue 挂载）。冷启动多出的 ~0.8 s 与引擎冷启动一致。未测真冷 HTTP 缓存（需清 WebView 存储＝销毁登录态，红线不做）。
+
+### C5 · 位置页轮询与重复拉取（minor）
+
+`loc-get-realtime-location` 每 ~10 s 轮询，而 bridge `start-location` 的 interval 是 5000 ms；从子页返回详情时 `device-get-detail` 每次重拉（`get-all-reminder` 亦然）。非 bug，列为优化候选。
+
+### C6 · ERR_ABORTED 随导航成批出现（benign，未逐条归因）
+
+每轮 capture 里 `net::ERR_ABORTED` 与导航同步成批出现（j4：68 failures / 89 requests；j5：9/12），所有 UI 均以正确数据渲染，无用户可见失败。模式与 legacy 回退的 preload 中止一致；建议后续专门一轮把来源逐条归因（preload-helper 的 abort 或 modulepreload 竞争），本 lane 记录不展开。
+
+### D · 测试流程问题（本次审计顺带修掉的 / 需要修的）
+
+| 项 | 状态 |
+| --- | --- |
+| runbook"远程调试跟随 BuildConfig.DEBUG"被证伪 | 本次已改：`verify-vois-compat/SKILL.md` Android 节 + `eval-android.mjs` 头注释 + 新工具 `prod-webview-capture.mjs` |
+| 生产环境此前没有网络/console 取证通道 | 已补：`prod-webview-capture.mjs`（CDP 域捕获，token 永不出 stdout） |
+| 屏幕 sleep 让 a11y 快照静默失效 + webview activity 被关 | 台架用 `svc power stayon usb` 缓解（审计结束已还原）；写入 runbook 注意事项 |
+| agent-device 的 webview a11y bounds 在滚动后过期，误点（充值记录案例：ref/text 选择器都指向陈旧坐标 (540,237)） | 替代路径：CDP `getBoundingClientRect` × `devicePixelRatio`（实测 2.75）换算物理坐标点击；已写入 runbook |
+| rea 的 browser provider 不能解析 Android WebView 的 CDP 响应（`invalid_endpoint_response`） | 上游工具缺口；用仓库内脚本替代，已在决策日志记录 |
+
+### 旅程 × 生产验证状态
+
+| 旅程（features map） | 生产结果 | 证据 |
+| --- | --- | --- |
+| device-list | ✓ 重载 capture：1 行，与响应一致 | capture-reload-devices.jsonl, 02/03 png |
+| device-detail | ✓ 身份卡字段逐一吻合；CTA 隐藏（B1） | capture-j2, 04 png |
+| device-location | ✓ AMap 瓦片 + `[map] webgl true` + native 定位 errcode 0 gcj02；围栏只读 `geofence-get []` | capture-j3, 07 png |
+| device-location/track | ✓ 渲染 + `track-get`；无轨迹数据（空图，无空态提示，minor） | capture-j4, 09/10 png |
+| device-location/track-setting | ✓ 四档单选，高频选中（与 `track-get-mode: 3` 一致） | 08 png |
+| device-groups | ✓ 暂无群组 空态 | capture-j4, 11 png |
+| device-contacts | ✓ 添加入口两枚渲染 | capture-j4, 12 png |
+| device-contacts/SOS | ✓ 配额 3/2/5 与响应逐字段一致 | capture-j2, 13 png |
+| device-reminders | ✓ 暂无提醒 + 新建表单默认值（只响一次/3次/5分钟） | capture-j4, 14/15 png |
+| device-recharge/records | ✓ 订单字段齐全（对照 B2 矛盾） | capture-j5, 16 png |
+| device-recharge/renewal | ✓ 暂无可续费 空态（对照 B2 矛盾） | capture-j5, 17 png |
+| translation-settings（互译设置） | ✓ 原生好友资料 → H5，语言对渲染 | 22 png |
+| help-and-feedback | ✓ 帮助索引 + 反馈表单（0/60 计数；未提交） | 19/20 png |
+| report（举报用户） | ✓ 原生成员资料 举报 → H5 表单渲染（未提交） | 21 png |
+| account-switching | — 未达：生产入口不经过 H5 首页，账户列表无生产路径 | 记录为入口缺口 |
+| bluetooth-activation | — 需扫码，无扫码源，跳过 | 记录为 skip |
+
+## 后续 lane 建议（本 PR 不含代码修复）
+
+1. native：`get-feature-support`/`open-session` 协议补齐（解锁 B1）；bridge 回复 console 打印按 DEBUG 门控 + 评估关闭正式包远程调试（A1）。
+2. 后端：`device-get-detail` 补 `sim_card`（B2）。
+3. 部署：`/assets/*` 加 immutable Cache-Control + gzip/br（C2，成本最低收益最大）。
+4. H5：弹层 history 感知（B4）；合并 boot 握手（B5）；C1 双包策略做一次 build 评审；C3 preload-helper 体检。
+5. 观测：B3 偶发弹回进 diag 监控；C6 ERR_ABORTED 归因一轮。
