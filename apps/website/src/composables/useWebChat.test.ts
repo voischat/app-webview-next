@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import {
   createWebChatMachine,
-  resolveWebChatCredentials,
   WebChatFailure,
   type WebChatCore,
   type WebChatBackend,
 } from './useWebChat'
+import { resolveWebChatCredentials } from './webChatCredentials'
 import type {
   WL_ExtEventCallback,
   WL_ExtEventPayload,

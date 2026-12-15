@@ -1,8 +1,11 @@
 import { createGlobalState } from '@vueuse/core'
 import { shallowRef, type ShallowRef } from 'vue'
 import { useCredentialSession } from '~/auth'
-import { ACCOUNT_COUNTRY_CODE, PHONE_COUNTRY_CODE } from '~/auth/constants'
 import { useAccountRegistry } from '~/composables/useAccountRegistry'
+import {
+  resolveWebChatCredentials,
+  type WebChatCredentials,
+} from '~/composables/webChatCredentials'
 import {
   createWeilaCore,
   WL_DataPrepareState,
@@ -46,12 +49,6 @@ export interface WebChatMessage {
 export interface WebChatSessionTarget {
   sessionId: string
   sessionType: number
-}
-
-interface WebChatCredentials {
-  account: string
-  password: string
-  countryCode: string
 }
 
 export interface WebChatCore {
@@ -99,24 +96,6 @@ const WEB_CHAT_APP_KEY = import.meta.env.VITE_APP_KEY
 const WEB_CHAT_WSS = 'wss://api.voischat.cn/voischat/bridge'
 const WEB_CHAT_HISTORY_COUNT = 50
 const WEB_CHAT_READY_TIMEOUT_MS = 30_000
-
-export function resolveWebChatCredentials(
-  savedCredentials: ReadonlyArray<{ account: string; password: string; userId?: number }>,
-  session: { account?: string; userId?: number } | null,
-): { account: string; password: string; countryCode: string } | null {
-  if (!session) return null
-  const saved = savedCredentials.find(
-    (item) =>
-      (session.userId !== undefined && item.userId === session.userId) ||
-      (item.userId === undefined && item.account === session.account),
-  )
-  if (!saved) return null
-  return {
-    account: saved.account,
-    password: saved.password,
-    countryCode: /^1[3-9]\d{9}$/.test(saved.account) ? PHONE_COUNTRY_CODE : ACCOUNT_COUNTRY_CODE,
-  }
-}
 
 function toWebChatMessage(data: WL_IDbMsgData, selfUserId: number): WebChatMessage {
   // SAFETY: WL_IDbMsgData is a discriminated union on msgType; text messages

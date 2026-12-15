@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { computed, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
 import BaseModal from '~/components/BaseModal.vue'
 import FieldEditModal from '~/components/FieldEditModal.vue'
@@ -15,6 +15,9 @@ import { usePageBack } from '~/composables/usePageBack'
 import { useOpenSession } from '~/composables/useOpenSession'
 import { usePageParams } from '~/composables/usePageParams'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
+import { resolveWebChatCredentials } from '~/composables/webChatCredentials'
+import { useAccountRegistry } from '~/composables/useAccountRegistry'
+import { useCredentialSession } from '~/auth'
 import { useToast } from '~/composables/useToast'
 import rechargeIcon from '~/assets/icon_recharge.png'
 import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
@@ -34,10 +37,13 @@ import {
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
+const router = useRouter()
 const { goBack } = usePageBack()
 const queryCache = useQueryCache()
 const { showToast } = useToast()
 const { opening: startingChat, start: startChat } = useOpenSession()
+const { savedCredentials } = useAccountRegistry()
+const { session } = useCredentialSession()
 const editing = shallowRef(false)
 const nick = shallowRef('')
 const unbindConfirm = shallowRef(false)
@@ -173,13 +179,23 @@ async function copyText(value: string): Promise<void> {
   else showToast(t('device.copyFailed'), { type: 'error' })
 }
 
+const webChatAvailable = computed(
+  () => resolveWebChatCredentials(savedCredentials.value, session.value) !== null,
+)
+
 const chatCtaVisible = computed(
-  () => device.value != null && featureSupported('open-session') === true,
+  () =>
+    device.value != null && (webChatAvailable.value || featureSupported('open-session') === true),
 )
 
 function openDeviceChat(): void {
   const current = device.value
-  if (current) void startChat({ id: current.userId, type: SESSION_TYPES.single })
+  if (!current) return
+  if (webChatAvailable.value) {
+    void router.push(`/devices/${deviceId.value}/chat`)
+    return
+  }
+  void startChat({ id: current.userId, type: SESSION_TYPES.single })
 }
 
 const avatarInput = useTemplateRef<HTMLInputElement>('avatarInput')
