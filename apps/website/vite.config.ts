@@ -11,6 +11,7 @@ import { voisBridgeAuth } from '@vois/webview-bridge/vite'
 import packageJson from './package.json' with { type: 'json' }
 import { captureDebugClient } from './plugins/capture-debug-client.ts'
 import { debugCaptureMirror } from './plugins/debug-capture-mirror.ts'
+import { legacyProbeFloor } from './plugins/legacy-probe-floor.ts'
 import { vconsoleDev } from './plugins/vconsole-dev.ts'
 
 async function webviewDebugPlugin(preview: boolean) {
@@ -116,6 +117,7 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
         modernTargets: [chromeTarget],
         modernPolyfills: true,
       }),
+      legacyProbeFloor(chromeTarget),
       ...(chromeTarget === 'chrome 83' ? [] : [downlevelChunks(chromeEsbuildTarget)]),
     ],
     resolve: {
