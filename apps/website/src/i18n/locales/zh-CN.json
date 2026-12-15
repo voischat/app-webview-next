@@ -267,7 +267,7 @@
     "locationAndFence": "位置和围栏",
     "deviceLocation": "设备位置",
     "trackLocation": "轨迹位置",
-    "sosLocation": "SOS 位置",
+    "sosLocation": "标记位置",
     "fenceLocation": "围栏位置",
     "coordinateTypes": "坐标类型",
     "mapUnavailable": "地图暂时无法加载，请检查网络或地图配置。",

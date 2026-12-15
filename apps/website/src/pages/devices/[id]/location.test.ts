@@ -441,7 +441,7 @@ describe('location page shared view', () => {
     const fake = await mountLocation({ url: SHARED_URL })
 
     const panel = panelEl()
-    expect(panel?.getAttribute('aria-label')).toBe('SOS location')
+    expect(panel?.getAttribute('aria-label')).toBe('Marked location')
     expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
     expect(panel?.textContent).toContain('1/2')
     expect(mounted?.host.querySelector('button[aria-label="Location"]')).toBeNull()
@@ -463,7 +463,7 @@ describe('location page shared view', () => {
     await mountLocation({ url: SINGLE_SHARED_URL })
 
     const panel = panelEl()
-    expect(panel?.getAttribute('aria-label')).toBe('SOS location')
+    expect(panel?.getAttribute('aria-label')).toBe('Marked location')
     expect(panel?.textContent).toContain('2026-12-08 10:00:00')
     expect(panel?.textContent).not.toContain('1/1')
   })
@@ -476,8 +476,8 @@ describe('location page shared view', () => {
     await flush()
 
     const panel = panelEl()
-    expect(panel?.getAttribute('aria-label')).toBe('SOS location')
-    expect(tabLabels(panel)).toEqual(['My location', 'Device location', 'SOS location'])
+    expect(panel?.getAttribute('aria-label')).toBe('Marked location')
+    expect(tabLabels(panel)).toEqual(['My location', 'Device location', 'Marked location'])
     expect(panel?.textContent).toContain('1/2')
     expect(panel?.textContent).toContain('Navigate to them')
   })
@@ -509,7 +509,7 @@ describe('location page shared view', () => {
     await flush()
 
     const panel = panelEl()
-    expect(panel?.getAttribute('aria-label')).toBe('SOS location')
+    expect(panel?.getAttribute('aria-label')).toBe('Marked location')
     expect(panel?.textContent).not.toContain('10:00:00')
     expect(panel?.textContent).toContain('2/2')
     expect(panel?.textContent).toContain('Navigate to them')
