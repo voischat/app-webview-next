@@ -119,7 +119,9 @@ const preview = computed<DeviceFence | null>(() => {
   }
 })
 
-const fenceFrom = computed(() => (pending.value ? center.value : null))
+const fenceFrom = computed(() =>
+  pending.value && center.value ? { ...center.value, radius: fence.value?.radius } : null,
+)
 
 const address = computed(() => {
   const point = shownPoint.value

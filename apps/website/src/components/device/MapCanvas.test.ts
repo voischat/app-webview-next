@@ -83,6 +83,7 @@ function mountMapCanvas(initial: {
   track?: TrackMapPoint[]
   points?: TrackMapPoint[]
   fence?: DeviceFence | null
+  fenceFrom?: (AMapPoint & { radius?: number }) | null
   selectedPointIndex?: number | null
   selectedTrackIndex?: number | null
   center?: AMapPoint
@@ -96,6 +97,7 @@ function mountMapCanvas(initial: {
   const trackPoints = shallowRef<TrackMapPoint[]>(initial.track ?? [])
   const points = shallowRef<TrackMapPoint[] | undefined>(initial.points)
   const fence = shallowRef<DeviceFence | null>(initial.fence ?? null)
+  const fenceFrom = shallowRef<(AMapPoint & { radius?: number }) | null>(initial.fenceFrom ?? null)
   const selectedPointIndex = shallowRef<number | null>(initial.selectedPointIndex ?? null)
   const selectedTrackIndex = shallowRef<number | null>(initial.selectedTrackIndex ?? null)
   const selected: number[] = []
@@ -117,6 +119,7 @@ function mountMapCanvas(initial: {
         track: trackPoints.value,
         points: points.value,
         fence: fence.value,
+        fenceFrom: fenceFrom.value,
         selectedPointIndex: selectedPointIndex.value,
         selectedTrackIndex: selectedTrackIndex.value,
         focus: focus.value,
@@ -150,6 +153,7 @@ function mountMapCanvas(initial: {
     interactions,
     center,
     focus,
+    fenceFrom,
   }
 }
 
@@ -738,6 +742,28 @@ describe('MapCanvas viewer taps', () => {
 
     expect(fake.calls.circleCalls[0]?.options.bubble).toBe(true)
     expect(fake.calls.circleCalls[0]?.clickHandlers).toHaveLength(0)
+  })
+})
+
+describe('MapCanvas fence editor', () => {
+  it('draws the old fence circle under the new centre circle while a pick is pending', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({
+      fence: FENCE,
+      fenceFrom: { lng: 116.39, lat: 39.9, radius: 500 },
+      picker: true,
+    })
+    await flush()
+
+    expect(fake.calls.circleCalls).toHaveLength(2)
+    const old = fake.calls.circleCalls[0]
+    expect(old?.options.center).toEqual([116.39, 39.9])
+    expect(old?.options.radius).toBe(500)
+    expect(old?.options.strokeColor).toBe('#6b6b6c')
+    const current = fake.calls.circleCalls[1]
+    expect(current?.options.center).toEqual([116.4, 39.91])
+    expect(current?.options.strokeColor).toBe('#00FF00')
   })
 })
 

@@ -37,7 +37,7 @@ const props = withDefaults(
     markerName?: string
     me?: AMapPoint | null
     fence?: DeviceFence | null
-    fenceFrom?: AMapPoint | null
+    fenceFrom?: (AMapPoint & { radius?: number }) | null
     anchor?: AMapPoint | null
     fitNonce?: number
     track?: TrackMapPoint[]
@@ -92,10 +92,12 @@ const EDITOR_PICK_PAN = 32
 const EDITOR_CAMERA_DURATION = 450
 let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
+const ANCHOR_PREFERRED_SIDE: 'above' | 'below' = 'above'
+
 const anchorPosition = shallowRef<{
   left: number
   top: number
-  side: 'left' | 'right'
+  side: 'above' | 'below'
 } | null>(null)
 
 function pointValue(point: AMapPoint): [number, number] {
@@ -127,12 +129,21 @@ function updateAnchorPosition(): void {
   const y = pixel.getY()
   const width = element.clientWidth
   const height = element.clientHeight
-  const fitsRight = x + 36 + 120 <= width
-  const cardHalfHeight = 50
+  const alternateSide = ANCHOR_PREFERRED_SIDE === 'above' ? 'below' : 'above'
+  const cardTop = (side: 'above' | 'below') => {
+    const natural = side === 'above' ? y - 56 : y + 56
+    const min = side === 'above' ? 80 + 86 : 80
+    const max = side === 'above' ? height - 8 : height - 8 - 86
+    return { natural, clamped: Math.min(Math.max(natural, min), max) }
+  }
+  const preferred = cardTop(ANCHOR_PREFERRED_SIDE)
+  const alternate = cardTop(alternateSide)
+  const shift = (top: { natural: number; clamped: number }) => Math.abs(top.clamped - top.natural)
+  const useAlternate = shift(preferred) > shift(alternate)
   anchorPosition.value = {
-    left: fitsRight ? x + 36 : x - 36,
-    top: Math.min(Math.max(y - 28, 64 + 8 + cardHalfHeight), height - 8 - cardHalfHeight),
-    side: fitsRight ? 'right' : 'left',
+    left: Math.min(Math.max(x, 8 + 56), width - 8 - 56),
+    top: useAlternate ? alternate.clamped : preferred.clamped,
+    side: useAlternate ? alternateSide : ANCHOR_PREFERRED_SIDE,
   }
 }
 
@@ -142,7 +153,7 @@ const anchorStyle = computed(() => {
   return {
     left: `${position.left}px`,
     top: `${position.top}px`,
-    transform: position.side === 'left' ? 'translate(-100%, -50%)' : 'translateY(-50%)',
+    transform: position.side === 'above' ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
   }
 })
 
@@ -349,6 +360,19 @@ function drawOverlays(): void {
         bubble: true,
       }),
     )
+    if (props.fenceFrom.radius != null) {
+      nextOverlays.push(
+        new amap.value.Circle({
+          center: pointValue(props.fenceFrom),
+          radius: props.fenceFrom.radius,
+          strokeColor: '#6b6b6c',
+          strokeWeight: 2,
+          fillColor: '#000000',
+          fillOpacity: 0.08,
+          bubble: props.picker,
+        }),
+      )
+    }
   }
   if (props.fence) {
     const fenceCircle = new amap.value.Circle({
