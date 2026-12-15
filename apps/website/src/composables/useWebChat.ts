@@ -128,7 +128,7 @@ function toWebChatMessage(data: WL_IDbMsgData, selfUserId: number): WebChatMessa
     senderId: data.senderId,
     mine: data.senderId === selfUserId,
     text,
-    created: data.created,
+    created: data.created * 1_000,
     sending: data.status === WL_IDbMsgDataStatus.WL_DB_MSG_DATA_STATUS_SENDING,
     failed:
       data.status === WL_IDbMsgDataStatus.WL_DB_MSG_DATA_STATUS_UNSENT ||
