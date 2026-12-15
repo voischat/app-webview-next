@@ -145,3 +145,30 @@
 3. 部署：`/assets/*` 加 immutable Cache-Control + gzip/br（C2，成本最低收益最大）。
 4. H5：弹层 history 感知（B4）；合并 boot 握手（B5）；C1 双包策略做一次 build 评审；C3 preload-helper 体检。
 5. 观测：B3 偶发弹回进 diag 监控；C6 ERR_ABORTED 归因一轮。
+
+## 外部移交清单（2026-12-15 整理）
+
+### 移交 native（VoiChat App 团队）
+
+| # | 级别 | 事项 | 建议 |
+| --- | --- | --- | --- |
+| N1 | 高 | 正式包（5.1.0，非 DEBUGGABLE）暴露 `webview_devtools_remote`，且 bridge 回复（含 access-token）打进页面 console，USB+adb 即可读取会话凭证（A1） | `setWebContentsDebuggingEnabled` 按 `BuildConfig.DEBUG` 门控；bridge 回复的 console 打印移除或 DEBUG 门控 |
+| N2 | 高·用户可感 | 5.1.0（本机实测）与 5.1.1（2026-12-14 真机）均无 `get-feature-support`/`open-session` 协议 → 线上设备详情页"发起聊天"按钮恒隐藏（H5 按 unknown→隐藏是契约行为，无需 H5 改）（B1） | 5.1.x 线补协议；补齐后按钮自动出现 |
+| N3 | 中 | 轨迹页重进弹"位置信息权限"原生预检框，而 H5 经 `get-permissions` 桥已答 `location: true`；触发条件未定位（疑蓝牙辅助定位申请），同日两次观测（B4 附注） | 排查该预检框的触发链 |
+| N4 | 低·文档 | 5.1.0 新增"设备 → 已绑定设备"入口直接打开线上 H5：`https://api.voischat.cn/vois-app-webview-next/?cbts=<ts>#/devices`（URL 无 token，token 走 `get-page-params` 桥） | 补入官方入口清单（v5.0.4 入口文档的 8 入口里没有它） |
+| N5 | 低·遗留核对 | 5.0.4 反编译记录 `SUB_HARDWARE_GROUP_SETTING_URL` 指向 `/devices/groups`，H5 仓库从无该路由（群组页实际在 `/devices/[id]/groups`） | 确认 5.1.0 该 URL 现值与调用点是否已改 |
+| N6 | 低·iOS（如适用） | 5.0.6 iOS 桥缺 `get-permissions`/`get-location`/`write-clipboard`（2026-12 记录，iOS 设备现缺无法复测） | 新版 iOS 包核对同协议族覆盖 |
+
+### 移交 backend（api.voischat.cn 团队）
+
+| # | 级别 | 事项 | 建议 |
+| --- | --- | --- | --- |
+| B-1 | 中 | 同一设备 `manager-get-all-device` 答 `location/reminder/emergency_support: false`，`device-get-detail` 答全 `true`（2026-12-15 DevServer 复现 + 生产真机 7 个 capture 一致；列表 UI 不读标志故用户无感） | 对齐两接口的支撑位装配 |
+| B-2 | 中 | `device-get-detail` 无 `sim_card`：该 CF03 有充值订单（ICCID、¥29 未支付）却查无卡 → 详情页无缴费充值入口、待续费列表恒空；2026-10-20 首记，2026-12-15 生产复验仍在（B2） | 补 `sim_card` 装配或确认该机型卡状态 |
+| B-3 | 低 | 轨迹日历把 12/7 标绿（有数据日），选中后 `track-get` 返回 0 个轨迹点（H5 正确显示暂无） | 日历标记数据源与点位查询对齐 |
+| B-4 | 确认项 | `POST /v2/device/contacts` 与 `POST /v2/device/emergency-contacts` 自 2026-11-28 起一直 404（H5 的网络错误态按预期处理） | 确认是规划中未实现还是遗漏 |
+| B-5 | 部署侧（若归后端/运维） | `/vois-app-webview-next/assets/*` 无 Cache-Control（内容寻址文件名可 `immutable, max-age=31536000`）且无 gzip/br；index.html 的 no-cache 正常（C2，2026-12-03 首记、12-15 复验仍在） | 网关加缓存头 + 压缩 |
+
+### 不移交（本仓库内部处理）
+
+B4 弹层 BACK（fix 车道）、B5 握手合并（fix 车道）、C1 双包 + C3 preload-helper（fix 车道）、C5 轮询、C6 ERR_ABORTED 归因、B3 来源不明单次弹回（open 观测项，暂无归属团队）。
