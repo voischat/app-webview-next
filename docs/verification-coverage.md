@@ -85,8 +85,11 @@ decompilation, not live.
 - **Writes** (unbind, fence, reminder, feedback submit, payment): need a
   sacrificial device and an explicit run scope; never drive them as part of a
   general sweep. The debug account's sacrificial device is not yet recorded.
-- **Backend**: `POST /v2/device/contacts` and `/emergency-contacts` answer 404 by
-  design today (the UI's network-error state is the expected capture).
+- **Backend**: the two 404 endpoints in the 2026-11-28 note (`POST /v2/device/contacts`,
+  `/v2/device/emergency-contacts`) are gone from current code — the client
+  migrated to `/v2/subuser/emergency-contact-*`, all 200 in production captures
+  (2026-12-15). The production-audit handoff marks the item obsolete; backend
+  may retire the old paths.
 - **`get-feature-support` on 5.1.1 answers `-1`** (confirmed by a cold-start
   agent on 2026-12-14): the protocol is absent from this native build. The
   simulated overlay masks it on every debug entry, so CTA claims on device are
