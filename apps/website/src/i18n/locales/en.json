@@ -267,7 +267,7 @@
     "locationAndFence": "Location and fence",
     "deviceLocation": "Device location",
     "trackLocation": "Track location",
-    "sosLocation": "SOS location",
+    "sosLocation": "Marked location",
     "fenceLocation": "Fence location",
     "coordinateTypes": "Coordinate types",
     "mapUnavailable": "The map could not be loaded. Check the network or map configuration.",

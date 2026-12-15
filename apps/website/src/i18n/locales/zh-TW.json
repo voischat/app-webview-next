@@ -267,7 +267,7 @@
     "locationAndFence": "位置和圍欄",
     "deviceLocation": "裝置位置",
     "trackLocation": "軌跡位置",
-    "sosLocation": "SOS 位置",
+    "sosLocation": "標記位置",
     "fenceLocation": "圍欄位置",
     "coordinateTypes": "座標類型",
     "mapUnavailable": "地圖暫時無法載入，請檢查網路或地圖設定。",
