@@ -93,6 +93,8 @@ const EDITOR_CAMERA_DURATION = 450
 let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
 const ANCHOR_PREFERRED_SIDE: 'above' | 'below' = 'above'
+const ANCHOR_CARD_HEIGHT = 104
+const ANCHOR_BOTTOM_CHROME = 32
 
 const anchorPosition = shallowRef<{
   left: number
@@ -132,14 +134,17 @@ function updateAnchorPosition(): void {
   const alternateSide = ANCHOR_PREFERRED_SIDE === 'above' ? 'below' : 'above'
   const cardTop = (side: 'above' | 'below') => {
     const natural = side === 'above' ? y - 56 : y + 56
-    const min = side === 'above' ? 80 + 86 : 80
-    const max = side === 'above' ? height - 8 : height - 8 - 86
+    const min = side === 'above' ? 80 + ANCHOR_CARD_HEIGHT : 80
+    const max =
+      side === 'above'
+        ? height - ANCHOR_BOTTOM_CHROME
+        : height - ANCHOR_BOTTOM_CHROME - ANCHOR_CARD_HEIGHT
     return { natural, clamped: Math.min(Math.max(natural, min), max) }
   }
   const preferred = cardTop(ANCHOR_PREFERRED_SIDE)
   const alternate = cardTop(alternateSide)
-  const shift = (top: { natural: number; clamped: number }) => Math.abs(top.clamped - top.natural)
-  const useAlternate = shift(preferred) > shift(alternate)
+  const useAlternate =
+    preferred.clamped !== preferred.natural && alternate.clamped === alternate.natural
   anchorPosition.value = {
     left: Math.min(Math.max(x, 8 + 56), width - 8 - 56),
     top: useAlternate ? alternate.clamped : preferred.clamped,
@@ -687,7 +692,7 @@ onUnmounted(() => {
   <div class="relative z-0 h-full w-full overflow-hidden bg-surface-muted">
     <div ref="container" class="h-full w-full" />
 
-    <div v-if="anchor && anchorStyle" class="absolute z-20" :style="anchorStyle">
+    <div v-if="anchor && anchorStyle" class="absolute z-120" :style="anchorStyle">
       <slot name="anchor-popup" />
     </div>
 
