@@ -10,8 +10,9 @@
 // Android exposes the flat Chrome DevTools protocol: `adb forward` the
 // `webview_devtools_remote_<pid>` unix socket, then speak CDP directly on
 // http://127.0.0.1:<port>/json/list. Since app 5.1.0 the socket exists on
-// production release builds too (observed 2026-12-15); on 5.0.x it was
-// debug-build only.
+// production release builds too (observed 2026-12-15); earlier builds were
+// believed debug-only but a 5.0.x release was never tested — probe
+// /proc/net/unix instead of assuming.
 
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'

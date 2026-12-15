@@ -30,8 +30,10 @@ const bodyMatch = new RegExp(flag('match') ?? '/v2/', 'i')
 const urlFilter = flag('url')
 
 function publicUrl(url) {
+  const raw = String(url ?? '')
+  if (!/^https?:/i.test(raw)) return `${raw.slice(0, 32)}…[non-http]`
   try {
-    const parsed = new URL(url)
+    const parsed = new URL(raw)
     return `${parsed.origin}${parsed.pathname}`
   } catch {
     return '<url>'
