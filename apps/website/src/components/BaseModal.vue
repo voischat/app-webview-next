@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/vue/dialog'
+import { useModalHistory } from '~/composables/useModalHistory'
 
 withDefaults(
   defineProps<{
@@ -25,6 +26,11 @@ const emit = defineEmits<{
 function handleOpenChange(open: boolean): void {
   if (!open) emit('cancel')
 }
+
+useModalHistory(
+  () => true,
+  () => emit('cancel'),
+)
 </script>
 
 <template>
