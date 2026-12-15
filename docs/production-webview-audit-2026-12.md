@@ -172,3 +172,9 @@
 ### 不移交（本仓库内部处理）
 
 B4 弹层 BACK（fix 车道）、B5 握手合并（fix 车道）、C1 双包 + C3 preload-helper（fix 车道）、C5 轮询、C6 ERR_ABORTED 归因、B3 来源不明单次弹回（open 观测项，暂无归属团队）。
+
+## 修复 lane 落地（2026-12-15）
+
+- B4 弹层 BACK：PR #96 `fix/modal-history-back`（useModalHistory 组合式，BaseModal + TrackCalendarModal 双接入；测试先红后绿 25/25；ego-browser 真驱动 BACK 关面板/关解绑框，写操作零执行）
+- B5 握手合并：PR #97 `fix/boot-handshake-coalesce`（冷加载 3 次 → 1 次，payload 并集冻结一拍后发送；contract-matrix + 811 测试全绿；证据留档前后对比）
+- C1+C3 双包治理：PR #98 `fix/legacy-double-load`（`vois-legacy-probe-floor` 插件把 legacy 探针从 chrome 105 门槛改到 70 地板；Chromium 83/70 复现脚本 modern-only，64 地板仍走 legacy 完好；顺带修了 debug-client-bridge.js 的 optional catch 绑定破坏 64 sweep 的既有问题；preload-helper 75KB 查明是 Rolldown 把 Vue runtime-core 并进了共享块，命名误导非配置错误）
