@@ -172,20 +172,20 @@ export function createWebChatMachine(backend: WebChatBackend): WebChatMachine {
     const target = activeSession.value
     if (!target || data.sessionId !== target.sessionId) return
     const incoming = toWebChatMessage(data, selfUserId)
-    const remaining: WebChatMessage[] = []
-    let replaced = false
-    for (const existing of messages.value) {
-      if (existing.comboId === incoming.comboId) {
-        remaining.push(incoming)
-        replaced = true
-      } else if (existing.comboId.startsWith('pending-') && existing.text === incoming.text) {
-        continue
-      } else {
-        remaining.push(existing)
-      }
-    }
-    if (!replaced) remaining.push(incoming)
-    messages.value = remaining.sort(compareMessages)
+    const next = [...messages.value]
+    // SAFETY: replace at most one pending twin per confirm so two identical
+    // rapid sends each keep their bubble until their own confirm replaces it.
+    const existingIndex = next.findIndex((message) => message.comboId === incoming.comboId)
+    const pendingIndex =
+      existingIndex === -1
+        ? next.findIndex(
+            (message) => message.comboId.startsWith('pending-') && message.text === incoming.text,
+          )
+        : -1
+    const replaceIndex = existingIndex !== -1 ? existingIndex : pendingIndex
+    if (replaceIndex === -1) next.push(incoming)
+    else next[replaceIndex] = incoming
+    messages.value = next.sort(compareMessages)
   }
 
   async function runAttempt(): Promise<void> {
@@ -357,10 +357,14 @@ export function createWebChatMachine(backend: WebChatBackend): WebChatMachine {
       failed: false,
     }
     messages.value = [...messages.value, pending]
-    const sent = await core.weila_sendTextMsg(target.sessionId, target.sessionType, text)
-    if (!sent) {
+    try {
+      const sent = await core.weila_sendTextMsg(target.sessionId, target.sessionType, text)
+      if (!sent) throw new WebChatFailure('unexpected', 'sendTextMsg returned false')
+    } catch (error) {
       messages.value = messages.value.filter((message) => message.comboId !== pending.comboId)
-      throw new WebChatFailure('unexpected', 'sendTextMsg returned false')
+      throw error instanceof WebChatFailure
+        ? error
+        : new WebChatFailure('unexpected', error instanceof Error ? error.message : undefined)
     }
   }
 

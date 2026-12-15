@@ -84,6 +84,7 @@ interface FakeCoreHarness {
   sendTextCalls: () => string[]
   history: WL_IDbMsgData[]
   sendTextResult: { value: boolean }
+  sendTextReject: { value: boolean }
   loginResult: { reject: boolean }
 }
 
@@ -94,6 +95,7 @@ function createFakeCore(selfUserId: number): FakeCoreHarness {
   const sendTextCalls: string[] = []
   const history: WL_IDbMsgData[] = []
   const sendTextResult = { value: true }
+  const sendTextReject = { value: false }
   const loginResult = { reject: false }
 
   const core: WebChatCore = {
@@ -119,6 +121,7 @@ function createFakeCore(selfUserId: number): FakeCoreHarness {
     },
     weila_sendTextMsg: async (_sessionId, _sessionType, text) => {
       sendTextCalls.push(text)
+      if (sendTextReject.value) throw new Error('socket gone')
       return sendTextResult.value
     },
     weila_setSessionMsgRead: async () => true,
@@ -142,6 +145,7 @@ function createFakeCore(selfUserId: number): FakeCoreHarness {
     sendTextCalls: () => [...sendTextCalls],
     history,
     sendTextResult,
+    sendTextReject,
     loginResult,
   }
 }
@@ -358,9 +362,52 @@ describe('session and message flow', () => {
     expect(machine.messages.value.at(-1)).toMatchObject({ text: 'device reply', mine: false })
   })
 
+  it('keeps both bubbles when two identical sends confirm one by one', async () => {
+    const harness = createFakeCore(441)
+    const { backend } = createBackend(harness)
+    const machine = createWebChatMachine(backend)
+    const ready = machine.ensureReady()
+    harness.emit(DATA_PREPARE_IND, { state: 2, msg: '' })
+    await ready
+    await machine.openSession(1848581)
+
+    const first = machine.sendText('ping')
+    const second = machine.sendText('ping')
+    expect(machine.messages.value).toHaveLength(2)
+    expect(machine.messages.value.every((message) => message.sending)).toBe(true)
+
+    harness.emit(
+      MSG_SEND_IND,
+      makeMsgData({ combo_id: 'combo-30', msgId: 30, textData: 'ping', created: 5_000 }),
+    )
+    await first
+    harness.emit(
+      MSG_SEND_IND,
+      makeMsgData({ combo_id: 'combo-31', msgId: 31, textData: 'ping', created: 5_001 }),
+    )
+    await second
+
+    expect(machine.messages.value.map((message) => message.msgId)).toEqual([30, 31])
+    expect(machine.messages.value.every((message) => !message.sending)).toBe(true)
+  })
+
   it('drops the pending bubble when sendTextMsg reports failure', async () => {
     const harness = createFakeCore(441)
     harness.sendTextResult.value = false
+    const { backend } = createBackend(harness)
+    const machine = createWebChatMachine(backend)
+    const ready = machine.ensureReady()
+    harness.emit(DATA_PREPARE_IND, { state: 2, msg: '' })
+    await ready
+    await machine.openSession(1848581)
+
+    await expect(machine.sendText('ping')).rejects.toBeInstanceOf(WebChatFailure)
+    expect(machine.messages.value).toHaveLength(0)
+  })
+
+  it('drops the pending bubble when sendTextMsg throws', async () => {
+    const harness = createFakeCore(441)
+    harness.sendTextReject.value = true
     const { backend } = createBackend(harness)
     const machine = createWebChatMachine(backend)
     const ready = machine.ensureReady()
