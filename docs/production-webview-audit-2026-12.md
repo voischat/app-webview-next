@@ -62,6 +62,7 @@
 - **空态措辞修正**：地图视图无空态提示（minor）；但 轨迹点 列表有 暂无轨迹记录（`26-track-points-list.png`）。
 - **日历"标绿"误读撤回（2026-12-15 下午复核）**：`TrackCalendarModal.vue` 源码里没有任何"有数据日"标记逻辑——唯一的绿色是**当前选中日期**的 `data-selected` 径向渐变（干净截图 `27-track-sheet-clean.png`：仅 15 日/今天为绿，过去日期可选、未来日期置灰）。此前"日历把 12/7 标绿=有数据日"是遮罩下的截图误读；12/7 变绿只因为当时被选中，其 0 轨迹点属正常。**不存在日历标记与点位数据的后端不一致，撤回该条。**
 - **建议**：弹层打开时 `history.pushState` + `popstate` 关闭（或拦截 `onBackPressed` 的 bridge 协议），TrackCalendarModal 与 BaseModal 两条路都要改。
+- **决定（2026-12-15，产品）**：**不拦截，本条按"建议"路线关闭**。弹层只通过 X / 点遮罩关闭；返回键唯一职责 = 关闭当前页 / 退出 webview。PR #96 已合入的 `useModalHistory`（弹层占历史栈、关闭后补发 back）随 PR #100 整体移除。技术背景：占用条目会把 `history.state` 变成非 router 形状（`usePageBack` 深度算成 0，页面返回箭头误发 `close-page`）；关闭后补发的 back 与用户同瞬间返回键存在毫秒级竞态（main CI 的 `useModalHistory` flake 即此），而 Chrome 70 底线上"进行中的遍历"不可观测（Navigation API 需 102+）——不占历史栈才是给定约束下的 KISS 终点。
 - **另观测一次（native）**：轨迹页重进时弹出原生权限预检框（需要权限/位置信息，`24-track-sheet-open.png` 上层可见），而此前 `get-permissions` 桥已答 `location: true`——出现条件未定位（疑与蓝牙辅助定位申请相关），native 侧观测项。
 
 ### B5 · 每次页面加载 get-page-params 握手 3 次（access-token 请求 2 次）
@@ -177,6 +178,6 @@ B4 弹层 BACK（fix 车道）、B5 握手合并（fix 车道）、C1 双包 + C
 
 ## 修复 lane 落地（2026-12-15）
 
-- B4 弹层 BACK：PR #96 `fix/modal-history-back`（useModalHistory 组合式，BaseModal + TrackCalendarModal 双接入；测试先红后绿 25/25；ego-browser 真驱动 BACK 关面板/关解绑框，写操作零执行）
+- ~~B4 弹层 BACK~~：**产品决定不拦截（2026-12-15）** — 返回键只管页面级导航；PR #96 已合入的 useModalHistory 及 BaseModal / TrackCalendarModal 双接线随 PR #100 移除，理由见 B4 节。
 - ~~B5 握手合并~~：**评估后放弃（KISS）** — PR #97 已关闭不合并，理由见 B5 节。
 - C1+C3 双包治理：PR #98 `fix/legacy-double-load`（`vois-legacy-probe-floor` 插件把 legacy 探针从 chrome 105 门槛改到 70 地板；Chromium 83/70 复现脚本 modern-only，64 地板仍走 legacy 完好；顺带修了 debug-client-bridge.js 的 optional catch 绑定破坏 64 sweep 的既有问题；preload-helper 75KB 查明是 Rolldown 把 Vue runtime-core 并进了共享块，命名误导非配置错误）

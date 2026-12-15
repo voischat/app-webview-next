@@ -1,17 +1,9 @@
 // @vitest-environment jsdom
 import { checkPattern } from '@ui-sdk/core/testing'
-import { object, optional, safeParse, string } from 'valibot'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import TrackCalendarModal from './TrackCalendarModal.vue'
-
-const pageStateSchema = object({ probe: optional(string()) })
-
-function historyProbe(): string | undefined {
-  const parsed = safeParse(pageStateSchema, window.history.state)
-  return parsed.success ? parsed.output.probe : undefined
-}
 
 function createAnimationStub() {
   return {
@@ -82,11 +74,6 @@ afterEach(() => {
 })
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
-
-const settle = async () => {
-  await flush()
-  await flush()
-}
 
 function mountCalendar(options: { open?: boolean; value: string }) {
   const open = shallowRef(options.open ?? true)
@@ -243,33 +230,5 @@ describe('TrackCalendarModal', () => {
     if (!content) throw new Error('dialog content is missing')
     await checkPattern(content, 'dialog')
     returnFocus.remove()
-  })
-
-  it('pushes one history entry when opened and consumes it when closed', async () => {
-    window.history.pushState({ probe: 'page' }, '')
-    const { open, cancels } = mountCalendar({ open: true, value: '2026-11-10' })
-    await settle()
-
-    expect(historyProbe()).toBeUndefined()
-
-    open.value = false
-    await settle()
-
-    expect(cancels).toHaveLength(0)
-    expect(historyProbe()).toBe('page')
-  })
-
-  it('reports cancel on browser back while open', async () => {
-    window.history.pushState({ probe: 'page' }, '')
-    const { open, cancels } = mountCalendar({ open: true, value: '2026-11-10' })
-    await settle()
-
-    window.history.back()
-    await settle()
-
-    expect(cancels).toHaveLength(1)
-    expect(historyProbe()).toBe('page')
-    expect(open.value).toBe(false)
-    expect(dialogContent()).toBeNull()
   })
 })

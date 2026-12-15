@@ -14,7 +14,6 @@ import {
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/vue/dialog'
 import { shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useModalHistory } from '~/composables/useModalHistory'
 
 const props = defineProps<{
   open: boolean
@@ -49,11 +48,6 @@ function localISODate(): string {
 function handleOpenChange(isOpen: boolean): void {
   if (!isOpen) emit('cancel')
 }
-
-useModalHistory(
-  () => props.open,
-  () => emit('cancel'),
-)
 
 function handleValueChange(value: CalendarValue): void {
   if (value !== null && !Array.isArray(value)) selectedDate.value = value

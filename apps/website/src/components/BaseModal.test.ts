@@ -1,16 +1,8 @@
 // @vitest-environment jsdom
 import { checkPattern } from '@ui-sdk/core/testing'
-import { object, optional, safeParse, string } from 'valibot'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, shallowRef, type VNodeChild } from 'vue'
 import BaseModal from './BaseModal.vue'
-
-const pageStateSchema = object({ probe: optional(string()) })
-
-function historyProbe(): string | undefined {
-  const parsed = safeParse(pageStateSchema, window.history.state)
-  return parsed.success ? parsed.output.probe : undefined
-}
 
 function createAnimationStub() {
   return {
@@ -75,11 +67,6 @@ afterEach(() => {
 })
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
-
-const settle = async () => {
-  await flush()
-  await flush()
-}
 
 function mountModal(
   options: { props?: ModalProps; body?: string; footer?: () => VNodeChild } = {},
@@ -217,32 +204,5 @@ describe('BaseModal', () => {
 
     await checkPattern(dialogContent(), 'dialog')
     returnFocus.remove()
-  })
-
-  it('pushes one history entry while open and consumes it on cancel', async () => {
-    window.history.pushState({ probe: 'page' }, '')
-    const { cancels } = mountModal()
-    await settle()
-
-    expect(historyProbe()).toBeUndefined()
-
-    buttonLabeled('Cancel').click()
-    await settle()
-
-    expect(cancels).toHaveLength(1)
-    expect(historyProbe()).toBe('page')
-  })
-
-  it('emits cancel on browser back instead of leaving the page', async () => {
-    window.history.pushState({ probe: 'page' }, '')
-    const { cancels } = mountModal()
-    await settle()
-
-    window.history.back()
-    await settle()
-
-    expect(cancels).toHaveLength(1)
-    expect(historyProbe()).toBe('page')
-    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
   })
 })
