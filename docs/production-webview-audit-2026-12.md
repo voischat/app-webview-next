@@ -6,7 +6,7 @@
 
 | 类别 | 结论 |
 | --- | --- |
-| 生产部署 | **VERIFIED**：线上 = release v0.12.29，24 个 index 引用资产 SHA-256 逐一比对一致，其余 196 个 lazy chunk 尺寸 + Last-Modified 一致；`/__debug/client.js` 未被引用（404） |
+| 生产部署 | **VERIFIED**：线上 = release v0.12.29，24 个 index 引用资产 SHA-256 逐一比对一致，其余 196 个 lazy chunk 尺寸 + Last-Modified 一致（比对工作区在仓库根 `.tmp/prod-fingerprint/`，注意它不在 `apps/website/.tmp` 下）；`/__debug/client.js` 未被引用（404） |
 | 旅程 | 设备列表/详情/位置/轨迹/群组/联系人/SOS/提醒/充值记录/待续费/帮助/反馈表单/举报表单/互译设置全部在生产渲染成功，接口全 `errcode 0` |
 | 最重要的问题 | ① 正式包暴露 WebView 远程调试 + bridge 回复（含 access-token）进 console；② Chrome < 105 双包加载；③ hashed 资产无 Cache-Control、无压缩 |
 | 性能 | 入口点击 → 列表渲染：热 1003/1047/1053 ms（n=3），冷 1838 ms（n=1）；限制项是 H5 启动，不是原生容器（Displayed 89–96 ms）也不是 API（30–50 ms） |
@@ -41,7 +41,7 @@
 
 ### B2 · `device-get-detail` 缺 `sim_card`：详情页无缴费入口、待续费列表为空（后端数据缺口，生产复验）
 
-- **现象**：该 CF03 的充值记录页有多笔 ¥29.00 订单（含 ICCID `898604…C0000874`，支付状态 未支付），但 `device-get-detail` 响应 15 个字段里**没有 `sim_card`** → 详情页按契约隐藏 卡ICCID/卡到期/卡片状态/缴费充值；`待续费设备` 页显示 暂无可续费的设备。
+- **现象**：该 CF03 的充值记录页有多笔 ¥29.00 订单（含 ICCID `8986…0874（中段略）`，支付状态 未支付），但 `device-get-detail` 响应 15 个字段里**没有 `sim_card`** → 详情页按契约隐藏 卡ICCID/卡到期/卡片状态/缴费充值；`待续费设备` 页显示 暂无可续费的设备。
 - **溯源**：`docs/device-management-verification.md`（2026-10-20）已记录"`sim_card` 已在真实响应里缺失"。本次在生产 v0.12.29 + 5.1.0 复验：**仍然缺失**。H5 契约执行正确（"响应带 sim_card 才渲染"），缺口在后端数据。
 - **复现**：设备详情看型号行右侧（无 缴费充值）；打开 流量卡充值记录（有订单含 ICCID）；打开 待续费设备（空态）。三者对照即矛盾。
 - **建议**：后端补 `device-get-detail` 的 `sim_card` 装配（或确认该机型是否应视为有卡）。
@@ -120,12 +120,12 @@
 | device-list | ✓ 重载 capture：1 行，与响应一致 | capture-reload-devices.jsonl, 02/03 png |
 | device-detail | ✓ 身份卡字段逐一吻合；CTA 隐藏（B1） | capture-j2, 04 png |
 | device-location | ✓ AMap 瓦片 + `[map] webgl true` + native 定位 errcode 0 gcj02；围栏只读 `geofence-get []` | capture-j3, 07 png |
-| device-location/track | ✓ 渲染 + `track-get`；无轨迹数据（空图，无空态提示，minor） | capture-j4, 09/10 png |
+| device-location/track | ✓ 渲染 + `track-get`；无轨迹数据（空图，无空态提示，minor） | capture-j4-subpages.jsonl,09/10 png |
 | device-location/track-setting | ✓ 四档单选，高频选中（与 `track-get-mode: 3` 一致） | 08 png |
-| device-groups | ✓ 暂无群组 空态 | capture-j4, 11 png |
-| device-contacts | ✓ 添加入口两枚渲染 | capture-j4, 12 png |
+| device-groups | ✓ 暂无群组 空态 | capture-j4-subpages.jsonl,11 png |
+| device-contacts | ✓ 添加入口两枚渲染 | capture-j4-subpages.jsonl,12 png |
 | device-contacts/SOS | ✓ 配额 3/2/5 与响应逐字段一致 | capture-j2, 13 png |
-| device-reminders | ✓ 暂无提醒 + 新建表单默认值（只响一次/3次/5分钟） | capture-j4, 14/15 png |
+| device-reminders | ✓ 暂无提醒 + 新建表单默认值（只响一次/3次/5分钟） | capture-j4-subpages.jsonl,14/15 png |
 | device-recharge/records | ✓ 订单字段齐全（对照 B2 矛盾） | capture-j5, 16 png |
 | device-recharge/renewal | ✓ 暂无可续费 空态（对照 B2 矛盾） | capture-j5, 17 png |
 | translation-settings（互译设置） | ✓ 原生好友资料 → H5，语言对渲染 | 22 png |
