@@ -92,7 +92,7 @@ const EDITOR_PICK_PAN = 32
 const EDITOR_CAMERA_DURATION = 450
 let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
-const ANCHOR_PREFERRED_SIDE: 'above' | 'below' = 'above'
+const ANCHOR_PREFERRED_SIDE: 'above' | 'below' = 'below'
 const ANCHOR_CARD_HEIGHT = 104
 const ANCHOR_BOTTOM_CHROME = 32
 
