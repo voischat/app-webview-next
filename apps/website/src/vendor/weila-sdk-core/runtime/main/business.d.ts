@@ -1,0 +1,28 @@
+import { WL_CoreInterface } from './internal-data';
+import { WL } from '../proto/weilapb';
+import { WL_IDbServiceSessionInfo, WL_IDbServiceStaffInfo, WL_IDbSession } from '../database/db-data';
+import { WL_AnswerStatus, WL_ExtEventID, WL_StaffInvite } from './external-data';
+export declare function createBusinessModule(coreInterface: WL_CoreInterface): {
+    onPbMsgHandler: (data: WL.Service.IServiceMessage) => void;
+    onNtfCommonSessionChange: (businessMessage: WL.Business.IBusinessMessage) => void;
+    onNtfCommonStaffInvite: (businessMessage: WL.Business.IBusinessMessage) => void;
+    onNtfCommonAnswerStaffInvite: (businessMessage: WL.Business.IBusinessMessage) => void;
+    onNtfStaffSessionState: (ntf: WL.Business.INtfStaffAcceptSession | WL.Business.INtfStaffExitSession | WL.Business.INtfStaffCloseSession | null | undefined, eventId: WL_ExtEventID) => void;
+    onNtfStaffSessionInvite: (businessMessage: WL.Business.IBusinessMessage) => void;
+    onNtfStaffAnswerSessionInvite: (businessMessage: WL.Business.IBusinessMessage) => void;
+    onNtfStaffRemoveSessionStaff: (businessMessage: WL.Business.IBusinessMessage) => void;
+    getSessionServiceFromServer: (sessionId: string) => Promise<WL_IDbServiceSessionInfo | undefined>;
+    initService: (dbSessionList: WL_IDbSession[]) => Promise<boolean>;
+    commonStaffInvite: (serviceId: number, userIds: number[], content?: string) => Promise<boolean>;
+    commonAnswerStaffInvite: (serviceId: number, invitorId: number, status: WL_AnswerStatus) => Promise<boolean>;
+    commonGetStaffInvite: (latestUpdate: number) => Promise<WL_StaffInvite[]>;
+    commonStaffDelete: (serviceId: number, userId: number) => Promise<boolean>;
+    staffAcceptSession: (sessionId: string) => Promise<boolean>;
+    staffExitSession: (sessionId: string) => Promise<boolean>;
+    staffCloseSession: (sessionId: string) => Promise<boolean>;
+    staffSessionInvite: (sessionId: string, userIds: number[], content?: string) => Promise<boolean>;
+    staffAnswerSessionInvite: (sessionId: string, status: WL_AnswerStatus) => Promise<boolean>;
+    staffRemoveSessionStaff: (sessionId: string, staffIds: number[]) => Promise<boolean>;
+    staffSearchStaffs: (serviceId: number, pageIndex: number, pageSize: number, staffClass?: number) => Promise<WL_IDbServiceStaffInfo[]>;
+    staffResetSession: (sessionId: string) => Promise<boolean>;
+};

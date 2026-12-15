@@ -13,12 +13,14 @@
     "moduleDetection": "force",
     "noEmit": true,
     "paths": {
-      "~/*": ["./src/*"]
+      "~/*": ["./src/*"],
+      "@vois/weila-sdk-core": ["./src/vendor/weila-sdk-core/sdk.d.ts"]
     },
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "plugins"]
+  "include": ["src", "plugins"],
+  "exclude": ["src/vendor"]
 }

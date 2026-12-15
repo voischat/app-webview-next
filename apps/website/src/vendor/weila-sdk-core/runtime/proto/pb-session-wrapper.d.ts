@@ -1,0 +1,24 @@
+import Long from 'long';
+import { WLBuildMsgRet } from './pb-wrapper-data';
+import { WL_IDbFileData, WL_IDbLocationShared, WL_IDbMsgDataType, WL_IDbPttData } from '../database/db-data';
+type SessionMsgDataPayload = string | number | Uint8Array | WL_IDbFileData | WL_IDbLocationShared | WL_IDbPttData;
+declare const WeilaPBSessionWrapper: {
+    buildGetSessionReq(updateTime: Long, type?: number): WLBuildMsgRet;
+    buildRemoveSessionReq(sessionId: Long, sessionType: number): WLBuildMsgRet;
+    buildMsgReadReq(sessionId: Long, sessionType: number, readMsgId: number): WLBuildMsgRet;
+    buildMsgGetUnReadReq(sessionId: Long, sessionType: number, fromMsgId: number, toMsgId: number): WLBuildMsgRet;
+    buildMsgGetMsgReq(sessionId: Long, sessionType: number, msgId: number, count: number): WLBuildMsgRet;
+    buildBurstControlReq(sessionId: Long, sessionType: number, burstType: number): WLBuildMsgRet;
+    buildMonitorControlReq(status: number, duration: number, subUserId: number): WLBuildMsgRet;
+    buildMsgDataReq(sessionId: Long, sessionType: number, senderId: number, autoReply: boolean, data: SessionMsgDataPayload, msgId: number, msgType: WL_IDbMsgDataType): WLBuildMsgRet;
+    buildTextSessionMsgReq(sessionId: Long, sessionType: number, senderId: number, autoReply: boolean, text: string): WLBuildMsgRet;
+    buildImageSessionMsgReq(sessionId: Long, sessionType: number, senderId: number, autoReply: boolean, imageUrl: string): WLBuildMsgRet;
+    buildMediaInfoSessionMsgReq(sessionId: Long, sessionType: number, senderId: number, autoReply: boolean, fileInfo: WL_IDbFileData, isFile: boolean): WLBuildMsgRet;
+    buildLocationInfoSessionMsgReq(sessionId: Long, sessionType: number, senderId: number, autoReply: boolean, data: WL_IDbLocationShared): WLBuildMsgRet;
+    buildAudioSessionMsgReq(sessionId: Long, sessionType: number, senderId: number, autoReply: boolean, data: string | Uint8Array): WLBuildMsgRet;
+    buildPttSessionMsgReq(sessionId: Long, sessionType: number, senderId: number, autoReply: boolean, data: WL_IDbPttData): WLBuildMsgRet;
+    buildServiceSessionMsgReq(sessionId: Long, sessionType: number, senderId: number, autoReply: boolean, data: string): WLBuildMsgRet;
+    buildSwitchSessionMsgReq(sessionId: Long, sessionType: number, senderId: number, autoReply: boolean, data: string): WLBuildMsgRet;
+    buildWithDrawMsgReq(sessionId: Long, sessionType: number, senderId: number, autoReply: boolean, msgId: number): WLBuildMsgRet;
+};
+export { WeilaPBSessionWrapper };

@@ -1,0 +1,62 @@
+import type { lib } from 'crypto-js';
+import { WL_IDbFileData, WL_IDbLocationShared, WL_IDbMsgDataType } from '../database/db-data';
+import type { WL_MsgContent } from '../database/db-data';
+type EncodeTextMsgPayload = {
+    dataType: WL_IDbMsgDataType.WL_DB_MSG_DATA_TEXT_TYPE | WL_IDbMsgDataType.WL_DB_MSG_DATA_IMAGE_TYPE;
+    data: string;
+} | {
+    dataType: WL_IDbMsgDataType.WL_DB_MSG_DATA_VIDEO_TYPE | WL_IDbMsgDataType.WL_DB_MSG_DATA_FILE_TYPE;
+    data: WL_IDbFileData;
+} | {
+    dataType: WL_IDbMsgDataType.WL_DB_MSG_DATA_LOCATION_TYPE;
+    data: WL_IDbLocationShared;
+} | {
+    dataType: WL_IDbMsgDataType.WL_DB_MSG_DATA_COMMAND_TYPE;
+    data?: undefined;
+};
+declare const TextMsgDataParser: {
+    BASE_FILE_TYPE_URL: string;
+    FILE_TYPE_DOC: string;
+    FILE_TYPE_HTML: string;
+    FILE_TYPE_MP3: string;
+    FILE_TYPE_PDF: string;
+    FILE_TYPE_PPT: string;
+    FILE_TYPE_RAR: string;
+    FILE_TYPE_RAW: string;
+    FILE_TYPE_TXT: string;
+    FILE_TYPE_XLS: string;
+    FILE_TYPE_ZIP: string;
+    FILE_TYPE_WAV: string;
+    FILE_TYPE_VIDEO: string;
+    FILE_TYPE_UNKOWN: string;
+    EXTEND_START_FLAG: string;
+    EXTEND_END_FLAG: string;
+    EXTEND_MSG_PATTERN: RegExp;
+    CMD_MSG_PATTERN: RegExp;
+    SERVICE_TYPE_KEY: string;
+    SERVICE_TYPE_LOCATION: string;
+    LOCATION_TYPE_KEY: string;
+    LATITUDE_KEY: string;
+    LONGITUDE_KEY: string;
+    LOCATION_NAME_KEY: string;
+    LOCATION_ADDRESS_KEY: string;
+    SERVICE_TYPE_VIDEO: string;
+    SERVICE_TYPE_FILE: string;
+    FILE_URL_KEY: string;
+    FILE_SIZE_KEY: string;
+    FILE_NAME_KEY: string;
+    SERVICE_TYPE_QR_CODE: string;
+    QR_CODE_NAME_KEY: string;
+    QR_CODE_DESC_KEY: string;
+    QR_CODE_SESSION_TYPE_KEY: string;
+    QR_CODE_PEER_ID_KEY: string;
+    NORMAL_BUSINESS_SERVICE_TYPE: string;
+    DEFAULT_BUSINESS_SERVICE_TYPE: string;
+    getCK(): lib.WordArray;
+    getFileExt(filePath: string): string | undefined;
+    getExtendFileFormatUrl(filePath: string): string;
+    getExtendFileInfo(filePath: string, fileUrl: string, fileSize: number, serviceType: string): string;
+    encodeSessionTextMsg(payload: EncodeTextMsgPayload): string | undefined;
+    decodeSessionTextMsg(data: string): WL_MsgContent | undefined;
+};
+export { TextMsgDataParser };
