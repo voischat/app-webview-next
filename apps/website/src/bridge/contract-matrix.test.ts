@@ -2,10 +2,13 @@ import { Bridge } from '@vois/webview-bridge'
 import type { WechatPrepay } from '@vois/webview-bridge'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import {
+  createPageParamsExchange,
   fetchPageParams,
+  PageParamsError,
   type PageParams,
   type PageParamsBridgeSource,
   type PageParamsErrorReason,
+  type PageParamsExchange,
 } from '~/composables/usePageParams'
 import { createAppBridge } from './client'
 import { createNativeClipboard, type ClipboardBridge } from './clipboard-bridge'
@@ -53,6 +56,8 @@ function tokenEnvelope(token: string): string {
 function pageParamsSource(bridge: Bridge): PageParamsBridgeSource {
   return { supported: () => true, whenReady: async () => bridge }
 }
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 function appBridgeSource(bridge: Bridge) {
   return { supported: () => true, whenReady: async () => bridge, getPage: () => '/qa' }
@@ -280,6 +285,111 @@ describe('access-token read', () => {
 
     await vi.advanceTimersByTimeAsync(TIMEOUT_MS)
     await rejection
+  })
+})
+
+describe('access-token read via the shared exchange', () => {
+  interface CoalescedTokenCase {
+    replyKind: string
+    outcome: string
+    exchange: PageParamsExchange
+    expected: { token: string } | { code: BridgeErrorCode; nativeCode?: number }
+  }
+
+  function exchangeWith(result: () => Promise<PageParams>): PageParamsExchange {
+    return { fetchPageParams: result }
+  }
+
+  const COALESCED_TOKEN_CASES: CoalescedTokenCase[] = [
+    {
+      replyKind: 'success',
+      outcome: 'token',
+      exchange: exchangeWith(async () => ({ 'access-token': 'shared-token' })),
+      expected: { token: 'shared-token' },
+    },
+    {
+      replyKind: 'values without a token',
+      outcome: 'AUTH_REQUIRED',
+      exchange: exchangeWith(async () => ({ theme: 'dark' })),
+      expected: { code: 'AUTH_REQUIRED' },
+    },
+    {
+      replyKind: 'native error',
+      outcome: 'NATIVE_ERROR',
+      exchange: exchangeWith(async () => {
+        throw new PageParamsError('native', 'App 无法提供页面参数，请重试。', 31)
+      }),
+      expected: { code: 'NATIVE_ERROR', nativeCode: 31 },
+    },
+    {
+      replyKind: 'invalid reply',
+      outcome: 'BRIDGE_INVALID_RESPONSE',
+      exchange: exchangeWith(async () => {
+        throw new PageParamsError('invalid', 'App 返回的页面参数格式不正确。')
+      }),
+      expected: { code: 'BRIDGE_INVALID_RESPONSE' },
+    },
+    {
+      replyKind: 'timeout',
+      outcome: 'BRIDGE_TIMEOUT',
+      exchange: exchangeWith(async () => {
+        throw new PageParamsError('timeout', '获取页面参数超时，请重试。')
+      }),
+      expected: { code: 'BRIDGE_TIMEOUT' },
+    },
+    {
+      replyKind: 'missing bridge',
+      outcome: 'BRIDGE_UNAVAILABLE',
+      exchange: exchangeWith(async () => {
+        throw new PageParamsError('unavailable', '请在 App 中打开本页面。')
+      }),
+      expected: { code: 'BRIDGE_UNAVAILABLE' },
+    },
+  ]
+
+  it.each(COALESCED_TOKEN_CASES)(
+    'coalesced access-token read / $replyKind -> $outcome',
+    async (row) => {
+      const reading = createAppBridge(appBridgeSource(answeringBridge('')), TIMEOUT_MS, {
+        pageParams: row.exchange,
+      })
+
+      if ('token' in row.expected) {
+        await expect(reading.getAccessToken()).resolves.toBe(row.expected.token)
+        return
+      }
+      await expect(reading.getAccessToken()).rejects.toMatchObject(row.expected)
+    },
+  )
+
+  it('coalesced boot handshake / token + shell consumers -> one send', async () => {
+    const sent = vi.fn()
+    const replies: Array<(raw: string) => void> = []
+    const bridge = Bridge.create((type, data, onResponse) => {
+      sent(type, data)
+      if (onResponse) replies.push(onResponse)
+    })
+    const exchange = createPageParamsExchange(pageParamsSource(bridge))
+    const app = createAppBridge(
+      { supported: () => true, whenReady: async () => bridge, getPage: () => '/qa' },
+      TIMEOUT_MS,
+      { pageParams: exchange },
+    )
+
+    const token = app.getAccessToken()
+    const shell = exchange.fetchPageParams('/qa', ['theme'])
+    await flush()
+    await flush()
+    expect(sent).toHaveBeenCalledOnce()
+    expect(sent).toHaveBeenCalledWith('get-page-params', {
+      page: '/qa',
+      params: ['access-token', 'theme'],
+    })
+
+    replies[0]?.(okEnvelope({ 'access-token': 'shared-token', theme: 'dark' }))
+    await flush()
+    await expect(token).resolves.toBe('shared-token')
+    await expect(shell).resolves.toEqual({ 'access-token': 'shared-token', theme: 'dark' })
   })
 })
 

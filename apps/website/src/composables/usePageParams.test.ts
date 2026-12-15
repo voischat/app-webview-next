@@ -2,6 +2,7 @@ import { Bridge } from '@vois/webview-bridge'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nativeLang, nativeTheme } from '~/composables/useNativePreferences'
 import {
+  createPageParamsExchange,
   createPageParamsStore,
   fetchPageParams,
   PAGE_PARAMS_TIMEOUT_MS,
@@ -26,6 +27,12 @@ function okAnswer(data: Record<string, string>): string {
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+const settle = async () => {
+  await flush()
+  await flush()
+  await flush()
+}
 
 function deferredBridge() {
   const sent = vi.fn()
@@ -333,5 +340,189 @@ describe('createPageParamsStore', () => {
 
     expect(nativeTheme.value).toBe('dark')
     expect(nativeLang.value).toBe('zh-CN')
+  })
+})
+
+describe('createPageParamsExchange', () => {
+  it('sends one request for N consumers and fans the reply out to all of them', async () => {
+    const { bridge, sent, answers } = deferredBridge()
+    const exchange = createPageParamsExchange(sourceWith(bridge))
+
+    const first = exchange.fetchPageParams('/a', ['uuid'])
+    const second = exchange.fetchPageParams('/a', ['access-token'])
+    await settle()
+
+    expect(sent).toHaveBeenCalledOnce()
+    expect(sent).toHaveBeenCalledWith('get-page-params', {
+      page: '/a',
+      params: ['uuid', 'access-token'],
+    })
+
+    answers[0]?.(okAnswer({ uuid: 'x', 'access-token': 'tok' }))
+    await settle()
+    await expect(first).resolves.toEqual({ uuid: 'x', 'access-token': 'tok' })
+    await expect(second).resolves.toEqual({ uuid: 'x', 'access-token': 'tok' })
+  })
+
+  it('merges a consumer that registers before the payload freezes into the send', async () => {
+    const { bridge, sent, answers } = deferredBridge()
+    const exchange = createPageParamsExchange(sourceWith(bridge))
+
+    const first = exchange.fetchPageParams('/a', ['uuid'])
+    await flush()
+    const second = exchange.fetchPageParams('/a', ['access-token'])
+    await settle()
+
+    expect(sent).toHaveBeenCalledOnce()
+    expect(sent).toHaveBeenCalledWith('get-page-params', {
+      page: '/a',
+      params: ['uuid', 'access-token'],
+    })
+
+    answers[0]?.(okAnswer({ uuid: 'x', 'access-token': 'tok' }))
+    await settle()
+    await expect(first).resolves.toMatchObject({ uuid: 'x' })
+    await expect(second).resolves.toMatchObject({ 'access-token': 'tok' })
+  })
+
+  it('re-asks with the merged union when a name registers after the send', async () => {
+    const { bridge, sent, answers } = deferredBridge()
+    const exchange = createPageParamsExchange(sourceWith(bridge))
+
+    const first = exchange.fetchPageParams('/a', ['uuid'])
+    await settle()
+    const second = exchange.fetchPageParams('/a', ['access-token'])
+    answers[0]?.(okAnswer({ uuid: 'x' }))
+    await settle()
+    await expect(first).resolves.toMatchObject({ uuid: 'x' })
+
+    expect(sent).toHaveBeenCalledTimes(2)
+    expect(sent).toHaveBeenLastCalledWith('get-page-params', {
+      page: '/a',
+      params: ['uuid', 'access-token'],
+    })
+
+    answers[1]?.(okAnswer({ uuid: 'x', 'access-token': 'tok' }))
+    await settle()
+    await expect(second).resolves.toMatchObject({ 'access-token': 'tok' })
+  })
+
+  it('serves a later consumer from the settled read without a new send', async () => {
+    const { bridge, sent, answers } = deferredBridge()
+    const exchange = createPageParamsExchange(sourceWith(bridge))
+
+    const first = exchange.fetchPageParams('/a', ['access-token'])
+    await settle()
+    answers[0]?.(okAnswer({ 'access-token': 'tok' }))
+    await expect(first).resolves.toEqual({ 'access-token': 'tok' })
+
+    await expect(exchange.fetchPageParams('/a', ['access-token'])).resolves.toEqual({
+      'access-token': 'tok',
+    })
+    expect(sent).toHaveBeenCalledOnce()
+  })
+
+  it('re-requests native when the caller marks the read fresh', async () => {
+    const { bridge, sent, answers } = deferredBridge()
+    const exchange = createPageParamsExchange(sourceWith(bridge))
+
+    const first = exchange.fetchPageParams('/a', ['access-token'])
+    await settle()
+    answers[0]?.(okAnswer({ 'access-token': 'tok' }))
+    await expect(first).resolves.toMatchObject({ 'access-token': 'tok' })
+
+    const second = exchange.fetchPageParams('/a', ['access-token'], { fresh: true })
+    await settle()
+    expect(sent).toHaveBeenCalledTimes(2)
+    answers[1]?.(okAnswer({ 'access-token': 'tok2' }))
+    await settle()
+    await expect(second).resolves.toEqual({ 'access-token': 'tok2' })
+  })
+
+  it('fans a failed reply out to every waiter and re-sends for the next ask', async () => {
+    const { bridge, sent, answers } = deferredBridge()
+    const exchange = createPageParamsExchange(sourceWith(bridge))
+
+    const first = exchange.fetchPageParams('/a', ['uuid'])
+    const second = exchange.fetchPageParams('/a', ['access-token'])
+    await settle()
+    const firstRejection = expect(first).rejects.toMatchObject({ reason: 'native', nativeCode: 31 })
+    const secondRejection = expect(second).rejects.toMatchObject({
+      reason: 'native',
+      nativeCode: 31,
+    })
+    answers[0]?.(JSON.stringify({ errcode: 31, errmsg: 'auth expired' }))
+    await settle()
+    await firstRejection
+    await secondRejection
+
+    const third = exchange.fetchPageParams('/a', ['uuid'])
+    await settle()
+    expect(sent).toHaveBeenCalledTimes(2)
+    answers[1]?.(okAnswer({ uuid: 'x' }))
+    await settle()
+    await expect(third).resolves.toEqual({ uuid: 'x' })
+  })
+
+  it('rejects with timeout when native never answers', async () => {
+    vi.useFakeTimers()
+    const { bridge } = deferredBridge()
+    const exchange = createPageParamsExchange(sourceWith(bridge))
+    const reading = exchange.fetchPageParams('/a', ['uuid'], { timeoutMs: 100 })
+    const rejection = expect(reading).rejects.toMatchObject({ reason: 'timeout' })
+
+    await vi.advanceTimersByTimeAsync(100)
+    await rejection
+  })
+})
+
+describe('store over the shared exchange', () => {
+  it('rides one send with the token reader and hides the credential from pages', async () => {
+    const { bridge, sent, answers } = deferredBridge()
+    const source = sourceWith(bridge)
+    const exchange = createPageParamsExchange(source)
+    const store = createPageParamsStore(source, exchange)
+
+    store.observe('/a')
+    const tokenRead = exchange.fetchPageParams('/a', ['access-token'])
+    await settle()
+
+    expect(sent).toHaveBeenCalledOnce()
+    const [, payload] = sent.mock.calls[0]
+    expect(payload).toMatchObject({ page: '/a' })
+    expect(new Set(payload.params)).toEqual(new Set(['access-token', 'lang', 'theme']))
+
+    answers[0]?.(okAnswer({ theme: 'dark', lang: 'zh-CN', 'access-token': 'tok' }))
+    await settle()
+    await expect(tokenRead).resolves.toMatchObject({ 'access-token': 'tok' })
+    expect(store.status.value).toBe('ready')
+    expect(store.params.value).toEqual({ theme: 'dark', lang: 'zh-CN' })
+  })
+
+  it('re-requests native when a page is revisited', async () => {
+    const { bridge, sent, answers } = deferredBridge()
+    const source = sourceWith(bridge)
+    const exchange = createPageParamsExchange(source)
+    const store = createPageParamsStore(source, exchange)
+
+    store.observe('/a')
+    await settle()
+    answers[0]?.(okAnswer({ uuid: 'a1' }))
+
+    store.observe('/b')
+    await settle()
+    answers[1]?.(okAnswer({ uuid: 'b1' }))
+
+    store.observe('/a')
+    await settle()
+
+    expect(sent).toHaveBeenCalledTimes(3)
+    expect(sent).toHaveBeenLastCalledWith('get-page-params', {
+      page: '/a',
+      params: ['theme', 'lang'],
+    })
+    answers[2]?.(okAnswer({ uuid: 'a2' }))
+    await settle()
+    expect(store.params.value).toEqual({ uuid: 'a2' })
   })
 })

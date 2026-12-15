@@ -27,6 +27,8 @@ export type PageParamsStatus = 'pending' | 'ready' | 'error'
 
 const BASE_PAGE_PARAM_NAMES = ['theme', 'lang'] as const
 
+const CREDENTIAL_PARAM_NAME = 'access-token'
+
 export type PageParamsErrorReason = 'timeout' | 'invalid' | 'native' | 'unavailable'
 
 export class PageParamsError extends Error {
@@ -111,6 +113,119 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | unde
   }
 }
 
+interface AttemptOutcome {
+  payloadNames: string[]
+  values: PageParams
+}
+
+interface ExchangeEntry {
+  requested: Set<string>
+  attempt: { reading: Promise<AttemptOutcome> } | undefined
+  settled: AttemptOutcome | undefined
+}
+
+export interface PageParamsExchange {
+  fetchPageParams(
+    page: string,
+    names: readonly string[],
+    options?: { fresh?: boolean; timeoutMs?: number },
+  ): Promise<PageParams>
+}
+
+const registrationGrace = () =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, 0)
+  })
+
+const MAX_UNION_RETRIES = 2
+
+export function createPageParamsExchange(source: PageParamsBridgeSource): PageParamsExchange {
+  const entries = new Map<string, ExchangeEntry>()
+
+  function entryFor(page: string): ExchangeEntry {
+    let entry = entries.get(page)
+    if (!entry) {
+      entry = { requested: new Set(), attempt: undefined, settled: undefined }
+      entries.set(page, entry)
+    }
+    return entry
+  }
+
+  function covers(payloadNames: readonly string[], names: readonly string[]): boolean {
+    return names.every((name) => payloadNames.includes(name))
+  }
+
+  async function readAttempt(
+    page: string,
+    entry: ExchangeEntry,
+    timeoutMs: number,
+  ): Promise<AttemptOutcome> {
+    const bridge = await source.whenReady()
+    if (!bridge) throw new PageParamsError('unavailable', '请在 App 中打开本页面。')
+    await registrationGrace()
+    const payloadNames = [...entry.requested]
+    const values = await fetchPageParams(
+      { supported: () => true, whenReady: async () => bridge },
+      page,
+      payloadNames,
+      timeoutMs,
+    )
+    return { payloadNames, values }
+  }
+
+  function startAttempt(entry: ExchangeEntry, page: string, timeoutMs: number) {
+    const reading = readAttempt(page, entry, timeoutMs)
+      .then((outcome) => {
+        if (entry.attempt?.reading === reading) entry.settled = outcome
+        return outcome
+      })
+      .finally(() => {
+        if (entry.attempt?.reading === reading) entry.attempt = undefined
+      })
+    return { reading }
+  }
+
+  async function readShared(
+    page: string,
+    names: readonly string[],
+    fresh: boolean,
+    timeoutMs: number,
+  ): Promise<PageParams> {
+    const entry = entryFor(page)
+    for (let round = 0; round <= MAX_UNION_RETRIES; round++) {
+      if (fresh) {
+        entry.requested = new Set()
+        entry.attempt = undefined
+        entry.settled = undefined
+      }
+      if (entry.settled && covers(entry.settled.payloadNames, names)) {
+        return entry.settled.values
+      }
+      for (const name of names) entry.requested.add(name)
+      entry.attempt ??= startAttempt(entry, page, timeoutMs)
+      const { payloadNames, values } = await entry.attempt.reading
+      if (covers(payloadNames, names)) return values
+    }
+    return (await entry.attempt?.reading)?.values ?? {}
+  }
+
+  async function fetchPageParamsShared(
+    page: string,
+    names: readonly string[],
+    options?: { fresh?: boolean; timeoutMs?: number },
+  ): Promise<PageParams> {
+    const timeoutMs = options?.timeoutMs ?? PAGE_PARAMS_TIMEOUT_MS
+    const values = await withTimeout(
+      readShared(page, names, options?.fresh ?? false, timeoutMs),
+      timeoutMs,
+    )
+    if (values === undefined) throw new PageParamsError('timeout', '获取页面参数超时，请重试。')
+    return values
+  }
+
+  return { fetchPageParams: fetchPageParamsShared }
+}
+
 export interface PageParamsStore {
   params: ShallowRef<PageParams>
   status: ShallowRef<PageParamsStatus>
@@ -120,7 +235,10 @@ export interface PageParamsStore {
   reload(): Promise<void>
 }
 
-export function createPageParamsStore(source: PageParamsBridgeSource): PageParamsStore {
+export function createPageParamsStore(
+  source: PageParamsBridgeSource,
+  coalesced?: PageParamsExchange,
+): PageParamsStore {
   const params = shallowRef<PageParams>({})
   const status = shallowRef<PageParamsStatus>('pending')
   const error = shallowRef<PageParamsError | null>(null)
@@ -131,17 +249,20 @@ export function createPageParamsStore(source: PageParamsBridgeSource): PageParam
   let batched = false
   let inFlight = false
   let rerun = false
+  let pendingFreshRead = false
   let idleWaiters: Array<() => void> = []
 
   function observe(page: string, names: readonly string[] = []): void {
     let changed = false
     if (page !== observedPage.value) {
       retirePendingRead()
+      const revisited = observedPage.value !== undefined
       observedPage.value = page
       params.value = {}
       status.value = 'pending'
       error.value = null
       requested = new Set()
+      pendingFreshRead = revisited
       changed = true
     }
     for (const name of [...BASE_PAGE_PARAM_NAMES, ...names]) {
@@ -177,12 +298,17 @@ export function createPageParamsStore(source: PageParamsBridgeSource): PageParam
 
     const readGeneration = ++fetchGeneration
     const names = [...requested]
+    const freshRead = pendingFreshRead
+    pendingFreshRead = false
     status.value = 'pending'
     inFlight = true
     try {
-      const values = await fetchPageParams(source, page, names)
+      const read = coalesced
+        ? coalesced.fetchPageParams(page, names, { fresh: freshRead })
+        : fetchPageParams(source, page, names)
+      const values = await read
       if (!isCurrent(readGeneration, page)) return
-      params.value = values
+      params.value = hideCredentialParams(values)
       status.value = 'ready'
       error.value = null
       if (values.theme) nativeTheme.value = values.theme
@@ -211,6 +337,15 @@ export function createPageParamsStore(source: PageParamsBridgeSource): PageParam
     return readGeneration === fetchGeneration && page === observedPage.value
   }
 
+  function hideCredentialParams(values: PageParams): PageParams {
+    if (!(CREDENTIAL_PARAM_NAME in values)) return values
+    const visible: PageParams = {}
+    for (const [key, value] of Object.entries(values)) {
+      if (key !== CREDENTIAL_PARAM_NAME) visible[key] = value
+    }
+    return visible
+  }
+
   function whenIdle(): Promise<void> {
     return new Promise((resolve) => {
       idleWaiters.push(resolve)
@@ -226,6 +361,7 @@ export function createPageParamsStore(source: PageParamsBridgeSource): PageParam
   async function reload(): Promise<void> {
     if (observedPage.value === undefined) return
     retirePendingRead()
+    pendingFreshRead = true
     const idle = whenIdle()
     schedule()
     await idle
@@ -246,7 +382,9 @@ const defaultSource: PageParamsBridgeSource = {
   whenReady: whenWebviewBridge,
 }
 
-const store = createPageParamsStore(defaultSource)
+export const pageParamsExchange = createPageParamsExchange(defaultSource)
+
+const store = createPageParamsStore(defaultSource, pageParamsExchange)
 
 export function usePageParams(names: readonly string[] = []): PageParamsHandle {
   const route = useRoute()

@@ -3,6 +3,7 @@ import { number, object, optional, safeParse, string } from 'valibot'
 import { ACCESS_TOKEN_TIMEOUT_MS } from './constants'
 import { AppBridgeError } from './errors'
 import type { AppBridge, BridgeSource } from './types'
+import { PageParamsError, type PageParamsExchange } from '~/composables/usePageParams'
 
 const tokenResponseSchema = object({
   errcode: number(),
@@ -10,9 +11,27 @@ const tokenResponseSchema = object({
   data: optional(object({ 'access-token': optional(string()) })),
 })
 
+export interface AppBridgeDeps {
+  pageParams?: PageParamsExchange
+}
+
+function bridgeErrorFromPageParams(error: PageParamsError): AppBridgeError {
+  switch (error.reason) {
+    case 'native':
+      return new AppBridgeError('NATIVE_ERROR', 'App 无法提供登录信息，请重试。', error.nativeCode)
+    case 'timeout':
+      return new AppBridgeError('BRIDGE_TIMEOUT', '获取登录信息超时，请重试。')
+    case 'unavailable':
+      return new AppBridgeError('BRIDGE_UNAVAILABLE', '请在 App 中打开本页面。')
+    default:
+      return new AppBridgeError('BRIDGE_INVALID_RESPONSE', 'App 返回的登录信息格式不正确。')
+  }
+}
+
 export function createAppBridge(
   source: BridgeSource,
   timeoutMs: number = ACCESS_TOKEN_TIMEOUT_MS,
+  deps: AppBridgeDeps = {},
 ): AppBridge {
   let pending: Promise<string> | undefined
 
@@ -22,6 +41,26 @@ export function createAppBridge(
     }
 
     const page = source.getPage()
+
+    try {
+      if (deps.pageParams) {
+        const values = await deps.pageParams.fetchPageParams(page, ['access-token'], { timeoutMs })
+        if (!values['access-token']?.trim()) {
+          throw new AppBridgeError('AUTH_REQUIRED', '登录信息不可用，请在 App 中登录后重试。')
+        }
+        return values['access-token']
+      }
+      return await readTokenDirectly(page, timeoutMs)
+    } catch (error) {
+      if (error instanceof PageParamsError) throw bridgeErrorFromPageParams(error)
+      if (error instanceof BridgeProtocolError) {
+        throw new AppBridgeError('BRIDGE_INVALID_RESPONSE', 'App 返回的登录信息格式不正确。')
+      }
+      throw error
+    }
+  }
+
+  async function readTokenDirectly(page: string, timeoutMs: number): Promise<string> {
     let active = true
     let timer: ReturnType<typeof setTimeout> | undefined
     const timeoutError = new AppBridgeError('BRIDGE_TIMEOUT', '获取登录信息超时，请重试。')
@@ -51,11 +90,6 @@ export function createAppBridge(
         throw new AppBridgeError('AUTH_REQUIRED', '登录信息不可用，请在 App 中登录后重试。')
       }
       return data['access-token']
-    } catch (error) {
-      if (error instanceof BridgeProtocolError) {
-        throw new AppBridgeError('BRIDGE_INVALID_RESPONSE', 'App 返回的登录信息格式不正确。')
-      }
-      throw error
     } finally {
       active = false
       clearTimeout(timer)
