@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useWeilaUiI18n } from '@vois/weila-sdk-ui/i18n'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -24,7 +23,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
-const weila = useWeilaUiI18n()
 
 const imageInput = useTemplateRef<HTMLInputElement>('imageInput')
 const videoInput = useTemplateRef<HTMLInputElement>('videoInput')
@@ -66,25 +64,25 @@ function onSubmit(): void {
         v-model="draft"
         class="input-field min-w-0 flex-1"
         type="text"
-        :placeholder="weila.t('chat.inputPlaceholder')"
-        :aria-label="weila.t('chat.inputPlaceholder')"
+        :placeholder="t('chat.inputPlaceholder')"
+        :aria-label="t('chat.inputPlaceholder')"
         @keyup.enter="onSubmit"
       />
       <button
         type="button"
         class="flex-none rounded-small bg-primary px-3 py-2 text-body text-primary-text disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
-        :aria-label="weila.t('chat.send')"
+        :aria-label="t('chat.send')"
         :disabled="sendDisabled"
         @click="onSubmit"
       >
-        {{ weila.t('chat.send') }}
+        {{ t('chat.send') }}
       </button>
     </div>
     <div class="flex items-center pt-2">
       <button
         type="button"
         class="icon-button h-9 w-9 focus-visible:ring-2 focus-visible:ring-primary/40"
-        :aria-label="weila.t('chat.sendImage')"
+        :aria-label="t('chat.sendImage')"
         @click="pick('image')"
       >
         <span class="i-ph-image text-xl" aria-hidden="true" />
@@ -92,7 +90,7 @@ function onSubmit(): void {
       <button
         type="button"
         class="icon-button ml-2 h-9 w-9 focus-visible:ring-2 focus-visible:ring-primary/40"
-        :aria-label="weila.t('chat.sendVideo')"
+        :aria-label="t('chat.sendVideo')"
         @click="pick('video')"
       >
         <span class="i-ph-video-camera text-xl" aria-hidden="true" />
@@ -100,7 +98,7 @@ function onSubmit(): void {
       <button
         type="button"
         class="icon-button ml-2 h-9 w-9 focus-visible:ring-2 focus-visible:ring-primary/40"
-        :aria-label="weila.t('chat.sendFile')"
+        :aria-label="t('chat.sendFile')"
         @click="pick('file')"
       >
         <span class="i-ph-paperclip text-xl" aria-hidden="true" />
