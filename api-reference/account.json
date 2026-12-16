@@ -436,7 +436,7 @@
       "request": {
         "bodyExample": [
           "{",
-          "    \"user_id\": 441",
+          "    \"user_id\": 3",
           "}"
         ]
       },

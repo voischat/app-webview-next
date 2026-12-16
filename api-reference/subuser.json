@@ -384,7 +384,7 @@
         ],
         "bodyExample": [
           "{",
-          "    \"user_id\": 1254040",
+          "    \"user_id\": 1255091",
           "}"
         ]
       },
@@ -1483,12 +1483,6 @@
             1
           ],
           [
-            "devices.active_at",
-            "string",
-            "激活时间",
-            1
-          ],
-          [
             "devices.avatar",
             "string",
             "头像URL",
@@ -1504,18 +1498,6 @@
             "devices.imei",
             "string",
             "设备IMEI",
-            1
-          ],
-          [
-            "devices.location_share",
-            "boolean",
-            "位置共享开关",
-            1
-          ],
-          [
-            "devices.location_support",
-            "boolean",
-            "是否支持位置分享",
             1
           ],
           [
@@ -1537,42 +1519,6 @@
             1
           ],
           [
-            "devices.reminder_support",
-            "boolean",
-            "是否支持提醒功能",
-            1
-          ],
-          [
-            "devices.sdk_version",
-            "string",
-            "升级版本号",
-            1
-          ],
-          [
-            "devices.sim_card",
-            "object",
-            "流量卡",
-            1
-          ],
-          [
-            "devices.sim_card.expiry_date",
-            "string",
-            "日期时间",
-            1
-          ],
-          [
-            "devices.sim_card.iccid",
-            "string",
-            "流量卡ICCID",
-            1
-          ],
-          [
-            "devices.sim_card.recharge",
-            "boolean",
-            "是否需要充值",
-            1
-          ],
-          [
             "devices.user_id",
             "number",
             "设备用户ID",
@@ -1582,12 +1528,6 @@
             "devices.user_num",
             "string",
             "微喇",
-            1
-          ],
-          [
-            "devices.version",
-            "string",
-            "升级版本号",
             1
           ]
         ]
