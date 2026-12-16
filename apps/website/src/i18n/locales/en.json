@@ -1,4 +1,13 @@
 {
+  "chat": {
+    "title": "Chat",
+    "unavailableTitle": "Chat unavailable",
+    "unavailableNoCredentials": "Chat is not available in this build.",
+    "deleteSessionTitle": "Delete this session?",
+    "deleteFailed": "Could not delete the session.",
+    "ariaDeleteSession": "Delete session",
+    "invalidBadge": "Unavailable"
+  },
   "nav": {
     "back": "Back",
     "backToTop": "Back to top",
