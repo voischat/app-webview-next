@@ -43,7 +43,7 @@ const rows = computed(() =>
       avatar: session.sessionAvatar || null,
       typeName: described.typeName,
       preview: described.preview,
-      time: formatChatTime(session.latestUpdate, weila.t),
+      time: formatChatTime(session.latestUpdate || session.latestMsgData?.created || 0, weila.t),
       invalid: invalidSessionKeys.has(sessionKey(session)),
       deleting: crud.deletingSessionKey.value === sessionKey(session),
     }

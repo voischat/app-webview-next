@@ -14,7 +14,15 @@
     "pttFailed": "语音发送失败。",
     "audioUnavailable": "当前设备不支持语音。",
     "sendBlocked": "当前无法发送。",
-    "sendFailed": "消息发送失败。"
+    "sendFailed": "消息发送失败。",
+    "send": "发送",
+    "inputPlaceholder": "输入消息…",
+    "realtimePttPlaying": "正在播放实时语音",
+    "realtimePttFinishing": "实时语音播放结束",
+    "sessionUnavailable": "该频道不可用",
+    "sendImage": "发送图片",
+    "sendVideo": "发送视频",
+    "sendFile": "发送文件"
   },
   "nav": {
     "back": "返回",

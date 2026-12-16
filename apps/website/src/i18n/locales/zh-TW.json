@@ -14,7 +14,15 @@
     "pttFailed": "語音傳送失敗。",
     "audioUnavailable": "目前裝置不支援語音。",
     "sendBlocked": "目前無法傳送。",
-    "sendFailed": "訊息傳送失敗。"
+    "sendFailed": "訊息傳送失敗。",
+    "send": "傳送",
+    "inputPlaceholder": "輸入訊息…",
+    "realtimePttPlaying": "正在播放即時語音",
+    "realtimePttFinishing": "即時語音播放結束",
+    "sessionUnavailable": "該頻道不可用",
+    "sendImage": "傳送圖片",
+    "sendVideo": "傳送影片",
+    "sendFile": "傳送檔案"
   },
   "nav": {
     "back": "返回",

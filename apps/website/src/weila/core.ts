@@ -14,10 +14,10 @@ export type WeilaLoginState =
 
 const PROD_WEILA_WEBSOCK = 'wss://api.voischat.cn/voischat/bridge'
 
-let core: WeilaCore | null = null
+const coreRef = shallowRef<WeilaCore | null>(null)
 
 export function getCore(): WeilaCore | null {
-  return core
+  return coreRef.value
 }
 
 export const loginState = shallowRef<WeilaLoginState>({ kind: 'idle' })
@@ -36,7 +36,7 @@ function debugCredentials(): { account: string; password: string; countryCode: s
 }
 
 async function ensureCore(): Promise<WeilaCore> {
-  if (core) return core
+  if (coreRef.value) return coreRef.value
 
   const { createWeilaAudioInitController, setConfigData, setLogLevel, WeilaCore, WL_ConfigID } =
     await import('@vois/weila-sdk-core')
@@ -69,7 +69,7 @@ async function ensureCore(): Promise<WeilaCore> {
   ])
 
   const audio = createWeilaAudioInitController({
-    getCore: () => core,
+    getCore: () => coreRef.value,
     setInitialized: (initialized) => {
       audioReady.value = initialized
     },
@@ -91,7 +91,7 @@ async function ensureCore(): Promise<WeilaCore> {
 
   instance.weila_setFileUploader(async (file, fileName) => weilaUpload(file, fileName))
 
-  core = instance
+  coreRef.value = instance
   audio.initializeWithUserGestureRetry()
   return instance
 }
@@ -104,7 +104,8 @@ function isBusy(state: WeilaLoginState): boolean {
 
 export function startWeilaSession(): Promise<void> {
   if (pending) return pending
-  if (isBusy(loginState.value)) return Promise.resolve()
+  const current = loginState.value
+  if (current.kind === 'ready' || isBusy(current)) return Promise.resolve()
 
   pending = (async () => {
     const credentials = debugCredentials()
@@ -120,13 +121,13 @@ export function startWeilaSession(): Promise<void> {
         credentials.account,
         credentials.password,
         credentials.countryCode,
-        { md5: false },
+        { md5: true },
       )
       loginUserInfo.value = instance.getLoginUserInfo()
       loginState.value = { kind: 'ready' }
     } catch (error) {
       console.error('[weila] session start failed', error)
-      loginState.value = { kind: 'failed', reason: core ? 'login-failed' : 'init-failed' }
+      loginState.value = { kind: 'failed', reason: coreRef.value ? 'login-failed' : 'init-failed' }
     } finally {
       pending = null
     }
