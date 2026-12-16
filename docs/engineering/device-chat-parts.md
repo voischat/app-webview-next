@@ -9,10 +9,12 @@ description: '设备聊天页 lane（W2）的 SDK 依赖、账户、麦克风、
 ## 依赖
 
 - `@vois/weila-sdk-ui@0.2.0` + `@vois/weila-sdk-core@2.0.1`（sdk-ui 0.2.0 的 peer 声明即 `^2.0.1`，work 仓库 main 的 core 版本一致）。
+- **发布产物错位**：sdk-ui 0.2.0 的 parts chunk `import { dbEnum } from '@vois/weila-sdk-core'`，但 core 2.0.1（早于 sdk-ui 0.2.0 发布的最新 release）没有这个导出，`./parts` 运行时即崩。本仓库以 `patches/@vois__weila-sdk-ui@0.2.0.patch` 兜住（去掉该 import，唯一调用点内联为等值比较）；work 侧出一个含 `dbEnum` 的 core release 后应删掉 patch。这是 work 侧小 lane 的第二个候选。
 - 两个 tarball 以 GitHub Release 资产 URL 进 `pnpm-workspace.yaml` catalog，release 资产不可变、可复现；npm 不是发布渠道。
 - `./parts` 只依赖 vue 与 core 的类型面，不引样式与 `@ui-sdk`，与 0.1.0-beta.13 双 core 隔离（契约"决策"节）。
 - core 自带依赖 protobufjs / dexie / xstate / ali-oss / crypto-js 等，走常规安装。
 - `./i18n` 导出 `translateWeilaUi` / `provideWeilaUiI18n`，`describeSession` 的 `t` 直接接它，不在本仓库复制标签。
+- 运行时资源：core 需要显式 `setConfigData` 指向 `opuslibs.wasm` 与 4 个 ring wav（已从 tarball `dist/assets` 拷入 `apps/website/public/`），否则音频初始化在所有引擎上失败；dev 还需 `vite.config.ts` 的 `/voischat` WebSocket 代理（server + preview）。
 
 ## 问题 1：账户体系（结论 + 未决产品决策）
 
@@ -73,3 +75,5 @@ description: '设备聊天页 lane（W2）的 SDK 依赖、账户、麦克风、
 - 发送门槛按契约：composer 先 `checkSendAllowed()`，过门后清输入再 `sendText(text)`。
 - 事件订阅 3 处上限（sessions / history / playback）由 parts 自管，页面不再自行 `weila_onEvent`。
 - 状态归属：core 生命周期归 bootstrap 单例模块；会话数据归列表页实例、消息数据归聊天页实例（parts 是组件实例级 composable）；无 pinia store 中转层。
+- 文案归属：SDK 消息树（`session.*`、`time.*`）走 `translateWeilaUi`，应用自有字符串全部在 `chat.*` 命名空间走本仓库 i18n。把应用 key 传给 SDK 翻译器会原样渲染 key（它的 miss 行为是返回 key 本身），两类翻译器不可混用。
+- 测试：涉及 parts 的测试要从 `apps/website` 目录跑（`vp test src/...`）。从仓库根带路径过滤跑会用根 config，website 的 `test` 块（含 sdk-ui inline 与 core mock 接线）不生效，真实 core 在 jsdom 里模块初始化即崩；全量门禁 `vp run ready` 从根跑不受影响（workspace 任务图按包执行）。
