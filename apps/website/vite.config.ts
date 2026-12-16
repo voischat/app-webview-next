@@ -92,6 +92,11 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
           target: apiTarget,
           changeOrigin: true,
         },
+        '/voischat': {
+          target: apiTarget,
+          changeOrigin: true,
+          ws: true,
+        },
       },
     },
     preview: {
@@ -101,6 +106,11 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
         '/v2': {
           target: apiTarget,
           changeOrigin: true,
+        },
+        '/voischat': {
+          target: apiTarget,
+          changeOrigin: true,
+          ws: true,
         },
       },
     },
