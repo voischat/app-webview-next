@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { translateWeilaUi } from '@vois/weila-sdk-ui/i18n'
+import { createApp, h, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
+import ChatComposer from './ChatComposer.vue'
+
+function createTestI18n() {
+  return createI18n({
+    legacy: false,
+    locale: 'en',
+    messages: {
+      en: {
+        chat: {
+          pttHold: 'Hold to talk',
+          pttRelease: 'Release to send',
+          audioUnavailable: 'Voice is unavailable on this device.',
+        },
+      },
+    },
+  })
+}
+
+let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
+
+afterEach(() => {
+  active?.app.unmount()
+  active?.host.remove()
+  active = null
+})
+
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
+
+interface ComposerHandlers {
+  onPttStart?: () => void
+  onPttStop?: () => void
+  onPickFile?: (file: File, kind: 'file' | 'image' | 'video') => void
+  onSubmit?: () => void
+}
+
+function mountComposer(
+  draft: ReturnType<typeof ref<string>>,
+  props: { audioReady?: boolean; pttStatus?: 'idle' | 'recording' | 'processing' } = {},
+  handlers: ComposerHandlers = {},
+): HTMLElement {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const app = createApp({
+    render: () =>
+      h(ChatComposer, {
+        modelValue: draft.value,
+        'onUpdate:modelValue': (value: string) => (draft.value = value),
+        onPttStart: handlers.onPttStart,
+        onPttStop: handlers.onPttStop,
+        onPickFile: handlers.onPickFile,
+        onSubmit: handlers.onSubmit,
+        ...props,
+      }),
+  })
+  app.use(createTestI18n())
+  app.mount(host)
+  active = { app, host }
+  return host
+}
+
+function sendButton(host: HTMLElement): HTMLButtonElement {
+  const button = host.querySelector<HTMLButtonElement>(
+    `button[aria-label="${translateWeilaUi('chat.send')}"]`,
+  )
+  if (!button) throw new Error('send button is missing')
+  return button
+}
+
+function pttButton(host: HTMLElement): HTMLButtonElement {
+  const button = host.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]')
+  if (!button) throw new Error('ptt button is missing')
+  return button
+}
+
+describe('ChatComposer', () => {
+  it('emits submit with the draft and clears through the model', async () => {
+    const draft = ref('hello')
+    let submitted = 0
+    const host = mountComposer(draft, {}, { onSubmit: () => (submitted += 1) })
+
+    sendButton(host).click()
+    await flush()
+
+    expect(submitted).toBe(1)
+
+    draft.value = ''
+    await flush()
+    expect(sendButton(host).disabled).toBe(true)
+
+    sendButton(host).click()
+    await flush()
+    expect(submitted).toBe(1)
+  })
+
+  it('disables the ptt button with a reason while audio is unavailable', () => {
+    const draft = ref('')
+    const host = mountComposer(draft, { audioReady: false })
+
+    expect(pttButton(host).disabled).toBe(true)
+    expect(host.textContent).toContain('Voice is unavailable on this device.')
+  })
+
+  it('switches the ptt label while recording and emits hold and release', async () => {
+    const draft = ref('')
+    let started = 0
+    let stopped = 0
+    const host = mountComposer(
+      draft,
+      { pttStatus: 'recording', audioReady: true },
+      { onPttStart: () => (started += 1), onPttStop: () => (stopped += 1) },
+    )
+
+    const recordingButton = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Release to send"]',
+    )
+    expect(recordingButton).not.toBeNull()
+
+    recordingButton?.dispatchEvent(new Event('pointerdown'))
+    recordingButton?.dispatchEvent(new Event('pointerup'))
+    await flush()
+
+    expect(started).toBe(1)
+    expect(stopped).toBe(1)
+  })
+
+  it('emits picked files with their kind', async () => {
+    const draft = ref('')
+    const picked: Array<{ file: File; kind: string }> = []
+    const host = mountComposer(
+      draft,
+      {},
+      { onPickFile: (file, kind) => picked.push({ file, kind }) },
+    )
+
+    const imageInput = host.querySelector<HTMLInputElement>('input[accept="image/*"]')
+    if (!imageInput) throw new Error('image input is missing')
+    const file = new File(['image-bytes'], 'photo.jpg')
+    Object.defineProperty(imageInput, 'files', { value: [file] })
+    imageInput.dispatchEvent(new Event('change'))
+    await flush()
+
+    expect(picked).toEqual([{ file, kind: 'image' }])
+    expect(imageInput.value).toBe('')
+  })
+})

@@ -6,7 +6,15 @@
     "deleteSessionTitle": "刪除此會話？",
     "deleteFailed": "刪除會話失敗。",
     "ariaDeleteSession": "刪除會話",
-    "invalidBadge": "已失效"
+    "invalidBadge": "已失效",
+    "audioPlay": "播放語音",
+    "audioPause": "暫停播放",
+    "pttHold": "按住說話",
+    "pttRelease": "放開傳送",
+    "pttFailed": "語音傳送失敗。",
+    "audioUnavailable": "目前裝置不支援語音。",
+    "sendBlocked": "目前無法傳送。",
+    "sendFailed": "訊息傳送失敗。"
   },
   "nav": {
     "back": "返回",
