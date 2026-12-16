@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "prepare": "vp config",
-    "apipost": "node packages/apipost/src/cli.ts",
     "dev:app": "vp run website#dev",
     "dev:docs": "vp run docs#dev",
     "build:app": "vp run website#build",
@@ -28,6 +27,7 @@
     "@commitlint/config-conventional": "catalog:tooling",
     "@x18n/cli": "catalog:",
     "@x18n/core": "catalog:",
+    "apipost-diff": "https://pkg.pr.new/kvoon9/apipost-diff@2faef8dc69d4040d38a8ef94ddf35b4083c285fb",
     "bumpp": "^12.3.0",
     "commitlint": "catalog:tooling",
     "eslint-plugin-slop": "catalog:tooling",

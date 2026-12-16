@@ -108,11 +108,11 @@ export default defineConfig({
     cache: true,
     tasks: {
       'docs:apipost': {
-        command: 'node packages/apipost/src/cli.ts pull',
+        command: 'pnpm exec apipost pull',
         cache: false,
       },
       'docs:apipost:diff': {
-        command: 'node packages/apipost/src/cli.ts diff',
+        command: 'pnpm exec apipost diff',
         cache: false,
       },
     },
