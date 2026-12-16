@@ -7,6 +7,12 @@ packages:
 # agent worktrees), so a fresh worktree install is mostly symlinks.
 enableGlobalVirtualStore: true
 
+# sdk-ui 0.2.0's parts chunk imports dbEnum, which the published core 2.0.1
+# tarball (its declared peer, latest release) does not export. The symbol is
+# `(value ?? 0)` upstream; drop the import and inline the comparison operand.
+patchedDependencies:
+  '@vois/weila-sdk-ui@0.2.0': patches/@vois__weila-sdk-ui@0.2.0.patch
+
 catalogMode: prefer
 
 catalogs:
