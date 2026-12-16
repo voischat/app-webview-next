@@ -1,4 +1,13 @@
 {
+  "chat": {
+    "title": "聊天",
+    "unavailableTitle": "聊天不可用",
+    "unavailableNoCredentials": "当前环境暂不支持聊天。",
+    "deleteSessionTitle": "删除该会话？",
+    "deleteFailed": "删除会话失败。",
+    "ariaDeleteSession": "删除会话",
+    "invalidBadge": "已失效"
+  },
   "nav": {
     "back": "返回",
     "backToTop": "回到顶部",
