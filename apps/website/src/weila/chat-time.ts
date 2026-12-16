@@ -5,6 +5,7 @@ const HOUR_MS = 3_600_000
 const DAY_MS = 86_400_000
 
 export function formatChatTime(created: number, t: WeilaUiTranslate): string {
+  if (!created) return ''
   const elapsed = Date.now() - created
   if (elapsed < MINUTE_MS) return t('time.justNow')
   if (elapsed < HOUR_MS) {

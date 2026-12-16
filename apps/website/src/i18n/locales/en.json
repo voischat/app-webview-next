@@ -14,7 +14,15 @@
     "pttFailed": "Could not record the voice message.",
     "audioUnavailable": "Voice is unavailable on this device.",
     "sendBlocked": "Sending is not available right now.",
-    "sendFailed": "Message failed to send."
+    "sendFailed": "Message failed to send.",
+    "send": "Send",
+    "inputPlaceholder": "Type a message",
+    "realtimePttPlaying": "Playing live voice",
+    "realtimePttFinishing": "Finishing live voice",
+    "sessionUnavailable": "This channel is unavailable",
+    "sendImage": "Send image",
+    "sendVideo": "Send video",
+    "sendFile": "Send file"
   },
   "nav": {
     "back": "Back",
