@@ -35,9 +35,7 @@
           parsed.clientId = clientId
           patched = JSON.stringify(parsed)
         }
-      } catch (_error) {
-        void _error
-      }
+      } catch {}
       if (patched !== undefined) {
         init = Object.assign({}, init, { body: patched })
       }
@@ -79,8 +77,7 @@
         }
         return value
       })
-    } catch (_error) {
-      void _error
+    } catch {
       return undefined
     }
   }

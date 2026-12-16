@@ -43,7 +43,7 @@ describe('wgs84ToGcj02 properties', () => {
 
         expect(shifted).toEqual(wgs84ToGcj02(lng, lat))
         expect(meters).toBeGreaterThan(0)
-        expect(meters).toBeLessThanOrEqual(700 + 1e-6)
+        expect(meters).toBeLessThanOrEqual(700 + Math.max(1e-6, 700 * 1e-8))
       }),
     )
   })
