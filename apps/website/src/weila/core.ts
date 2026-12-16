@@ -1,0 +1,136 @@
+import type { WeilaCore, WL_IDbUserInfo } from '@vois/weila-sdk-core'
+import { shallowRef } from 'vue'
+import { weilaUpload } from '~/api/client'
+import { isWebviewDebug } from '~/composables/useWebviewDebug'
+
+export type WeilaFailureReason = 'no-credentials' | 'init-failed' | 'login-failed'
+
+export type WeilaLoginState =
+  | { kind: 'idle' }
+  | { kind: 'initializing' }
+  | { kind: 'login-pending' }
+  | { kind: 'ready' }
+  | { kind: 'failed'; reason: WeilaFailureReason }
+
+const PROD_WEILA_WEBSOCK = 'wss://api.voischat.cn/voischat/bridge'
+
+let core: WeilaCore | null = null
+
+export function getCore(): WeilaCore | null {
+  return core
+}
+
+export const loginState = shallowRef<WeilaLoginState>({ kind: 'idle' })
+
+export const audioReady = shallowRef(true)
+
+export const loginUserInfo = shallowRef<WL_IDbUserInfo | null>(null)
+
+function debugCredentials(): { account: string; password: string; countryCode: string } | null {
+  const debugAllowed = import.meta.env.DEV || isWebviewDebug()
+  if (!debugAllowed) return null
+  const account = import.meta.env.VITE_DEBUG_CHAT_ACCOUNT
+  const password = import.meta.env.VITE_DEBUG_CHAT_PASSWORD
+  if (!account || !password) return null
+  return { account, password, countryCode: import.meta.env.VITE_DEBUG_CHAT_COUNTRY_CODE || '0' }
+}
+
+async function ensureCore(): Promise<WeilaCore> {
+  if (core) return core
+
+  const { createWeilaAudioInitController, setConfigData, setLogLevel, WeilaCore, WL_ConfigID } =
+    await import('@vois/weila-sdk-core')
+
+  setLogLevel(import.meta.env.DEV ? 'info' : 'silent')
+
+  const baseUrl = import.meta.env.BASE_URL
+  setConfigData([
+    { id: WL_ConfigID.WL_RES_DATA_OPUS_WASM_ID, url: `${baseUrl}opuslibs.wasm`, version: 4 },
+    {
+      id: WL_ConfigID.WL_RES_RING_START_PLAY_ID,
+      url: `${baseUrl}assets/start_player.wav`,
+      version: 4,
+    },
+    {
+      id: WL_ConfigID.WL_RES_RING_STOP_PLAY_ID,
+      url: `${baseUrl}assets/stop_player.wav`,
+      version: 4,
+    },
+    {
+      id: WL_ConfigID.WL_RES_RING_START_RECORD_ID,
+      url: `${baseUrl}assets/start_record.wav`,
+      version: 4,
+    },
+    {
+      id: WL_ConfigID.WL_RES_RING_STOP_RECORD_ID,
+      url: `${baseUrl}assets/stop_record.wav`,
+      version: 4,
+    },
+  ])
+
+  const audio = createWeilaAudioInitController({
+    getCore: () => core,
+    onInitialInitError: () => {
+      audioReady.value = false
+    },
+    onDeferredInitError: () => {
+      audioReady.value = false
+    },
+  })
+
+  const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
+  const webSock =
+    import.meta.env.VITE_WEB_SOCK ||
+    (import.meta.env.DEV ? `${protocol}://${location.host}/voischat/bridge` : PROD_WEILA_WEBSOCK)
+
+  const instance = new WeilaCore()
+  await instance.weila_init({
+    appId: import.meta.env.VITE_APP_ID,
+    appKey: import.meta.env.VITE_APP_KEY,
+    webSock,
+  })
+
+  instance.weila_setFileUploader(async (file, fileName) => weilaUpload(file, fileName))
+
+  core = instance
+  audio.initializeWithUserGestureRetry()
+  return instance
+}
+
+let pending: Promise<void> | null = null
+
+function isBusy(state: WeilaLoginState): boolean {
+  return state.kind === 'initializing' || state.kind === 'login-pending'
+}
+
+export function startWeilaSession(): Promise<void> {
+  if (pending) return pending
+  if (isBusy(loginState.value)) return Promise.resolve()
+
+  pending = (async () => {
+    loginState.value = { kind: 'initializing' }
+    try {
+      const instance = await ensureCore()
+      const credentials = debugCredentials()
+      if (!credentials) {
+        loginState.value = { kind: 'failed', reason: 'no-credentials' }
+        return
+      }
+      loginState.value = { kind: 'login-pending' }
+      await instance.weila_login(
+        credentials.account,
+        credentials.password,
+        credentials.countryCode,
+        { md5: false },
+      )
+      loginUserInfo.value = instance.getLoginUserInfo()
+      loginState.value = { kind: 'ready' }
+    } catch (error) {
+      console.error('[weila] session start failed', error)
+      loginState.value = { kind: 'failed', reason: core ? 'login-failed' : 'init-failed' }
+    } finally {
+      pending = null
+    }
+  })()
+  return pending
+}
