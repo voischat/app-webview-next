@@ -1,0 +1,19 @@
+diff --git a/dist/parts-GnsI75y5.js b/dist/parts-GnsI75y5.js
+--- a/dist/parts-GnsI75y5.js
++++ b/dist/parts-GnsI75y5.js
+@@ -1,5 +1,5 @@
+ import { computed, nextTick, onScopeDispose, reactive, ref, shallowRef, toRaw, watch } from "vue";
+-import { WL_DataPrepareState, WL_ExtEventID, WL_IDbMsgDataStatus, WL_IDbMsgDataType, WL_IDbSessionType, WL_PttAudioPlaySource, WL_PttAudioPlayState, dbEnum, isGroupSessionType, isIndividualSessionType } from "@vois/weila-sdk-core";
++import { WL_DataPrepareState, WL_ExtEventID, WL_IDbMsgDataStatus, WL_IDbMsgDataType, WL_IDbSessionType, WL_PttAudioPlaySource, WL_PttAudioPlayState, isGroupSessionType, isIndividualSessionType } from "@vois/weila-sdk-core";
+ // src/parts/describeSession.ts
+ const typeLabelKeys = {
+ 	[WL_IDbSessionType.SESSION_INDIVIDUAL_TYPE]: "personal",
+@@ -347,7 +347,7 @@
+ 	}
+ 	function isCurrentSessionMessage(msg) {
+ 		const session = getSession();
+-		return Boolean(session && msg.sessionId === session.sessionId && dbEnum(msg.sessionType) === session.sessionType);
++		return Boolean(session && msg.sessionId === session.sessionId && msg.sessionType === session.sessionType);
+ 	}
+ 	function applyWithdrawState(msg) {
+ 		if (msg.msgType !== WL_IDbMsgDataType.WL_DB_MSG_DATA_WITHDRAW_TYPE || !msg.withdrawMsgId) return false;
