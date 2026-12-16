@@ -7,6 +7,7 @@ import type {
 } from '@vois/weila-sdk-core'
 
 interface FakeAudioHandlers {
+  setInitialized?: (initialized: boolean) => void
   onInitialInitError?: (error: Error) => void
   onDeferredInitError?: (error: Error) => void
 }
@@ -86,6 +87,7 @@ vi.mock('@vois/weila-sdk-core', () => ({
   },
   createWeilaAudioInitController: (options: WL_AudioInitControllerOptions) => {
     fakes.captureAudioHandlers({
+      setInitialized: options.setInitialized,
       onInitialInitError: options.onInitialInitError,
       onDeferredInitError: options.onDeferredInitError,
     })
@@ -137,6 +139,10 @@ function stubDebugCredentials(): void {
 
 beforeEach(() => {
   fakes.reset()
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 
 afterEach(() => {
@@ -245,18 +251,30 @@ describe('weila core bootstrap', () => {
     expect(weila.getCore()).toBeNull()
   })
 
-  it('drops audioReady when audio init errors fire', async () => {
+  it('tracks audioReady through setInitialized in both directions', async () => {
     const weila = await freshModule()
     stubDebugCredentials()
 
     await weila.startWeilaSession()
     expect(weila.audioReady.value).toBe(true)
 
-    fakes.audioHandlers.onInitialInitError?.(new Error('no user gesture'))
+    fakes.audioHandlers.setInitialized?.(false)
     expect(weila.audioReady.value).toBe(false)
 
-    fakes.audioHandlers.onDeferredInitError?.(new Error('worklet load failed'))
-    expect(weila.audioReady.value).toBe(false)
+    fakes.audioHandlers.setInitialized?.(true)
+    expect(weila.audioReady.value).toBe(true)
+  })
+
+  it('does not initialize the sdk without credentials', async () => {
+    const weila = await freshModule()
+    vi.stubEnv('VITE_DEBUG_CHAT_ACCOUNT', '')
+    vi.stubEnv('VITE_DEBUG_CHAT_PASSWORD', '')
+
+    await weila.startWeilaSession()
+
+    expect(weila.loginState.value).toEqual({ kind: 'failed', reason: 'no-credentials' })
+    expect(weila.getCore()).toBeNull()
+    expect(fakes.initCalls).toBe(0)
   })
 
   it('collapses concurrent starts into one init and one login', async () => {

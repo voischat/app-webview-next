@@ -70,12 +70,11 @@ async function ensureCore(): Promise<WeilaCore> {
 
   const audio = createWeilaAudioInitController({
     getCore: () => core,
-    onInitialInitError: () => {
-      audioReady.value = false
+    setInitialized: (initialized) => {
+      audioReady.value = initialized
     },
-    onDeferredInitError: () => {
-      audioReady.value = false
-    },
+    onInitialInitError: (error) => console.warn('[weila] audio init failed', error),
+    onDeferredInitError: (error) => console.warn('[weila] deferred audio init failed', error),
   })
 
   const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
@@ -108,14 +107,14 @@ export function startWeilaSession(): Promise<void> {
   if (isBusy(loginState.value)) return Promise.resolve()
 
   pending = (async () => {
+    const credentials = debugCredentials()
+    if (!credentials) {
+      loginState.value = { kind: 'failed', reason: 'no-credentials' }
+      return
+    }
     loginState.value = { kind: 'initializing' }
     try {
       const instance = await ensureCore()
-      const credentials = debugCredentials()
-      if (!credentials) {
-        loginState.value = { kind: 'failed', reason: 'no-credentials' }
-        return
-      }
       loginState.value = { kind: 'login-pending' }
       await instance.weila_login(
         credentials.account,
