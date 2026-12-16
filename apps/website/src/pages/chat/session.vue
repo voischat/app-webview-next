@@ -1,0 +1,283 @@
+<script setup lang="ts">
+import type { WL_IDbMsgData, WL_IDbSession } from '@vois/weila-sdk-core'
+import {
+  resolveMessageSenderInfos,
+  useWeilaActiveSession,
+  useWeilaAudioPlayback,
+  useWeilaChatSend,
+  useWeilaChatSessions,
+  useWeilaMessageHistory,
+  useWeilaMessageListScroll,
+  useWeilaPtt,
+} from '@vois/weila-sdk-ui/parts'
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, type LocationQueryValue } from 'vue-router'
+import ChatComposer from '~/components/chat/ChatComposer.vue'
+import ChatMessageBubble from '~/components/chat/ChatMessageBubble.vue'
+import PageHeader from '~/components/PageHeader.vue'
+import { useToast } from '~/composables/useToast'
+import { audioReady, getCore, loginState, loginUserInfo, startWeilaSession } from '~/weila/core'
+import { useWeilaUiLocale } from '~/weila/ui-i18n'
+
+const { t } = useI18n({ useScope: 'global' })
+const route = useRoute()
+const { showToast } = useToast()
+const weila = useWeilaUiLocale()
+
+void startWeilaSession()
+
+function firstQueryValue(value: LocationQueryValue | LocationQueryValue[]): string {
+  const first = Array.isArray(value) ? value[0] : value
+  return first ?? ''
+}
+
+const sessionId = computed(() => firstQueryValue(route.query.sessionId))
+const sessionType = computed(() => Number(firstQueryValue(route.query.sessionType)))
+
+const {
+  sessions,
+  loading: sessionsLoading,
+  error: sessionsError,
+  invalidSessionKeys,
+  refreshSilently,
+} = useWeilaChatSessions(getCore)
+
+const selectedSession = computed(() =>
+  sessions.value.find(
+    (session) => session.sessionId === sessionId.value && session.sessionType === sessionType.value,
+  ),
+)
+
+function sessionKey(session: WL_IDbSession): string {
+  return `${session.sessionId}-${session.sessionType}`
+}
+
+const selectedSessionInvalid = computed(
+  () => selectedSession.value != null && invalidSessionKeys.has(sessionKey(selectedSession.value)),
+)
+
+const ready = computed(() => loginState.value.kind === 'ready')
+const booting = computed(
+  () => loginState.value.kind === 'initializing' || loginState.value.kind === 'login-pending',
+)
+const failed = computed(() => loginState.value.kind === 'failed')
+const unavailableNoCredentials = computed(
+  () => loginState.value.kind === 'failed' && loginState.value.reason === 'no-credentials',
+)
+
+const playback = useWeilaAudioPlayback({
+  getCore,
+  onRealtimePttFinished: async () => {
+    await history.loadMore(0)
+    await refreshSilently()
+  },
+})
+
+const history = useWeilaMessageHistory(getCore, () => selectedSession.value ?? undefined, {
+  shouldAppendMessage: (message) => !playback.isRealtimePttMessage(message),
+})
+
+const {
+  messages,
+  senderInfos: historySenderInfos,
+  hasMore,
+  loading: historyLoading,
+  error: historyError,
+  loadMore,
+} = history
+
+useWeilaActiveSession({
+  getCore,
+  getSession: () => selectedSession.value,
+  invalid: () => selectedSessionInvalid.value,
+})
+
+const send = useWeilaChatSend({
+  getCore,
+  getSession: () => selectedSession.value ?? null,
+  onSent: () => nextTick(() => scroll.scrollToBottom()),
+})
+
+const ptt = useWeilaPtt({
+  getCore,
+  getSession: () => selectedSession.value ?? null,
+  beforeStart: () => send.checkSendAllowed(),
+  onError: () => showToast(t('chat.pttFailed'), { type: 'error' }),
+})
+
+const listContainer = useTemplateRef<HTMLElement>('listContainer')
+
+const scroll = useWeilaMessageListScroll({
+  container: listContainer,
+  messages: () => messages.value,
+  hasMore: () => hasMore.value,
+  loading: () => historyLoading.value,
+  warning: () => (historyError.value ? weila.t('session.failedToLoad') : undefined),
+  onLoadMore: () => void loadMore(),
+})
+
+const senderInfos = computed(() =>
+  resolveMessageSenderInfos({
+    senderInfos: historySenderInfos.value,
+    loginUser: loginUserInfo.value,
+    session: selectedSession.value,
+  }),
+)
+
+const draft = shallowRef('')
+
+const sessionUnavailable = computed(
+  () =>
+    ready.value &&
+    !sessionsLoading.value &&
+    sessionsError.value == null &&
+    (selectedSession.value == null || selectedSessionInvalid.value),
+)
+
+const headerTitle = computed(() => selectedSession.value?.sessionName || t('chat.title'))
+
+const realtimePttLabel = computed(() =>
+  playback.realtimePttPlaying.value
+    ? weila.t('chat.realtimePttPlaying')
+    : weila.t('chat.realtimePttFinishing'),
+)
+
+watch(
+  loginState,
+  (state) => {
+    if (state.kind === 'ready') void refreshSilently()
+  },
+  { immediate: true },
+)
+
+function retry(): void {
+  void startWeilaSession()
+}
+
+function senderOf(message: WL_IDbMsgData) {
+  return senderInfos.value.get(message.senderId)
+}
+
+function isSelf(message: WL_IDbMsgData): boolean {
+  return message.senderId === loginUserInfo.value?.userId
+}
+
+function togglePlay(message: WL_IDbMsgData): void {
+  if (playback.playingAudioId.value === message.combo_id) {
+    playback.pause(message)
+    return
+  }
+  void playback.play(message)
+}
+
+async function submitText(): Promise<void> {
+  const text = draft.value
+  if (!text) return
+  if (!(await send.checkSendAllowed())) {
+    showToast(t('chat.sendBlocked'), { type: 'error' })
+    return
+  }
+  draft.value = ''
+  const result = await send.sendText(text)
+  if (result === 'failed') showToast(t('chat.sendFailed'), { type: 'error' })
+}
+
+function onPttStart(): void {
+  void ptt.start()
+}
+
+function onPttStop(): void {
+  if (ptt.status.value !== 'idle') void ptt.stop()
+}
+
+function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
+  if (kind === 'image') void send.sendImage(file)
+  else if (kind === 'video') void send.sendVideo(file)
+  else void send.sendFile(file)
+}
+</script>
+
+<template>
+  <div class="page h-screen flex flex-col">
+    <PageHeader :title="headerTitle" />
+
+    <main v-if="failed" class="p-4">
+      <div class="py-12 text-center">
+        <p class="text-title-compact font-medium">{{ t('chat.unavailableTitle') }}</p>
+        <p class="mt-2 text-body text-text-secondary">
+          {{
+            unavailableNoCredentials
+              ? t('chat.unavailableNoCredentials')
+              : weila.t('session.failedToLoad')
+          }}
+        </p>
+        <button
+          type="button"
+          class="mt-6 rounded-small bg-primary px-4 py-2 text-primary-text"
+          @click="retry"
+        >
+          {{ t('translation.retry') }}
+        </button>
+      </div>
+    </main>
+
+    <main v-else-if="booting" class="py-12 text-center text-body text-text-secondary">
+      {{ t('translation.loading') }}
+    </main>
+
+    <div v-else-if="sessionUnavailable" class="py-12 text-center text-body text-text-secondary">
+      {{ weila.t('chat.sessionUnavailable') }}
+    </div>
+
+    <template v-else>
+      <div class="relative min-h-0 flex-1">
+        <div ref="listContainer" class="h-full overflow-y-auto px-4 py-3" @scroll="scroll.onScroll">
+          <ul class="space-y-3">
+            <ChatMessageBubble
+              v-for="message in messages"
+              :key="message.combo_id"
+              :message="message"
+              :self="isSelf(message)"
+              :sender-name="senderOf(message)?.nick ?? ''"
+              :sender-avatar="senderOf(message)?.avatar ?? null"
+              :playing="playback.playingAudioId.value === message.combo_id"
+              :paused="playback.pausedAudioId.value === message.combo_id"
+              :progress-ms="playback.playProgressMs.value"
+              @play="togglePlay"
+            />
+          </ul>
+          <div
+            v-if="playback.realtimePttMessage.value"
+            class="mt-3 flex items-center justify-center rounded-standard bg-surface-muted px-3 py-2 text-small text-text-secondary"
+          >
+            <span class="i-ph-broadcast mr-2 text-base" aria-hidden="true" />
+            {{ realtimePttLabel }}
+          </div>
+          <div v-if="historyError" class="py-2 text-center text-small text-text-secondary">
+            {{ weila.t('session.failedToLoad') }}
+          </div>
+        </div>
+        <button
+          v-if="scroll.showScrollButton.value"
+          type="button"
+          class="icon-button absolute right-4 bottom-3 h-10 w-10 rounded-full bg-surface-elevated text-text-primary shadow-lg focus-visible:ring-2 focus-visible:ring-primary/40"
+          :aria-label="t('nav.backToTop')"
+          @click="scroll.scrollToBottom()"
+        >
+          <span class="i-ph-arrow-down text-xl" aria-hidden="true" />
+        </button>
+      </div>
+
+      <ChatComposer
+        v-model="draft"
+        :audio-ready="audioReady"
+        :ptt-status="ptt.status.value"
+        @submit="submitText"
+        @ptt-start="onPttStart"
+        @ptt-stop="onPttStop"
+        @pick-file="onPickFile"
+      />
+    </template>
+  </div>
+</template>

@@ -6,7 +6,15 @@
     "deleteSessionTitle": "Delete this session?",
     "deleteFailed": "Could not delete the session.",
     "ariaDeleteSession": "Delete session",
-    "invalidBadge": "Unavailable"
+    "invalidBadge": "Unavailable",
+    "audioPlay": "Play voice message",
+    "audioPause": "Pause voice message",
+    "pttHold": "Hold to talk",
+    "pttRelease": "Release to send",
+    "pttFailed": "Could not record the voice message.",
+    "audioUnavailable": "Voice is unavailable on this device.",
+    "sendBlocked": "Sending is not available right now.",
+    "sendFailed": "Message failed to send."
   },
   "nav": {
     "back": "Back",

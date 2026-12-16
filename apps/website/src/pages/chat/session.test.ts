@@ -1,0 +1,398 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { createApp, h, nextTick } from 'vue'
+import { createI18n } from 'vue-i18n'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import SessionPage from './session.vue'
+import type { WL_IDbMsgData, WL_IDbUserInfo, WL_PttPlayInd } from '@vois/weila-sdk-core'
+
+Element.prototype.scrollTo = () => {}
+
+vi.mock('@vois/weila-sdk-core', async () => {
+  const { createWeilaSdkCoreMock } = await import('~/test/weila-sdk-core-mock')
+  return createWeilaSdkCoreMock()
+})
+
+const state = vi.hoisted(() => {
+  const sendText: string[] = []
+  const getMsgDatasCalls: Array<{ count: number; fromMsgId: number }> = []
+  const logs = {
+    sendText,
+    requestTalk: 0,
+    releaseTalk: 0,
+    requestTalkResult: true,
+    getMsgDatasCalls,
+    getSessionsFromDbCalls: 0,
+    setActiveSession: 0,
+    playSingle: 0,
+  }
+
+  type FakeEventCallback = (eventId: number, payload: WL_PttPlayInd | undefined) => void
+
+  const eventCallbacks = new Set<FakeEventCallback>()
+
+  const loginUser = {
+    userId: 1,
+    weilaNum: '10000',
+    sex: 1,
+    nick: 'Me',
+    pinyinName: 'me',
+    avatar: '',
+    status: 1,
+    userType: 0,
+    created: 0,
+  }
+
+  const session = {
+    combo_id_type: '9001-1',
+    sessionId: '9001',
+    sessionType: 1,
+    sessionName: 'Watch',
+    sessionAvatar: '',
+    readMsgId: 0,
+    lastMsgId: 2,
+    latestUpdate: Date.now(),
+    status: 1,
+  }
+
+  function textMessage(
+    comboId: string,
+    msgId: number,
+    text: string,
+    senderId: number,
+  ): WL_IDbMsgData {
+    return {
+      combo_id: comboId,
+      senderId,
+      sessionId: '9001',
+      sessionType: 1,
+      msgId,
+      created: Date.now(),
+      autoReply: 0,
+      status: 1,
+      msgType: 0,
+      textData: text,
+    }
+  }
+
+  const messages: WL_IDbMsgData[] = [
+    textMessage('m1', 1, 'hello', 2),
+    textMessage('m2', 2, 'hi back', 1),
+  ]
+
+  const realtimePttMessage: WL_IDbMsgData = {
+    combo_id: 'ptt1',
+    senderId: 2,
+    sessionId: '9001',
+    sessionType: 1,
+    msgId: 3,
+    created: Date.now(),
+    autoReply: 0,
+    status: 1,
+    msgType: 7,
+    pttData: {
+      seq: 0,
+      seqInPackage: 0,
+      sourceType: 0,
+      frameCount: 10,
+      mark: 0,
+      data: new Uint8Array([1, 2]),
+    },
+  }
+
+  const core = {
+    weila_getSessionsFromDb: async () => {
+      logs.getSessionsFromDbCalls += 1
+      return [session]
+    },
+    weila_getSessions: () => [session],
+    weila_updateSessionProfile: async () => session,
+    weila_onEvent: (callback: FakeEventCallback) => {
+      eventCallbacks.add(callback)
+    },
+    weila_offEvent: (callback: FakeEventCallback) => {
+      eventCallbacks.delete(callback)
+    },
+    weila_getMsgDatas: async (
+      _sessionId: string,
+      _sessionType: number,
+      fromMsgId: number,
+      count: number,
+    ) => {
+      logs.getMsgDatasCalls.push({ count, fromMsgId })
+      if (fromMsgId > 0) return []
+      return messages.filter((message) => !pendingRealtime.has(message.combo_id))
+    },
+    weila_getUserInfo: async (userId: number): Promise<WL_IDbUserInfo> => ({
+      ...loginUser,
+      userId,
+      nick: 'Alice',
+    }),
+    weila_getGroupMembers: async () => [],
+    weila_playSingle: async () => {
+      logs.playSingle += 1
+      return true
+    },
+    weila_stopSingle: async () => {},
+    weila_pauseSingle: () => {},
+    weila_resumeSingle: () => {},
+    weila_getSinglePlayProgress: async () => 1500,
+    weila_sendTextMsg: async (_sessionId: string, _sessionType: number, text: string) => {
+      logs.sendText.push(text)
+      return true
+    },
+    weila_sendImage: async () => true,
+    weila_sendFile: async () => true,
+    weila_sendVideo: async () => true,
+    weila_sendPosition: async () => true,
+    weila_requestTalk: async () => {
+      logs.requestTalk += 1
+      return logs.requestTalkResult
+    },
+    weila_releaseTalk: async () => {
+      logs.releaseTalk += 1
+      return true
+    },
+    weila_setActiveSession: async () => {
+      logs.setActiveSession += 1
+      return true
+    },
+    weila_clearActiveSession: () => {},
+  }
+
+  const pendingRealtime = new Set<string>()
+
+  function emitPttEvent(pttState: number): void {
+    if (pttState === 1) pendingRealtime.add(realtimePttMessage.combo_id)
+    for (const callback of eventCallbacks) {
+      callback(2, { msgData: realtimePttMessage, indData: { source: 0, state: pttState } })
+    }
+  }
+
+  function finishRealtime(): void {
+    pendingRealtime.delete(realtimePttMessage.combo_id)
+    messages.push(realtimePttMessage)
+  }
+
+  function resetLogs(): void {
+    logs.sendText.length = 0
+    logs.requestTalk = 0
+    logs.releaseTalk = 0
+    logs.requestTalkResult = true
+    logs.getMsgDatasCalls.length = 0
+    logs.getSessionsFromDbCalls = 0
+    logs.setActiveSession = 0
+    logs.playSingle = 0
+    pendingRealtime.clear()
+    messages.length = 2
+    messages[0] = textMessage('m1', 1, 'hello', 2)
+    messages[1] = textMessage('m2', 2, 'hi back', 1)
+  }
+
+  return {
+    logs,
+    loginUser,
+    core,
+    emitPttEvent,
+    finishRealtime,
+    resetLogs,
+    realtimePttMessage,
+  }
+})
+
+vi.mock('~/weila/core', async () => {
+  const { ref } = await import('vue')
+  return {
+    getCore: () => state.core,
+    loginState: ref({ kind: 'ready' }),
+    audioReady: ref(true),
+    loginUserInfo: ref(state.loginUser),
+    startWeilaSession: async () => {},
+  }
+})
+
+function createTestI18n() {
+  return createI18n({
+    legacy: false,
+    locale: 'en',
+    messages: {
+      en: {
+        chat: {
+          title: 'Chat',
+          unavailableTitle: 'Chat unavailable',
+          unavailableNoCredentials: 'Chat is not available in this build.',
+          pttFailed: 'Could not record the voice message.',
+          sendBlocked: 'Sending is not available right now.',
+          sendFailed: 'Message failed to send.',
+          audioPlay: 'Play voice message',
+          audioPause: 'Pause voice message',
+          pttHold: 'Hold to talk',
+          pttRelease: 'Release to send',
+        },
+        translation: { loading: 'Loading…', retry: 'Try again' },
+        nav: { backToTop: 'Back to top' },
+      },
+    },
+  })
+}
+
+let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
+
+afterEach(() => {
+  active?.app.unmount()
+  active?.host.remove()
+  active = null
+})
+
+beforeEach(() => {
+  state.resetLogs()
+})
+
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
+async function settle(): Promise<void> {
+  await flush()
+  await nextTick()
+  await flush()
+}
+
+async function mountSession(query = '?sessionId=9001&sessionType=1'): Promise<HTMLElement> {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/chat/session', name: 'chat-session', component: SessionPage }],
+  })
+  await router.push(`/chat/session${query}`)
+  await router.isReady()
+
+  const host = document.createElement('div')
+  document.body.append(host)
+  const app = createApp({ render: () => h(SessionPage) })
+  app.use(router)
+  app.use(createTestI18n())
+  app.mount(host)
+  active = { app, host }
+  await settle()
+  return host
+}
+
+function composerInput(host: HTMLElement): HTMLInputElement {
+  const input = host.querySelector<HTMLInputElement>('footer input[type="text"]')
+  if (!input) throw new Error('composer input is missing')
+  return input
+}
+
+function sendButton(host: HTMLElement): HTMLButtonElement {
+  const button = host.querySelector<HTMLButtonElement>('footer button[aria-label="Send"]')
+  if (!button) throw new Error('send button is missing')
+  return button
+}
+
+function pttButton(host: HTMLElement): HTMLButtonElement {
+  const button = host.querySelector<HTMLButtonElement>('footer button[aria-label="Hold to talk"]')
+  if (!button) throw new Error('ptt button is missing')
+  return button
+}
+
+function bubbles(host: HTMLElement): HTMLElement[] {
+  return Array.from(host.querySelectorAll('ul > li'))
+}
+
+describe('chat session page', () => {
+  it('renders history messages and syncs the active session', async () => {
+    const host = await mountSession()
+
+    expect(bubbles(host).length).toBe(2)
+    expect(host.textContent).toContain('hello')
+    expect(host.textContent).toContain('hi back')
+    expect(state.logs.setActiveSession).toBeGreaterThanOrEqual(1)
+  })
+
+  it('sends text through the gate and clears the composer', async () => {
+    const host = await mountSession()
+    const input = composerInput(host)
+
+    input.value = 'where are you'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+
+    sendButton(host).click()
+    await settle()
+
+    expect(state.logs.sendText).toEqual(['where are you'])
+    expect(composerInput(host).value).toBe('')
+  })
+
+  it('keeps the composer empty-submit safe', async () => {
+    const host = await mountSession()
+
+    sendButton(host).click()
+    await settle()
+
+    expect(state.logs.sendText).toEqual([])
+  })
+
+  it('runs the ptt hold state machine', async () => {
+    const host = await mountSession()
+    const button = pttButton(host)
+
+    button.dispatchEvent(new Event('pointerdown'))
+    await settle()
+
+    expect(state.logs.requestTalk).toBe(1)
+    expect(button.getAttribute('aria-label')).toBe('Release to send')
+
+    button.dispatchEvent(new Event('pointerup'))
+    await settle()
+
+    expect(state.logs.releaseTalk).toBe(1)
+    expect(button.getAttribute('aria-label')).toBe('Hold to talk')
+  })
+
+  it('surfaces a failed talk request through the error path', async () => {
+    const host = await mountSession()
+    const button = pttButton(host)
+
+    state.logs.requestTalkResult = false
+    button.dispatchEvent(new Event('pointerdown'))
+    await settle()
+
+    expect(state.logs.requestTalk).toBe(1)
+    expect(state.logs.releaseTalk).toBe(0)
+    expect(button.getAttribute('aria-label')).toBe('Hold to talk')
+  })
+
+  it('leaves the ptt button available when audio is ready', async () => {
+    const host = await mountSession()
+
+    expect(pttButton(host).disabled).toBe(false)
+    expect(host.textContent).not.toContain('Voice is unavailable')
+  })
+
+  it('holds realtime ptt out of the list until it finishes, then reloads', async () => {
+    const host = await mountSession()
+    expect(bubbles(host).length).toBe(2)
+
+    state.emitPttEvent(1)
+    await settle()
+
+    expect(host.textContent).toContain('Playing live voice')
+    expect(bubbles(host).length).toBe(2)
+
+    state.finishRealtime()
+    state.emitPttEvent(2)
+    await settle()
+    await settle()
+
+    expect(bubbles(host).length).toBe(3)
+    expect(host.textContent).not.toContain('Playing live voice')
+    const reloadCalls = state.logs.getMsgDatasCalls.filter((call) => call.fromMsgId === 0)
+    expect(reloadCalls.length).toBeGreaterThanOrEqual(2)
+    expect(state.logs.getSessionsFromDbCalls).toBeGreaterThanOrEqual(2)
+  })
+
+  it('shows the unavailable state for an unknown session', async () => {
+    const host = await mountSession('?sessionId=404&sessionType=1')
+
+    expect(host.textContent).toContain('This channel is unavailable')
+    expect(host.querySelector('footer input[type="text"]')).toBeNull()
+  })
+})
