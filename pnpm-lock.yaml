@@ -554,6 +554,7 @@ importers:
         specifier: catalog:tooling
         version: 1.10.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28)(@vue/language-core@3.3.13)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0)(svelte@5.57.3(@typescript-eslint/types@8.75.0))(terser@5.51.4)(typescript@7.0.2)(yaml@2.9.1)
 
+<<<<<<< HEAD
   packages/apipost:
     devDependencies:
       '@types/node':
@@ -572,6 +573,27 @@ importers:
         specifier: catalog:tooling
         version: 1.10.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28)(@vue/language-core@3.3.13)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0)(svelte@5.57.3(@typescript-eslint/types@8.75.0))(terser@5.51.4)(typescript@7.0.2)(yaml@2.9.1)
 
+||||||| parent of 8f48273 (chore: remove packages/apipost)
+  packages/apipost:
+    devDependencies:
+      '@types/node':
+        specifier: catalog:tooling
+        version: 26.6.6
+      '@typescript/native-preview':
+        specifier: 7.0.0-dev.20260707.2
+        version: 7.0.0-dev.20260707.2
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
+      typescript:
+        specifier: catalog:tooling
+        version: 7.0.2
+      vite-plus:
+        specifier: catalog:tooling
+        version: 1.7.0(@types/node@26.6.6)(@typescript/native-preview@7.0.0-dev.20260707.2)(@vitest/ui@5.1.0)(@volar/typescript@2.4.28)(@vue/language-core@3.3.13)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.0.1)(svelte@5.57.3(@typescript-eslint/types@8.75.0))(terser@5.51.2)(typescript@7.0.2)(yaml@2.9.1)
+
+=======
+>>>>>>> 8f48273 (chore: remove packages/apipost)
   packages/lint-config:
     dependencies:
       '@typescript-eslint/parser':
