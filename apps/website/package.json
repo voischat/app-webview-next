@@ -28,6 +28,8 @@
     "@ui-sdk/vue": "catalog:vue",
     "@valibot/i18n": "^1.4.0",
     "@vois/webview-bridge": "catalog:",
+    "@vois/weila-sdk-core": "catalog:",
+    "@vois/weila-sdk-ui": "catalog:",
     "@vueuse/core": "catalog:vue",
     "@vueuse/integrations": "catalog:vue",
     "@vueuse/router": "catalog:vue",
