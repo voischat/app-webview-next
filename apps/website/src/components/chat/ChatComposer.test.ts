@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vite-plus/test'
-import { translateWeilaUi } from '@vois/weila-sdk-ui/i18n'
 import { createApp, h, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import ChatComposer from './ChatComposer.vue'
@@ -15,6 +14,7 @@ function createTestI18n() {
           pttHold: 'Hold to talk',
           pttRelease: 'Release to send',
           audioUnavailable: 'Voice is unavailable on this device.',
+          send: 'Send',
         },
       },
     },
@@ -64,9 +64,7 @@ function mountComposer(
 }
 
 function sendButton(host: HTMLElement): HTMLButtonElement {
-  const button = host.querySelector<HTMLButtonElement>(
-    `button[aria-label="${translateWeilaUi('chat.send')}"]`,
-  )
+  const button = host.querySelector<HTMLButtonElement>('button[aria-label="Send"]')
   if (!button) throw new Error('send button is missing')
   return button
 }
