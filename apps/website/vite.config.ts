@@ -1,7 +1,7 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { defineConfig, loadEnv } from 'vite-plus'
-import { transformWithEsbuild, type Plugin } from 'vite-plus'
+import { minify, transformWithOxc, type Plugin } from 'vite-plus'
 import vue from '@vitejs/plugin-vue'
 import unocss from 'unocss/vite'
 import legacy from '@vitejs/plugin-legacy'
@@ -29,11 +29,17 @@ function downlevelChunks(target: string): Plugin {
     name: 'vois-downlevel-chunks',
     enforce: 'post',
     async renderChunk(code, chunk) {
-      const result = await transformWithEsbuild(code, chunk.fileName, {
-        target,
-        minify: true,
+      const lowered = await transformWithOxc(code, chunk.fileName, { target })
+      const compacted = await minify(chunk.fileName, lowered.code, {
+        module: true,
+        compress: { target },
       })
-      return { code: result.code, map: null }
+      if (compacted.errors.length > 0) {
+        throw new Error(
+          `oxc minify failed for ${chunk.fileName}: ${compacted.errors.map((error) => error.message).join('; ')}`,
+        )
+      }
+      return { code: compacted.code, map: null }
     },
   }
 }
