@@ -125,6 +125,8 @@ catalog:
   '@turf/distance': ^7.5.1
   '@turf/helpers': ^7.5.1
   '@vois/webview-bridge': https://pkg.pr.new/kvoon9/vois-webview-bridge/@vois/webview-bridge@0ab3640
+  '@vois/weila-sdk-core': https://github.com/voischat/work/releases/download/%40vois/weila-sdk-core%402.0.1/vois-weila-sdk-core-2.0.1.tgz
+  '@vois/weila-sdk-ui': https://github.com/voischat/work/releases/download/%40vois/weila-sdk-ui%400.2.0/vois-weila-sdk-ui-0.2.0.tgz
   '@x18n/cli': ^0.2.0
   '@x18n/core': ^0.2.0
   jsdom: ^31.3.0
