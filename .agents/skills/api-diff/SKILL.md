@@ -1,51 +1,85 @@
 ---
 name: api-diff
-description: 'Compare the live ApiPost shares with the committed JSON snapshots and report what changed. Run after the backend announces a change, before changing an endpoint type or status enum, before a release, or when a field meaning looks stale.'
+description: 'Query, diff, and refresh this repo''s ApiPost API contract snapshots with the apipost CLI. Use whenever the user mentions Apipost or API 文档/接口文档/接口契约, asks what an endpoint or field takes or returns, reports a backend change, asks to sync or refresh API docs, or before changing request/response types, params, or status enums — even when they never name the tool.'
 ---
 
 # API diff
 
-`api-reference/` holds two compact snapshots. They keep only the fields the diff compares, so git stays readable and the diff command is the main interface.
+This repo keeps ApiPost share snapshots in the configured data directory
+(default `api-reference/`), one JSON file per source listed in
+`apipost.json`. The `apipost` CLI pulls the live share, diffs it against the
+committed snapshot, and queries the contract offline. The snapshots are
+committed, so `git diff` shows exactly what the backend changed.
 
-| File           | Share            | Covers                                                                 |
-| -------------- | ---------------- | ---------------------------------------------------------------------- |
-| `subuser.json` | `6d697c60e879000` | 44 `/v2/subuser/*` endpoints (devices, groups, friends, reminders, fence, track, SIM) |
-| `account.json` | `6b422693a869000` | 11 `/v2/account/*` endpoints (translate, smart devices, Bluetooth UUID) |
-
-## Run it
-
-```sh
-vp run docs:apipost:diff
-```
-
-Exit 0 means both live shares match the snapshots. Exit 1 means differences, printed below. Exit 2 means the pull or a snapshot read failed. The command pulls the live shares, compares in memory, and never writes files.
-
-Refresh the snapshots with:
+## Commands
 
 ```sh
-vp run docs:apipost
+apipost pull            # fetch every source in apipost.json, rewrite snapshots
+apipost diff            # pull live shares, compare with committed snapshots
+apipost list            # METHOD /path - name for every endpoint
+apipost show renew      # full detail of endpoints matching "renew"
+apipost search renew    # only the fields matching "renew"
+apipost init            # write a starter apipost.json
 ```
 
-## Read the output
+Exit codes: 0 no differences, 1 differences or no matches, 2 usage error or
+failed source. `--source subuser,account` narrows to those sources,
+`--config <path>` points at another config, `--json` makes list, show, and
+search machine readable.
 
-Each source prints its own block. Changed endpoints come first. A block starts with `name` or `description` when those changed, then per-parameter lines scoped as `request query`, `request body`, `request header`, `request restful`, or `response <example>`. A nested line shows `field: old -> new` for `type`, `description`, and `required`. A `request bodyExample` block lists the changed example lines (`+`, `-`, or `line N: old -> new`); the snapshot stores the example verbatim, one entry per line, so comments in it survive. Added and removed endpoints and parameters are marked as such. The snapshots store response fields relative to `data`, and drop the shared `auth` query keys and the `errcode`/`errmsg`/`data` envelope.
+## What to run, by intent
 
-## Query the snapshots
+Backend announced a change, or you are about to change a request/response
+type, a param, or a status enum: run `apipost diff`. Exit 1 means the
+documented contract moved. Summarize which endpoints changed and which
+fields moved, then update the repo's own types before coding.
 
-```sh
-vp run apipost -- list
-vp run apipost -- show device-get-detail
-vp run apipost -- search renew
-```
+A field meaning looks stale or surprising: run `apipost diff` first. If it
+reports the field, the snapshot already reflects the live share; if the
+snapshot is behind, run `apipost pull` and diff again.
 
-Add `--source subuser` or `--source account` to narrow the search, and `--json` for machine-readable output.
+You need an endpoint's params or response fields: run `apipost show <word>`.
+Matching is a case-insensitive substring across endpoint key, name,
+description, and every field key and description. `search` prints just the
+matching fields with their scope, which is faster to read when several
+endpoints match. Report endpoint counts from `apipost list | wc -l` or the
+length of `apipost list --json`; never count by eye.
 
-## What to do next
+A new share must be tracked: add `"id": "issueId"` under `sources` in
+`apipost.json`, then `apipost pull`. The issueId is the last path segment of
+the share URL, so `docs.apipost.net/docs/detail/739e2fbb6870000` means
+`739e2fbb6870000`.
 
-1. `vp run docs:apipost` refreshes both snapshots.
-2. Update the TypeScript types and status registries in `apps/website/src/utils/*-api.ts`. Renewal orders live in `device-api.ts`; translation lives in `translation-api.ts`.
-3. Run `vp test`, then `vp run ready`.
+## This repo
+
+`apipost.json` tracks the `subuser` and `account` shares, and the snapshots
+live in `api-reference/`. `vp run docs:apipost` runs `apipost pull`, and
+`vp run docs:apipost:diff` runs `apipost diff`.
+
+After a diff reports changes, update the TypeScript types and status
+registries in `apps/website/src/utils/*-api.ts` (renewal orders live in
+`device-api.ts`, translation in `translation-api.ts`), then run `vp test`
+and `vp run ready`.
+
+## Reading the output
+
+A diff block starts with `name` or `description` when those changed, then
+per-parameter lines scoped `request query`, `request body`, `request
+header`, `request restful`, or `response <example>`. Each line shows
+`field: old -> new` where the left side is the committed snapshot and the
+right side is the live share. Added and removed endpoints and params are
+marked as such.
+
+Snapshots keep only what the diff compares. Endpoint keys are `METHOD /path`
+with the origin and query stripped. Params are `[key, type, description,
+required]` tuples sorted by key. The shared auth keys (`appid`, `et`,
+`sign`, `token`) and the `errcode`/`errmsg`/`data` envelope are dropped, and
+response fields are stored relative to `data`. Two targets with the same
+method and path both survive; later ones get a ` #2`, ` #3` suffix. Example
+values are not stored; `request bodyExample` lines are stored verbatim.
 
 ## Limits
 
-The command compares the documented contract in each share, not the server. Undocumented behavior and server-only changes stay invisible. Field order is not semantic, and example values are not stored or compared.
+The snapshots document the contract written in the share, not the server. A
+field missing from the share can still exist at runtime. `diff` never writes
+files; `pull` does.
