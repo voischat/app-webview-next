@@ -138,9 +138,7 @@ const sessionUnavailable = computed(
 const headerTitle = computed(() => selectedSession.value?.sessionName || t('chat.title'))
 
 const realtimePttLabel = computed(() =>
-  playback.realtimePttPlaying.value
-    ? weila.t('chat.realtimePttPlaying')
-    : weila.t('chat.realtimePttFinishing'),
+  playback.realtimePttPlaying.value ? t('chat.realtimePttPlaying') : t('chat.realtimePttFinishing'),
 )
 
 watch(
@@ -227,7 +225,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
     </main>
 
     <div v-else-if="sessionUnavailable" class="py-12 text-center text-body text-text-secondary">
-      {{ weila.t('chat.sessionUnavailable') }}
+      {{ t('chat.sessionUnavailable') }}
     </div>
 
     <template v-else>
