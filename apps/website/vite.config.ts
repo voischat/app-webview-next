@@ -80,6 +80,13 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
       cssTarget: chromeEsbuildTarget,
     },
     envDir: voisConfigDir,
+    test: {
+      server: {
+        deps: {
+          inline: ['@vois/weila-sdk-ui'],
+        },
+      },
+    },
     optimizeDeps: {
       rolldownOptions: { transform: { target: ['es2015', chromeEsbuildTarget] } },
     },
