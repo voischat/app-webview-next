@@ -1,6 +1,9 @@
 {
   "chat": {
     "title": "Chat",
+    "messagesTitle": "Messages",
+    "yesterday": "Yesterday",
+    "newMessage": "New",
     "unavailableTitle": "Chat unavailable",
     "unavailableNoCredentials": "Chat is not available in this build.",
     "deleteSessionTitle": "Delete this session?",
