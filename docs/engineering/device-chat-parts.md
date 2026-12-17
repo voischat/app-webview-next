@@ -129,3 +129,25 @@ description: '设备聊天页 lane（W2）的 SDK 依赖、账户、麦克风、
 - polyfill 后 init/录音链路已通，但真机点击语音播放**静默失败**：无 UI 态变化、无 console 错误、无错误日志（原子化验证：回底 → 命中可见播放键 → click → 4.5s 观察）。
 - 对照：同一真机在 Wi-Fi IP 页面（非安全上下文）曾成功播放过一次（wave 填充推进）；localhost 安全上下文页则静默失败。差异维度（ctx 挂起态、FSM 状态残留、采样率链路）待 FRESH SESSION 深挖。
 - 结论：**真机音频播放当前不可用**（录音另有 issue #110 原生权限阻塞）。两项均属 SDK player FSM 与 polyfill 的握手保真度问题，业务层无涉及；桌面与真实 AudioWorklet 引擎不受影响。
+
+## 播放静默失败根因定案（2026-12-17 深挖 session）
+
+抓包还原 + 真机探测把「静默失败」拆成 shim 的**四个叠加缺陷**（无一是 SDK 本体或业务层问题；挂起态假说被实测否定）：
+
+1. **port 投递忽略 onmessage（直接死因）**。SDK worklet 用 `this.port.onmessage = handler` 挂接收器，宿主侧用 `port.addEventListener`；shim 的 `deliver()` 只投递 addEventListener 注册者，且 `PolyfilledWorkletNode` 构造时 `processor.port = sharedPort` 把基类构造期挂了 handler 的旧 port 整体替换。**全部 node→processor 请求（OPEN/START/STOP/PUT_DATA/POS）被丢弃** → `openPlayer` 必然 5s 超时（`请求超时 1`），FSM actor onError 吞错回 idle。UI 侧 `playSingle` 在 FSM send 后即返回 true → 图标翻 pause（=捕获 10:07 实测的 pause 图标），进度轮询拿不到 POS_RSP。SDK 日志 prod 静默 + xstate actor 错误不冒泡 = 「无 UI 态变化、无日志」的静默外观。
+2. **source-node connect TypeError**。SDK `startAudioSource` 的 `bufferSource.connect(workletNode)` 以普通对象为目标，Blink 抛 `TypeError: Overload resolution failed`（真机实测），下一行 `node.connect(destination)` 永不执行 → ScriptProcessor 不进渲染图。修掉 (1) 后这是下一层；shim 节点无输入也渲染（400ms 触发 4 次 onaudioprocess 实测），故对 shim 的 source 边可以直接丢弃。
+3. **process() payload 形状错**。Web Audio 的 `outputs[0]` 是声道数组（`outputs[0][0]` = 首声道），shim 原来传扁平 `[ch0]`：player 的 `outputs[0].forEach(pull)` 会把采样值当声道拉、recorder 的 `inputs[0][0]` 读错。
+4. **声道镜像缺失**。player 节点 `channelCount:2`，shim 只回填 ch0，ch1 静音。
+
+另：「曾成功一次的 wave 填充」是播放态 CSS 动画的误观察——`animating` class 在 `playing && !paused` 即触发，progressMs=0 时 16 根条全暗+动画；进度条填充由 `progressMs`（POS_RSP）驱动，而 POS_RSP 在 shim 破损下从未到达。真机播放从未出过声。
+
+修复：`audio-worklet-polyfill.ts` 四项全修（deliver 双通道投递 + 接收器 re-home 到共享 port、`createBufferSource`/`createMediaStreamSource` 包装丢弃指向 shim 的 connect 边、process() 按规范声道数组传参、ch0 镜像到其余声道）。desktop 原生 worklet 引擎不装 polyfill，路径不变。spec 8/8 覆盖双向投递/re-home/connect 绕行/镜像/直通/未知名拒绝。
+
+桌面回归（Chromium 83 @ 8091 预览）：`shimActive:false`、播放后 filledBars 1→3→6→9→11→14 推进、~3s 时图标自动翻回（FINISH_PLAY→PLAYING_END 链完整）、无错误。
+
+真机（Huawei WebView 92）待回插 USB 后按同口径复测：图标翻转 + bars 推进 + 播完自动翻回 = START_RSP/POS_RSP/FINISH_PLAY 全链路证明。
+
+### 工具链漂移记录（非本 lane）
+
+- `vp run ready` 裸名在新工具链下解析为 `vois-app-webview-next#ready`；其 `vp run -r test` 阶段 `packages/apipost` 的 vitest 套件以「vitest is imported directly…」配置错误整体失败（8 个 suite，与本 lane 无关的预存问题，等待上层裁决是否修/豁免）。
+- website 域内口径全绿：`vp test`（apps/website 下跑）41/41、`vp run --no-cache website#build` exit 0、`vp check` 恢复到 HEAD 基线（6 个预存 `sdk-ui/i18n` TS2307，源于 apps/website 域的 workspace 类型解析，root 门禁不受影响）。
