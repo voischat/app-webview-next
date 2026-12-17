@@ -1,3 +1,9 @@
+class AudioContextStub {
+  audioWorklet = true
+}
+Object.assign(AudioContextStub.prototype, { audioWorklet: true })
+Reflect.set(globalThis, 'AudioContext', AudioContextStub)
+
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type {

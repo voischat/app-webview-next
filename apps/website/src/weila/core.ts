@@ -2,6 +2,7 @@ import type { WeilaCore, WL_ExtEventID, WL_IDbUserInfo } from '@vois/weila-sdk-c
 import { shallowRef } from 'vue'
 import { weilaUpload } from '~/api/client'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
+import { installAudioWorkletPolyfill } from '~/weila/audio-worklet-polyfill'
 
 export type WeilaFailureReason = 'no-credentials' | 'init-failed' | 'login-failed' | 'kicked'
 
@@ -74,14 +75,20 @@ async function ensureCore(): Promise<WeilaCore> {
     },
   ])
 
-  const audio = createWeilaAudioInitController({
-    getCore: () => coreRef.value,
-    setInitialized: (initialized) => {
-      audioReady.value = initialized
-    },
-    onInitialInitError: (error) => console.warn('[weila] audio init failed', error),
-    onDeferredInitError: (error) => console.warn('[weila] deferred audio init failed', error),
-  })
+  installAudioWorkletPolyfill()
+  const audioWorkletSupported = 'audioWorklet' in (globalThis.AudioContext?.prototype ?? {})
+  audioReady.value = audioWorkletSupported
+
+  const audio = audioWorkletSupported
+    ? createWeilaAudioInitController({
+        getCore: () => coreRef.value,
+        setInitialized: (initialized) => {
+          audioReady.value = initialized
+        },
+        onInitialInitError: (error) => console.warn('[weila] audio init failed', error),
+        onDeferredInitError: (error) => console.warn('[weila] deferred audio init failed', error),
+      })
+    : null
 
   const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
   const webSock =
@@ -105,7 +112,7 @@ async function ensureCore(): Promise<WeilaCore> {
   })
 
   coreRef.value = instance
-  audio.initializeWithUserGestureRetry()
+  audio?.initializeWithUserGestureRetry()
   return instance
 }
 
