@@ -6,8 +6,10 @@ import { useWeilaUiI18n } from '@vois/weila-sdk-ui/i18n'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Avatar from '~/components/Avatar.vue'
+import ChatLocationBubble from '~/components/chat/ChatLocationBubble.vue'
 import ChatMediaBubble from '~/components/chat/ChatMediaBubble.vue'
 import ChatVoiceBubble from '~/components/chat/ChatVoiceBubble.vue'
+import type { ChatLocation } from '~/weila/chat-location'
 
 const props = withDefaults(
   defineProps<{
@@ -36,6 +38,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   play: [message: WL_IDbMsgData]
   'preview-media': [media: ChatPreviewMedia]
+  'preview-location': [location: ChatLocation]
 }>()
 
 const weila = useWeilaUiI18n()
@@ -56,6 +59,9 @@ const isMedia = computed(
     props.message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_VIDEO_TYPE ||
     props.message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_FILE_TYPE,
 )
+const isLocation = computed(
+  () => props.message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_LOCATION_TYPE,
+)
 
 const withdrawnLabel = computed(() =>
   weila.t(props.self ? 'message.withdrawnByMe' : 'message.withdrawnByOther'),
@@ -73,16 +79,6 @@ function isEmojiOnlyText(text: string): boolean {
 const emojiOnly = computed(() => isEmojiOnlyText(props.message.textData ?? ''))
 
 const textBubbleSize = computed(() => (emojiOnly.value ? 'text-[2rem] leading-8' : 'text-body'))
-
-const placeholder = computed(() => {
-  const message = props.message
-  switch (message.msgType) {
-    case WL_IDbMsgDataType.WL_DB_MSG_DATA_LOCATION_TYPE:
-      return message.location.name || message.location.title || weila.t('message.viewLocation')
-    default:
-      return weila.t('message.unsupported')
-  }
-})
 </script>
 
 <template>
@@ -131,6 +127,12 @@ const placeholder = computed(() => {
         :self="self"
         @preview-media="emit('preview-media', $event)"
       />
+      <ChatLocationBubble
+        v-else-if="isLocation"
+        :message="message"
+        :self="self"
+        @preview-location="emit('preview-location', $event)"
+      />
       <div
         v-else
         class="min-w-0 max-w-full truncate rounded-3xl px-4 py-2.5 text-body"
@@ -138,7 +140,7 @@ const placeholder = computed(() => {
           self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-secondary'
         "
       >
-        {{ placeholder }}
+        {{ weila.t('message.unsupported') }}
       </div>
       <span v-if="showNewLabel && !self && !withdrawn" class="mt-0.5 text-small text-chat-accent">
         {{ t('chat.newMessage') }}
