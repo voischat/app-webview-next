@@ -123,3 +123,9 @@ description: '设备聊天页 lane（W2）的 SDK 依赖、账户、麦克风、
 - 播放：真机 `weila_playSingle` 在前置 `stopSingle` 握手处超时（`stopPlayAudio timeout`）。桌面同链路正常；ScriptProcessor shim 的 stop 响应保真度待深挖（player FSM 对 stop 的应答路径）。
 - 录音（PTT）：两层叠加——Wi-Fi IP 的 HTTP 页面是非安全上下文（`navigator.mediaDevices` 不存在，web 安全模型）；即使走 adb reverse 的 localhost（安全上下文），仍被 App 的 WebChromeClient 静默拒绝（缺 `onPermissionRequest`，issue #110）。
 - 测试建议：录音验证等原生权限桥接落地后回归；播放握手问题在 polyfill 内部，与 H5 业务层无关。
+
+## 真机播放静默失败（2026-12-17 终）
+
+- polyfill 后 init/录音链路已通，但真机点击语音播放**静默失败**：无 UI 态变化、无 console 错误、无错误日志（原子化验证：回底 → 命中可见播放键 → click → 4.5s 观察）。
+- 对照：同一真机在 Wi-Fi IP 页面（非安全上下文）曾成功播放过一次（wave 填充推进）；localhost 安全上下文页则静默失败。差异维度（ctx 挂起态、FSM 状态残留、采样率链路）待 FRESH SESSION 深挖。
+- 结论：**真机音频播放当前不可用**（录音另有 issue #110 原生权限阻塞）。两项均属 SDK player FSM 与 polyfill 的握手保真度问题，业务层无涉及；桌面与真实 AudioWorklet 引擎不受影响。
