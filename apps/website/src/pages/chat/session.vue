@@ -221,6 +221,10 @@ function isNewMessage(message: WL_IDbMsgData): boolean {
 }
 
 function togglePlay(message: WL_IDbMsgData): void {
+  if (playback.pausedAudioId.value === message.combo_id) {
+    void playback.play(message)
+    return
+  }
   if (playback.playingAudioId.value === message.combo_id) {
     playback.pause(message)
     return
