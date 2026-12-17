@@ -194,6 +194,10 @@ const state = vi.hoisted(() => {
     messages[0] = { ...messages[0], created: Date.now() - 10 * 60_000 }
   }
 
+  function backdateFirstMessageAsSeconds(): void {
+    messages[0] = { ...messages[0], created: Math.floor((Date.now() - 10 * 60_000) / 1000) }
+  }
+
   return {
     logs,
     loginUser,
@@ -203,6 +207,7 @@ const state = vi.hoisted(() => {
     finishRealtime,
     resetLogs,
     backdateFirstMessage,
+    backdateFirstMessageAsSeconds,
     realtimePttMessage,
   }
 })
@@ -424,6 +429,13 @@ describe('chat session page', () => {
     const host = await mountSession()
 
     expect(host.querySelectorAll('ul > div').length).toBe(0)
+  })
+
+  it('inserts separators for second-based sdk timestamps too', async () => {
+    state.backdateFirstMessageAsSeconds()
+    const host = await mountSession()
+
+    expect(host.querySelectorAll('ul > div').length).toBe(1)
   })
 
   it('labels received messages above the read watermark as new', async () => {
