@@ -17,6 +17,8 @@ type WorkletMessageListener = (event: { data: WorkletPayload }) => void
 interface WorkletPort {
   onmessage: WorkletMessageListener | null
   postMessage: (data: WorkletPayload) => void
+  start: () => void
+  close: () => void
   addEventListener: (type: 'message', listener: WorkletMessageListener) => void
   removeEventListener: (type: 'message', listener: WorkletMessageListener) => void
 }
@@ -40,6 +42,12 @@ function makePortPair(): [WorkletPort, WorkletPort] {
   const makeSide = (side: 'processor' | 'node'): WorkletPort => ({
     onmessage: null,
     postMessage: (data) => deliver(side === 'processor' ? 'node' : 'processor', data),
+    start: () => {},
+    close: () => {
+      for (let index = listeners.length - 1; index >= 0; index -= 1) {
+        if (listeners[index].side === side) listeners.splice(index, 1)
+      }
+    },
     addEventListener: (_type, listener) => listeners.push({ side, listener }),
     removeEventListener: (_type, listener) => {
       const index = listeners.findIndex(
