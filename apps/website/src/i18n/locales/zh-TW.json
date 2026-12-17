@@ -4,6 +4,7 @@
     "messagesTitle": "訊息",
     "yesterday": "昨天",
     "newMessage": "新訊息",
+    "closePreview": "關閉預覽",
     "unavailableTitle": "聊天無法使用",
     "unavailableNoCredentials": "目前環境暫不支援聊天。",
     "deleteSessionTitle": "刪除此會話？",
