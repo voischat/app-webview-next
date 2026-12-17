@@ -313,6 +313,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
               <ChatMessageBubble
                 v-else
                 :message="item.message"
+                :data-msg-id="item.message.combo_id"
                 :self="isSelf(item.message)"
                 :show-sender="isGroupSession && !isSelf(item.message)"
                 :sender-name="senderOf(item.message)?.nick ?? ''"
