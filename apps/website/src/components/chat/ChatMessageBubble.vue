@@ -84,7 +84,7 @@ const placeholder = computed(() => {
       <p v-if="withdrawn" class="text-small text-text-secondary">{{ withdrawnLabel }}</p>
       <div
         v-else-if="isText"
-        class="min-w-0 break-words rounded-3xl px-4 py-2.5 text-body"
+        class="min-w-0 max-w-full break-words rounded-3xl px-4 py-2.5 text-body"
         :class="
           self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-primary'
         "
@@ -110,7 +110,7 @@ const placeholder = computed(() => {
       <ChatMediaBubble v-else-if="isMedia" :message="message" :self="self" />
       <div
         v-else
-        class="min-w-0 truncate rounded-3xl px-4 py-2.5 text-body"
+        class="min-w-0 max-w-full truncate rounded-3xl px-4 py-2.5 text-body"
         :class="
           self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-secondary'
         "
