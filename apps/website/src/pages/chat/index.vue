@@ -107,7 +107,9 @@ async function confirmDelete(): Promise<void> {
           {{
             unavailableNoCredentials
               ? t('chat.unavailableNoCredentials')
-              : weila.t('session.failedToLoad')
+              : loginState.reason === 'kicked'
+                ? t('chat.sessionEnded')
+                : weila.t('session.failedToLoad')
           }}
         </p>
         <button
