@@ -6,7 +6,7 @@ export const SEPARATOR_GAP_MS = 5 * MINUTE_MS
 
 export function formatChatListTime(created: number, t: ChatTimeTranslate): string {
   if (!created) return ''
-  const date = new Date(normalizeToMs(created))
+  const date = new Date(normalizeCreatedMs(created))
   if (isToday(date)) return clockTime(date)
   if (isYesterday(date)) return t('chat.yesterday')
   return shortDate(date)
@@ -14,14 +14,14 @@ export function formatChatListTime(created: number, t: ChatTimeTranslate): strin
 
 export function formatChatSeparatorTime(created: number, t: ChatTimeTranslate): string {
   if (!created) return ''
-  const date = new Date(normalizeToMs(created))
+  const date = new Date(normalizeCreatedMs(created))
   const time = clockTime(date)
   if (isToday(date)) return time
   if (isYesterday(date)) return `${t('chat.yesterday')} ${time}`
   return `${date.toLocaleDateString()} ${time}`
 }
 
-function normalizeToMs(created: number): number {
+export function normalizeCreatedMs(created: number): number {
   return created < 1e11 ? created * 1000 : created
 }
 
