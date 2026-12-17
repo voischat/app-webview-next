@@ -77,3 +77,35 @@ description: '设备聊天页 lane（W2）的 SDK 依赖、账户、麦克风、
 - 状态归属：core 生命周期归 bootstrap 单例模块；会话数据归列表页实例、消息数据归聊天页实例（parts 是组件实例级 composable）；无 pinia store 中转层。
 - 文案归属：SDK 消息树（`session.*`、`time.*`）走 `translateWeilaUi`，应用自有字符串全部在 `chat.*` 命名空间走本仓库 i18n。把应用 key 传给 SDK 翻译器会原样渲染 key（它的 miss 行为是返回 key 本身），两类翻译器不可混用。
 - 测试：涉及 parts 的测试要从 `apps/website` 目录跑（`vp test src/...`）。从仓库根带路径过滤跑会用根 config，website 的 `test` 块（含 sdk-ui inline 与 core mock 接线）不生效，真实 core 在 jsdom 里模块初始化即崩；全量门禁 `vp run ready` 从根跑不受影响（workspace 任务图按包执行）。
+
+## Native UI 复刻（2026-12-17 起）
+
+参照源：真机 微喇 App（com.voistech.chat，疯狂星期五 登录）截屏 `.tmp/w2-native-ui/`（列表/单聊/群聊三张）；work 仓库 `WlAudioBubble.vue` 的语音气泡先例。色值从 PNG 实测。
+
+### 色板（聊天域独立，不动全局 token）
+
+| 用途 | 值 | 来源 |
+| --- | --- | --- |
+| 自侧气泡 / 发送键 / FAB / 徽标 / 新消息 / 在线 | `#00bb90` | 原生实测（≠ 本仓库全局 `--color-primary: #54b893`） |
+| 自侧气泡文字/图标 | `#ffffff` | 原生 |
+| 收侧气泡 | `--color-surface-field`（#f3f4f6，与原生实测同值） | 原生 = 现有 token |
+| 页面底 | `--color-surface`（#f9fafb，同值） | 原生 = 现有 token |
+| 暗色 | accent 不变；收侧气泡走暗色 `--color-surface-field` | 推导 |
+
+### 列表页（原生标题：消息）
+
+- 行扁平化：无卡片底/边框/阴影；头像 48px 左侧；第一行名字（semibold）+ 右侧时间（次要色）；第二行预览（次要色）+ 右侧未读徽标（accent 圆、白字、99+ 封顶）。
+- 未读数 = `latestMsgData.msgId - readMsgId`（clamp ≥0，字段语义按安装版 d.ts 核对）。
+- 删除：去掉常驻垃圾桶，改长按（约 500ms）弹确认（复用 BaseModal danger 与 `useWeilaSessionCrud`）。
+- 时间格式：今天 HH:MM / 昨天 / yy/M/d。
+- 延后（记录不做，不造假）：语音播放分段控制（自动/静音/当前频道，原生独有行为）、FAB 全局麦克风（我们 PTT 在 composer）。
+
+### 聊天页
+
+- 头部：返回 + 头像 + 名字（截断）。延后：在线状态（需设备在线数据接线）、翻译与溢出菜单按钮。
+- 时间分隔线：与前一条消息间隔 > 5 分钟时插入居中次要色时间。
+- 气泡：自侧 accent 底白字右对齐、大圆角、无头像、最大宽 ~70%；收侧 surface-field 底深字左对齐。群聊收侧：头像在气泡外左上 + 发送者名在气泡上方（仅他人消息）。
+- 语音气泡：描边播放圆（自侧白 / 收侧深）+ CSS 波形条（静态高度、播放时动画，移植 work `wl-audio-bar` 模式）+ 真实时长 `N"`（`calculateAudioDuration(frameCount)`，core 导出）；播放中显示 `elapsed / total` 时钟（照搬 WlAudioBubble timeLabel 逻辑）。
+- 新消息标注：进页时记录 session `readMsgId` 水位，`msgId > 水位` 的他人消息气泡下方 accent 小字「新消息」。
+- Composer：输入胶囊 accent 描边 + `--color-surface-input` 填充；发送改 accent 方圆角纸飞机图标键（无文字）；图标行：图片 / 文件（相机、位置延后）；PTT = composer 右上方浮动的 accent 圆形麦克风 FAB（按住说话），移除现有圆形麦克风按钮与文字发送键。
+- 延后：表情入口（无 picker 不放假图标）、相机拍摄、位置发送。
