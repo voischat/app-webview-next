@@ -117,3 +117,9 @@ description: '设备聊天页 lane（W2）的 SDK 依赖、账户、麦克风、
 - PTT 录音：卡在最后一关——App WebChromeClient 未实现 `onPermissionRequest`，getUserMedia 静默拒绝（NotAllowedError，无弹窗）。原生侧补权限桥接后 H5 即可用，跟踪于 issue #110。
 - 降级链路真机验证：init 失败 → 「当前设备不支持语音」+ PTT 禁用；polyfill 后自动解除。
 - 上滚加载锚定、kickout 文案 + 重试：真机复现并通过。
+
+## 真机音频遗留（2026-12-17 续）
+
+- 播放：真机 `weila_playSingle` 在前置 `stopSingle` 握手处超时（`stopPlayAudio timeout`）。桌面同链路正常；ScriptProcessor shim 的 stop 响应保真度待深挖（player FSM 对 stop 的应答路径）。
+- 录音（PTT）：两层叠加——Wi-Fi IP 的 HTTP 页面是非安全上下文（`navigator.mediaDevices` 不存在，web 安全模型）；即使走 adb reverse 的 localhost（安全上下文），仍被 App 的 WebChromeClient 静默拒绝（缺 `onPermissionRequest`，issue #110）。
+- 测试建议：录音验证等原生权限桥接落地后回归；播放握手问题在 polyfill 内部，与 H5 业务层无关。
