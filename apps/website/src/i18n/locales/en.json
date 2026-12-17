@@ -4,6 +4,7 @@
     "messagesTitle": "Messages",
     "yesterday": "Yesterday",
     "newMessage": "New",
+    "closePreview": "Close preview",
     "unavailableTitle": "Chat unavailable",
     "unavailableNoCredentials": "Chat is not available in this build.",
     "deleteSessionTitle": "Delete this session?",
