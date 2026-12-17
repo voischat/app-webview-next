@@ -25,6 +25,8 @@ const state = vi.hoisted(() => {
     getSessionsFromDbCalls: 0,
     setActiveSession: 0,
     playSingle: 0,
+    pauseSingle: 0,
+    resumeSingle: 0,
   }
 
   type FakeEventCallback = (eventId: number, payload: WL_PttPlayInd | undefined) => void
@@ -133,8 +135,12 @@ const state = vi.hoisted(() => {
       return true
     },
     weila_stopSingle: async () => {},
-    weila_pauseSingle: () => {},
-    weila_resumeSingle: () => {},
+    weila_pauseSingle: () => {
+      logs.pauseSingle += 1
+    },
+    weila_resumeSingle: () => {
+      logs.resumeSingle += 1
+    },
     weila_getSinglePlayProgress: async () => 1500,
     weila_sendTextMsg: async (_sessionId: string, _sessionType: number, text: string) => {
       logs.sendText.push(text)
@@ -182,6 +188,8 @@ const state = vi.hoisted(() => {
     logs.getSessionsFromDbCalls = 0
     logs.setActiveSession = 0
     logs.playSingle = 0
+    logs.pauseSingle = 0
+    logs.resumeSingle = 0
     pendingRealtime.clear()
     messages.length = 2
     messages[0] = textMessage('m1', 1, 'hello', 2)
@@ -204,6 +212,7 @@ const state = vi.hoisted(() => {
     core,
     session,
     messages,
+    textMessage,
     emitPttEvent,
     finishRealtime,
     resetLogs,
@@ -412,6 +421,28 @@ describe('chat session page', () => {
 
     expect(state.logs.releaseTalk).toBe(1)
     expect(button.getAttribute('aria-label')).toBe('Hold to talk')
+  })
+
+  it('routes a paused voice bubble tap back into resume', async () => {
+    const audioMessage: WL_IDbMsgData = {
+      ...state.textMessage('m3', 3, '', 2),
+      msgType: 1,
+      audioData: { frameCount: 150, data: new Uint8Array([1, 2]) },
+    }
+    state.messages.push(audioMessage)
+    const host = await mountSession()
+    const playButton = host.querySelector<HTMLButtonElement>('[data-msg-id="m3"] button')
+    expect(playButton).toBeTruthy()
+    playButton!.click()
+    await settle()
+    expect(state.logs.playSingle).toBe(1)
+    playButton!.click()
+    await settle()
+    expect(state.logs.pauseSingle).toBe(1)
+    playButton!.click()
+    await settle()
+    expect(state.logs.resumeSingle).toBe(1)
+    expect(state.logs.pauseSingle).toBe(1)
   })
 
   it('surfaces a failed talk request through the error path', async () => {
