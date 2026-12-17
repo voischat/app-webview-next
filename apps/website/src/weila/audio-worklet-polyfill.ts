@@ -1,13 +1,12 @@
 type WorkletPayload = Float32Array | ArrayBuffer
 type WorkletParams = Record<string, Float32Array>
-type WorkletProcessorNodeOptions = {
-  wasmData: ArrayBuffer
-  workerName?: string
-  playerType?: number
-}
 type WorkletNodeOptions = {
   channelCount?: number
-  processorOptions?: WorkletProcessorNodeOptions
+  processorOptions?: {
+    wasmData: ArrayBuffer
+    workerName?: string
+    playerType?: number
+  }
 }
 
 interface WorkletProcessorLike {
@@ -20,7 +19,7 @@ interface WorkletPort {
 }
 
 interface ProcessorRegistration {
-  ctor: new () => WorkletProcessorLike
+  ctor: new (options?: WorkletNodeOptions) => WorkletProcessorLike
   sampleRate: number
 }
 
@@ -52,15 +51,15 @@ class PolyfilledWorkletNode {
   private processor: WorkletProcessorLike
   private node: ScriptProcessorNode
 
-  constructor(ctx: ShimmedAudioContext, name: string) {
+  constructor(ctx: ShimmedAudioContext, name: string, options?: WorkletNodeOptions) {
     const registration = registrations.get(name)
     if (!registration)
       throw new Error(`audio-worklet polyfill: processor ${name} is not registered`)
     const [processorPort, nodePort] = makePortPair()
     this.port = nodePort
-    this.processor = new registration.ctor()
+    this.processor = new registration.ctor(options)
     this.processor.port = processorPort
-    this.node = ctx.createScriptProcessor(4096, 1, 1)
+    this.node = ctx.createScriptProcessor(4096, 1, options?.channelCount ?? 1)
     this.node.onaudioprocess = (event) => {
       const input = [event.inputBuffer.getChannelData(0)]
       const output = [event.outputBuffer.getChannelData(0)]
@@ -92,7 +91,10 @@ function addModuleSource(ctx: ShimmedAudioContext, source: string): void {
       this.options = options
     }
   }
-  const registerProcessor = (name: string, ctor: new () => WorkletProcessorLike): void => {
+  const registerProcessor = (
+    name: string,
+    ctor: new (options?: WorkletNodeOptions) => WorkletProcessorLike,
+  ): void => {
     registrations.set(name, { ctor, sampleRate: ctx.sampleRate })
   }
   new Function(
