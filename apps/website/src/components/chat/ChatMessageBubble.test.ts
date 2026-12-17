@@ -162,6 +162,23 @@ describe('ChatMessageBubble', () => {
     expect(active?.host.querySelector('li')?.className).toContain('justify-start')
   })
 
+  it('renders an all-emoji text message at the large emoji size', () => {
+    for (const text of ['👍', '🤣👍', '1️⃣']) {
+      mountBubble({ message: textMessage(2, text) })
+      const bubble = active?.host.querySelector('li div.break-words')
+      expect(bubble?.className).toContain('text-[2rem]')
+    }
+  })
+
+  it('keeps normal text size for mixed text, words, and bracket codes', () => {
+    for (const text of ['good 👍', 'hello', '[感冒][不高兴]', '123', '  ']) {
+      mountBubble({ message: textMessage(2, text) })
+      const bubble = active?.host.querySelector('li div.break-words')
+      expect(bubble?.className).not.toContain('text-[2rem]')
+      expect(bubble?.className).toContain('text-body')
+    }
+  })
+
   it('shows the sender avatar and name only when requested', () => {
     mountBubble({
       message: textMessage(2, 'hello there'),
