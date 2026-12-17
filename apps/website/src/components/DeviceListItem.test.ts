@@ -68,7 +68,7 @@ describe('DeviceListItem', () => {
     expect(rowText()).not.toContain('Online')
   })
 
-  it('shows the charge icon and the charging label instead of a percentage above 100', async () => {
+  it('shows the charge icon and the charging label above 100', async () => {
     mountItem({ name: 'Watch', online: true, battery: 150 })
     await flush()
 
@@ -77,29 +77,29 @@ describe('DeviceListItem', () => {
     expect(rowText()).not.toContain('%')
   })
 
-  it('shows a three-bar battery icon for a 60% level reading', async () => {
+  it('shows a three-bar battery icon for a 60 level reading without a percentage', async () => {
     mountItem({ name: 'Watch', online: true, battery: 60 })
     await flush()
 
     expect(teenyIcons()).toEqual(['i-teenyicons-battery-3-outline'])
-    expect(rowText()).toContain('60%')
+    expect(rowText()).not.toContain('%')
     expect(rowText()).not.toContain('Charging')
   })
 
-  it('shows a one-bar battery icon at the 20% band boundary', async () => {
+  it('shows a one-bar battery icon at the 20 band boundary', async () => {
     mountItem({ name: 'Watch', online: true, battery: 20 })
     await flush()
 
     expect(teenyIcons()).toEqual(['i-teenyicons-battery-1-outline'])
-    expect(rowText()).toContain('20%')
+    expect(rowText()).not.toContain('%')
   })
 
-  it('shows a five-bar battery icon at the 100% band boundary', async () => {
+  it('shows a five-bar battery icon at the 100 band boundary', async () => {
     mountItem({ name: 'Watch', online: true, battery: 100 })
     await flush()
 
     expect(teenyIcons()).toEqual(['i-teenyicons-battery-5-outline'])
-    expect(rowText()).toContain('100%')
+    expect(rowText()).not.toContain('%')
   })
 
   it('shows neither an icon nor a percentage for an expired reading', async () => {

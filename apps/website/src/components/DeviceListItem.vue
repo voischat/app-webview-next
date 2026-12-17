@@ -71,7 +71,6 @@ const CHARGING_ICON = 'i-teenyicons-battery-charge-outline'
             />
             <template v-if="reading.kind === 'level'">
               <span class="sr-only">{{ t('device.battery') }}</span>
-              <span>{{ reading.percent }}%</span>
             </template>
             <template v-else>
               <span>{{ t('device.charging') }}</span>
