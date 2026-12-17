@@ -59,7 +59,8 @@ onUnmounted(() => {
       <video
         v-else-if="state.kind === 'video'"
         :src="mediaUrl"
-        class="max-h-full max-w-full object-contain"
+        :poster="state.poster"
+        class="max-h-full max-w-full bg-black object-contain"
         controls
         autoplay
         playsinline
