@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { ChatPreviewMedia } from '~/components/chat/chat-preview'
 import type { WL_IDbMsgData } from '@vois/weila-sdk-core'
 import { WL_IDbMsgDataType } from '@vois/weila-sdk-core'
 import { useWeilaUiI18n } from '@vois/weila-sdk-ui/i18n'
-import { computed } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { toChatDisplayUrl } from '~/weila/chat-urls'
+import { getMessageThumbnailUrl } from '~/weila/thumbnail'
 
 const props = withDefaults(
   defineProps<{
@@ -14,6 +16,10 @@ const props = withDefaults(
     self: false,
   },
 )
+
+const emit = defineEmits<{
+  'preview-media': [media: ChatPreviewMedia]
+}>()
 
 const weila = useWeilaUiI18n()
 
@@ -37,47 +43,93 @@ const isVideo = computed(
 )
 const isFile = computed(() => props.message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_FILE_TYPE)
 
-const mediaUrl = computed(() => toChatDisplayUrl(fileInfo.value?.fileUrl ?? ''))
+const rawUrl = computed(() => fileInfo.value?.fileUrl ?? '')
+const displayUrl = computed(() => toChatDisplayUrl(rawUrl.value))
+const thumbnailUrl = computed(() => {
+  if (!isImage.value && !isVideo.value) return ''
+  return getMessageThumbnailUrl(displayUrl.value, isVideo.value ? 'video' : 'image')
+})
+const loadFailed = shallowRef(false)
+
+watch(thumbnailUrl, () => {
+  loadFailed.value = false
+})
+
 const mediaLabel = computed(() =>
   isImage.value ? weila.t('session.preview.image') : weila.t('session.preview.video'),
 )
+const imageFailedLabel = computed(() => weila.t('message.imageLoadFailed'))
 const fileLabel = computed(() => fileInfo.value?.fileName || weila.t('message.file'))
 const fallbackLabel = computed(() =>
   isFile.value ? fileLabel.value : weila.t('message.unsupported'),
 )
+
+function handlePreview(): void {
+  if (!rawUrl.value) return
+  emit('preview-media', { kind: isVideo.value ? 'video' : 'image', url: rawUrl.value })
+}
 </script>
 
 <template>
-  <div
+  <button
     v-if="isImage || isVideo"
-    class="flex h-50 w-40 max-w-full items-center justify-center overflow-hidden rounded-2xl"
+    type="button"
+    class="relative flex h-50 w-40 max-w-full items-center justify-center overflow-hidden rounded-2xl"
     :class="self ? 'bg-chat-accent' : 'bg-surface-field'"
+    :aria-label="mediaLabel"
+    @click="handlePreview"
   >
-    <img v-if="isImage && mediaUrl" :src="mediaUrl" alt="" class="h-full w-full object-cover" />
-    <video
-      v-else-if="isVideo && mediaUrl"
-      :src="mediaUrl"
-      class="h-full w-full object-contain"
-      controls
-      playsinline
-      preload="metadata"
+    <img
+      v-if="thumbnailUrl && !loadFailed"
+      :src="thumbnailUrl"
+      alt=""
+      class="h-full w-full object-cover"
+      @error="loadFailed = true"
     />
     <span
-      v-else
-      class="truncate px-2 text-body"
+      v-else-if="isImage"
+      class="flex flex-col items-center justify-center px-2 text-center text-small"
       :class="self ? 'text-chat-accent-text' : 'text-text-secondary'"
     >
-      {{ mediaLabel }}
+      <span v-if="thumbnailUrl" class="i-ph-image mb-1 text-2xl" aria-hidden="true" />
+      <span>{{ thumbnailUrl ? imageFailedLabel : mediaLabel }}</span>
     </span>
-  </div>
+    <span
+      v-else
+      class="flex flex-col items-center justify-center px-2 text-center text-small"
+      :class="self ? 'text-chat-accent-text' : 'text-text-secondary'"
+    >
+      <span
+        class="i-ph-video text-2xl"
+        :class="thumbnailUrl ? undefined : 'mb-1'"
+        aria-hidden="true"
+      />
+      <span v-if="!thumbnailUrl">{{ mediaLabel }}</span>
+    </span>
+    <span
+      v-if="isVideo && thumbnailUrl"
+      class="absolute inset-0 flex items-center justify-center"
+      aria-hidden="true"
+    >
+      <span class="flex h-12 w-12 items-center justify-center rounded-full bg-black/40">
+        <span class="i-ph-play ml-1 text-2xl text-white" />
+      </span>
+    </span>
+    <span
+      v-if="isVideo && fileInfo?.fileName"
+      class="absolute bottom-0 left-0 right-0 truncate bg-gradient-to-t from-black/60 to-transparent px-2 py-1 text-small text-white"
+    >
+      {{ fileInfo.fileName }}
+    </span>
+  </button>
   <div
     v-else
     class="min-w-0 max-w-full truncate rounded-3xl px-4 py-2.5 text-body"
     :class="self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-secondary'"
   >
     <a
-      v-if="mediaUrl"
-      :href="mediaUrl"
+      v-if="displayUrl"
+      :href="displayUrl"
       target="_blank"
       rel="noopener noreferrer"
       class="block truncate"
