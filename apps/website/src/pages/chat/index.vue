@@ -14,6 +14,7 @@ import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { useToast } from '~/composables/useToast'
 import { formatChatListTime } from '~/weila/chat-time'
+import { toChatDisplayUrl } from '~/weila/chat-urls'
 import { getCore, loginState, startWeilaSession } from '~/weila/core'
 import { useWeilaUiLocale } from '~/weila/ui-i18n'
 
@@ -45,7 +46,7 @@ const rows = computed(() =>
       session,
       key: sessionKey(session),
       name: session.sessionName || session.sessionId,
-      avatar: session.sessionAvatar || null,
+      avatar: toChatDisplayUrl(session.sessionAvatar ?? ''),
       preview: described.preview,
       time: formatChatListTime(session.latestUpdate || session.lastMsgData?.created || 0, t),
       unread: unreadCount(session),
