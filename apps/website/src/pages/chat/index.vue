@@ -13,7 +13,7 @@ import ChatSessionRow from '~/components/chat/ChatSessionRow.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { useToast } from '~/composables/useToast'
-import { formatChatTime } from '~/weila/chat-time'
+import { formatChatListTime } from '~/weila/chat-time'
 import { getCore, loginState, startWeilaSession } from '~/weila/core'
 import { useWeilaUiLocale } from '~/weila/ui-i18n'
 
@@ -33,6 +33,11 @@ function sessionKey(session: WL_IDbSession): string {
   return `${session.sessionId}-${session.sessionType}`
 }
 
+function unreadCount(session: WL_IDbSession): number {
+  const lastMsgId = session.lastMsgData?.msgId ?? session.lastMsgId
+  return Math.max(0, lastMsgId - session.readMsgId)
+}
+
 const rows = computed(() =>
   sessions.value.map((session) => {
     const described = describeSession({ session, t: weila.t })
@@ -41,9 +46,9 @@ const rows = computed(() =>
       key: sessionKey(session),
       name: session.sessionName || session.sessionId,
       avatar: session.sessionAvatar || null,
-      typeName: described.typeName,
       preview: described.preview,
-      time: formatChatTime(session.latestUpdate || session.latestMsgData?.created || 0, weila.t),
+      time: formatChatListTime(session.latestUpdate || session.lastMsgData?.created || 0, t),
+      unread: unreadCount(session),
       invalid: invalidSessionKeys.has(sessionKey(session)),
       deleting: crud.deletingSessionKey.value === sessionKey(session),
     }
@@ -98,7 +103,7 @@ async function confirmDelete(): Promise<void> {
 
 <template>
   <div class="page">
-    <PageHeader :title="t('chat.title')" />
+    <PageHeader :title="t('chat.messagesTitle')" />
 
     <main v-if="failed" class="p-4">
       <div class="py-12 text-center">
@@ -130,15 +135,15 @@ async function confirmDelete(): Promise<void> {
         :empty-text="weila.t('session.empty')"
         @retry="refresh()"
       >
-        <ul class="space-y-3">
+        <ul class="space-y-1">
           <ChatSessionRow
             v-for="row in rows"
             :key="row.key"
             :name="row.name"
             :avatar="row.avatar"
-            :type-name="row.typeName"
             :preview="row.preview"
             :time="row.time"
+            :unread="row.unread"
             :invalid="row.invalid"
             :deleting="row.deleting"
             @click="openSession(row.session)"

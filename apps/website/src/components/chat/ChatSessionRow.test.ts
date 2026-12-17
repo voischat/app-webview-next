@@ -10,7 +10,7 @@ function createTestI18n() {
     locale: 'en',
     messages: {
       en: {
-        chat: { ariaDeleteSession: 'Delete session', invalidBadge: 'Unavailable' },
+        chat: { invalidBadge: 'Unavailable' },
       },
     },
   })
@@ -25,6 +25,7 @@ afterEach(() => {
 })
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
+const longPress = () => new Promise<void>((resolve) => setTimeout(resolve, 650))
 
 interface RowProps {
   avatar?: string | null
@@ -33,7 +34,7 @@ interface RowProps {
   name: string
   preview: string
   time: string
-  typeName: string
+  unread?: number
   onClick?: () => void
   onDelete?: () => void
 }
@@ -54,76 +55,119 @@ function mountRow(props: RowProps): void {
   active = { app, host }
 }
 
-function buttons(): HTMLButtonElement[] {
-  return Array.from(active?.host.querySelectorAll('button') ?? [])
+function rowButton(): HTMLButtonElement {
+  const button = active?.host.querySelector('button')
+  if (!button) throw new Error('row button is missing')
+  return button
 }
 
 function rowText(): string {
-  return buttons()[0]?.textContent ?? ''
+  return rowButton().textContent ?? ''
 }
 
 describe('ChatSessionRow', () => {
-  it('renders the name, type label, preview, and time', () => {
-    mountRow({ name: 'Watch', typeName: 'Device', preview: 'Where are you?', time: '5m ago' })
+  it('renders the name, preview, and time', () => {
+    mountRow({ name: 'Watch', preview: 'Where are you?', time: '12:02' })
 
     expect(rowText()).toContain('Watch')
-    expect(rowText()).toContain('Device')
     expect(rowText()).toContain('Where are you?')
-    expect(rowText()).toContain('5m ago')
+    expect(rowText()).toContain('12:02')
+  })
+
+  it('renders the unread badge and caps it at 99+', () => {
+    mountRow({ name: 'Watch', preview: '', time: '', unread: 7 })
+    expect(rowText()).toContain('7')
+
+    mountRow({ name: 'Watch', preview: '', time: '', unread: 120 })
+    expect(rowText()).toContain('99+')
+  })
+
+  it('omits the badge when there is nothing unread', () => {
+    mountRow({ name: 'Watch', preview: '', time: '', unread: 0 })
+
+    expect(active?.host.querySelector('.bg-chat-accent')).toBeNull()
   })
 
   it('shows the invalid badge with degraded styling', () => {
-    mountRow({ name: 'Watch', typeName: 'Device', preview: '', time: '', invalid: true })
+    mountRow({ name: 'Watch', preview: '', time: '', invalid: true })
 
     expect(rowText()).toContain('Unavailable')
-    expect(active?.host.querySelector('div')?.className).toContain('opacity-60')
+    expect(rowButton().className).toContain('opacity-60')
   })
 
-  it('hides the invalid badge and degraded styling for valid sessions', () => {
-    mountRow({ name: 'Watch', typeName: 'Device', preview: '', time: '', invalid: false })
-
-    expect(rowText()).not.toContain('Unavailable')
-    expect(active?.host.querySelector('div')?.className).not.toContain('opacity-60')
-  })
-
-  it('emits click from the main row button', async () => {
+  it('emits click for a short press', async () => {
     let clicked = 0
     mountRow({
       name: 'Watch',
-      typeName: 'Device',
       preview: '',
       time: '',
       onClick: () => (clicked += 1),
     })
 
-    buttons()[0]?.click()
+    rowButton().click()
     await flush()
 
     expect(clicked).toBe(1)
   })
 
-  it('emits delete from the trailing affordance and disables it while deleting', async () => {
+  it('emits delete after a long press and suppresses the follow-up click', async () => {
+    let clicked = 0
     let deleted = 0
     mountRow({
       name: 'Watch',
-      typeName: 'Device',
+      preview: '',
+      time: '',
+      onClick: () => (clicked += 1),
+      onDelete: () => (deleted += 1),
+    })
+    const button = rowButton()
+
+    button.dispatchEvent(new Event('pointerdown'))
+    await longPress()
+    button.dispatchEvent(new Event('pointerup'))
+    button.click()
+    await flush()
+
+    expect(deleted).toBe(1)
+    expect(clicked).toBe(0)
+  })
+
+  it('does not emit delete for a short press', async () => {
+    let clicked = 0
+    let deleted = 0
+    mountRow({
+      name: 'Watch',
+      preview: '',
+      time: '',
+      onClick: () => (clicked += 1),
+      onDelete: () => (deleted += 1),
+    })
+    const button = rowButton()
+
+    button.dispatchEvent(new Event('pointerdown'))
+    button.dispatchEvent(new Event('pointerup'))
+    button.click()
+    await flush()
+
+    expect(deleted).toBe(0)
+    expect(clicked).toBe(1)
+  })
+
+  it('blocks a new long press while the session is deleting', async () => {
+    let deleted = 0
+    mountRow({
+      name: 'Watch',
       preview: '',
       time: '',
       deleting: true,
       onDelete: () => (deleted += 1),
     })
 
-    const deleteButton = buttons()[1]
-    expect(deleteButton?.disabled).toBe(true)
-
-    deleteButton?.click()
+    rowButton().dispatchEvent(new Event('pointerdown'))
+    await longPress()
+    rowButton().dispatchEvent(new Event('pointerup'))
     await flush()
+
     expect(deleted).toBe(0)
-  })
-
-  it('enables the delete affordance when not deleting', () => {
-    mountRow({ name: 'Watch', typeName: 'Device', preview: '', time: '', deleting: false })
-
-    expect(buttons()[1]?.disabled).toBe(false)
   })
 })
