@@ -316,7 +316,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
       <div class="relative min-h-0 flex-1">
         <div
           ref="listContainer"
-          class="h-full min-w-0 overflow-x-hidden overflow-y-auto px-4 pt-3 pb-20"
+          class="h-full min-w-0 overflow-x-hidden overflow-y-auto px-4 pt-3 pb-24"
           @scroll="scroll.onScroll"
         >
           <ul class="space-y-3">
