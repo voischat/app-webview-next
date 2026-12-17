@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { WL_IDbFileData, WL_IDbMsgData } from '@vois/weila-sdk-core'
 import { WL_IDbMsgDataType } from '@vois/weila-sdk-core'
 import { createWeilaUi } from '@vois/weila-sdk-ui/i18n'
-import { createApp, h } from 'vue'
+import { createApp, h, nextTick } from 'vue'
+import type { ChatPreviewMedia } from './chat-preview'
 import ChatMediaBubble from './ChatMediaBubble.vue'
 
 vi.mock('@vois/weila-sdk-core', async () => {
@@ -34,10 +35,16 @@ function mediaMessage(msgType: number, fileInfo: WL_IDbFileData): WL_IDbMsgData 
   }
 }
 
-function mountMediaBubble(message: WL_IDbMsgData, self = false): HTMLElement {
+function mountMediaBubble(
+  message: WL_IDbMsgData,
+  self = false,
+  onPreviewMedia?: (media: ChatPreviewMedia) => void,
+): HTMLElement {
   const host = document.createElement('div')
   document.body.append(host)
-  const app = createApp({ render: () => h(ChatMediaBubble, { message, self }) })
+  const app = createApp({
+    render: () => h(ChatMediaBubble, { message, self, onPreviewMedia }),
+  })
   app.use(createWeilaUi({ locale: 'en' }))
   app.mount(host)
   active = { app, host }
@@ -45,7 +52,7 @@ function mountMediaBubble(message: WL_IDbMsgData, self = false): HTMLElement {
 }
 
 describe('ChatMediaBubble', () => {
-  it('renders an image message with an https source inside a reserved box', () => {
+  it('renders an image thumbnail from the https url inside the reserved box', () => {
     const host = mountMediaBubble(
       mediaMessage(WL_IDbMsgDataType.WL_DB_MSG_DATA_IMAGE_TYPE, {
         fileSize: 10,
@@ -56,7 +63,9 @@ describe('ChatMediaBubble', () => {
 
     const image = host.querySelector('img')
     expect(image).not.toBeNull()
-    expect(image?.getAttribute('src')).toBe('https://uploads.test/photo.jpg')
+    expect(image?.getAttribute('src')).toBe(
+      'https://uploads.test/photo.jpg?x-oss-process=style/hw320',
+    )
     expect(image?.getAttribute('alt')).toBe('')
 
     const box = image?.parentElement
@@ -66,21 +75,79 @@ describe('ChatMediaBubble', () => {
     expect(box?.className).toContain('overflow-hidden')
   })
 
-  it('renders a video message with inline player attributes and an https source', () => {
+  it('joins the thumbnail process onto an existing query string', () => {
+    const host = mountMediaBubble(
+      mediaMessage(WL_IDbMsgDataType.WL_DB_MSG_DATA_IMAGE_TYPE, {
+        fileSize: 10,
+        fileUrl: 'http://uploads.test/photo.jpg?v=1',
+      }),
+    )
+
+    expect(host.querySelector('img')?.getAttribute('src')).toBe(
+      'https://uploads.test/photo.jpg?v=1&x-oss-process=style/hw320',
+    )
+  })
+
+  it('emits the raw image url on click rather than the thumbnail', () => {
+    let previewed: ChatPreviewMedia | null = null
+    const host = mountMediaBubble(
+      mediaMessage(WL_IDbMsgDataType.WL_DB_MSG_DATA_IMAGE_TYPE, {
+        fileSize: 10,
+        fileName: 'photo.jpg',
+        fileUrl: 'http://uploads.test/photo.jpg',
+      }),
+      false,
+      (media) => (previewed = media),
+    )
+
+    host.querySelector('img')?.click()
+
+    expect(previewed).toEqual({ kind: 'image', url: 'http://uploads.test/photo.jpg' })
+  })
+
+  it('shows the load-failed fallback and keeps the raw url clickable', async () => {
+    let previewed: ChatPreviewMedia | null = null
+    const host = mountMediaBubble(
+      mediaMessage(WL_IDbMsgDataType.WL_DB_MSG_DATA_IMAGE_TYPE, {
+        fileSize: 10,
+        fileUrl: 'http://uploads.test/missing.jpg',
+      }),
+      false,
+      (media) => (previewed = media),
+    )
+
+    host.querySelector('img')?.dispatchEvent(new Event('error'))
+    await nextTick()
+
+    expect(host.querySelector('img')).toBeNull()
+    expect(host.textContent).toContain('Image failed to load')
+
+    host.querySelector('button')?.click()
+    expect(previewed).toEqual({ kind: 'image', url: 'http://uploads.test/missing.jpg' })
+  })
+
+  it('renders a video snapshot thumbnail with a play glyph instead of an inline player', () => {
+    let previewed: ChatPreviewMedia | null = null
     const host = mountMediaBubble(
       mediaMessage(WL_IDbMsgDataType.WL_DB_MSG_DATA_VIDEO_TYPE, {
         fileSize: 20,
         fileName: 'clip.mp4',
         fileUrl: 'http://uploads.test/clip.mp4',
       }),
+      false,
+      (media) => (previewed = media),
     )
 
-    const video = host.querySelector('video')
-    expect(video).not.toBeNull()
-    expect(video?.getAttribute('src')).toBe('https://uploads.test/clip.mp4')
-    expect(video?.hasAttribute('controls')).toBe(true)
-    expect(video?.getAttribute('preload')).toBe('metadata')
-    expect(video?.hasAttribute('playsinline')).toBe(true)
+    expect(host.querySelector('video')).toBeNull()
+    const image = host.querySelector('img')
+    expect(image?.getAttribute('src')).toBe(
+      'https://uploads.test/clip.mp4?x-oss-process=video/snapshot,t_0,f_jpg,m_fast,w_320,ar_auto',
+    )
+    expect(host.querySelector('.i-ph-play')).not.toBeNull()
+    expect(host.textContent).toContain('clip.mp4')
+
+    image?.click()
+    expect(previewed).toEqual({ kind: 'video', url: 'http://uploads.test/clip.mp4' })
   })
 
   it('renders a file message as a link to the https url', () => {

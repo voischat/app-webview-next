@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ChatPreviewMedia } from '~/components/chat/chat-preview'
 import type { WL_IDbMsgData } from '@vois/weila-sdk-core'
 import { WL_IDbMsgDataStatus, WL_IDbMsgDataType } from '@vois/weila-sdk-core'
 import { useWeilaUiI18n } from '@vois/weila-sdk-ui/i18n'
@@ -32,7 +33,10 @@ const props = withDefaults(
   },
 )
 
-const emit = defineEmits<{ play: [message: WL_IDbMsgData] }>()
+const emit = defineEmits<{
+  play: [message: WL_IDbMsgData]
+  'preview-media': [media: ChatPreviewMedia]
+}>()
 
 const weila = useWeilaUiI18n()
 const { t } = useI18n({ useScope: 'global' })
@@ -121,7 +125,12 @@ const placeholder = computed(() => {
           @play="emit('play', $event)"
         />
       </div>
-      <ChatMediaBubble v-else-if="isMedia" :message="message" :self="self" />
+      <ChatMediaBubble
+        v-else-if="isMedia"
+        :message="message"
+        :self="self"
+        @preview-media="emit('preview-media', $event)"
+      />
       <div
         v-else
         class="min-w-0 max-w-full truncate rounded-3xl px-4 py-2.5 text-body"
