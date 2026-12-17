@@ -81,5 +81,9 @@ export function createWeilaSdkCoreMock() {
     },
     isGroupSessionType: (sessionType: number): boolean => sessionType === 2,
     isIndividualSessionType: (sessionType: number): boolean => sessionType === 1,
+    calculateAudioDuration: (frameCount: number): number => {
+      if (!frameCount || frameCount <= 0) return 0
+      return Math.max(1, Math.round(frameCount * 0.02))
+    },
   }
 }

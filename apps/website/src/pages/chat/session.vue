@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { WL_IDbMsgData, WL_IDbSession } from '@vois/weila-sdk-core'
+import { isGroupSessionType } from '@vois/weila-sdk-core'
 import {
   resolveMessageSenderInfos,
   useWeilaActiveSession,
@@ -13,11 +14,13 @@ import {
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, type LocationQueryValue } from 'vue-router'
+import Avatar from '~/components/Avatar.vue'
 import ChatComposer from '~/components/chat/ChatComposer.vue'
 import ChatMessageBubble from '~/components/chat/ChatMessageBubble.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import { useToast } from '~/composables/useToast'
 import { audioReady, getCore, loginState, loginUserInfo, startWeilaSession } from '~/weila/core'
+import { formatChatSeparatorTime, SEPARATOR_GAP_MS } from '~/weila/chat-time'
 import { useWeilaUiLocale } from '~/weila/ui-i18n'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -141,6 +144,51 @@ const realtimePttLabel = computed(() =>
   playback.realtimePttPlaying.value ? t('chat.realtimePttPlaying') : t('chat.realtimePttFinishing'),
 )
 
+const isGroupSession = computed(() => isGroupSessionType(selectedSession.value?.sessionType ?? 0))
+
+const readWatermark = shallowRef<number | null>(null)
+
+watch(
+  selectedSession,
+  (session) => {
+    if (session && readWatermark.value === null) readWatermark.value = session.readMsgId
+  },
+  { immediate: true },
+)
+
+interface ThreadSeparator {
+  kind: 'separator'
+  key: string
+  time: string
+}
+
+interface ThreadMessage {
+  kind: 'message'
+  key: string
+  message: WL_IDbMsgData
+}
+
+type ThreadItem = ThreadSeparator | ThreadMessage
+
+const threadItems = computed<ThreadItem[]>(() => {
+  const items: ThreadItem[] = []
+  let previousCreated = 0
+  for (const message of messages.value) {
+    if (previousCreated > 0 && message.created > 0) {
+      if (message.created - previousCreated > SEPARATOR_GAP_MS) {
+        items.push({
+          kind: 'separator',
+          key: `separator-${message.combo_id}`,
+          time: formatChatSeparatorTime(message.created, t),
+        })
+      }
+    }
+    items.push({ kind: 'message', key: message.combo_id, message })
+    if (message.created > 0) previousCreated = message.created
+  }
+  return items
+})
+
 watch(
   loginState,
   (state) => {
@@ -159,6 +207,10 @@ function senderOf(message: WL_IDbMsgData) {
 
 function isSelf(message: WL_IDbMsgData): boolean {
   return message.senderId === loginUserInfo.value?.userId
+}
+
+function isNewMessage(message: WL_IDbMsgData): boolean {
+  return readWatermark.value !== null && message.msgId > readWatermark.value
 }
 
 function togglePlay(message: WL_IDbMsgData): void {
@@ -198,7 +250,14 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
 
 <template>
   <div class="page h-screen flex flex-col">
-    <PageHeader :title="headerTitle" />
+    <PageHeader :title="headerTitle">
+      <div class="flex min-w-0 flex-1 items-center pl-18 pr-3">
+        <Avatar :name="headerTitle" :src="selectedSession?.sessionAvatar || null" size="md" />
+        <span class="ml-3 min-w-0 truncate text-title-compact font-semibold text-text-primary">
+          {{ headerTitle }}
+        </span>
+      </div>
+    </PageHeader>
 
     <main v-if="failed" class="p-4">
       <div class="py-12 text-center">
@@ -234,18 +293,27 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
       <div class="relative min-h-0 flex-1">
         <div ref="listContainer" class="h-full overflow-y-auto px-4 py-3" @scroll="scroll.onScroll">
           <ul class="space-y-3">
-            <ChatMessageBubble
-              v-for="message in messages"
-              :key="message.combo_id"
-              :message="message"
-              :self="isSelf(message)"
-              :sender-name="senderOf(message)?.nick ?? ''"
-              :sender-avatar="senderOf(message)?.avatar ?? null"
-              :playing="playback.playingAudioId.value === message.combo_id"
-              :paused="playback.pausedAudioId.value === message.combo_id"
-              :progress-ms="playback.playProgressMs.value"
-              @play="togglePlay"
-            />
+            <template v-for="item in threadItems" :key="item.key">
+              <div
+                v-if="item.kind === 'separator'"
+                class="py-1 text-center text-small text-text-secondary"
+              >
+                {{ item.time }}
+              </div>
+              <ChatMessageBubble
+                v-else
+                :message="item.message"
+                :self="isSelf(item.message)"
+                :show-sender="isGroupSession && !isSelf(item.message)"
+                :sender-name="senderOf(item.message)?.nick ?? ''"
+                :sender-avatar="senderOf(item.message)?.avatar ?? null"
+                :show-new-label="!isSelf(item.message) && isNewMessage(item.message)"
+                :playing="playback.playingAudioId.value === item.message.combo_id"
+                :paused="playback.pausedAudioId.value === item.message.combo_id"
+                :progress-ms="playback.playProgressMs.value"
+                @play="togglePlay"
+              />
+            </template>
           </ul>
           <div
             v-if="playback.realtimePttMessage.value"
@@ -261,7 +329,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
         <button
           v-if="scroll.showScrollButton.value"
           type="button"
-          class="icon-button absolute right-4 bottom-3 h-10 w-10 rounded-full bg-surface-elevated text-text-primary shadow-lg focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="icon-button absolute left-4 bottom-3 h-10 w-10 rounded-full bg-surface-elevated text-text-primary shadow-lg focus-visible:ring-2 focus-visible:ring-chat-accent/40"
           :aria-label="t('nav.backToTop')"
           @click="scroll.scrollToBottom()"
         >

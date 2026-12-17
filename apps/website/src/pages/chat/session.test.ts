@@ -54,7 +54,6 @@ const state = vi.hoisted(() => {
     latestUpdate: Date.now(),
     status: 1,
   }
-
   function textMessage(
     comboId: string,
     msgId: number,
@@ -187,15 +186,23 @@ const state = vi.hoisted(() => {
     messages.length = 2
     messages[0] = textMessage('m1', 1, 'hello', 2)
     messages[1] = textMessage('m2', 2, 'hi back', 1)
+    session.sessionType = 1
+    session.readMsgId = 0
+  }
+
+  function backdateFirstMessage(): void {
+    messages[0] = { ...messages[0], created: Date.now() - 10 * 60_000 }
   }
 
   return {
     logs,
     loginUser,
     core,
+    session,
     emitPttEvent,
     finishRealtime,
     resetLogs,
+    backdateFirstMessage,
     realtimePttMessage,
   }
 })
@@ -233,6 +240,7 @@ function createTestI18n() {
           realtimePttPlaying: 'Playing live voice',
           realtimePttFinishing: 'Finishing live voice',
           sessionUnavailable: 'This channel is unavailable',
+          newMessage: 'New',
         },
         translation: { loading: 'Loading…', retry: 'Try again' },
         nav: { backToTop: 'Back to top' },
@@ -399,5 +407,43 @@ describe('chat session page', () => {
 
     expect(host.textContent).toContain('This channel is unavailable')
     expect(host.querySelector('footer input[type="text"]')).toBeNull()
+  })
+
+  it('inserts a centered time separator after a five-minute gap', async () => {
+    state.backdateFirstMessage()
+    const host = await mountSession()
+
+    const separators = host.querySelectorAll('ul > div')
+    expect(separators.length).toBe(1)
+    expect(separators[0]?.className).toContain('text-center')
+    expect(separators[0]?.textContent).toMatch(/^\d{2}:\d{2}$/)
+    expect(bubbles(host).length).toBe(2)
+  })
+
+  it('renders no separator when messages are close together', async () => {
+    const host = await mountSession()
+
+    expect(host.querySelectorAll('ul > div').length).toBe(0)
+  })
+
+  it('labels received messages above the read watermark as new', async () => {
+    const host = await mountSession()
+
+    const labels = Array.from(host.querySelectorAll('span')).filter(
+      (span) => span.className.includes('text-chat-accent') && span.textContent === 'New',
+    )
+    expect(labels.length).toBe(1)
+  })
+
+  it('shows group sender avatars and names only on received messages', async () => {
+    state.session.sessionType = 2
+    const host = await mountSession('?sessionId=9001&sessionType=2')
+
+    const list = bubbles(host)
+    expect(list.length).toBe(2)
+    expect(list[0]?.textContent).toContain('Alice')
+    expect(list[0]?.querySelector('[class*="rounded-full"]')).not.toBeNull()
+    expect(list[1]?.textContent).not.toContain('Alice')
+    expect(list[1]?.querySelector('[class*="rounded-full"]')).toBeNull()
   })
 })

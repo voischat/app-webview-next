@@ -55,14 +55,14 @@ function onSubmit(): void {
 </script>
 
 <template>
-  <footer class="flex-none bg-surface-elevated px-3 pt-2 pb-[env(safe-area-inset-bottom,0px)]">
+  <footer class="relative flex-none bg-surface px-3 pt-2 pb-[env(safe-area-inset-bottom,0px)]">
     <p v-if="!audioReady" class="pb-1 text-center text-small text-text-secondary">
       {{ t('chat.audioUnavailable') }}
     </p>
     <div class="flex items-center space-x-2">
       <input
         v-model="draft"
-        class="input-field min-w-0 flex-1"
+        class="h-10 min-w-0 flex-1 rounded-full border border-chat-accent bg-surface-input px-4 text-body text-text-primary"
         type="text"
         :placeholder="t('chat.inputPlaceholder')"
         :aria-label="t('chat.inputPlaceholder')"
@@ -70,18 +70,18 @@ function onSubmit(): void {
       />
       <button
         type="button"
-        class="flex-none rounded-small bg-primary px-3 py-2 text-body text-primary-text disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
+        class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-chat-accent text-chat-accent-text disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40"
         :aria-label="t('chat.send')"
         :disabled="sendDisabled"
         @click="onSubmit"
       >
-        {{ t('chat.send') }}
+        <span class="i-ph-paper-plane-tilt text-xl" aria-hidden="true" />
       </button>
     </div>
     <div class="flex items-center pt-2">
       <button
         type="button"
-        class="icon-button h-9 w-9 focus-visible:ring-2 focus-visible:ring-primary/40"
+        class="icon-button h-9 w-9 focus-visible:ring-2 focus-visible:ring-chat-accent/40"
         :aria-label="t('chat.sendImage')"
         @click="pick('image')"
       >
@@ -89,44 +89,34 @@ function onSubmit(): void {
       </button>
       <button
         type="button"
-        class="icon-button ml-2 h-9 w-9 focus-visible:ring-2 focus-visible:ring-primary/40"
-        :aria-label="t('chat.sendVideo')"
-        @click="pick('video')"
-      >
-        <span class="i-ph-video-camera text-xl" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        class="icon-button ml-2 h-9 w-9 focus-visible:ring-2 focus-visible:ring-primary/40"
+        class="icon-button ml-2 h-9 w-9 focus-visible:ring-2 focus-visible:ring-chat-accent/40"
         :aria-label="t('chat.sendFile')"
         @click="pick('file')"
       >
-        <span class="i-ph-paperclip text-xl" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        class="ml-auto flex h-11 w-11 flex-none items-center justify-center rounded-full bg-surface-field text-text-primary disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/40"
-        :class="pttStatus === 'recording' ? 'bg-danger text-danger-text' : undefined"
-        :aria-label="pttLabel"
-        :disabled="!audioReady || pttStatus === 'processing'"
-        @pointerdown.prevent="emit('pttStart')"
-        @pointerup="emit('pttStop')"
-        @pointerleave="emit('pttStop')"
-        @pointercancel="emit('pttStop')"
-      >
-        <span
-          :class="
-            pttStatus === 'processing'
-              ? 'i-ph-spinner animate-spin'
-              : pttStatus === 'recording'
-                ? 'i-ph-microphone'
-                : 'i-ph-microphone-stage'
-          "
-          class="text-xl"
-          aria-hidden="true"
-        />
+        <span class="i-ph-file text-xl" aria-hidden="true" />
       </button>
     </div>
+    <button
+      type="button"
+      class="absolute bottom-full right-4 mb-3 flex h-14 w-14 flex-none items-center justify-center rounded-full disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40"
+      :class="
+        pttStatus === 'recording'
+          ? 'animate-pulse bg-danger text-danger-text'
+          : 'bg-chat-accent text-chat-accent-text'
+      "
+      :aria-label="pttLabel"
+      :disabled="!audioReady || pttStatus === 'processing'"
+      @pointerdown.prevent="emit('pttStart')"
+      @pointerup="emit('pttStop')"
+      @pointerleave="emit('pttStop')"
+      @pointercancel="emit('pttStop')"
+    >
+      <span
+        :class="pttStatus === 'processing' ? 'i-ph-spinner animate-spin' : 'i-ph-microphone'"
+        class="text-2xl"
+        aria-hidden="true"
+      />
+    </button>
     <input
       ref="imageInput"
       type="file"
