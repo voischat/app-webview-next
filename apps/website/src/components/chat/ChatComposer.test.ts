@@ -15,6 +15,8 @@ function createTestI18n() {
           pttRelease: 'Release to send',
           audioUnavailable: 'Voice is unavailable on this device.',
           send: 'Send',
+          sendImage: 'Send image',
+          sendFile: 'Send file',
         },
       },
     },
@@ -144,5 +146,15 @@ describe('ChatComposer', () => {
 
     expect(picked).toEqual([{ file, kind: 'image' }])
     expect(imageInput.value).toBe('')
+  })
+
+  it('shows only the image and file entries in the icon row', () => {
+    const draft = ref('')
+    const host = mountComposer(draft)
+
+    expect(host.querySelector('button[aria-label="Send image"]')).not.toBeNull()
+    expect(host.querySelector('button[aria-label="Send file"]')).not.toBeNull()
+    expect(host.querySelector('button[aria-label="Send video"]')).toBeNull()
+    expect(host.querySelector('input[accept="video/*"]')).not.toBeNull()
   })
 })

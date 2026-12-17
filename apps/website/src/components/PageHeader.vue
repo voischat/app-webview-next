@@ -52,8 +52,9 @@ function confirmUrl(): void {
     >
       <span class="i-ph-arrow-left text-xl text-text-primary" aria-hidden="true" />
     </button>
+    <slot v-if="$slots.default" />
     <button
-      v-if="debugPreview"
+      v-else-if="debugPreview"
       type="button"
       class="page-title"
       aria-haspopup="dialog"
