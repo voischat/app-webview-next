@@ -13,9 +13,12 @@ interface WorkletProcessorLike {
   port: WorkletPort
   process?: (inputs: Float32Array[], outputs: Float32Array[], params: WorkletParams) => boolean
 }
+type WorkletMessageListener = (event: { data: WorkletPayload }) => void
 interface WorkletPort {
-  onmessage: ((event: { data: WorkletPayload }) => void) | null
+  onmessage: WorkletMessageListener | null
   postMessage: (data: WorkletPayload) => void
+  addEventListener: (type: 'message', listener: WorkletMessageListener) => void
+  removeEventListener: (type: 'message', listener: WorkletMessageListener) => void
 }
 
 interface ProcessorRegistration {
@@ -26,15 +29,26 @@ interface ProcessorRegistration {
 const registrations = new Map<string, ProcessorRegistration>()
 
 function makePortPair(): [WorkletPort, WorkletPort] {
-  const processorSide: WorkletPort = { onmessage: null, postMessage: () => {} }
-  const nodeSide: WorkletPort = { onmessage: null, postMessage: () => {} }
-  processorSide.postMessage = (data) => {
-    setTimeout(() => nodeSide.onmessage?.({ data }), 0)
+  const listeners: Array<{ side: 'processor' | 'node'; listener: WorkletMessageListener }> = []
+  const deliver = (side: 'processor' | 'node', data: WorkletPayload): void => {
+    setTimeout(() => {
+      for (const entry of listeners) {
+        if (entry.side === side) entry.listener({ data })
+      }
+    }, 0)
   }
-  nodeSide.postMessage = (data) => {
-    setTimeout(() => processorSide.onmessage?.({ data }), 0)
-  }
-  return [processorSide, nodeSide]
+  const makeSide = (side: 'processor' | 'node'): WorkletPort => ({
+    onmessage: null,
+    postMessage: (data) => deliver(side === 'processor' ? 'node' : 'processor', data),
+    addEventListener: (_type, listener) => listeners.push({ side, listener }),
+    removeEventListener: (_type, listener) => {
+      const index = listeners.findIndex(
+        (entry) => entry.side === side && entry.listener === listener,
+      )
+      if (index >= 0) listeners.splice(index, 1)
+    },
+  })
+  return [makeSide('processor'), makeSide('node')]
 }
 
 interface ShimmedAudioContext {
