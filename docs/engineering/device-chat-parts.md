@@ -109,3 +109,11 @@ description: '设备聊天页 lane（W2）的 SDK 依赖、账户、麦克风、
 - 新消息标注：进页时记录 session `readMsgId` 水位，`msgId > 水位` 的他人消息气泡下方 accent 小字「新消息」。
 - Composer：输入胶囊 accent 描边 + `--color-surface-input` 填充；发送改 accent 方圆角纸飞机图标键（无文字）；图标行：图片 / 文件（相机、位置延后）；PTT = composer 右上方浮动的 accent 圆形麦克风 FAB（按住说话），移除现有圆形麦克风按钮与文字发送键。
 - 延后：表情入口（无 picker 不放假图标）、相机拍摄、位置发送。
+
+## 真机测试结论（2026-12-17，Mate 20 Pro / Android 10 / Huawei WebView 92）
+
+- 头像/列表/气泡/分隔线/无横向溢出：真机全通过（头像 https 升级后 21/21 加载）。
+- 音频 init：真机 `AudioContext` **无 audioWorklet**（Huawei WebView 版本号 92 但无该 API，实测 `'audioWorklet' in AudioContext.prototype === false`）。已落地 `audio-worklet-polyfill.ts`（ScriptProcessorNode shim：AudioWorkletProcessor 基类、registerProcessor、port 消息协议、node options 链），真机音频 init 成功、播放 wave 填充实测推进。
+- PTT 录音：卡在最后一关——App WebChromeClient 未实现 `onPermissionRequest`，getUserMedia 静默拒绝（NotAllowedError，无弹窗）。原生侧补权限桥接后 H5 即可用，跟踪于 issue #110。
+- 降级链路真机验证：init 失败 → 「当前设备不支持语音」+ PTT 禁用；polyfill 后自动解除。
+- 上滚加载锚定、kickout 文案 + 重试：真机复现并通过。
