@@ -62,7 +62,7 @@ function onSubmit(): void {
     <div class="flex items-center space-x-2">
       <input
         v-model="draft"
-        class="h-10 min-w-0 flex-1 rounded-full border border-chat-accent bg-surface-input px-4 text-body text-text-primary"
+        class="h-10 min-w-0 flex-1 rounded-full border border-solid border-chat-accent bg-surface-input px-4 text-body text-text-primary"
         type="text"
         :placeholder="t('chat.inputPlaceholder')"
         :aria-label="t('chat.inputPlaceholder')"
@@ -70,7 +70,7 @@ function onSubmit(): void {
       />
       <button
         type="button"
-        class="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-chat-accent text-chat-accent-text disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40"
+        class="flex h-10 w-14 flex-none items-center justify-center rounded-full bg-chat-accent text-chat-accent-text focus-visible:ring-2 focus-visible:ring-chat-accent/40"
         :aria-label="t('chat.send')"
         :disabled="sendDisabled"
         @click="onSubmit"
