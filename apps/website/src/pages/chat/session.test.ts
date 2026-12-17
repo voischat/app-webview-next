@@ -203,6 +203,7 @@ const state = vi.hoisted(() => {
     loginUser,
     core,
     session,
+    messages,
     emitPttEvent,
     finishRealtime,
     resetLogs,
@@ -246,6 +247,7 @@ function createTestI18n() {
           realtimePttFinishing: 'Finishing live voice',
           sessionUnavailable: 'This channel is unavailable',
           newMessage: 'New',
+          closePreview: 'Close preview',
         },
         translation: { loading: 'Loading…', retry: 'Try again' },
         nav: { backToTop: 'Back to top' },
@@ -312,6 +314,46 @@ function pttButton(host: HTMLElement): HTMLButtonElement {
 
 function bubbles(host: HTMLElement): HTMLElement[] {
   return Array.from(host.querySelectorAll('ul > li'))
+}
+
+function imageMessage(comboId: string, msgId: number): WL_IDbMsgData {
+  return {
+    combo_id: comboId,
+    senderId: 2,
+    sessionId: '9001',
+    sessionType: 1,
+    msgId,
+    created: Date.now(),
+    autoReply: 0,
+    status: 1,
+    msgType: 2,
+    fileInfo: { fileSize: 10, fileName: 'photo.jpg', fileUrl: 'http://uploads.test/photo.jpg' },
+  }
+}
+
+function locationMessage(comboId: string, msgId: number): WL_IDbMsgData {
+  return {
+    combo_id: comboId,
+    senderId: 2,
+    sessionId: '9001',
+    sessionType: 1,
+    msgId,
+    created: Date.now(),
+    autoReply: 0,
+    status: 1,
+    msgType: 5,
+    location: {
+      locationType: 'gcj02',
+      latitude: 30,
+      longitude: 120,
+      title: 'School gate',
+      address: '1 School Road',
+    },
+  }
+}
+
+function previewDialog(): HTMLElement | null {
+  return document.body.querySelector<HTMLElement>('[role="dialog"]')
 }
 
 describe('chat session page', () => {
@@ -499,5 +541,45 @@ describe('chat session page', () => {
     } finally {
       state.session.sessionAvatar = ''
     }
+  })
+
+  it('opens the fullscreen image preview from a media bubble and closes it from the backdrop', async () => {
+    state.messages.push(imageMessage('img1', 4))
+    const host = await mountSession()
+
+    const thumbnail = host.querySelector<HTMLImageElement>('ul > li img')
+    expect(thumbnail?.getAttribute('src')).toBe(
+      'https://uploads.test/photo.jpg?x-oss-process=style/hw320',
+    )
+    thumbnail?.click()
+    await settle()
+
+    const dialog = previewDialog()
+    expect(dialog).not.toBeNull()
+    expect(dialog?.querySelector('img')?.getAttribute('src')).toBe('https://uploads.test/photo.jpg')
+
+    dialog?.click()
+    await settle()
+    expect(previewDialog()).toBeNull()
+  })
+
+  it('opens the location preview from a location bubble and closes it from the close button', async () => {
+    state.messages.push(locationMessage('loc1', 4))
+    const host = await mountSession()
+
+    host.querySelector<HTMLButtonElement>('ul > li button')?.click()
+    await settle()
+
+    const dialog = previewDialog()
+    expect(dialog).not.toBeNull()
+    expect(dialog?.textContent).toContain('School gate')
+    expect(dialog?.textContent).toContain('1 School Road')
+    expect(dialog?.textContent).toContain('30, 120')
+
+    const closeButton = dialog?.querySelector<HTMLButtonElement>('button')
+    expect(closeButton?.getAttribute('aria-label')).toBe('Close preview')
+    closeButton?.click()
+    await settle()
+    expect(previewDialog()).toBeNull()
   })
 })
