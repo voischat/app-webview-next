@@ -73,7 +73,7 @@ input[type='search']::-webkit-search-cancel-button {
       'text-secondary': 'var(--color-text-secondary)',
     },
     fontFamily: {
-      sans: '"SF Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+      sans: '"SF Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif',
     },
     fontSize: {
       title: ['1.5rem', '2rem'],

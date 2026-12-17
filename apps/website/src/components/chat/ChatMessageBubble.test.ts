@@ -229,20 +229,24 @@ describe('ChatMessageBubble', () => {
     expect(active?.host.textContent).toContain('2"')
   })
 
-  it('shows the elapsed clock while an audio message plays', () => {
+  it('fills the wave to the playback ratio while an audio message plays', () => {
     mountBubble({ message: audioMessage(2), playing: true, progressMs: 500 })
 
-    expect(active?.host.textContent).toContain('0:00.5 / 0:01')
+    expect(active?.host.textContent).toContain('1"')
+    expect(active?.host.textContent).not.toContain('/')
+    expect(active?.host.querySelectorAll('.opacity-100').length).toBe(8)
+    expect(active?.host.querySelectorAll('.opacity-40').length).toBe(8)
     expect(active?.host.querySelector('button')?.getAttribute('aria-label')).toBe(
       'Pause voice message',
     )
     expect(active?.host.querySelectorAll('.chat-audio-bar-playing').length).toBeGreaterThan(0)
   })
 
-  it('keeps the clock label while paused', () => {
+  it('freezes the wave fill while paused', () => {
     mountBubble({ message: audioMessage(2), playing: true, paused: true, progressMs: 1000 })
 
-    expect(active?.host.textContent).toContain('0:01.0 / 0:01')
+    expect(active?.host.textContent).toContain('1"')
+    expect(active?.host.querySelectorAll('.opacity-100').length).toBe(16)
     expect(active?.host.querySelector('.chat-audio-bar-playing')).toBeNull()
   })
 
@@ -258,9 +262,10 @@ describe('ChatMessageBubble', () => {
     expect(active?.host.textContent).not.toContain('New')
   })
 
-  it('labels media messages with the sdk preview labels', () => {
+  it('renders image media through the shell and keeps the location label', () => {
     mountBubble({ message: imageMessage(2) })
-    expect(active?.host.textContent).toContain(translateWeilaUi('session.preview.image'))
+    const img = active?.host.querySelector('img')
+    expect(img?.getAttribute('src')).toBe('https://uploads.test/photo.jpg')
 
     mountBubble({ message: locationMessage(2) })
     expect(active?.host.textContent).toContain('School gate')
