@@ -8,7 +8,6 @@
     "unavailableNoCredentials": "当前环境暂不支持聊天。",
     "deleteSessionTitle": "删除该会话？",
     "deleteFailed": "删除会话失败。",
-    "ariaDeleteSession": "删除会话",
     "invalidBadge": "已失效",
     "audioPlay": "播放语音",
     "audioPause": "暂停播放",
@@ -24,7 +23,6 @@
     "realtimePttFinishing": "实时语音播放结束",
     "sessionUnavailable": "该频道不可用",
     "sendImage": "发送图片",
-    "sendVideo": "发送视频",
     "sendFile": "发送文件",
     "sessionEnded": "聊天会话已结束（在其他端登录或连接断开）。点击重试重新登录。"
   },
