@@ -37,26 +37,16 @@ const durationSeconds = computed(() => {
   return 0
 })
 
-function formatClock(ms: number): string {
-  const totalSeconds = Math.floor(ms / 1000)
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
-}
+const durationLabel = computed(() =>
+  durationSeconds.value > 0 ? `${Math.floor(durationSeconds.value)}"` : '',
+)
 
-function formatElapsed(ms: number, totalMs: number): string {
-  if (totalMs >= 60_000) return formatClock(ms)
-  const tenths = Math.floor((ms % 1000) / 100)
-  return `${formatClock(Math.floor(ms / 1000) * 1000)}.${tenths}`
-}
-
-const timeLabel = computed(() => {
-  if (props.playing || props.paused) {
-    if (props.progressMs === null || durationSeconds.value <= 0) return ''
-    const totalMs = durationSeconds.value * 1000
-    return `${formatElapsed(props.progressMs, totalMs)} / ${formatClock(totalMs)}`
-  }
-  return durationSeconds.value > 0 ? `${Math.floor(durationSeconds.value)}"` : ''
+const playedBarCount = computed(() => {
+  if (!props.playing) return BAR_HEIGHTS_PX.length
+  const totalMs = durationSeconds.value * 1000
+  if (props.progressMs === null || totalMs <= 0) return 0
+  const ratio = Math.min(Math.max(props.progressMs / totalMs, 0), 1)
+  return Math.floor(ratio * BAR_HEIGHTS_PX.length)
 })
 
 const animating = computed(() => props.playing && !props.paused)
@@ -87,7 +77,7 @@ const animating = computed(() => props.playing && !props.paused)
       class="chat-audio-bar w-[3px] rounded-full"
       :class="[
         self ? 'bg-chat-accent-text' : 'bg-text-primary',
-        index % 2 ? 'opacity-60' : 'opacity-100',
+        index < playedBarCount ? 'opacity-100' : 'opacity-40',
         animating ? 'chat-audio-bar-playing' : undefined,
       ]"
       :style="{
@@ -96,8 +86,8 @@ const animating = computed(() => props.playing && !props.paused)
       }"
     />
   </span>
-  <span v-if="timeLabel" class="ml-2 flex-none font-medium">
-    {{ timeLabel }}
+  <span v-if="durationLabel" class="ml-2 flex-none font-medium">
+    {{ durationLabel }}
   </span>
 </template>
 
