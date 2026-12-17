@@ -17,7 +17,11 @@ function createTestI18n() {
     locale: 'en',
     messages: {
       en: {
-        chat: { audioPlay: 'Play voice message', audioPause: 'Pause voice message' },
+        chat: {
+          audioPlay: 'Play voice message',
+          audioPause: 'Pause voice message',
+          newMessage: 'New',
+        },
       },
     },
   })
@@ -60,6 +64,28 @@ function audioMessage(senderId: number): WL_IDbMsgData {
     status: 1,
     msgType: 1,
     audioData: { frameCount: 50 },
+  }
+}
+
+function pttMessage(senderId: number): WL_IDbMsgData {
+  return {
+    combo_id: 'p1',
+    senderId,
+    sessionId: '9001',
+    sessionType: 1,
+    msgId: 5,
+    created: Date.now(),
+    autoReply: 0,
+    status: 1,
+    msgType: 7,
+    pttData: {
+      seq: 0,
+      seqInPackage: 0,
+      sourceType: 0,
+      frameCount: 100,
+      mark: 0,
+      data: new Uint8Array([1, 2]),
+    },
   }
 }
 
@@ -107,6 +133,8 @@ interface BubbleProps {
   self?: boolean
   senderAvatar?: string | null
   senderName?: string
+  showNewLabel?: boolean
+  showSender?: boolean
   onPlay?: (message: WL_IDbMsgData) => void
 }
 
@@ -126,17 +154,35 @@ function mountBubble(props: BubbleProps): void {
 }
 
 describe('ChatMessageBubble', () => {
-  it('renders text messages', () => {
+  it('renders text messages without a sender for individual sessions', () => {
     mountBubble({ message: textMessage(2, 'hello there'), senderName: 'Alice' })
 
     expect(active?.host.textContent).toContain('hello there')
-    expect(active?.host.textContent).toContain('Alice')
+    expect(active?.host.textContent).not.toContain('Alice')
+    expect(active?.host.querySelector('li')?.className).toContain('justify-start')
   })
 
-  it('mirrors self messages to the right', () => {
-    mountBubble({ message: textMessage(1, 'from me'), self: true })
+  it('shows the sender avatar and name only when requested', () => {
+    mountBubble({
+      message: textMessage(2, 'hello there'),
+      senderName: 'Alice',
+      showSender: true,
+    })
 
-    expect(active?.host.querySelector('li')?.className).toContain('flex-row-reverse')
+    expect(active?.host.textContent).toContain('Alice')
+    expect(active?.host.querySelector('li img, li [class*="rounded-full"]')).not.toBeNull()
+  })
+
+  it('never shows the sender on self messages even when requested', () => {
+    mountBubble({
+      message: textMessage(1, 'from me'),
+      self: true,
+      senderName: 'Me',
+      showSender: true,
+    })
+
+    expect(active?.host.textContent).not.toContain('Me')
+    expect(active?.host.querySelector('li')?.className).toContain('justify-end')
   })
 
   it('renders a withdrawn status without a bubble', () => {
@@ -146,7 +192,7 @@ describe('ChatMessageBubble', () => {
     expect(active?.host.textContent).not.toContain('gone')
   })
 
-  it('renders an audio bubble that emits play with the message', async () => {
+  it('renders an audio bubble with the real duration and emits play', async () => {
     const message = audioMessage(2)
     let played: WL_IDbMsgData | null = null
     mountBubble({ message, playing: false, onPlay: (m) => (played = m) })
@@ -157,15 +203,42 @@ describe('ChatMessageBubble', () => {
 
     expect(played).toBe(message)
     expect(button?.getAttribute('aria-label')).toBe('Play voice message')
+    expect(active?.host.textContent).toContain('1"')
   })
 
-  it('shows the elapsed progress while an audio message plays', () => {
-    mountBubble({ message: audioMessage(2), playing: true, progressMs: 2500 })
+  it('derives the ptt duration from the ptt frame count', () => {
+    mountBubble({ message: pttMessage(2) })
 
-    expect(active?.host.textContent).toContain('2s')
+    expect(active?.host.textContent).toContain('2"')
+  })
+
+  it('shows the elapsed clock while an audio message plays', () => {
+    mountBubble({ message: audioMessage(2), playing: true, progressMs: 500 })
+
+    expect(active?.host.textContent).toContain('0:00.5 / 0:01')
     expect(active?.host.querySelector('button')?.getAttribute('aria-label')).toBe(
       'Pause voice message',
     )
+    expect(active?.host.querySelectorAll('.chat-audio-bar-playing').length).toBeGreaterThan(0)
+  })
+
+  it('keeps the clock label while paused', () => {
+    mountBubble({ message: audioMessage(2), playing: true, paused: true, progressMs: 1000 })
+
+    expect(active?.host.textContent).toContain('0:01.0 / 0:01')
+    expect(active?.host.querySelector('.chat-audio-bar-playing')).toBeNull()
+  })
+
+  it('labels unread received messages below the bubble', () => {
+    mountBubble({ message: textMessage(2, 'unread'), showNewLabel: true })
+
+    expect(active?.host.textContent).toContain('New')
+  })
+
+  it('omits the unread label for self messages', () => {
+    mountBubble({ message: textMessage(1, 'mine'), self: true, showNewLabel: true })
+
+    expect(active?.host.textContent).not.toContain('New')
   })
 
   it('labels media messages with the sdk preview labels', () => {
