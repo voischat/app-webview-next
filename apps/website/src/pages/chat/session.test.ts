@@ -324,6 +324,13 @@ describe('chat session page', () => {
     expect(state.logs.setActiveSession).toBeGreaterThanOrEqual(1)
   })
 
+  it('stamps each message row with its combo id for the scroll anchor', async () => {
+    const host = await mountSession()
+
+    const ids = bubbles(host).map((li) => li.getAttribute('data-msg-id'))
+    expect(ids).toEqual(['m1', 'm2'])
+  })
+
   it('sends text through the gate and clears the composer', async () => {
     const host = await mountSession()
     const input = composerInput(host)
