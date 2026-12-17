@@ -45,6 +45,12 @@ function rowText(): string {
   return rowButton().textContent ?? ''
 }
 
+function teenyIcons(): string[] {
+  return Array.from(document.querySelectorAll('[class*="i-teenyicons-"]')).flatMap((el) =>
+    (el.getAttribute('class') ?? '').split(/\s+/).filter((cls) => cls.startsWith('i-teenyicons-')),
+  )
+}
+
 describe('DeviceListItem', () => {
   it('labels an online device', async () => {
     mountItem({ name: 'Watch', online: true })
@@ -62,26 +68,45 @@ describe('DeviceListItem', () => {
     expect(rowText()).not.toContain('Online')
   })
 
-  it('shows the charging label instead of a percentage above 100', async () => {
+  it('shows the charge icon and the charging label instead of a percentage above 100', async () => {
     mountItem({ name: 'Watch', online: true, battery: 150 })
     await flush()
 
+    expect(teenyIcons()).toEqual(['i-teenyicons-battery-charge-outline'])
     expect(rowText()).toContain('Charging')
     expect(rowText()).not.toContain('%')
   })
 
-  it('shows the percentage for a level reading', async () => {
+  it('shows a three-bar battery icon for a 60% level reading', async () => {
     mountItem({ name: 'Watch', online: true, battery: 60 })
     await flush()
 
+    expect(teenyIcons()).toEqual(['i-teenyicons-battery-3-outline'])
     expect(rowText()).toContain('60%')
     expect(rowText()).not.toContain('Charging')
   })
 
-  it('shows neither a percentage nor the charging label for an expired reading', async () => {
+  it('shows a one-bar battery icon at the 20% band boundary', async () => {
+    mountItem({ name: 'Watch', online: true, battery: 20 })
+    await flush()
+
+    expect(teenyIcons()).toEqual(['i-teenyicons-battery-1-outline'])
+    expect(rowText()).toContain('20%')
+  })
+
+  it('shows a five-bar battery icon at the 100% band boundary', async () => {
+    mountItem({ name: 'Watch', online: true, battery: 100 })
+    await flush()
+
+    expect(teenyIcons()).toEqual(['i-teenyicons-battery-5-outline'])
+    expect(rowText()).toContain('100%')
+  })
+
+  it('shows neither an icon nor a percentage for an expired reading', async () => {
     mountItem({ name: 'Watch', online: true, battery: 0 })
     await flush()
 
+    expect(teenyIcons()).toEqual([])
     expect(rowText()).not.toContain('%')
     expect(rowText()).not.toContain('Charging')
   })

@@ -2,9 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Avatar from '~/components/Avatar.vue'
-import IconBattery from '~/components/icons/IconBattery.vue'
-import IconCharging from '~/components/icons/IconCharging.vue'
-import { batteryReading } from '~/utils/battery'
+import { batteryReading, type BatteryBars } from '~/utils/battery'
 
 const props = withDefaults(
   defineProps<{
@@ -29,6 +27,15 @@ defineEmits<{
 const { t } = useI18n({ useScope: 'global' })
 
 const reading = computed(() => batteryReading(props.battery))
+
+const BATTERY_ICONS = {
+  1: 'i-teenyicons-battery-1-outline',
+  2: 'i-teenyicons-battery-2-outline',
+  3: 'i-teenyicons-battery-3-outline',
+  4: 'i-teenyicons-battery-4-outline',
+  5: 'i-teenyicons-battery-5-outline',
+} satisfies Record<BatteryBars, string>
+const CHARGING_ICON = 'i-teenyicons-battery-charge-outline'
 </script>
 
 <template>
@@ -58,13 +65,15 @@ const reading = computed(() => batteryReading(props.battery))
             class="ml-2 flex flex-none items-center space-x-1"
             :class="reading.kind === 'level' && reading.percent < 20 ? 'text-danger' : undefined"
           >
+            <span
+              class="h-4 w-4"
+              :class="reading.kind === 'charging' ? CHARGING_ICON : BATTERY_ICONS[reading.bars]"
+            />
             <template v-if="reading.kind === 'level'">
-              <IconBattery class="h-4 w-4" />
               <span class="sr-only">{{ t('device.battery') }}</span>
               <span>{{ reading.percent }}%</span>
             </template>
             <template v-else>
-              <IconCharging class="h-3.5 w-3.5" />
               <span>{{ t('device.charging') }}</span>
             </template>
           </span>
