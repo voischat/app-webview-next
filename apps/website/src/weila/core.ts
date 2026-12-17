@@ -1,9 +1,9 @@
-import type { WeilaCore, WL_IDbUserInfo } from '@vois/weila-sdk-core'
+import type { WeilaCore, WL_ExtEventID, WL_IDbUserInfo } from '@vois/weila-sdk-core'
 import { shallowRef } from 'vue'
 import { weilaUpload } from '~/api/client'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 
-export type WeilaFailureReason = 'no-credentials' | 'init-failed' | 'login-failed'
+export type WeilaFailureReason = 'no-credentials' | 'init-failed' | 'login-failed' | 'kicked'
 
 export type WeilaLoginState =
   | { kind: 'idle' }
@@ -38,8 +38,14 @@ function debugCredentials(): { account: string; password: string; countryCode: s
 async function ensureCore(): Promise<WeilaCore> {
   if (coreRef.value) return coreRef.value
 
-  const { createWeilaAudioInitController, setConfigData, setLogLevel, WeilaCore, WL_ConfigID } =
-    await import('@vois/weila-sdk-core')
+  const {
+    createWeilaAudioInitController,
+    setConfigData,
+    setLogLevel,
+    WeilaCore,
+    WL_ConfigID,
+    WL_ExtEventID,
+  } = await import('@vois/weila-sdk-core')
 
   setLogLevel(import.meta.env.DEV ? 'info' : 'silent')
 
@@ -90,6 +96,13 @@ async function ensureCore(): Promise<WeilaCore> {
   })
 
   instance.weila_setFileUploader(async (file, fileName) => weilaUpload(file, fileName))
+
+  instance.weila_onEvent((eventId: WL_ExtEventID) => {
+    if (eventId !== WL_ExtEventID.WL_EXT_KICKOUT_IND) return
+    coreRef.value = null
+    loginUserInfo.value = null
+    loginState.value = { kind: 'failed', reason: 'kicked' }
+  })
 
   coreRef.value = instance
   audio.initializeWithUserGestureRetry()
