@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { formatChatTime } from './chat-time'
+import { formatChatListTime, formatChatSeparatorTime } from './chat-time'
 
 function recordingT(key: string, params?: Record<string, string | number>): string {
   if (!params) return key
@@ -9,38 +9,55 @@ function recordingT(key: string, params?: Record<string, string | number>): stri
   return `${key}?${rendered}`
 }
 
-describe('formatChatTime', () => {
-  it('labels anything under a minute as just now', () => {
-    expect(formatChatTime(Date.now() - 30_000, recordingT)).toBe('time.justNow')
+function atHour(daysBack: number, hour: number, minute = 5): Date {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack, hour, minute)
+}
+
+describe('formatChatListTime', () => {
+  it('formats today as a clock time', () => {
+    const label = formatChatListTime(atHour(0, 12, 2).getTime(), recordingT)
+    expect(label).toMatch(/^\d{2}:\d{2}$/)
   })
 
-  it('labels whole minutes', () => {
-    expect(formatChatTime(Date.now() - 5 * 60_000, recordingT)).toBe('time.minutesAgo?minutes=5')
+  it('labels yesterday with the locale word', () => {
+    expect(formatChatListTime(atHour(1, 9).getTime(), recordingT)).toBe('chat.yesterday')
   })
 
-  it('labels whole hours within a day', () => {
-    expect(formatChatTime(Date.now() - 3 * 3_600_000, recordingT)).toBe('time.hoursAgo?hours=3')
+  it('formats older messages as a two-digit-year short date', () => {
+    const label = formatChatListTime(atHour(30, 9).getTime(), recordingT)
+    expect(label).toMatch(/^\d{2}\/\d{1,2}\/\d{1,2}$/)
   })
 
-  it('labels the previous calendar day as yesterday with a clock time', () => {
-    const created = startOfToday().getTime() - 12 * 3_600_000
-    const label = formatChatTime(created, recordingT)
-    expect(label.startsWith('time.yesterday?time=')).toBe(true)
+  it('normalizes second-based timestamps from the sdk', () => {
+    const seconds = Math.floor(atHour(0, 12, 2).getTime() / 1000)
+    expect(formatChatListTime(seconds, recordingT)).toMatch(/^\d{2}:\d{2}$/)
   })
 
-  it('labels days beyond yesterday within a week', () => {
-    expect(formatChatTime(Date.now() - 4 * 86_400_000, recordingT)).toBe('time.daysAgo?days=4')
-  })
-
-  it('falls back to a locale date beyond a week', () => {
-    const created = Date.now() - 30 * 86_400_000
-    const label = formatChatTime(created, recordingT)
-    expect(label.startsWith('time.')).toBe(false)
-    expect(label.length).toBeGreaterThan(0)
+  it('returns an empty label without a timestamp', () => {
+    expect(formatChatListTime(0, recordingT)).toBe('')
   })
 })
 
-function startOfToday(): Date {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-}
+describe('formatChatSeparatorTime', () => {
+  it('renders today as a bare clock time', () => {
+    const label = formatChatSeparatorTime(atHour(0, 12, 2).getTime(), recordingT)
+    expect(label).toMatch(/^\d{2}:\d{2}$/)
+  })
+
+  it('prefixes the yesterday label', () => {
+    const label = formatChatSeparatorTime(atHour(1, 21).getTime(), recordingT)
+    expect(label.startsWith('chat.yesterday ')).toBe(true)
+    expect(label).toMatch(/\d{2}:\d{2}$/)
+  })
+
+  it('renders older messages with a date and time', () => {
+    const label = formatChatSeparatorTime(atHour(30, 9).getTime(), recordingT)
+    expect(label).toContain('/')
+    expect(label).toMatch(/\d{2}:\d{2}$/)
+  })
+
+  it('returns an empty label without a timestamp', () => {
+    expect(formatChatSeparatorTime(0, recordingT)).toBe('')
+  })
+})

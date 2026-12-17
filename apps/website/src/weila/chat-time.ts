@@ -1,33 +1,37 @@
-import type { WeilaUiTranslate } from '@vois/weila-sdk-ui/i18n'
+export type ChatTimeTranslate = (key: string, params?: Record<string, string | number>) => string
 
 const MINUTE_MS = 60_000
-const HOUR_MS = 3_600_000
-const DAY_MS = 86_400_000
 
-export function formatChatTime(created: number, t: WeilaUiTranslate): string {
+export const SEPARATOR_GAP_MS = 5 * MINUTE_MS
+
+export function formatChatListTime(created: number, t: ChatTimeTranslate): string {
   if (!created) return ''
-  const elapsed = Date.now() - created
-  if (elapsed < MINUTE_MS) return t('time.justNow')
-  if (elapsed < HOUR_MS) {
-    return t('time.minutesAgo', { minutes: Math.floor(elapsed / MINUTE_MS) })
-  }
-  if (elapsed < DAY_MS) {
-    return t('time.hoursAgo', { hours: Math.floor(elapsed / HOUR_MS) })
-  }
-
-  const date = new Date(created)
-  const yesterday = startOfDayOffset(1)
-  if (isSameCalendarDay(date, yesterday)) {
-    return t('time.yesterday', { time: clockTime(date) })
-  }
-  const days = Math.floor(elapsed / DAY_MS)
-  if (days < 7) return t('time.daysAgo', { days })
-  return date.toLocaleDateString()
+  const date = new Date(normalizeToMs(created))
+  if (isToday(date)) return clockTime(date)
+  if (isYesterday(date)) return t('chat.yesterday')
+  return shortDate(date)
 }
 
-function startOfDayOffset(daysBack: number): Date {
+export function formatChatSeparatorTime(created: number, t: ChatTimeTranslate): string {
+  if (!created) return ''
+  const date = new Date(normalizeToMs(created))
+  const time = clockTime(date)
+  if (isToday(date)) return time
+  if (isYesterday(date)) return `${t('chat.yesterday')} ${time}`
+  return `${date.toLocaleDateString()} ${time}`
+}
+
+function normalizeToMs(created: number): number {
+  return created < 1e11 ? created * 1000 : created
+}
+
+function isToday(date: Date): boolean {
+  return isSameCalendarDay(date, new Date())
+}
+
+function isYesterday(date: Date): boolean {
   const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack)
+  return isSameCalendarDay(date, new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))
 }
 
 function isSameCalendarDay(a: Date, b: Date): boolean {
@@ -39,5 +43,10 @@ function isSameCalendarDay(a: Date, b: Date): boolean {
 }
 
 function clockTime(date: Date): string {
-  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
+function shortDate(date: Date): string {
+  const year = String(date.getFullYear() % 100).padStart(2, '0')
+  return `${year}/${date.getMonth() + 1}/${date.getDate()}`
 }
