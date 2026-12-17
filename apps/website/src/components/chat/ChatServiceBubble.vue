@@ -52,9 +52,8 @@ const alarmPayload = computed(() => {
     : undefined
 })
 
-const qrcodeThumbnailUrl = computed(() =>
-  getMessageThumbnailUrl(toChatDisplayUrl(qrcode.value?.url ?? ''), 'image'),
-)
+const qrcodeDisplayUrl = computed(() => toChatDisplayUrl(qrcode.value?.url ?? ''))
+const qrcodeThumbnailUrl = computed(() => getMessageThumbnailUrl(qrcodeDisplayUrl.value, 'image'))
 const qrcodeLoadFailed = shallowRef(false)
 
 watch(qrcodeThumbnailUrl, () => {
@@ -63,7 +62,7 @@ watch(qrcodeThumbnailUrl, () => {
 
 function handleQrcodeClick(): void {
   const url = qrcode.value?.url
-  if (url) emit('preview-media', { kind: 'image', url })
+  if (url && qrcodeDisplayUrl.value) emit('preview-media', { kind: 'image', url })
 }
 
 const memberNames = computed(() => {

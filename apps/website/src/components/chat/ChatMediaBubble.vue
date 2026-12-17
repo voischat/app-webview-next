@@ -65,7 +65,7 @@ const fallbackLabel = computed(() =>
 )
 
 function handlePreview(): void {
-  if (!rawUrl.value) return
+  if (!displayUrl.value) return
   emit('preview-media', { kind: isVideo.value ? 'video' : 'image', url: rawUrl.value })
 }
 </script>
@@ -117,7 +117,7 @@ function handlePreview(): void {
     </span>
     <span
       v-if="isVideo && fileInfo?.fileName"
-      class="absolute bottom-0 left-0 right-0 truncate bg-gradient-to-t from-black/60 to-transparent px-2 py-1 text-small text-white"
+      class="chat-media-caption absolute bottom-0 left-0 right-0 truncate px-2 py-1 text-small text-white"
     >
       {{ fileInfo.fileName }}
     </span>
@@ -139,3 +139,9 @@ function handlePreview(): void {
     <template v-else>{{ fallbackLabel }}</template>
   </div>
 </template>
+
+<style>
+.chat-media-caption {
+  background-image: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent);
+}
+</style>

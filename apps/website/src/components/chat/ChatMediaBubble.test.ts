@@ -178,11 +178,14 @@ describe('ChatMediaBubble', () => {
   })
 
   it('keeps the reserved box with a preview label when the image url is unusable', () => {
+    let previewed: ChatPreviewMedia | null = null
     const host = mountMediaBubble(
       mediaMessage(WL_IDbMsgDataType.WL_DB_MSG_DATA_IMAGE_TYPE, {
         fileSize: 10,
         fileUrl: 'ftp://uploads.test/photo.jpg',
       }),
+      false,
+      (media) => (previewed = media),
     )
 
     expect(host.querySelector('img')).toBeNull()
@@ -190,5 +193,8 @@ describe('ChatMediaBubble', () => {
     expect(box).not.toBeNull()
     expect(box?.className).toContain('h-50')
     expect(box?.textContent?.trim()).toBe('[Image]')
+
+    host.querySelector('button')?.click()
+    expect(previewed).toBeNull()
   })
 })
