@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import Avatar from '~/components/Avatar.vue'
 import ChatLocationBubble from '~/components/chat/ChatLocationBubble.vue'
 import ChatMediaBubble from '~/components/chat/ChatMediaBubble.vue'
+import ChatServiceBubble from '~/components/chat/ChatServiceBubble.vue'
 import ChatVoiceBubble from '~/components/chat/ChatVoiceBubble.vue'
 import type { ChatLocation } from '~/weila/chat-location'
 
@@ -61,6 +62,9 @@ const isMedia = computed(
 )
 const isLocation = computed(
   () => props.message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_LOCATION_TYPE,
+)
+const isService = computed(
+  () => props.message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_SERVICE_TYPE,
 )
 
 const withdrawnLabel = computed(() =>
@@ -131,6 +135,13 @@ const textBubbleSize = computed(() => (emojiOnly.value ? 'text-[2rem] leading-8'
         v-else-if="isLocation"
         :message="message"
         :self="self"
+        @preview-location="emit('preview-location', $event)"
+      />
+      <ChatServiceBubble
+        v-else-if="isService"
+        :message="message"
+        :self="self"
+        @preview-media="emit('preview-media', $event)"
         @preview-location="emit('preview-location', $event)"
       />
       <div
