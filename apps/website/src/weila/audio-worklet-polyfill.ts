@@ -1,5 +1,14 @@
 type WorkletPayload = Float32Array | ArrayBuffer
 type WorkletParams = Record<string, Float32Array>
+type WorkletProcessorNodeOptions = {
+  wasmData: ArrayBuffer
+  workerName?: string
+  playerType?: number
+}
+type WorkletNodeOptions = {
+  channelCount?: number
+  processorOptions?: WorkletProcessorNodeOptions
+}
 
 interface WorkletProcessorLike {
   port: WorkletPort
@@ -75,10 +84,12 @@ function addModuleSource(ctx: ShimmedAudioContext, source: string): void {
   const AudioWorkletProcessor = class {
     port: WorkletPort
     sampleRate: number
-    constructor() {
+    options: WorkletNodeOptions | undefined
+    constructor(options?: WorkletNodeOptions) {
       const [processorPort] = makePortPair()
       this.port = processorPort
       this.sampleRate = ctx.sampleRate
+      this.options = options
     }
   }
   const registerProcessor = (name: string, ctor: new () => WorkletProcessorLike): void => {
