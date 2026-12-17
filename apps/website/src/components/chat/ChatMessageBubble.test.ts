@@ -4,6 +4,7 @@ import type { WL_IDbMsgData } from '@vois/weila-sdk-core'
 import { translateWeilaUi } from '@vois/weila-sdk-ui/i18n'
 import { createApp, h } from 'vue'
 import { createI18n } from 'vue-i18n'
+import type { ChatPreviewMedia } from './chat-preview'
 import ChatMessageBubble from './ChatMessageBubble.vue'
 
 vi.mock('@vois/weila-sdk-core', async () => {
@@ -136,6 +137,7 @@ interface BubbleProps {
   showNewLabel?: boolean
   showSender?: boolean
   onPlay?: (message: WL_IDbMsgData) => void
+  onPreviewMedia?: (media: ChatPreviewMedia) => void
 }
 
 function mountBubble(props: BubbleProps): void {
@@ -146,6 +148,7 @@ function mountBubble(props: BubbleProps): void {
       h(ChatMessageBubble, {
         ...props,
         onPlay: props.onPlay,
+        onPreviewMedia: props.onPreviewMedia,
       }),
   })
   app.use(createTestI18n())
@@ -262,11 +265,20 @@ describe('ChatMessageBubble', () => {
     expect(active?.host.textContent).not.toContain('New')
   })
 
-  it('renders image media through the shell and keeps the location label', () => {
-    mountBubble({ message: imageMessage(2) })
-    const img = active?.host.querySelector('img')
-    expect(img?.getAttribute('src')).toBe('https://uploads.test/photo.jpg')
+  it('renders image media with its thumbnail and forwards the raw preview url', () => {
+    let previewed: ChatPreviewMedia | null = null
+    mountBubble({ message: imageMessage(2), onPreviewMedia: (media) => (previewed = media) })
 
+    const img = active?.host.querySelector('img')
+    expect(img?.getAttribute('src')).toBe(
+      'https://uploads.test/photo.jpg?x-oss-process=style/hw320',
+    )
+
+    img?.click()
+    expect(previewed).toEqual({ kind: 'image', url: 'https://uploads.test/photo.jpg' })
+  })
+
+  it('keeps the location label in the shell', () => {
     mountBubble({ message: locationMessage(2) })
     expect(active?.host.textContent).toContain('School gate')
   })
