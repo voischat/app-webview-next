@@ -147,7 +147,12 @@ describe('ChatMediaBubble', () => {
     expect(host.textContent).toContain('clip.mp4')
 
     image?.click()
-    expect(previewed).toEqual({ kind: 'video', url: 'http://uploads.test/clip.mp4' })
+    expect(previewed).toEqual({
+      kind: 'video',
+      url: 'http://uploads.test/clip.mp4',
+      poster:
+        'https://uploads.test/clip.mp4?x-oss-process=video/snapshot,t_0,f_jpg,m_fast,w_320,ar_auto',
+    })
   })
 
   it('renders a file message as a link to the https url', () => {

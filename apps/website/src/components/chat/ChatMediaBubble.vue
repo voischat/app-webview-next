@@ -66,7 +66,11 @@ const fallbackLabel = computed(() =>
 
 function handlePreview(): void {
   if (!displayUrl.value) return
-  emit('preview-media', { kind: isVideo.value ? 'video' : 'image', url: rawUrl.value })
+  emit('preview-media', {
+    kind: isVideo.value ? 'video' : 'image',
+    url: rawUrl.value,
+    poster: isVideo.value ? thumbnailUrl.value : undefined,
+  })
 }
 </script>
 
