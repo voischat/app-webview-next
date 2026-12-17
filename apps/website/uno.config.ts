@@ -49,6 +49,8 @@ input[type='search']::-webkit-search-cancel-button {
   ],
   theme: {
     colors: {
+      'chat-accent': 'var(--color-chat-accent)',
+      'chat-accent-text': 'var(--color-chat-accent-text)',
       primary: 'var(--color-primary)',
       'primary-text': 'var(--color-primary-text)',
       danger: 'var(--color-danger)',

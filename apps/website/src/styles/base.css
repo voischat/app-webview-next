@@ -1,4 +1,6 @@
 :root {
+  --color-chat-accent: #00bb90;
+  --color-chat-accent-text: #ffffff;
   --color-primary: #54b893;
   --color-primary-text: #ffffff;
   --color-danger: #d6322d;

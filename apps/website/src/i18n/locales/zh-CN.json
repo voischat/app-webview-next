@@ -1,6 +1,9 @@
 {
   "chat": {
     "title": "聊天",
+    "messagesTitle": "消息",
+    "yesterday": "昨天",
+    "newMessage": "新消息",
     "unavailableTitle": "聊天不可用",
     "unavailableNoCredentials": "当前环境暂不支持聊天。",
     "deleteSessionTitle": "删除该会话？",
