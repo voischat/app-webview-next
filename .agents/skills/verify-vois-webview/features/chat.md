@@ -20,22 +20,28 @@ controlled 聊天不可用 screen with retry.
 
 ## Journeys
 
-1. **List render.** `http://localhost:3021/#/chat` → rows sorted most-recent-first,
-   each with avatar, name, type label (个人/群组), last-message preview, trash
-   affordance. SDK labels come from `translateWeilaUi`; row strings from the app
-   `chat.*` locale namespace. Empty list renders 暂无频道.
-2. **Open a session.** Click a row → `/chat/session` for that id; header shows the
-   session name; history bubbles render (self right, others left with sender name);
-   the audio bubble shows a play button. A `latestMsgData` without a usable
-   timestamp renders no time (never an epoch date).
-3. **Send text.** Type in the composer, press Enter or 发送 → the bubble lands in
-   the list. Side effect in the capture: `[MOD:session] 发送消息成功,返回结果id: …`.
+1. **List render.** `http://localhost:3021/#/chat` → title 消息; rows sorted most-recent-first,
+   each a flat row (no card border): 48px avatar, bold name, right-aligned time (今天 HH:MM /
+   昨天 / yy/M/d), second line preview with a right-aligned unread badge (accent pill, 99+
+   capped, hidden at 0). Long-press (~500ms) opens the delete confirm; there is no trash
+   button. SDK labels come from `translateWeilaUi`; row strings from the app `chat.*` locale
+   namespace. Empty list renders 暂无频道.
+2. **Open a session.** Click a row → `/chat/session` for that id; header shows the session
+   avatar and name; history bubbles render (self right on accent green, others left on
+   gray; group sessions add sender avatar + name above received bubbles only); centered
+   time separators appear after >5-minute gaps; the audio bubble shows an outlined play
+   circle, waveform bars, and the real duration `N"` (elapsed/total clock while playing).
+   Received messages above the entry-time `readMsgId` watermark carry a 新消息 label under
+   the bubble. A `lastMsgData` without a usable timestamp renders no time (never an epoch
+   date).3. **Send text.** Type in the composer, press Enter or the paper-plane button → the bubble
+   lands in the list. Side effect in the capture: `[MOD:session] 发送消息成功,返回结果id: …`.
    The gate sequence is check → clear → send; the composer clears before the send
    resolves.
-4. **PTT hold.** Pointer-down on the mic button flips it to 松开发送 (recording),
-   pointer-up back to 按住说话. Desktop browsers raise a real mic permission prompt
-   on first use; `--use-fake-device-for-media-stream` covers it in scripted runs.
-   Denied mic surfaces the error toast through the part's `onError`.
+4. **PTT hold.** Pointer-down on the floating mic FAB above the composer's right side flips
+   it to 松开发送 (recording, danger-tinted pulse), pointer-up back to 按住说话. Desktop
+   browsers raise a real mic permission prompt on first use; `--use-fake-device-for-media-stream`
+   covers it in scripted runs. Denied mic surfaces the error toast through the part's
+   `onError`.
 5. **Dark theme.** `?theme=dark` rides the debug page params; both pages render the
    dark token set with no light leakage.
 
