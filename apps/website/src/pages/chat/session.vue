@@ -20,7 +20,7 @@ import ChatMessageBubble from '~/components/chat/ChatMessageBubble.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import { useToast } from '~/composables/useToast'
 import { audioReady, getCore, loginState, loginUserInfo, startWeilaSession } from '~/weila/core'
-import { formatChatSeparatorTime, SEPARATOR_GAP_MS } from '~/weila/chat-time'
+import { formatChatSeparatorTime, normalizeCreatedMs, SEPARATOR_GAP_MS } from '~/weila/chat-time'
 import { useWeilaUiLocale } from '~/weila/ui-i18n'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -174,17 +174,18 @@ const threadItems = computed<ThreadItem[]>(() => {
   const items: ThreadItem[] = []
   let previousCreated = 0
   for (const message of messages.value) {
-    if (previousCreated > 0 && message.created > 0) {
-      if (message.created - previousCreated > SEPARATOR_GAP_MS) {
+    const created = message.created > 0 ? normalizeCreatedMs(message.created) : 0
+    if (previousCreated > 0 && created > 0) {
+      if (created - previousCreated > SEPARATOR_GAP_MS) {
         items.push({
           kind: 'separator',
           key: `separator-${message.combo_id}`,
-          time: formatChatSeparatorTime(message.created, t),
+          time: formatChatSeparatorTime(created, t),
         })
       }
     }
     items.push({ kind: 'message', key: message.combo_id, message })
-    if (message.created > 0) previousCreated = message.created
+    if (created > 0) previousCreated = created
   }
   return items
 })

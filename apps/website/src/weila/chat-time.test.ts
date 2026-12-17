@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { formatChatListTime, formatChatSeparatorTime } from './chat-time'
+import { formatChatListTime, formatChatSeparatorTime, normalizeCreatedMs } from './chat-time'
 
 function recordingT(key: string, params?: Record<string, string | number>): string {
   if (!params) return key
@@ -13,6 +13,18 @@ function atHour(daysBack: number, hour: number, minute = 5): Date {
   const now = new Date()
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack, hour, minute)
 }
+
+describe('normalizeCreatedMs', () => {
+  it('passes millisecond timestamps through', () => {
+    const ms = Date.now()
+    expect(normalizeCreatedMs(ms)).toBe(ms)
+  })
+
+  it('scales second-based sdk timestamps to milliseconds', () => {
+    const seconds = Math.floor(Date.now() / 1000)
+    expect(normalizeCreatedMs(seconds)).toBe(seconds * 1000)
+  })
+})
 
 describe('formatChatListTime', () => {
   it('formats today as a clock time', () => {
