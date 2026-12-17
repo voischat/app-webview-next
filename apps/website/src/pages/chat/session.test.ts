@@ -458,4 +458,39 @@ describe('chat session page', () => {
     expect(list[1]?.textContent).not.toContain('Alice')
     expect(list[1]?.querySelector('[class*="rounded-full"]')).toBeNull()
   })
+
+  it('upgrades http avatar links to https on the header and group senders', async () => {
+    state.session.sessionType = 2
+    state.session.sessionAvatar =
+      'http://weilaavatar.oss-cn-shenzhen.aliyuncs.com/usr/g/33810/bc12_avt.jpg?v=1785139905'
+    state.loginUser.avatar =
+      'http://weilaavatar.oss-cn-shenzhen.aliyuncs.com/usr/u/441/d784_avt.jpg?v=2'
+    try {
+      const host = await mountSession('?sessionId=9001&sessionType=2')
+
+      const headerSrc = host.querySelector('header img')?.getAttribute('src')
+      expect(headerSrc).toBe(
+        'https://weilaavatar.oss-cn-shenzhen.aliyuncs.com/usr/g/33810/bc12_avt.jpg?v=1785139905',
+      )
+      const senderSrc = bubbles(host)[0]?.querySelector('img')?.getAttribute('src')
+      expect(senderSrc).toBe(
+        'https://weilaavatar.oss-cn-shenzhen.aliyuncs.com/usr/u/441/d784_avt.jpg?v=2',
+      )
+    } finally {
+      state.session.sessionAvatar = ''
+      state.loginUser.avatar = ''
+    }
+  })
+
+  it('drops junk avatar links so the initials fallback renders', async () => {
+    state.session.sessionAvatar = 'javascript:alert(1)'
+    try {
+      const host = await mountSession()
+
+      expect(host.querySelector('header img')).toBeNull()
+      expect(host.querySelector('header [class*="rounded-full"]')).not.toBeNull()
+    } finally {
+      state.session.sessionAvatar = ''
+    }
+  })
 })

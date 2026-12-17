@@ -21,6 +21,7 @@ import PageHeader from '~/components/PageHeader.vue'
 import { useToast } from '~/composables/useToast'
 import { audioReady, getCore, loginState, loginUserInfo, startWeilaSession } from '~/weila/core'
 import { formatChatSeparatorTime, normalizeCreatedMs, SEPARATOR_GAP_MS } from '~/weila/chat-time'
+import { toChatDisplayUrl } from '~/weila/chat-urls'
 import { useWeilaUiLocale } from '~/weila/ui-i18n'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -253,7 +254,11 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
   <div class="page h-screen flex flex-col">
     <PageHeader :title="headerTitle">
       <div class="flex min-w-0 flex-1 items-center pl-18 pr-3">
-        <Avatar :name="headerTitle" :src="selectedSession?.sessionAvatar || null" size="md" />
+        <Avatar
+          :name="headerTitle"
+          :src="toChatDisplayUrl(selectedSession?.sessionAvatar ?? '')"
+          size="md"
+        />
         <span class="ml-3 min-w-0 truncate text-title-compact font-semibold text-text-primary">
           {{ headerTitle }}
         </span>
@@ -311,7 +316,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
                 :self="isSelf(item.message)"
                 :show-sender="isGroupSession && !isSelf(item.message)"
                 :sender-name="senderOf(item.message)?.nick ?? ''"
-                :sender-avatar="senderOf(item.message)?.avatar ?? null"
+                :sender-avatar="toChatDisplayUrl(senderOf(item.message)?.avatar ?? '')"
                 :show-new-label="!isSelf(item.message) && isNewMessage(item.message)"
                 :playing="playback.playingAudioId.value === item.message.combo_id"
                 :paused="playback.pausedAudioId.value === item.message.combo_id"
