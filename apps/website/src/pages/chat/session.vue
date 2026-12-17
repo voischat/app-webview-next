@@ -292,12 +292,16 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
 
     <template v-else>
       <div class="relative min-h-0 flex-1">
-        <div ref="listContainer" class="h-full overflow-y-auto px-4 py-3" @scroll="scroll.onScroll">
+        <div
+          ref="listContainer"
+          class="h-full overflow-y-auto px-4 pt-3 pb-20"
+          @scroll="scroll.onScroll"
+        >
           <ul class="space-y-3">
             <template v-for="item in threadItems" :key="item.key">
               <div
                 v-if="item.kind === 'separator'"
-                class="py-1 text-center text-small text-text-secondary"
+                class="py-1 text-center text-small text-text-primary"
               >
                 {{ item.time }}
               </div>
