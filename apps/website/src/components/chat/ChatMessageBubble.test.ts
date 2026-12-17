@@ -141,6 +141,28 @@ function unknownMessage(senderId: number): WL_IDbMsgData {
   }
 }
 
+function serviceMessage(senderId: number): WL_IDbMsgData {
+  return {
+    combo_id: 's1',
+    senderId,
+    sessionId: '9001',
+    sessionType: 1,
+    msgId: 7,
+    created: Date.now(),
+    autoReply: 0,
+    status: 1,
+    msgType: 8,
+    servicePayload: {
+      type: 'alarm-sos',
+      userNick: 'Bob',
+      latitude: 30,
+      longitude: 120,
+      address: 'West Lake',
+      info: 'SOS pressed',
+    },
+  }
+}
+
 interface BubbleProps {
   message: WL_IDbMsgData
   paused?: boolean
@@ -311,6 +333,24 @@ describe('ChatMessageBubble', () => {
       longitude: 120,
       name: 'School gate',
       address: '1 School Road',
+    })
+  })
+
+  it('renders a service bubble and forwards its location preview', () => {
+    let previewed: ChatLocation | null = null
+    mountBubble({
+      message: serviceMessage(2),
+      onPreviewLocation: (location) => (previewed = location),
+    })
+
+    expect(active?.host.textContent).toContain(translateWeilaUi('message.alarmSos'))
+
+    active?.host.querySelector('button')?.click()
+    expect(previewed).toEqual({
+      latitude: 30,
+      longitude: 120,
+      name: 'West Lake',
+      address: 'West Lake',
     })
   })
 
