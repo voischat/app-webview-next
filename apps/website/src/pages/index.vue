@@ -20,6 +20,10 @@ const testToolsEnabled = loginEnabled
 
       <SavedLoginAccounts :can-add-account="loginEnabled" />
       <nav class="space-y-3" :aria-label="t('home.title')">
+        <RouterLink to="/chat" class="min-h-12 w-full nav-item">
+          <span>{{ t('chat.messagesTitle') }}</span>
+          <span class="row-chevron" aria-hidden="true" />
+        </RouterLink>
         <RouterLink to="/help" class="min-h-12 w-full nav-item">
           <span>{{ t('home.helpCenter') }}</span>
           <span class="row-chevron" aria-hidden="true" />
