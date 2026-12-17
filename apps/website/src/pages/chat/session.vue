@@ -16,12 +16,15 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, type LocationQueryValue } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
 import ChatComposer from '~/components/chat/ChatComposer.vue'
+import ChatMediaPreview from '~/components/chat/ChatMediaPreview.vue'
 import ChatMessageBubble from '~/components/chat/ChatMessageBubble.vue'
+import type { ChatPreviewMedia, ChatPreviewState } from '~/components/chat/chat-preview'
 import PageHeader from '~/components/PageHeader.vue'
 import { useToast } from '~/composables/useToast'
 import { audioReady, getCore, loginState, loginUserInfo, startWeilaSession } from '~/weila/core'
 import { formatChatSeparatorTime, normalizeCreatedMs, SEPARATOR_GAP_MS } from '~/weila/chat-time'
 import { toChatDisplayUrl } from '~/weila/chat-urls'
+import type { ChatLocation } from '~/weila/chat-location'
 import { useWeilaUiLocale } from '~/weila/ui-i18n'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -131,6 +134,8 @@ const senderInfos = computed(() =>
 
 const draft = shallowRef('')
 
+const preview = shallowRef<ChatPreviewState | null>(null)
+
 const sessionUnavailable = computed(
   () =>
     ready.value &&
@@ -221,6 +226,18 @@ function togglePlay(message: WL_IDbMsgData): void {
     return
   }
   void playback.play(message)
+}
+
+function openPreviewMedia(media: ChatPreviewMedia): void {
+  preview.value = media
+}
+
+function openPreviewLocation(location: ChatLocation): void {
+  preview.value = { kind: 'location', location }
+}
+
+function closePreview(): void {
+  preview.value = null
 }
 
 async function submitText(): Promise<void> {
@@ -323,6 +340,8 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
                 :paused="playback.pausedAudioId.value === item.message.combo_id"
                 :progress-ms="playback.playProgressMs.value"
                 @play="togglePlay"
+                @preview-media="openPreviewMedia"
+                @preview-location="openPreviewLocation"
               />
             </template>
           </ul>
@@ -358,5 +377,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
         @pick-file="onPickFile"
       />
     </template>
+
+    <ChatMediaPreview v-if="preview" :state="preview" @close="closePreview" />
   </div>
 </template>
