@@ -57,6 +57,19 @@ const withdrawnLabel = computed(() =>
   weila.t(props.self ? 'message.withdrawnByMe' : 'message.withdrawnByOther'),
 )
 
+const EMOJI_CHAR =
+  /[#*0-9]\uFE0F?\u20E3|[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2934}-\u{2935}\u{3030}\u{303D}\u{3297}\u{3299}]/u
+const EMOJI_RUN =
+  /^(?:\s|[#*0-9]\uFE0F?\u20E3|[\u{1F000}-\u{1FAFF}\u{1F1E6}-\u{1F1FF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2934}-\u{2935}\u{3030}\u{303D}\u{3297}\u{3299}\u{FE0F}\u{200D}])+$/u
+
+function isEmojiOnlyText(text: string): boolean {
+  return text !== '' && EMOJI_CHAR.test(text) && EMOJI_RUN.test(text)
+}
+
+const emojiOnly = computed(() => isEmojiOnlyText(props.message.textData ?? ''))
+
+const textBubbleSize = computed(() => (emojiOnly.value ? 'text-[2rem] leading-8' : 'text-body'))
+
 const placeholder = computed(() => {
   const message = props.message
   switch (message.msgType) {
@@ -84,10 +97,11 @@ const placeholder = computed(() => {
       <p v-if="withdrawn" class="text-small text-text-secondary">{{ withdrawnLabel }}</p>
       <div
         v-else-if="isText"
-        class="min-w-0 max-w-full break-words rounded-3xl px-4 py-2.5 text-body"
-        :class="
-          self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-primary'
-        "
+        class="min-w-0 max-w-full break-words rounded-3xl px-4 py-2.5"
+        :class="[
+          textBubbleSize,
+          self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-primary',
+        ]"
       >
         {{ message.textData }}
       </div>
