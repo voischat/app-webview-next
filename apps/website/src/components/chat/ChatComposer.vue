@@ -62,7 +62,7 @@ function onSubmit(): void {
     <div class="flex items-center space-x-2">
       <input
         v-model="draft"
-        class="h-10 min-w-0 flex-1 rounded-full border border-solid border-chat-accent bg-surface-input px-4 text-body text-text-primary"
+        class="h-10 min-w-0 flex-1 rounded-full border! border-solid! border-chat-accent! bg-surface-input px-4 text-body text-text-primary"
         type="text"
         :placeholder="t('chat.inputPlaceholder')"
         :aria-label="t('chat.inputPlaceholder')"
