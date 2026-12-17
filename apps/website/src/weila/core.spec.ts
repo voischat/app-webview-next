@@ -20,6 +20,7 @@ const fakes = vi.hoisted(() => {
   let failLogin = false
   let failInit = false
   let audioHandlers: FakeAudioHandlers = {}
+  let eventCallback: ((eventId: number) => void) | null = null
   const loginResult = { userId: 10100464, nick: 'test-user' }
   return {
     get loginCalls() {
@@ -36,6 +37,9 @@ const fakes = vi.hoisted(() => {
     },
     get audioHandlers() {
       return audioHandlers
+    },
+    get eventCallback() {
+      return eventCallback
     },
     get loginResult() {
       return loginResult
@@ -57,6 +61,9 @@ const fakes = vi.hoisted(() => {
     captureAudioHandlers(handlers: FakeAudioHandlers): void {
       audioHandlers = handlers
     },
+    captureEventCallback(callback: (eventId: number) => void): void {
+      eventCallback = callback
+    },
     setFailLogin(value: boolean): void {
       failLogin = value
     },
@@ -71,6 +78,7 @@ const fakes = vi.hoisted(() => {
       failLogin = false
       failInit = false
       audioHandlers = {}
+      eventCallback = null
     },
   }
 })
@@ -78,6 +86,7 @@ const fakes = vi.hoisted(() => {
 vi.mock('@vois/weila-sdk-core', () => ({
   setLogLevel: () => {},
   setConfigData: () => {},
+  WL_ExtEventID: { WL_EXT_KICKOUT_IND: 27 },
   WL_ConfigID: {
     WL_RES_RING_START_PLAY_ID: 0,
     WL_RES_RING_STOP_PLAY_ID: 1,
@@ -105,6 +114,10 @@ vi.mock('@vois/weila-sdk-core', () => ({
 
     weila_setFileUploader(next: WL_FileUploader) {
       fakes.setUploader(next)
+    }
+
+    weila_onEvent(callback: (eventId: number) => void) {
+      fakes.captureEventCallback(callback)
     }
 
     weila_login() {
@@ -275,6 +288,20 @@ describe('weila core bootstrap', () => {
     expect(weila.loginState.value).toEqual({ kind: 'failed', reason: 'no-credentials' })
     expect(weila.getCore()).toBeNull()
     expect(fakes.initCalls).toBe(0)
+  })
+
+  it('drops the core and fails kicked when the kickout event fires', async () => {
+    const weila = await freshModule()
+    stubDebugCredentials()
+
+    await weila.startWeilaSession()
+    expect(weila.getCore()).not.toBeNull()
+
+    fakes.eventCallback?.(27)
+
+    expect(weila.loginState.value).toEqual({ kind: 'failed', reason: 'kicked' })
+    expect(weila.getCore()).toBeNull()
+    expect(weila.loginUserInfo.value).toBeNull()
   })
 
   it('collapses concurrent starts into one init and one login', async () => {

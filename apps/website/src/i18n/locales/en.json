@@ -22,7 +22,8 @@
     "sessionUnavailable": "This channel is unavailable",
     "sendImage": "Send image",
     "sendVideo": "Send video",
-    "sendFile": "Send file"
+    "sendFile": "Send file",
+    "sessionEnded": "The chat session ended (signed in elsewhere or disconnected). Tap retry to sign in again."
   },
   "nav": {
     "back": "Back",

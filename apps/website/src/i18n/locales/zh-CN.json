@@ -22,7 +22,8 @@
     "sessionUnavailable": "该频道不可用",
     "sendImage": "发送图片",
     "sendVideo": "发送视频",
-    "sendFile": "发送文件"
+    "sendFile": "发送文件",
+    "sessionEnded": "聊天会话已结束（在其他端登录或连接断开）。点击重试重新登录。"
   },
   "nav": {
     "back": "返回",
