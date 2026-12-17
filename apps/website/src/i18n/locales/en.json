@@ -8,7 +8,6 @@
     "unavailableNoCredentials": "Chat is not available in this build.",
     "deleteSessionTitle": "Delete this session?",
     "deleteFailed": "Could not delete the session.",
-    "ariaDeleteSession": "Delete session",
     "invalidBadge": "Unavailable",
     "audioPlay": "Play voice message",
     "audioPause": "Pause voice message",
@@ -24,7 +23,6 @@
     "realtimePttFinishing": "Finishing live voice",
     "sessionUnavailable": "This channel is unavailable",
     "sendImage": "Send image",
-    "sendVideo": "Send video",
     "sendFile": "Send file",
     "sessionEnded": "The chat session ended (signed in elsewhere or disconnected). Tap retry to sign in again."
   },
