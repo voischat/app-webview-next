@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import type { WL_IDbMsgData } from '@vois/weila-sdk-core'
-import {
-  calculateAudioDuration,
-  WL_IDbMsgDataStatus,
-  WL_IDbMsgDataType,
-} from '@vois/weila-sdk-core'
+import { WL_IDbMsgDataStatus, WL_IDbMsgDataType } from '@vois/weila-sdk-core'
 import { useWeilaUiI18n } from '@vois/weila-sdk-ui/i18n'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Avatar from '~/components/Avatar.vue'
-
-const BAR_HEIGHTS_PX = [6, 14, 8, 18, 10, 6, 16, 8, 20, 12, 6, 14, 8, 18, 10, 7]
+import ChatMediaBubble from '~/components/chat/ChatMediaBubble.vue'
+import ChatVoiceBubble from '~/components/chat/ChatVoiceBubble.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -50,6 +46,12 @@ const isAudio = computed(
     props.message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_AUDIO_TYPE ||
     props.message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_PTT_TYPE,
 )
+const isMedia = computed(
+  () =>
+    props.message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_IMAGE_TYPE ||
+    props.message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_VIDEO_TYPE ||
+    props.message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_FILE_TYPE,
+)
 
 const withdrawnLabel = computed(() =>
   weila.t(props.self ? 'message.withdrawnByMe' : 'message.withdrawnByOther'),
@@ -58,53 +60,12 @@ const withdrawnLabel = computed(() =>
 const placeholder = computed(() => {
   const message = props.message
   switch (message.msgType) {
-    case WL_IDbMsgDataType.WL_DB_MSG_DATA_IMAGE_TYPE:
-      return weila.t('session.preview.image')
-    case WL_IDbMsgDataType.WL_DB_MSG_DATA_VIDEO_TYPE:
-      return weila.t('session.preview.video')
-    case WL_IDbMsgDataType.WL_DB_MSG_DATA_FILE_TYPE:
-      return message.fileInfo.fileName || weila.t('message.file')
     case WL_IDbMsgDataType.WL_DB_MSG_DATA_LOCATION_TYPE:
       return message.location.name || message.location.title || weila.t('message.viewLocation')
     default:
       return weila.t('message.unsupported')
   }
 })
-
-const durationSeconds = computed(() => {
-  const message = props.message
-  if (message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_AUDIO_TYPE) {
-    return calculateAudioDuration(message.audioData.frameCount)
-  }
-  if (message.msgType === WL_IDbMsgDataType.WL_DB_MSG_DATA_PTT_TYPE) {
-    return calculateAudioDuration(message.pttData.frameCount)
-  }
-  return 0
-})
-
-function formatClock(ms: number): string {
-  const totalSeconds = Math.floor(ms / 1000)
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
-}
-
-function formatElapsed(ms: number, totalMs: number): string {
-  if (totalMs >= 60_000) return formatClock(ms)
-  const tenths = Math.floor((ms % 1000) / 100)
-  return `${formatClock(Math.floor(ms / 1000) * 1000)}.${tenths}`
-}
-
-const timeLabel = computed(() => {
-  if (props.playing || props.paused) {
-    if (props.progressMs === null || durationSeconds.value <= 0) return ''
-    const totalMs = durationSeconds.value * 1000
-    return `${formatElapsed(props.progressMs, totalMs)} / ${formatClock(totalMs)}`
-  }
-  return durationSeconds.value > 0 ? `${Math.floor(durationSeconds.value)}"` : ''
-})
-
-const animating = computed(() => props.playing && !props.paused)
 </script>
 
 <template>
@@ -137,43 +98,16 @@ const animating = computed(() => props.playing && !props.paused)
           self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-primary'
         "
       >
-        <button
-          type="button"
-          class="flex h-9 w-9 flex-none items-center justify-center rounded-full border-2 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40"
-          :class="
-            self
-              ? 'border-chat-accent-text text-chat-accent-text'
-              : 'border-text-primary text-text-primary'
-          "
-          :aria-label="playing && !paused ? t('chat.audioPause') : t('chat.audioPlay')"
-          @click="emit('play', message)"
-        >
-          <span
-            :class="playing && !paused ? 'i-ph-pause' : 'i-ph-play'"
-            class="text-lg"
-            aria-hidden="true"
-          />
-        </button>
-        <span class="ml-2 flex h-6 items-center space-x-0.5" aria-hidden="true">
-          <span
-            v-for="(height, index) in BAR_HEIGHTS_PX"
-            :key="index"
-            class="chat-audio-bar w-[3px] rounded-full"
-            :class="[
-              self ? 'bg-chat-accent-text' : 'bg-text-primary',
-              index % 2 ? 'opacity-60' : 'opacity-100',
-              animating ? 'chat-audio-bar-playing' : undefined,
-            ]"
-            :style="{
-              height: `${height}px`,
-              animationDelay: `-${index * 0.1}s`,
-            }"
-          />
-        </span>
-        <span v-if="timeLabel" class="ml-2 flex-none font-medium">
-          {{ timeLabel }}
-        </span>
+        <ChatVoiceBubble
+          :message="message"
+          :self="self"
+          :playing="playing"
+          :paused="paused"
+          :progress-ms="progressMs"
+          @play="emit('play', $event)"
+        />
       </div>
+      <ChatMediaBubble v-else-if="isMedia" :message="message" :self="self" />
       <div
         v-else
         class="min-w-0 truncate rounded-3xl px-4 py-2.5 text-body"
@@ -189,24 +123,3 @@ const animating = computed(() => props.playing && !props.paused)
     </div>
   </li>
 </template>
-
-<style>
-.chat-audio-bar {
-  transform-origin: center;
-}
-
-.chat-audio-bar-playing {
-  animation: chat-audio-wave 0.8s ease-in-out infinite;
-}
-
-@keyframes chat-audio-wave {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-
-  50% {
-    transform: scaleY(0.4);
-  }
-}
-</style>
