@@ -4,6 +4,7 @@ import type { WL_IDbMsgData } from '@vois/weila-sdk-core'
 import { translateWeilaUi } from '@vois/weila-sdk-ui/i18n'
 import { createApp, h } from 'vue'
 import { createI18n } from 'vue-i18n'
+import type { ChatLocation } from '~/weila/chat-location'
 import type { ChatPreviewMedia } from './chat-preview'
 import ChatMessageBubble from './ChatMessageBubble.vue'
 
@@ -126,6 +127,20 @@ function locationMessage(senderId: number): WL_IDbMsgData {
   }
 }
 
+function unknownMessage(senderId: number): WL_IDbMsgData {
+  return {
+    combo_id: 'u1',
+    senderId,
+    sessionId: '9001',
+    sessionType: 1,
+    msgId: 6,
+    created: Date.now(),
+    autoReply: 0,
+    status: 1,
+    msgType: 11,
+  }
+}
+
 interface BubbleProps {
   message: WL_IDbMsgData
   paused?: boolean
@@ -138,6 +153,7 @@ interface BubbleProps {
   showSender?: boolean
   onPlay?: (message: WL_IDbMsgData) => void
   onPreviewMedia?: (media: ChatPreviewMedia) => void
+  onPreviewLocation?: (location: ChatLocation) => void
 }
 
 function mountBubble(props: BubbleProps): void {
@@ -149,6 +165,7 @@ function mountBubble(props: BubbleProps): void {
         ...props,
         onPlay: props.onPlay,
         onPreviewMedia: props.onPreviewMedia,
+        onPreviewLocation: props.onPreviewLocation,
       }),
   })
   app.use(createTestI18n())
@@ -278,8 +295,28 @@ describe('ChatMessageBubble', () => {
     expect(previewed).toEqual({ kind: 'image', url: 'https://uploads.test/photo.jpg' })
   })
 
-  it('keeps the location label in the shell', () => {
-    mountBubble({ message: locationMessage(2) })
-    expect(active?.host.textContent).toContain('School gate')
+  it('renders a location bubble and forwards the clicked location', () => {
+    let previewed: ChatLocation | null = null
+    mountBubble({
+      message: locationMessage(2),
+      onPreviewLocation: (location) => (previewed = location),
+    })
+    const host = active?.host
+    expect(host?.textContent).toContain('School gate')
+    expect(host?.textContent).toContain('1 School Road')
+
+    host?.querySelector('button')?.click()
+    expect(previewed).toEqual({
+      latitude: 30,
+      longitude: 120,
+      name: 'School gate',
+      address: '1 School Road',
+    })
+  })
+
+  it('keeps the unsupported placeholder for unknown message types', () => {
+    mountBubble({ message: unknownMessage(2) })
+
+    expect(active?.host.textContent).toContain(translateWeilaUi('message.unsupported'))
   })
 })
