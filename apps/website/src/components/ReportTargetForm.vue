@@ -96,7 +96,7 @@ function closeModal(): void {
       <form novalidate @submit.prevent="handleSubmit">
         <FormFieldError :message="targetInvalid" />
         <fieldset>
-          <legend class="mb-3 text-2nd-body font-semibold">
+          <legend class="mb-3 text-2nd-body font-semibold" :class="targetInvalid ? 'mt-3' : ''">
             {{ t('reportTarget.selectReasons') }}
           </legend>
           <div class="overflow-hidden rounded-standard bg-surface-field">
