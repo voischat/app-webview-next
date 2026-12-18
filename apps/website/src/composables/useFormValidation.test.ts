@@ -51,7 +51,7 @@ describe('useFormValidation scroll to first error', () => {
   let scrollSpy: ReturnType<typeof vi.spyOn>
 
   afterEach(() => {
-    scrollSpy?.mockRestore()
+    scrollSpy.mockRestore()
     document.body.innerHTML = ''
   })
 
