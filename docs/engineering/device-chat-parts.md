@@ -153,6 +153,16 @@ description: '设备聊天页 lane（W2）的 SDK 依赖、账户、麦克风、
 - 顺带修复（7d62653）：暂停态气泡点击原本永远重入 pause（`togglePlay` 只看 `playingAudioId`，resume 分支不可达）——全引擎一致，真机暂停确认后才暴露；已修 + 页面测试钉住 play→pause→resume 路由。
 - 设备复测脚本留档：`apps/website/.tmp/w2-play-dig/`（device-play-test / device-pause-probe / shim-desktop-test / desktop-play-test + cdp 驱动）。
 
+### WPT 标准测试直跑（2026-12-18，操作者要求收口）
+
+WPT `webaudio/the-audio-api/the-audioworklet-interface` 的语义子集（messageport / construction / registerprocessor-called-on-globalthis / throw-onmessage，共 4 文件 23 断言）已 vendor 进仓库并在 chromium 83 强制 shim 下**全绿**：
+
+- vendor 与 runner：`apps/website/scripts/verify/audioworklet-wpt/`（`run.mjs` 起 basename 静态服务 + chromium 83 无头 + CDP 注入 shim preload；shim 源码经 `stripTypeScriptTypes` 后 JSON 嵌入——shim 含反引号模板串，严禁模板字面量插值）。report stub 顶替 ESM-only 的 testharnessreport.js 并注册 2021-era harness 的回调（**回调须走全局 `add_result_callback(fn)`，`setup()` 属性形式被该版本静默忽略**）。
+- WPT 暴露并已补齐的 shim 缺口：`audioWorklet.port`（真 MessageChannel 端口，`instanceof MessagePort` ✓）+ 模块作用域 `port` 参数；`registerProcessor` 的 globalThis 挂载（eval 窗口期）；per-context 注册表（A 上下文的模块不再满足 B 的构造）；未注册名抛 `InvalidStateError` DOMException；节点表面属性（numberOfInputs/Outputs、channelCount 等）；构造即自动接入 `ctx.destination`（真实 AudioWorkletNode 从构造起渲染，ScriptProcessor 不入图不渲染）；onmessage 抛错隔离（抛错接收器不饿死协议）。
+- 既有结论全部复验：messageport 2/2、construction 12/12、globalthis 7/7、throw-onmessage 1/1、sanity 1/1。
+- 真机（新构建）复验通过：播放 bars 0→14 + 4s 自动翻回；暂停冻结 5/16、继续 6→11 从暂停点续跑。
+- 未 vendor 的 WPT 子集（rendersizehint / lifetime / automatic-pull / audioparam 等）依赖 OfflineAudioContext 确定性渲染，ScriptProcessor 无离线语义，属已知边界；后续如需可在真机 DevServer 会话扩展。
+
 ### 工具链漂移记录（非本 lane）
 
 - `vp run ready` 裸名在新工具链下解析为 `vois-app-webview-next#ready`；其 `vp run -r test` 阶段在 root `tests/*` 与 `packages/apipost` 的 vitest 套件整体失败（「Vitest failed to find the current suite」，8 个 suite，与本 lane 无关的预存问题，等待上层裁决是否修/豁免）。
