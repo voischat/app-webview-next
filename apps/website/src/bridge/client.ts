@@ -10,6 +10,33 @@ const tokenResponseSchema = object({
   data: optional(object({ 'access-token': optional(string()) })),
 })
 
+const AUTH_RELOAD_FLAG = 'vois-auth-reload'
+
+function spentAuthReload(): boolean {
+  try {
+    return sessionStorage.getItem(AUTH_RELOAD_FLAG) === '1'
+  } catch {
+    return true
+  }
+}
+
+function markAuthReloadSpent(): void {
+  try {
+    sessionStorage.setItem(AUTH_RELOAD_FLAG, '1')
+  } catch {
+    return
+  }
+  location.reload()
+}
+
+function clearAuthReloadFlag(): void {
+  try {
+    sessionStorage.removeItem(AUTH_RELOAD_FLAG)
+  } catch {
+    return
+  }
+}
+
 export function createAppBridge(
   source: BridgeSource,
   timeoutMs: number = ACCESS_TOKEN_TIMEOUT_MS,
@@ -48,6 +75,11 @@ export function createAppBridge(
         throw new AppBridgeError('NATIVE_ERROR', 'App 无法提供登录信息，请重试。', errcode)
       }
       if (!data?.['access-token']?.trim()) {
+        // SAFETY: production only; dev and debug preview recover via the fixed-account login below.
+        if (source.login === undefined && !spentAuthReload()) {
+          markAuthReloadSpent()
+          return new Promise<string>(() => {})
+        }
         throw new AppBridgeError('AUTH_REQUIRED', '登录信息不可用，请在 App 中登录后重试。')
       }
       return data['access-token']
@@ -65,6 +97,7 @@ export function createAppBridge(
   async function readAccessToken(): Promise<string> {
     try {
       const token = await readNativeAccessToken()
+      clearAuthReloadFlag()
       return readCredentialToken() ?? token
     } catch (error) {
       const credentialToken = readCredentialToken()
