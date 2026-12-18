@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import Avatar from '~/components/Avatar.vue'
 import AzIndexRail from '~/components/AzIndexRail.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import SearchField from '~/components/SearchField.vue'
 import QueryState from '~/components/settings/QueryState.vue'
@@ -23,6 +24,7 @@ const { goBack } = usePageBack()
 const { showToast } = useToast()
 const selectedIds = shallowRef<number[]>([])
 const confirmationOpen = shallowRef(false)
+const submitError = shallowRef('')
 const keyword = shallowRef('')
 const inviteMessage = shallowRef('')
 const deviceId = computed(() => parseRouteParamId(route.params.id))
@@ -126,6 +128,7 @@ function toggleAll(): void {
 
 function openConfirmation(): void {
   inviteMessage.value = t('device.inviteDefaultMessage')
+  submitError.value = ''
   confirmationOpen.value = true
 }
 
@@ -139,8 +142,7 @@ async function submit(): Promise<void> {
     showToast(t('device.applicationSent'))
     goBack()
   } catch (error) {
-    confirmationOpen.value = false
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    submitError.value = error instanceof Error ? error.message : String(error)
   }
 }
 </script>
@@ -259,6 +261,7 @@ async function submit(): Promise<void> {
           rows="3"
         />
       </label>
+      <FormFieldError :message="submitError" />
     </BaseModal>
   </div>
 </template>

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -14,6 +15,7 @@ const { t } = useI18n({ useScope: 'global' })
 const queryCache = useQueryCache()
 const { showToast } = useToast()
 const frequency = shallowRef<TrackFrequency>('off')
+const submitError = shallowRef('')
 
 const options: Array<{ value: TrackFrequency; label: string }> = [
   { value: 'off', label: 'device.frequencyOff' },
@@ -48,6 +50,7 @@ const { mutateAsync: saveFrequency, isLoading: saving } = useMutation({
 
 async function choose(next: TrackFrequency): Promise<void> {
   if (saving.value || next === frequency.value) return
+  submitError.value = ''
   const previous = frequency.value
   frequency.value = next
   try {
@@ -56,7 +59,7 @@ async function choose(next: TrackFrequency): Promise<void> {
     showToast(t('device.trackSettingUpdated'))
   } catch (error) {
     frequency.value = previous
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    submitError.value = error instanceof Error ? error.message : String(error)
   }
 }
 </script>
@@ -90,6 +93,7 @@ async function choose(next: TrackFrequency): Promise<void> {
             />
           </button>
         </div>
+        <FormFieldError :message="submitError" />
       </QueryState>
     </main>
   </div>

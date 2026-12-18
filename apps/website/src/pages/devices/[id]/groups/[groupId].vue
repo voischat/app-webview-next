@@ -6,6 +6,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import Avatar from '~/components/Avatar.vue'
 import FieldEditModal from '~/components/FieldEditModal.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import ImageCropper from '~/components/ImageCropper.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
@@ -34,7 +35,10 @@ const deviceId = computed(() => parseRouteParamId(route.params.id))
 const groupId = computed(() => parseRouteParamId(route.params.groupId))
 const editing = shallowRef<EditableField | null>(null)
 const editValue = shallowRef('')
+const editError = shallowRef('')
+const avatarError = shallowRef('')
 const exitConfirmation = shallowRef(false)
+const exitError = shallowRef('')
 
 async function load(): Promise<GroupInfo> {
   if (deviceId.value == null || groupId.value == null) throw new Error(t('error.description'))
@@ -109,9 +113,10 @@ async function uploadAvatar(file: Blob, fileName: string): Promise<void> {
     await updateGroupAvatar(device, group, url)
     await queryCache.invalidateQueries({ key: ['device-management'] })
     await reload()
+    avatarError.value = ''
     showToast(t('device.groupUpdated'))
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    avatarError.value = error instanceof Error ? error.message : String(error)
   } finally {
     avatarUploading.value = false
   }
@@ -132,6 +137,7 @@ function openEditor(kind: EditableField): void {
   const current = group.value
   if (!current) return
   if (kind === 'name' && !isOwner.value) return
+  editError.value = ''
   editing.value = kind
   editValue.value = kind === 'name' ? current.name : current.myNickname
 }
@@ -152,7 +158,7 @@ async function saveGroupField(value: string): Promise<void> {
     await reload()
     showToast(t('device.groupUpdated'))
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    editError.value = error instanceof Error ? error.message : String(error)
   }
 }
 
@@ -166,8 +172,13 @@ async function exitGroup(): Promise<void> {
     goBack(2)
     queryCache.invalidateQueries({ key: ['device-management', 'groups'] })
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    exitError.value = error instanceof Error ? error.message : String(error)
   }
+}
+
+function openExitConfirm(): void {
+  exitError.value = ''
+  exitConfirmation.value = true
 }
 </script>
 
@@ -213,6 +224,7 @@ async function exitGroup(): Promise<void> {
             <p class="mt-3 text-small text-text-secondary">
               {{ t('device.groupNumber', { number: group.num }) }}
             </p>
+            <FormFieldError :message="avatarError" />
           </section>
 
           <section class="overflow-hidden panel">
@@ -259,7 +271,7 @@ async function exitGroup(): Promise<void> {
               type="button"
               class="btn-danger"
               :disabled="exitMutation.isLoading.value"
-              @click="exitConfirmation = true"
+              @click="openExitConfirm"
             >
               {{ isOwner ? t('device.dissolveGroup') : t('device.leaveGroup') }}
             </button>
@@ -275,6 +287,7 @@ async function exitGroup(): Promise<void> {
       kind="name"
       :required="editing === 'name'"
       :loading="savingEdit"
+      :error="editError"
       @cancel="closeEditor"
       @save="saveGroupField"
     />
@@ -296,6 +309,7 @@ async function exitGroup(): Promise<void> {
             : t('device.leaveGroupConfirm', { name: group?.name ?? '' })
         }}
       </p>
+      <FormFieldError :message="exitError" />
     </BaseModal>
 
     <ImageCropper

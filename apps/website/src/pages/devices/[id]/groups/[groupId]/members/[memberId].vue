@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import Avatar from '~/components/Avatar.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -24,6 +25,8 @@ const queryCache = useQueryCache()
 const { showToast } = useToast()
 const confirmationOpen = shallowRef(false)
 const transferConfirmationOpen = shallowRef(false)
+const removeError = shallowRef('')
+const transferError = shallowRef('')
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 const groupId = computed(() => parseRouteParamId(route.params.groupId))
@@ -73,6 +76,16 @@ const transferMutation = useMutation({
   },
 })
 
+function openRemoveConfirm(): void {
+  removeError.value = ''
+  confirmationOpen.value = true
+}
+
+function openTransferConfirm(): void {
+  transferError.value = ''
+  transferConfirmationOpen.value = true
+}
+
 async function removeMember(): Promise<void> {
   if (!canManage.value || removeMutation.isLoading.value) return
   try {
@@ -82,7 +95,7 @@ async function removeMember(): Promise<void> {
     await router.push(`/devices/${deviceId.value}/groups/${groupId.value}/members`)
     await queryCache.invalidateQueries({ key: ['device-management'] })
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    removeError.value = error instanceof Error ? error.message : String(error)
   }
 }
 
@@ -95,7 +108,7 @@ async function transferOwner(): Promise<void> {
     showToast(t('device.ownerTransferred'))
     await router.push(`/devices/${deviceId.value}/groups/${groupId.value}`)
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    transferError.value = error instanceof Error ? error.message : String(error)
   }
 }
 </script>
@@ -126,7 +139,7 @@ async function transferOwner(): Promise<void> {
               type="button"
               class="btn-secondary"
               :disabled="transferMutation.isLoading.value"
-              @click="transferConfirmationOpen = true"
+              @click="openTransferConfirm"
             >
               {{ t('device.transferOwner') }}
             </button>
@@ -134,7 +147,7 @@ async function transferOwner(): Promise<void> {
               type="button"
               class="btn-danger"
               :disabled="removeMutation.isLoading.value"
-              @click="confirmationOpen = true"
+              @click="openRemoveConfirm"
             >
               {{ t('device.removeMember') }}
             </button>
@@ -154,6 +167,7 @@ async function transferOwner(): Promise<void> {
       @confirm="removeMember"
     >
       <p>{{ t('device.removeMemberConfirm', { name: member?.nick ?? '' }) }}</p>
+      <FormFieldError :message="removeError" />
     </BaseModal>
 
     <BaseModal
@@ -166,6 +180,7 @@ async function transferOwner(): Promise<void> {
       @confirm="transferOwner"
     >
       <p>{{ t('device.transferOwnerConfirm', { name: member?.nick ?? '' }) }}</p>
+      <FormFieldError :message="transferError" />
     </BaseModal>
   </div>
 </template>

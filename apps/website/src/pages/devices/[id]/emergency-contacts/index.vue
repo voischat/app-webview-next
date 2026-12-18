@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
 import BaseModal from '~/components/BaseModal.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -22,6 +23,7 @@ const router = useRouter()
 const queryCache = useQueryCache()
 const { showToast } = useToast()
 const removing = shallowRef<EmergencyContact | null>(null)
+const removeError = shallowRef('')
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
 const { state, refetch: reload } = useQuery({
@@ -86,6 +88,11 @@ function openAddPhone(): void {
   }
 }
 
+function openRemoveConfirm(contact: EmergencyContact): void {
+  removeError.value = ''
+  removing.value = contact
+}
+
 async function removeContact(): Promise<void> {
   if (!removing.value || removeMutation.isLoading.value) return
   try {
@@ -94,7 +101,7 @@ async function removeContact(): Promise<void> {
     await queryCache.invalidateQueries({ key: ['device-management', 'emergency-contacts'] })
     showToast(t('device.emergencyContactRemoved'))
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    removeError.value = error instanceof Error ? error.message : String(error)
   }
 }
 </script>
@@ -172,7 +179,7 @@ async function removeContact(): Promise<void> {
                     class="icon-button ml-3 h-9 w-9 text-danger"
                     :aria-label="t('device.emergencyContactRemove')"
                     :disabled="removeMutation.isLoading.value"
-                    @click="removing = contact"
+                    @click="openRemoveConfirm(contact)"
                   >
                     <span class="i-ph-minus text-lg" aria-hidden="true" />
                   </button>
@@ -195,6 +202,7 @@ async function removeContact(): Promise<void> {
       @confirm="removeContact"
     >
       <p>{{ t('device.emergencyContactRemoveConfirm', { name: removing.name }) }}</p>
+      <FormFieldError :message="removeError" />
     </BaseModal>
   </div>
 </template>

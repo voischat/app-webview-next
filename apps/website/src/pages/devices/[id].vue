@@ -6,6 +6,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
 import BaseModal from '~/components/BaseModal.vue'
 import FieldEditModal from '~/components/FieldEditModal.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import IconEdit from '~/components/icons/IconEdit.vue'
 import ImageCropper from '~/components/ImageCropper.vue'
 import PageHeader from '~/components/PageHeader.vue'
@@ -40,7 +41,11 @@ const { showToast } = useToast()
 const { opening: startingChat, start: startChat } = useOpenSession()
 const editing = shallowRef(false)
 const nick = shallowRef('')
+const nameError = shallowRef('')
+const shareError = shallowRef('')
 const unbindConfirm = shallowRef(false)
+const unbindError = shallowRef('')
+const avatarError = shallowRef('')
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
@@ -127,6 +132,7 @@ const { mutateAsync: unbind, isLoading: unbinding } = useMutation({
 function startEditing(): void {
   if (!device.value) return
   nick.value = device.value.nick
+  nameError.value = ''
   editing.value = true
 }
 
@@ -138,7 +144,7 @@ async function saveName(value: string): Promise<void> {
     await queryCache.invalidateQueries({ key: ['device-management'] })
     showToast(t('device.updated'))
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    nameError.value = error instanceof Error ? error.message : String(error)
   }
 }
 
@@ -150,8 +156,13 @@ async function onShareLocationChange(): Promise<void> {
     await saveShareLocation({ deviceId: deviceId.value, shareLocation: next })
     await queryCache.invalidateQueries({ key: ['device-management', 'device'] })
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    shareError.value = error instanceof Error ? error.message : String(error)
   }
+}
+
+function openUnbindConfirm(): void {
+  unbindError.value = ''
+  unbindConfirm.value = true
 }
 
 async function confirmUnbind(): Promise<void> {
@@ -159,7 +170,7 @@ async function confirmUnbind(): Promise<void> {
   try {
     await unbind(deviceId.value)
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    unbindError.value = error instanceof Error ? error.message : String(error)
     return
   }
   unbindConfirm.value = false
@@ -205,9 +216,10 @@ async function uploadAvatar(file: Blob, fileName: string): Promise<void> {
     const url = await weilaUpload(file, fileName)
     await updateDeviceAvatar(deviceId.value, url)
     await queryCache.invalidateQueries({ key: ['device-management'] })
+    avatarError.value = ''
     showToast(t('device.updated'))
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    avatarError.value = error instanceof Error ? error.message : String(error)
   } finally {
     avatarUploading.value = false
   }
@@ -276,6 +288,7 @@ function onCropFailed(): void {
             <p class="mt-1 text-small text-text-secondary">
               {{ t('device.activatedAt') }}: {{ device.activatedAt || t('device.notAvailable') }}
             </p>
+            <FormFieldError :message="avatarError" />
           </section>
 
           <section class="mt-2 overflow-hidden panel">
@@ -402,6 +415,7 @@ function onCropFailed(): void {
                   @change="onShareLocationChange"
                 />
               </div>
+              <FormFieldError :message="shareError" />
               <RouterLink
                 :to="`/devices/${deviceId}/location`"
                 class="min-h-14 w-full panel-row text-body"
@@ -438,7 +452,7 @@ function onCropFailed(): void {
             <button
               type="button"
               class="min-h-14 w-full panel-row text-body text-danger focus-visible:ring-2 focus-visible:ring-primary/40"
-              @click="unbindConfirm = true"
+              @click="openUnbindConfirm"
             >
               <span>{{ t('device.unbind') }}</span>
               <span class="row-chevron" aria-hidden="true" />
@@ -464,6 +478,7 @@ function onCropFailed(): void {
       kind="name"
       required
       :loading="savingName"
+      :error="nameError"
       @cancel="editing = false"
       @save="saveName"
     />
@@ -479,6 +494,7 @@ function onCropFailed(): void {
       @confirm="confirmUnbind"
     >
       <p>{{ t('device.unbindConfirmMessage', { name: device?.nick ?? '' }) }}</p>
+      <FormFieldError :message="unbindError" />
     </BaseModal>
 
     <BaseModal

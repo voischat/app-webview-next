@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import Avatar from '~/components/Avatar.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import SearchField from '~/components/SearchField.vue'
 import QueryState from '~/components/settings/QueryState.vue'
@@ -22,6 +23,7 @@ const searchedKeyword = shallowRef('')
 const selected = shallowRef<Friend | null>(null)
 const inviteMessage = shallowRef('')
 const appliedIds = shallowRef<Set<number>>(new Set())
+const submitError = shallowRef('')
 
 interface SearchData {
   users: Friend[]
@@ -69,6 +71,7 @@ function rowState(user: Friend): 'added' | 'applied' | 'open' {
 function choose(user: Friend): void {
   if (rowState(user) !== 'open') return
   inviteMessage.value = t('device.inviteDefaultMessage')
+  submitError.value = ''
   selected.value = user
 }
 
@@ -84,8 +87,7 @@ async function confirmApply(): Promise<void> {
     appliedIds.value = new Set([...appliedIds.value, user.userId])
     showToast(t('device.applicationSent'))
   } catch (error) {
-    selected.value = null
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    submitError.value = error instanceof Error ? error.message : String(error)
   }
 }
 </script>
@@ -172,6 +174,7 @@ async function confirmApply(): Promise<void> {
           rows="3"
         />
       </label>
+      <FormFieldError :message="submitError" />
     </BaseModal>
   </div>
 </template>
