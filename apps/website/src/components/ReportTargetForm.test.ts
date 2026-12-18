@@ -47,6 +47,11 @@ describe('ReportTargetForm submit errors', () => {
 
     const alert = page.host.querySelector('[role="alert"]')
     expect(alert?.textContent).toContain('举报对象无效。')
+    const fieldset = page.host.querySelector('fieldset')
+    expect(fieldset).not.toBeNull()
+    expect(
+      alert!.compareDocumentPosition(fieldset!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
     expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
     expect(weilaFetch).not.toHaveBeenCalled()
   })

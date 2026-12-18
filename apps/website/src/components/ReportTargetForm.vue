@@ -46,15 +46,17 @@ const { data, errors, resetErrors, validate, validateField } = useFormValidation
 
 const isSubmitting = shallowRef(false)
 const submitError = shallowRef('')
+const targetInvalid = shallowRef('')
 const modal = shallowRef<{ message: string } | null>(null)
 
 async function handleSubmit(): Promise<void> {
   if (isSubmitting.value) return
 
+  targetInvalid.value = ''
   const isValid = await validate()
   if (!isValid) {
     if (errors.value.targetId) {
-      submitError.value = t('reportTarget.invalidId')
+      targetInvalid.value = t('reportTarget.invalidId')
     }
     return
   }
@@ -92,6 +94,7 @@ function closeModal(): void {
 
     <main class="p-4 pb-28">
       <form novalidate @submit.prevent="handleSubmit">
+        <FormFieldError :message="targetInvalid" />
         <fieldset>
           <legend class="mb-3 text-2nd-body font-semibold">
             {{ t('reportTarget.selectReasons') }}
