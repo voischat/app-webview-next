@@ -6,6 +6,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import Avatar from '~/components/Avatar.vue'
 import FieldEditModal from '~/components/FieldEditModal.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -22,7 +23,9 @@ const deviceId = computed(() => parseRouteParamId(route.params.id))
 const contactId = computed(() => parseRouteParamId(route.params.contactId))
 const editingRemark = shallowRef(false)
 const remark = shallowRef('')
+const remarkError = shallowRef('')
 const removeConfirmation = shallowRef(false)
+const removeError = shallowRef('')
 
 const { state, refetch: reload } = useQuery({
   key: () => ['device-management', 'contact', deviceId.value, contactId.value],
@@ -60,7 +63,13 @@ const removeMutation = useMutation({
 function openRemarkEditor(): void {
   if (!contact.value) return
   remark.value = contact.value.remark ?? ''
+  remarkError.value = ''
   editingRemark.value = true
+}
+
+function openRemoveConfirm(): void {
+  removeError.value = ''
+  removeConfirmation.value = true
 }
 
 async function saveRemark(value: string): Promise<void> {
@@ -68,11 +77,12 @@ async function saveRemark(value: string): Promise<void> {
   try {
     await remarkMutation.mutateAsync(value)
     editingRemark.value = false
+    remarkError.value = ''
     await queryCache.invalidateQueries({ key: ['device-management', 'contact'] })
     await queryCache.invalidateQueries({ key: ['device-management', 'contacts'] })
     showToast(t('device.contactUpdated'))
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    remarkError.value = error instanceof Error ? error.message : String(error)
   }
 }
 
@@ -85,7 +95,7 @@ async function removeContact(): Promise<void> {
     showToast(t('device.contactRemoved'))
     goBack()
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    removeError.value = error instanceof Error ? error.message : String(error)
   }
 }
 </script>
@@ -139,7 +149,7 @@ async function removeContact(): Promise<void> {
             type="button"
             class="mt-8 btn-danger"
             :disabled="removeMutation.isLoading.value"
-            @click="removeConfirmation = true"
+            @click="openRemoveConfirm"
           >
             {{ t('device.removeContact') }}
           </button>
@@ -154,6 +164,7 @@ async function removeContact(): Promise<void> {
       kind="name"
       :placeholder="t('device.remarkPlaceholder')"
       :loading="remarkMutation.isLoading.value"
+      :error="remarkError"
       @cancel="editingRemark = false"
       @save="saveRemark"
     />
@@ -169,6 +180,7 @@ async function removeContact(): Promise<void> {
       @confirm="removeContact"
     >
       <p>{{ t('device.removeContactConfirm', { name: contact?.nick ?? '' }) }}</p>
+      <FormFieldError :message="removeError" />
     </BaseModal>
   </div>
 </template>

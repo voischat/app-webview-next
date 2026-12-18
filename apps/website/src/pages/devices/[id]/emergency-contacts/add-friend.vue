@@ -4,6 +4,7 @@ import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import SearchField from '~/components/SearchField.vue'
 import QueryState from '~/components/settings/QueryState.vue'
@@ -21,6 +22,7 @@ const route = useRoute()
 const queryCache = useQueryCache()
 const { goBack } = usePageBack()
 const { showToast } = useToast()
+const submitError = shallowRef('')
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
 async function load(): Promise<EmergencyContact[]> {
@@ -58,6 +60,7 @@ const addMutation = useMutation({
 
 async function addFriend(friendId: number): Promise<void> {
   if (addMutation.isLoading.value) return
+  submitError.value = ''
   try {
     await addMutation.mutateAsync(friendId)
     await queryCache.invalidateQueries({ key: ['device-management', 'emergency-contacts'] })
@@ -65,9 +68,7 @@ async function addFriend(friendId: number): Promise<void> {
     goBack()
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    showToast(message === '不是好友' ? t('device.emergencyAddNotFriend') : message, {
-      type: 'error',
-    })
+    submitError.value = message === '不是好友' ? t('device.emergencyAddNotFriend') : message
   }
 }
 </script>
@@ -81,6 +82,7 @@ async function addFriend(friendId: number): Promise<void> {
 
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <template v-if="state.data">
+          <FormFieldError :message="submitError" />
           <template v-if="visibleContacts.length === 0">
             <p class="py-12 text-center text-2nd-body text-text-secondary">
               {{ keyword.trim() ? t('device.noUsersFound') : t('device.noCandidates') }}

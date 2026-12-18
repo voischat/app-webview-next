@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
 import BaseModal from '~/components/BaseModal.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -24,6 +25,7 @@ const queryCache = useQueryCache()
 const { showToast } = useToast()
 const selectedIds = shallowRef<number[]>([])
 const confirmationOpen = shallowRef(false)
+const submitError = shallowRef('')
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 const groupId = computed(() => parseRouteParamId(route.params.groupId))
@@ -85,16 +87,21 @@ function toggleAll(): void {
   selectedIds.value = allSelected.value ? [] : [...selectableIds.value]
 }
 
+function openConfirm(): void {
+  submitError.value = ''
+  confirmationOpen.value = true
+}
+
 async function submit(): Promise<void> {
   if (!selectedIds.value.length || addMutation.isLoading.value) return
-  confirmationOpen.value = false
   try {
     await addMutation.mutateAsync(selectedIds.value)
+    confirmationOpen.value = false
     await queryCache.invalidateQueries({ key: ['device-management'] })
     showToast(t('device.membersAdded'))
     await router.push(`/devices/${deviceId.value}/groups/${groupId.value}`)
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    submitError.value = error instanceof Error ? error.message : String(error)
   }
 }
 </script>
@@ -158,7 +165,7 @@ async function submit(): Promise<void> {
         type="button"
         class="btn-primary mt-2 w-full"
         :disabled="selectedCount === 0 || addMutation.isLoading.value"
-        @click="confirmationOpen = true"
+        @click="openConfirm"
       >
         {{ addMutation.isLoading.value ? t('device.saving') : t('device.addMember') }}
       </button>
@@ -174,6 +181,7 @@ async function submit(): Promise<void> {
       @confirm="submit"
     >
       <p>{{ t('device.addMembersConfirm') }}</p>
+      <FormFieldError :message="submitError" />
     </BaseModal>
   </div>
 </template>
