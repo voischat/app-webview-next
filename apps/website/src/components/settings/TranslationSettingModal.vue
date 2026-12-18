@@ -2,6 +2,7 @@
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseModal from '~/components/BaseModal.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import LanguagePickerDrawer from '~/components/settings/LanguagePickerDrawer.vue'
 import { nextSettingForSkill, swapLanguagePair, ZH_EN_LANGUAGES } from '~/utils/translation-setting'
 import {
@@ -19,6 +20,7 @@ const props = withDefaults(
     languages: string[]
     memberOnly?: boolean
     saving?: boolean
+    error?: string
   }>(),
   {
     memberOnly: false,
@@ -189,6 +191,8 @@ function confirm(): void {
         {{ t('translation.languagesMustDiffer') }}
       </p>
     </div>
+
+    <FormFieldError :message="error" />
 
     <template #footer>
       <div class="flex space-x-3">
