@@ -16,6 +16,7 @@ export interface MountPageOptions {
   path: string
   url: string
   name?: string
+  locale?: string
 }
 
 export async function mountPage(page: Component, options: MountPageOptions): Promise<MountedPage> {
@@ -27,7 +28,12 @@ export async function mountPage(page: Component, options: MountPageOptions): Pro
       { path: '/:pathMatch(.*)*', component: { render: () => null } },
     ],
   })
-  const i18n = createI18n({ legacy: false, locale: 'en', fallbackLocale: 'en', messages })
+  const i18n = createI18n({
+    legacy: false,
+    locale: options.locale ?? 'en',
+    fallbackLocale: 'en',
+    messages,
+  })
   const host = document.createElement('div')
   document.body.append(host)
   const app = createApp({ render: () => h(RouterView) })
