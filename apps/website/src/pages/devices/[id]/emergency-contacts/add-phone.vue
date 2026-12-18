@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { useMutation, useQueryCache } from '@pinia/colada'
-import { computed, shallowRef } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { safeParse } from 'valibot'
+import { object, pipe, regex, string, trim } from 'valibot'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
+import { useFormValidation } from '~/composables/useFormValidation'
 import { usePageBack } from '~/composables/usePageBack'
 import { useToast } from '~/composables/useToast'
 import { addEmergencyPhoneContact } from '~/api/device'
@@ -17,16 +19,22 @@ const queryCache = useQueryCache()
 const { goBack } = usePageBack()
 const { showToast } = useToast()
 const deviceId = computed(() => parseRouteParamId(route.params.id))
-const phone = shallowRef('')
-const name = shallowRef('')
 
-const nameRules = computed(() =>
-  nameSchema({
-    required: t('validation.required'),
-    tooLong: t('validation.nameTooLong', { max: MAX_NAME_LENGTH }),
-    singleLine: t('validation.nameSingleLine'),
+const schema = computed(() =>
+  object({
+    phone: pipe(string(), trim(), regex(/^\+?\d{5,15}$/, t('device.emergencyPhoneInvalid'))),
+    name: nameSchema({
+      required: t('validation.required'),
+      tooLong: t('validation.nameTooLong', { max: MAX_NAME_LENGTH }),
+      singleLine: t('validation.nameSingleLine'),
+    }),
   }),
 )
+
+const { data, errors, submitError, validate } = useFormValidation(schema, {
+  phone: '',
+  name: '',
+})
 
 const addMutation = useMutation({
   mutation: (input: { name: string; phone: string }) => {
@@ -37,23 +45,17 @@ const addMutation = useMutation({
 
 async function save(): Promise<void> {
   if (addMutation.isLoading.value) return
-  const trimmedPhone = phone.value.trim()
-  if (!/^\+?\d{5,15}$/.test(trimmedPhone)) {
-    showToast(t('device.emergencyPhoneInvalid'), { type: 'error' })
-    return
-  }
-  const trimmedName = safeParse(nameRules.value, name.value)
-  if (!trimmedName.success) {
-    showToast(trimmedName.issues[0].message, { type: 'error' })
-    return
-  }
+  if (!(await validate())) return
   try {
-    await addMutation.mutateAsync({ name: trimmedName.output, phone: trimmedPhone })
+    await addMutation.mutateAsync({
+      name: data.value.name.trim(),
+      phone: data.value.phone.trim(),
+    })
     await queryCache.invalidateQueries({ key: ['device-management', 'emergency-contacts'] })
     showToast(t('device.emergencyContactAdded'))
     goBack()
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    submitError.value = error instanceof Error ? error.message : String(error)
   }
 }
 </script>
@@ -74,7 +76,7 @@ async function save(): Promise<void> {
 
       <div class="space-y-3">
         <input
-          v-model="phone"
+          v-model="data.phone"
           class="input-field h-12 py-0"
           type="tel"
           inputmode="tel"
@@ -83,8 +85,9 @@ async function save(): Promise<void> {
           :aria-label="t('device.emergencyPhonePlaceholder')"
           :disabled="addMutation.isLoading.value"
         />
+        <FormFieldError :message="errors.phone" />
         <input
-          v-model="name"
+          v-model="data.name"
           class="input-field h-12 py-0"
           type="text"
           :maxlength="MAX_NAME_LENGTH"
@@ -93,11 +96,14 @@ async function save(): Promise<void> {
           :disabled="addMutation.isLoading.value"
           @keyup.enter="save"
         />
+        <FormFieldError :message="errors.name" />
       </div>
 
       <p class="mt-4 text-center text-small text-text-secondary">
         {{ t('device.emergencyTipNotify') }}
       </p>
+
+      <FormFieldError :message="submitError" />
 
       <button
         type="button"

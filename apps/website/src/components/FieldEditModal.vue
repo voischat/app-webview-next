@@ -3,6 +3,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { safeParse } from 'valibot'
 import BaseModal from '~/components/BaseModal.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import {
   descriptionSchema,
   MAX_DESCRIPTION_LENGTH,
@@ -19,6 +20,7 @@ const props = withDefaults(
     multiline?: boolean
     placeholder?: string
     loading?: boolean
+    error?: string
   }>(),
   { required: false, multiline: true, loading: false },
 )
@@ -96,6 +98,6 @@ function save(): void {
       @keyup.enter="save"
     />
     <p class="mt-2 text-right text-small text-text-secondary">{{ draft.length }}/{{ limit }}</p>
-    <p v-if="error" class="mt-1 text-small text-danger">{{ error }}</p>
+    <FormFieldError :message="error || props.error" />
   </BaseModal>
 </template>

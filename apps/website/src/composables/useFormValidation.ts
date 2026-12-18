@@ -17,12 +17,14 @@ export function useFormValidation<TSchema extends FormSchema>(
 
   const data = ref<Data>(cloneInitialData(toValue(initialData)))
   const errors = shallowRef<Record<string, string>>({})
+  const submitError = shallowRef('')
 
   function cloneInitialData(value: Data): Data {
     return { ...value }
   }
 
   async function validate(): Promise<boolean> {
+    submitError.value = ''
     const result = await safeParseAsync(toValue(schema), data.value)
 
     if (result.success) {
@@ -59,12 +61,14 @@ export function useFormValidation<TSchema extends FormSchema>(
 
   function resetErrors(): void {
     errors.value = {}
+    submitError.value = ''
   }
 
   return {
     // SAFETY: form data is a plain object of primitives, so UnwrapRef<Data> is structurally Data
     data: data as Ref<Data>,
     errors,
+    submitError,
     resetErrors,
     validate,
     validateField,
