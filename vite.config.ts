@@ -27,6 +27,7 @@ export default defineConfig({
       'apps/docs/**',
       'docs/**/*.md',
       'api-reference/**',
+      'apps/website/scripts/verify/audioworklet-wpt/vendor/**',
     ],
   },
   lint: {
@@ -102,6 +103,7 @@ export default defineConfig({
       '.pi/skills/**',
       'packages/lint-config/src/rules/**',
       'packages/lint-config/src/shared/**',
+      'apps/website/scripts/verify/audioworklet-wpt/vendor/**',
     ],
   },
   run: {
