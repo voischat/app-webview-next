@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, nextTick, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
@@ -8,6 +8,7 @@ import FieldEditModal from '~/components/FieldEditModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import { scrollToFirstError } from '~/composables/useFormValidation'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { usePageBack } from '~/composables/usePageBack'
 import { useToast } from '~/composables/useToast'
@@ -133,6 +134,8 @@ async function save(): Promise<void> {
   if (saveMutation.isLoading.value) return
   if (content.value.trim().length === 0) {
     contentError.value = t('validation.required')
+    await nextTick()
+    scrollToFirstError()
     return
   }
   try {

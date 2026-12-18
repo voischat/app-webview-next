@@ -15,7 +15,12 @@ class ResizeObserverStub implements ResizeObserver {
   disconnect(): void {}
 }
 
+let installed = false
+
 export function installJsdomStubs(): void {
+  if (installed) return
+  installed = true
+
   if (!('getAnimations' in Element.prototype)) {
     Object.defineProperty(Element.prototype, 'getAnimations', {
       configurable: true,

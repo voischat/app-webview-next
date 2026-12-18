@@ -1,4 +1,4 @@
-import { ref, shallowRef, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
+import { nextTick, ref, shallowRef, toValue, type MaybeRefOrGetter, type Ref } from 'vue'
 import {
   getDotPath,
   safeParseAsync,
@@ -8,6 +8,10 @@ import {
 } from 'valibot'
 
 type FormSchema = GenericSchema | GenericSchemaAsync
+
+export function scrollToFirstError(): void {
+  document.querySelector('[role="alert"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
 
 export function useFormValidation<TSchema extends FormSchema>(
   schema: MaybeRefOrGetter<TSchema>,
@@ -40,6 +44,8 @@ export function useFormValidation<TSchema extends FormSchema>(
       }
     }
     errors.value = nextErrors
+    await nextTick()
+    scrollToFirstError()
     return false
   }
 
