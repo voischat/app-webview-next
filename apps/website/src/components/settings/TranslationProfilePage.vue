@@ -5,8 +5,8 @@ import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
-import ResultModal from '~/components/ResultModal.vue'
 import LanguagePickerDrawer from '~/components/settings/LanguagePickerDrawer.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseAccountId, useAccountId } from '~/composables/useAccountId'
@@ -42,7 +42,7 @@ const {
 const { withContext } = useNavigationContext()
 const queryCache = useQueryCache()
 const saving = shallowRef(false)
-const resultError = shallowRef<string | null>(null)
+const submitError = shallowRef('')
 
 const targetId = computed(() => {
   const raw = route.params[props.kind === 'friends' ? 'id' : 'groupId']
@@ -125,11 +125,12 @@ async function save(setting: TranslationSetting): Promise<void> {
   if (accountId.value == null || !item.value || saving.value) return
 
   saving.value = true
+  submitError.value = ''
   try {
     await changeTranslationTarget(props.kind, accountId.value, item.value.id, setting)
     await queryCache.invalidateQueries({ key: ['translation'] })
   } catch (error) {
-    resultError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = error instanceof Error ? error.message : String(error)
   } finally {
     saving.value = false
   }
@@ -221,6 +222,8 @@ function swapLanguages(): void {
                 :title="t('translation.target')"
               />
             </div>
+
+            <FormFieldError :message="submitError" />
           </div>
 
           <RouterLink
@@ -238,12 +241,5 @@ function swapLanguages(): void {
         </template>
       </QueryState>
     </main>
-
-    <ResultModal
-      v-if="resultError"
-      type="error"
-      :message="resultError"
-      @close="resultError = null"
-    />
   </div>
 </template>

@@ -3,8 +3,8 @@ import { useQuery, useQueryCache } from '@pinia/colada'
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
-import ResultModal from '~/components/ResultModal.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import TranslationSettingModal from '~/components/settings/TranslationSettingModal.vue'
 import TranslationTargetList from '~/components/settings/TranslationTargetList.vue'
@@ -28,7 +28,7 @@ const {
 const queryCache = useQueryCache()
 const selected = shallowRef<TranslationTarget | null>(null)
 const saving = shallowRef(false)
-const resultError = shallowRef<string | null>(null)
+const submitError = shallowRef('')
 
 const groupId = computed(() =>
   parseAccountId(
@@ -77,6 +77,11 @@ async function retry(): Promise<void> {
   else await refetch()
 }
 
+function openEditor(item: TranslationTarget): void {
+  submitError.value = ''
+  selected.value = item
+}
+
 async function save(setting: TranslationSetting): Promise<void> {
   if (accountId.value == null || groupId.value == null || !selected.value || saving.value) return
 
@@ -92,7 +97,7 @@ async function save(setting: TranslationSetting): Promise<void> {
     selected.value = null
     await queryCache.invalidateQueries({ key: ['translation'] })
   } catch (error) {
-    resultError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = error instanceof Error ? error.message : String(error)
   } finally {
     saving.value = false
   }
@@ -111,12 +116,7 @@ async function save(setting: TranslationSetting): Promise<void> {
         :empty-text="t('translation.emptyMembers')"
         @retry="retry"
       >
-        <TranslationTargetList
-          :items="items"
-          kind="friends"
-          member-only
-          @edit="selected = $event"
-        />
+        <TranslationTargetList :items="items" kind="friends" member-only @edit="openEditor" />
       </QueryState>
     </main>
 
@@ -126,16 +126,10 @@ async function save(setting: TranslationSetting): Promise<void> {
       :item="selected"
       :languages="languages"
       :saving="saving"
+      :error="submitError"
       member-only
       @cancel="selected = null"
       @confirm="save"
-    />
-
-    <ResultModal
-      v-if="resultError"
-      type="error"
-      :message="resultError"
-      @close="resultError = null"
     />
   </div>
 </template>

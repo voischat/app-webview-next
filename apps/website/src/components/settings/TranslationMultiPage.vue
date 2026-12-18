@@ -5,8 +5,8 @@ import { useRouteQuery } from '@vueuse/router'
 import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Avatar from '~/components/Avatar.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
-import ResultModal from '~/components/ResultModal.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import SearchField from '~/components/SearchField.vue'
 import ToggleSwitch from '~/components/ToggleSwitch.vue'
@@ -99,7 +99,7 @@ const unsupported = computed(() => sourceSettled.value && !supported.value)
 const step = shallowRef<'source' | 'target'>('source')
 const search = shallowRef('')
 const saving = shallowRef(false)
-const resultError = shallowRef<string | null>(null)
+const submitError = shallowRef('')
 const draft = shallowRef<TranslationSetting>({
   state: 1,
   skill: TRANSLATION_SKILL.google,
@@ -234,7 +234,7 @@ async function save(nextDraft: TranslationSetting): Promise<boolean> {
   if (accountId.value == null || !item.value || skill == null || saving.value) return false
 
   saving.value = true
-  resultError.value = null
+  submitError.value = ''
   try {
     await changeTranslationTarget(props.kind, accountId.value, item.value.id, {
       ...nextDraft,
@@ -243,7 +243,7 @@ async function save(nextDraft: TranslationSetting): Promise<boolean> {
     await queryCache.invalidateQueries({ key: ['translation'] })
     return true
   } catch (error) {
-    resultError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = error instanceof Error ? error.message : String(error)
     return false
   } finally {
     saving.value = false
@@ -414,19 +414,13 @@ async function done(): Promise<void> {
 
     <footer
       v-if="supported && item"
-      class="fixed inset-x-0 bottom-0 flex items-center space-x-3 bg-surface-elevated px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-3"
+      class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-3"
     >
+      <FormFieldError :message="submitError" />
       <button type="button" class="btn-primary" :disabled="saving" @click="done">
         {{ saving ? t('translation.saving') : t('translation.done') }}
       </button>
     </footer>
-
-    <ResultModal
-      v-if="resultError"
-      type="error"
-      :message="resultError"
-      @close="resultError = null"
-    />
   </div>
 </template>
 
