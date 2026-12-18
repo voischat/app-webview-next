@@ -42,6 +42,12 @@ const apiMocks = vi.hoisted(() => ({
 
 vi.mock('~/api/device', () => apiMocks)
 
+const showToast = vi.hoisted(() => vi.fn())
+
+vi.mock('~/composables/useToast', () => ({
+  useToast: () => ({ showToast }),
+}))
+
 const FIX: BridgeLocation = {
   latitude: 22.648,
   longitude: 114.061,
@@ -69,6 +75,7 @@ afterEach(() => {
   mounted = null
   loadAMapMock.mockReset()
   locationSource.current = null
+  showToast.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
 
@@ -90,6 +97,7 @@ async function mountFence(
     answer?: Promise<TrackPoint | null>
     realtimeError?: boolean
     fallbackFix?: TrackPoint | null
+    locale?: string
   } = {},
 ) {
   const fake = createFakeAmap()
@@ -107,6 +115,7 @@ async function mountFence(
   mounted = await mountPage(FencePage, {
     path: '/devices/:id/fence',
     url: '/devices/1848581/fence',
+    locale: options.locale,
   })
   await flush()
   await flush()
@@ -184,5 +193,56 @@ describe('fence editor location wiring', () => {
       ...(mounted?.host.querySelectorAll<HTMLButtonElement>('button') ?? []),
     ].some((button) => button.textContent?.trim() === 'Confirm')
     expect(stillPending).toBe(false)
+  })
+})
+
+describe('fence form errors', () => {
+  function saveButton(): HTMLButtonElement {
+    const button = [...(mounted?.host.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (item) => item.textContent?.trim() === '保存',
+    )
+    if (!button) throw new Error('save button is missing')
+    return button
+  }
+
+  it('renders the name-required alert inline and never toasts', async () => {
+    await mountFence({ fix: DEVICE_FIX, locale: 'zh-CN' })
+    showToast.mockClear()
+
+    saveButton().click()
+    await flush()
+
+    const alert = mounted?.host.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain('请输入围栏名称')
+    expect(apiMocks.setDeviceFence).not.toHaveBeenCalled()
+    expect(showToast).not.toHaveBeenCalled()
+  })
+
+  it('clears the name alert once the name is filled', async () => {
+    await mountFence({ fix: DEVICE_FIX, locale: 'zh-CN' })
+
+    saveButton().click()
+    await flush()
+
+    const input = mounted?.host.querySelector<HTMLInputElement>('input[maxlength="16"]')
+    if (!input) throw new Error('name input is missing')
+    input.value = '家'
+    input.dispatchEvent(new Event('input'))
+    await flush()
+
+    expect(mounted?.host.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('renders the pick-centre alert form-level when no centre is set', async () => {
+    await mountFence({ locale: 'zh-CN' })
+    showToast.mockClear()
+
+    saveButton().click()
+    await flush()
+
+    const alert = mounted?.host.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain('请先在地图上选择围栏中心')
+    expect(apiMocks.setDeviceFence).not.toHaveBeenCalled()
+    expect(showToast).not.toHaveBeenCalled()
   })
 })

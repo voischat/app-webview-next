@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { safeParse } from 'valibot'
 import BaseModal from '~/components/BaseModal.vue'
-import { useToast } from '~/composables/useToast'
+import FormFieldError from '~/components/FormFieldError.vue'
 import { descriptionSchema, MAX_DESCRIPTION_LENGTH } from '~/utils/field-schema'
 
 const props = defineProps<{
   groupName: string
   needsAudit: boolean
   loading: boolean
+  error?: string
 }>()
 const emit = defineEmits<{
   cancel: []
@@ -17,8 +18,10 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
-const { showToast } = useToast()
 const reason = shallowRef('')
+const auditError = shallowRef('')
+
+watch(reason, () => (auditError.value = ''), { flush: 'sync' })
 
 const reasonRules = computed(() =>
   descriptionSchema({
@@ -32,10 +35,11 @@ function confirm(): void {
 
   const detail = safeParse(reasonRules.value, reason.value)
   if (!detail.success) {
-    showToast(detail.issues[0].message, { type: 'error' })
+    auditError.value = detail.issues[0].message
     return
   }
 
+  auditError.value = ''
   emit('confirm', detail.output)
 }
 </script>
@@ -61,6 +65,7 @@ function confirm(): void {
         :disabled="loading"
         rows="3"
       />
+      <FormFieldError :message="auditError || props.error" />
     </label>
   </BaseModal>
 </template>

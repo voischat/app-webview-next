@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import FieldEditModal from '~/components/FieldEditModal.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -44,7 +45,10 @@ const reminderId = computed(() => parseRouteParamId(route.params.reminderId))
 const isEdit = computed(() => reminderId.value != null)
 const editingContent = shallowRef(false)
 const contentDraft = shallowRef('')
-const contentPrompt = shallowRef(false)
+const contentError = shallowRef('')
+const customDaysError = shallowRef('')
+const submitError = shallowRef('')
+const removeError = shallowRef('')
 const deleteConfirmation = shallowRef(false)
 
 function currentTime(): string {
@@ -128,7 +132,7 @@ const removeMutation = useMutation({
 async function save(): Promise<void> {
   if (saveMutation.isLoading.value) return
   if (content.value.trim().length === 0) {
-    contentPrompt.value = true
+    contentError.value = t('validation.required')
     return
   }
   try {
@@ -137,8 +141,13 @@ async function save(): Promise<void> {
     showToast(t('device.reminderSaved'))
     goBack()
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    submitError.value = error instanceof Error ? error.message : String(error)
   }
+}
+
+function askRemoveReminder(): void {
+  removeError.value = ''
+  deleteConfirmation.value = true
 }
 
 async function removeReminder(): Promise<void> {
@@ -149,7 +158,7 @@ async function removeReminder(): Promise<void> {
     showToast(t('device.reminderRemoved'))
     goBack()
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    removeError.value = error instanceof Error ? error.message : String(error)
   }
 }
 
@@ -163,6 +172,7 @@ function repeatOptionText(value: ReminderRepeat): string {
 }
 
 function toggleDraftDay(day: number): void {
+  customDaysError.value = ''
   customDraft.value = customDraft.value.includes(day)
     ? customDraft.value.filter((item) => item !== day)
     : [...customDraft.value, day].sort((a, b) => a - b)
@@ -170,7 +180,7 @@ function toggleDraftDay(day: number): void {
 
 function confirmCustomDays(): void {
   if (customDraft.value.length === 0) {
-    showToast(t('device.reminderCustomDaysRequired'), { type: 'error' })
+    customDaysError.value = t('device.reminderCustomDaysRequired')
     return
   }
   repeat.value = 'custom'
@@ -207,6 +217,7 @@ const repeatRow: OptionRow = {
     if (match === undefined) return
     if (match === 'custom') {
       customDraft.value = [...repeatDays.value]
+      customDaysError.value = ''
       customDaysOpen.value = true
       return
     }
@@ -284,13 +295,9 @@ function openContentEditor(): void {
   editingContent.value = true
 }
 
-function editContentFromPrompt(): void {
-  contentPrompt.value = false
-  openContentEditor()
-}
-
 function saveContent(value: string): void {
   content.value = value
+  contentError.value = ''
   editingContent.value = false
 }
 
@@ -316,6 +323,8 @@ const headerTitle = computed(() =>
 
     <main class="p-4">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
+        <FormFieldError :message="submitError" />
+
         <section class="card relative flex items-center justify-center py-6">
           <span class="text-title">{{ timeLabel }}</span>
 
@@ -329,19 +338,16 @@ const headerTitle = computed(() =>
         </section>
 
         <div class="mt-4 space-y-3">
-          <button
-            v-for="row in formRows"
-            :key="row.key"
-            type="button"
-            class="min-h-14 w-full nav-item"
-            @click="openRow(row)"
-          >
-            <span>{{ row.label }}</span>
-            <span class="ml-3 min-w-0 flex items-center text-text-secondary">
-              <span class="truncate">{{ rowText(row) }}</span>
-              <span class="row-chevron" aria-hidden="true" />
-            </span>
-          </button>
+          <template v-for="row in formRows" :key="row.key">
+            <button type="button" class="min-h-14 w-full nav-item" @click="openRow(row)">
+              <span>{{ row.label }}</span>
+              <span class="ml-3 min-w-0 flex items-center text-text-secondary">
+                <span class="truncate">{{ rowText(row) }}</span>
+                <span class="row-chevron" aria-hidden="true" />
+              </span>
+            </button>
+            <FormFieldError v-if="row.key === 'content'" :message="contentError" />
+          </template>
         </div>
 
         <button
@@ -349,7 +355,7 @@ const headerTitle = computed(() =>
           type="button"
           class="mt-8 btn-danger"
           :disabled="removeMutation.isLoading.value"
-          @click="deleteConfirmation = true"
+          @click="askRemoveReminder"
         >
           {{ t('device.reminderDelete') }}
         </button>
@@ -414,17 +420,7 @@ const headerTitle = computed(() =>
           {{ t(`device.${key}`) }}
         </button>
       </div>
-    </BaseModal>
-
-    <BaseModal
-      v-if="contentPrompt"
-      :title="t('device.reminderContentTitle')"
-      :cancel-text="t('modal.cancel')"
-      :confirm-text="t('modal.ok')"
-      @cancel="contentPrompt = false"
-      @confirm="editContentFromPrompt"
-    >
-      <p>{{ t('device.reminderContentRequired') }}</p>
+      <FormFieldError :message="customDaysError" />
     </BaseModal>
 
     <FieldEditModal
@@ -449,6 +445,7 @@ const headerTitle = computed(() =>
       @confirm="removeReminder"
     >
       <p>{{ t('device.reminderDeleteConfirm') }}</p>
+      <FormFieldError :message="removeError" />
     </BaseModal>
   </div>
 </template>

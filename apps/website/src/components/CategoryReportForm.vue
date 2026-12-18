@@ -2,6 +2,7 @@
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { maxValue, minValue, number, object, pipe } from 'valibot'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import ResultModal from '~/components/ResultModal.vue'
 import { useFormValidation } from '~/composables/useFormValidation'
@@ -42,7 +43,8 @@ const { data, errors, resetErrors, validate, validateField } = useFormValidation
 })
 
 const isSubmitting = shallowRef(false)
-const modal = shallowRef<{ type: 'success' | 'error'; message: string } | null>(null)
+const submitError = shallowRef('')
+const modal = shallowRef<{ message: string } | null>(null)
 
 async function handleSubmit(): Promise<void> {
   if (isSubmitting.value) return
@@ -62,19 +64,16 @@ async function handleSubmit(): Promise<void> {
     data.value.content = ''
     resetErrors()
     const fallback = props.successFallbackKey ? t(`modal.${props.successFallbackKey}`) : ''
-    modal.value = { type: 'success', message: response.errmsg || fallback }
+    modal.value = { message: response.errmsg || fallback }
   } catch (error) {
-    modal.value = {
-      type: 'error',
-      message: error instanceof Error ? error.message : String(error),
-    }
+    submitError.value = error instanceof Error ? error.message : String(error)
   } finally {
     isSubmitting.value = false
   }
 }
 
 function closeModal(): void {
-  if (modal.value?.type === 'success') useWebviewBridge()?.send('close-page')
+  useWebviewBridge()?.send('close-page')
   modal.value = null
 }
 </script>
@@ -129,6 +128,7 @@ function closeModal(): void {
         <footer
           class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-3"
         >
+          <FormFieldError :message="submitError" />
           <button type="submit" class="btn-primary" :disabled="isSubmitting">
             {{ t(`${i18nNamespace}.${submitKey}`) }}
           </button>
@@ -136,6 +136,6 @@ function closeModal(): void {
       </form>
     </main>
 
-    <ResultModal v-if="modal" :type="modal.type" :message="modal.message" @close="closeModal" />
+    <ResultModal v-if="modal" type="success" :message="modal.message" @close="closeModal" />
   </div>
 </template>
