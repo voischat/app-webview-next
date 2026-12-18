@@ -1,0 +1,11 @@
+class DummyProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super()
+  }
+
+  process(inputs, outputs, parameters) {
+    return true
+  }
+}
+
+globalThis.registerProcessor('dummy-globalthis', DummyProcessor)

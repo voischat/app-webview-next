@@ -90,7 +90,7 @@ class EchoProcessor extends AudioWorkletProcessor {
     }
   }
   process(inputs, outputs) {
-    outputs[0][0].fill(0.5)
+    outputs[0].forEach((channel) => channel.fill(0.5))
     return true
   }
 }
@@ -205,7 +205,7 @@ describe('audio-worklet polyfill', () => {
     expect(connectLog).toEqual([{ kind: 'buffer-source', destination }])
   })
 
-  it('keeps the shim node connected to the destination and mirrors output channels', async () => {
+  it('keeps the shim node connected to the destination and hands over every channel', async () => {
     const { ctx, connectLog, scriptProcessors } = await installWithSource(echoWorkletSource)
     const node = createNode(ctx, { channelCount: 2 })
     // SAFETY: the stub context records the destination reference only; no WebAudio
@@ -226,24 +226,38 @@ describe('audio-worklet polyfill', () => {
     expect(second[0]).toBe(0.5)
   })
 
-  it('passes the input through untouched when the processor declines to process', async () => {
-    const passthroughSource = `
+  it('releases and silences a node whose processor declines to process', async () => {
+    const muteSource = `
 class MuteProcessor extends AudioWorkletProcessor {
-  process() { return false }
+  calls = 0
+  process(inputs, outputs) {
+    this.calls += 1
+    this.port.postMessage({ calls: this.calls })
+    outputs[0][0].fill(0.9)
+    return false
+  }
 }
 registerProcessor('mute_processor', MuteProcessor)
 `
-    const { ctx, scriptProcessors } = await installWithSource(passthroughSource)
-    new PolyfilledWorkletNode(ctx, 'mute_processor')
+    const { ctx, scriptProcessors } = await installWithSource(muteSource)
+    const node = new PolyfilledWorkletNode(ctx, 'mute_processor')
+    const callCounts: number[] = []
+    node.port.addEventListener('message', (event) => {
+      // SAFETY: the mute processor reports {calls} on every invocation.
+      callCounts.push((event.data as { calls: number }).calls)
+    })
 
     const sp = scriptProcessors[scriptProcessors.length - 1]
     const render = sp.onaudioprocess
     if (!render) throw new Error('shim did not register an audio-process handler')
-    const event = makeProcessEvent(1)
-    render(event)
-    const output = event.outputBuffer.getChannelData(0)
-    const input = event.inputBuffer.getChannelData(0)
-    expect(output[0]).toBe(input[0])
+    const first = makeProcessEvent(1)
+    render(first)
+    const second = makeProcessEvent(1)
+    render(second)
+    await flushMessageHops()
+    expect(first.outputBuffer.getChannelData(0)[0]).toBe(0)
+    expect(second.outputBuffer.getChannelData(0)[0]).toBe(0)
+    expect(callCounts).toEqual([1])
   })
 
   it('rejects unknown processor names', async () => {
