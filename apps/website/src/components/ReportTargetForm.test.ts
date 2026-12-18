@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { h } from 'vue'
 import ReportTargetForm from './ReportTargetForm.vue'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
+import { installJsdomStubs } from '~/test/jsdom'
 
 const weilaFetch = vi.hoisted(() => vi.fn())
 
@@ -40,6 +41,8 @@ function submitForm(page: MountedPage): void {
 
 describe('ReportTargetForm submit errors', () => {
   it('renders the invalid-id alert inline and opens no ResultModal', async () => {
+    installJsdomStubs()
+    const scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView')
     const page = await mountReportForm('/report/user')
 
     submitForm(page)
@@ -52,8 +55,10 @@ describe('ReportTargetForm submit errors', () => {
     expect(
       alert!.compareDocumentPosition(fieldset!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
+    expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
     expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
     expect(weilaFetch).not.toHaveBeenCalled()
+    scrollSpy.mockRestore()
   })
 
   it('keeps the success ResultModal on a successful submit', async () => {
