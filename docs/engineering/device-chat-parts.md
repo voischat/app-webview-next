@@ -145,9 +145,16 @@ description: '设备聊天页 lane（W2）的 SDK 依赖、账户、麦克风、
 
 桌面回归（Chromium 83 @ 8091 预览）：`shimActive:false`、播放后 filledBars 1→3→6→9→11→14 推进、~3s 时图标自动翻回（FINISH_PLAY→PLAYING_END 链完整）、无错误。
 
-真机（Huawei WebView 92）待回插 USB 后按同口径复测：图标翻转 + bars 推进 + 播完自动翻回 = START_RSP/POS_RSP/FINISH_PLAY 全链路证明。
+真机复测（2026-12-18，Mate 20 Pro / Huawei WebView 92，8091 预览，CDP 注入 AudioContext 探针 + `adb reverse tcp:8091`）：**全链路通过**。
+
+- 探针：SDK `AudioContext` 创建即 `{rate:16000, state:"running"}`（挂起态假说在真机再次否定）。
+- 播放（数据追踪到 `data-msg-id` 气泡）：图标翻 pause，filledBars 0→1→3→6→9→11→14 推进，~4s 图标自动翻回（FINISH_PLAY→PLAYING_END）。playedFrames 只有 processor 在 `process()` 里解码并拉 PCM 进输出缓冲才推进，即渲染环真实运转。
+- 暂停/继续（`data-msg-id` 追踪 + `elementFromPoint` 校验落点）：暂停后 filledBars **冻结在 6/16 持续 1.8s**（非播完态），继续点击后 **6→8→10→12→14→16 从暂停点续跑**（非重播）并自动翻回。
+- 顺带修复（7d62653）：暂停态气泡点击原本永远重入 pause（`togglePlay` 只看 `playingAudioId`，resume 分支不可达）——全引擎一致，真机暂停确认后才暴露；已修 + 页面测试钉住 play→pause→resume 路由。
+- 设备复测脚本留档：`apps/website/.tmp/w2-play-dig/`（device-play-test / device-pause-probe / shim-desktop-test / desktop-play-test + cdp 驱动）。
 
 ### 工具链漂移记录（非本 lane）
 
-- `vp run ready` 裸名在新工具链下解析为 `vois-app-webview-next#ready`；其 `vp run -r test` 阶段 `packages/apipost` 的 vitest 套件以「vitest is imported directly…」配置错误整体失败（8 个 suite，与本 lane 无关的预存问题，等待上层裁决是否修/豁免）。
-- website 域内口径全绿：`vp test`（apps/website 下跑）41/41、`vp run --no-cache website#build` exit 0、`vp check` 恢复到 HEAD 基线（6 个预存 `sdk-ui/i18n` TS2307，源于 apps/website 域的 workspace 类型解析，root 门禁不受影响）。
+- `vp run ready` 裸名在新工具链下解析为 `vois-app-webview-next#ready`；其 `vp run -r test` 阶段在 root `tests/*` 与 `packages/apipost` 的 vitest 套件整体失败（「Vitest failed to find the current suite」，8 个 suite，与本 lane 无关的预存问题，等待上层裁决是否修/豁免）。
+- website 域内口径全绿：`vp run --no-cache website#build` exit 0、root 口径 `vp check` exit 0（0 errors）、scoped suites 绿（session 19/19、weila 41/41、polyfill 8/8）；apps/website 域单跑 `vp check` 时可见 6 个预存 `sdk-ui/i18n` TS2307（域内解析伪影，root 无）。
+- 多会话并发跑 vitest（共享虚拟存储）时多文件套件偶发 `reading 'config'` 错误，单跑皆绿。
