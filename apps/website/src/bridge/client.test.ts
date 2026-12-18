@@ -91,11 +91,17 @@ describe('createAppBridge', () => {
     expect(login).not.toHaveBeenCalled()
   })
 
+  let reload: ReturnType<typeof vi.fn>
+
   beforeEach(() => {
     vi.useFakeTimers()
+    sessionStorage.clear()
+    reload = vi.fn()
+    vi.stubGlobal('location', { reload })
   })
 
   afterEach(() => {
+    vi.unstubAllGlobals()
     vi.useRealTimers()
   })
 
@@ -316,11 +322,45 @@ describe('createAppBridge', () => {
     })
   })
 
+  it('reloads the page once when native has no token in production', async () => {
+    const app = createAppBridge(sourceWith(bridgeWith(() => answerWithToken('   '))))
+    const pending = app.getAccessToken()
+    const outcome = await Promise.race([
+      pending.then(
+        () => 'resolved',
+        () => 'rejected',
+      ),
+      vi.advanceTimersByTimeAsync(0).then(() => 'pending'),
+    ])
+    expect(outcome).toBe('pending')
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(sessionStorage.getItem('vois-auth-reload')).toBe('1')
+  })
+
+  it('reports missing auth once the page reload was spent and native is still empty', async () => {
+    sessionStorage.setItem('vois-auth-reload', '1')
+    const app = createAppBridge(sourceWith(bridgeWith(() => answerWithToken('   '))))
+
+    await expect(app.getAccessToken()).rejects.toMatchObject({ code: 'AUTH_REQUIRED' })
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('re-arms the page reload after a successful native read', async () => {
+    sessionStorage.setItem('vois-auth-reload', '1')
+    const app = createAppBridge(sourceWith(bridgeWith(() => OK)))
+
+    await expect(app.getAccessToken()).resolves.toBe(TOKEN)
+    expect(sessionStorage.getItem('vois-auth-reload')).toBeNull()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
   it('treats a blank native token as missing auth when no login is configured', async () => {
+    sessionStorage.setItem('vois-auth-reload', '1')
     for (const token of ['', '   ']) {
       const app = createAppBridge(sourceWith(bridgeWith(() => answerWithToken(token))))
       await expect(app.getAccessToken()).rejects.toMatchObject({ code: 'AUTH_REQUIRED' })
     }
+    expect(reload).not.toHaveBeenCalled()
   })
 
   it('keeps native business errors separate and preserves the native code', async () => {
