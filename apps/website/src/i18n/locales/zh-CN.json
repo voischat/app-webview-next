@@ -352,7 +352,6 @@
     "reminderDaySat": "周六",
     "reminderDaySun": "周日",
     "reminderCustomDaysRequired": "请至少选择一天",
-    "reminderContentRequired": "提醒内容为空，是否进入内容编辑界面？",
     "reminderRepeat": "重复",
     "reminderContent": "内容",
     "reminderContentTitle": "提醒内容",

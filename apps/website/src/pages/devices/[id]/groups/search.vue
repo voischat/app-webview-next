@@ -22,6 +22,7 @@ const keyword = shallowRef('')
 const searchedKeyword = shallowRef('')
 const selected = shallowRef<Group | null>(null)
 const appliedIds = shallowRef<Set<number>>(new Set())
+const submitError = shallowRef('')
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
@@ -69,7 +70,10 @@ function search(): void {
 }
 
 function choose(group: Group): void {
-  if (!isDisabled(group.groupId)) selected.value = group
+  if (!isDisabled(group.groupId)) {
+    submitError.value = ''
+    selected.value = group
+  }
 }
 
 async function confirmJoin(detail: string): Promise<void> {
@@ -90,7 +94,7 @@ async function confirmJoin(detail: string): Promise<void> {
     showToast(t('device.groupAdded'))
     goBack()
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    submitError.value = error instanceof Error ? error.message : String(error)
   }
 }
 </script>
@@ -160,6 +164,7 @@ async function confirmJoin(detail: string): Promise<void> {
       :group-name="selected.name"
       :needs-audit="selected.isAudit"
       :loading="joining"
+      :error="submitError"
       @cancel="selected = null"
       @confirm="confirmJoin"
     />

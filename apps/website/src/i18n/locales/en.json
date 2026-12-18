@@ -352,7 +352,6 @@
     "reminderDaySat": "Sat",
     "reminderDaySun": "Sun",
     "reminderCustomDaysRequired": "Select at least one day",
-    "reminderContentRequired": "The reminder content is empty. Open the content editor?",
     "reminderRepeat": "Repeat",
     "reminderContent": "Content",
     "reminderContentTitle": "Reminder content",

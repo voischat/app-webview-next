@@ -3,6 +3,7 @@ import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { integer, maxValue, minValue, number, object, pipe, safeInteger } from 'valibot'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import ResultModal from '~/components/ResultModal.vue'
 import { parseAccountId } from '~/composables/useAccountId'
@@ -44,7 +45,8 @@ const { data, errors, resetErrors, validate, validateField } = useFormValidation
 }))
 
 const isSubmitting = shallowRef(false)
-const modal = shallowRef<{ type: 'success' | 'error'; message: string } | null>(null)
+const submitError = shallowRef('')
+const modal = shallowRef<{ message: string } | null>(null)
 
 async function handleSubmit(): Promise<void> {
   if (isSubmitting.value) return
@@ -52,7 +54,7 @@ async function handleSubmit(): Promise<void> {
   const isValid = await validate()
   if (!isValid) {
     if (errors.value.targetId) {
-      modal.value = { type: 'error', message: t('reportTarget.invalidId') }
+      submitError.value = t('reportTarget.invalidId')
     }
     return
   }
@@ -69,21 +71,17 @@ async function handleSubmit(): Promise<void> {
     data.value.content = ''
     resetErrors()
     modal.value = {
-      type: 'success',
       message: props.target === 'user' ? t('reportTarget.user.success') : response.errmsg,
     }
   } catch (error) {
-    modal.value = {
-      type: 'error',
-      message: error instanceof Error ? error.message : String(error),
-    }
+    submitError.value = error instanceof Error ? error.message : String(error)
   } finally {
     isSubmitting.value = false
   }
 }
 
 function closeModal(): void {
-  if (modal.value?.type === 'success') useWebviewBridge()?.send('close-page')
+  useWebviewBridge()?.send('close-page')
   modal.value = null
 }
 </script>
@@ -140,6 +138,7 @@ function closeModal(): void {
         <footer
           class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-3"
         >
+          <FormFieldError :message="submitError" />
           <button type="submit" class="btn-primary" :disabled="isSubmitting">
             {{ t('reportTarget.submit') }}
           </button>
@@ -147,6 +146,6 @@ function closeModal(): void {
       </form>
     </main>
 
-    <ResultModal v-if="modal" :type="modal.type" :message="modal.message" @close="closeModal" />
+    <ResultModal v-if="modal" type="success" :message="modal.message" @close="closeModal" />
   </div>
 </template>

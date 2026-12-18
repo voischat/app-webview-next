@@ -4,6 +4,7 @@ import { computed, onMounted, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import MapCanvas from '~/components/device/MapCanvas.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
@@ -12,9 +13,11 @@ import { useAMap, type AMapPoint } from '~/composables/useAMap'
 import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
 import { usePageBack } from '~/composables/usePageBack'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
+import { useFormValidation } from '~/composables/useFormValidation'
 import { useToast } from '~/composables/useToast'
 import { deleteDeviceFence, getDeviceFence, setDeviceFence, type DeviceFence } from '~/api/device'
-import { MAX_NAME_LENGTH } from '~/utils/field-schema'
+import { MAX_NAME_LENGTH, nameSchema } from '~/utils/field-schema'
+import { object } from 'valibot'
 import { toMapPoint } from '~/utils/geo/track'
 
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
@@ -49,9 +52,24 @@ const center = shallowRef<AMapPoint | null>(null)
 const pending = shallowRef<AMapPoint | null>(null)
 const fitNonce = shallowRef(0)
 const radius = shallowRef(300)
-const name = shallowRef('')
 const picked = shallowRef(false)
 const deleteConfirmation = shallowRef(false)
+const removeError = shallowRef('')
+
+const fenceSchema = computed(() =>
+  object({
+    name: nameSchema({
+      required: t('device.fenceNameRequired'),
+      tooLong: t('validation.nameTooLong', { max: MAX_NAME_LENGTH }),
+      singleLine: t('validation.nameSingleLine'),
+    }),
+  }),
+)
+
+const { data, errors, submitError, resetErrors, validate, validateField } = useFormValidation(
+  fenceSchema,
+  { name: '' },
+)
 
 const addresses = shallowRef(new Map<string, string>())
 
@@ -61,7 +79,7 @@ function seedFence(stored: DeviceFence): void {
   const storedCenter = { lng: stored.lng, lat: stored.lat }
   center.value = storedCenter
   radius.value = stored.radius
-  name.value = stored.name
+  data.value.name = stored.name
   void showAddress(storedCenter)
 }
 
@@ -112,7 +130,7 @@ const preview = computed<DeviceFence | null>(() => {
   if (!point) return null
   return {
     id: fence.value?.id ?? 0,
-    name: name.value,
+    name: data.value.name,
     lng: point.lng,
     lat: point.lat,
     radius: radius.value,
@@ -165,6 +183,7 @@ function confirmPick(): void {
   pending.value = null
   picked.value = true
   fitNonce.value += 1
+  submitError.value = ''
 }
 
 function cancelPick(): void {
@@ -192,37 +211,30 @@ const removeMutation = useMutation({
 async function save(): Promise<void> {
   if (saveMutation.isLoading.value) return
   if (!center.value) {
-    showToast(t('device.fencePickCenterRequired'), { type: 'error' })
+    submitError.value = t('device.fencePickCenterRequired')
     return
   }
-  const parsedName = parseName(name.value)
-  if (parsedName === null) return
+  const isValid = await validate()
+  if (!isValid) return
   try {
     await saveMutation.mutateAsync({
       lat: center.value.lat,
       lng: center.value.lng,
       radius: radius.value,
-      name: parsedName,
+      name: data.value.name.trim(),
     })
+    resetErrors()
     await queryCache.invalidateQueries({ key: ['device-management'] })
     showToast(t('device.fenceSaved'))
     await goBack()
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    submitError.value = error instanceof Error ? error.message : String(error)
   }
 }
 
-function parseName(value: string): string | null {
-  const trimmed = value.trim()
-  if (trimmed.length === 0) {
-    showToast(t('device.fenceNameRequired'), { type: 'error' })
-    return null
-  }
-  if (trimmed.length > MAX_NAME_LENGTH) {
-    showToast(t('validation.nameTooLong', { max: MAX_NAME_LENGTH }), { type: 'error' })
-    return null
-  }
-  return trimmed
+function askRemoveFence(): void {
+  removeError.value = ''
+  deleteConfirmation.value = true
 }
 
 async function removeFence(): Promise<void> {
@@ -235,8 +247,7 @@ async function removeFence(): Promise<void> {
     showToast(t('device.fenceDeleted'))
     await goBack()
   } catch (error) {
-    deleteConfirmation.value = false
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    removeError.value = error instanceof Error ? error.message : String(error)
   }
 }
 </script>
@@ -339,15 +350,18 @@ async function removeFence(): Promise<void> {
               {{ t('device.fenceName') }}
             </span>
             <input
-              v-model="name"
+              v-model="data.name"
               type="text"
               class="ml-3 min-w-0 flex-1 bg-transparent text-right text-body outline-none placeholder:text-text-secondary"
               :maxlength="MAX_NAME_LENGTH"
               :placeholder="t('device.fenceNamePlaceholder')"
               :aria-label="t('device.fenceName')"
+              @input="validateField('name')"
             />
           </label>
+          <FormFieldError :message="errors.name" />
 
+          <FormFieldError :message="submitError" />
           <button
             type="button"
             class="mt-4 btn-primary"
@@ -362,7 +376,7 @@ async function removeFence(): Promise<void> {
             type="button"
             class="mt-3 btn-danger"
             :disabled="removeMutation.isLoading.value"
-            @click="deleteConfirmation = true"
+            @click="askRemoveFence"
           >
             {{ t('device.fenceDelete') }}
           </button>
@@ -381,6 +395,7 @@ async function removeFence(): Promise<void> {
       @confirm="removeFence"
     >
       <p>{{ t('device.fenceDeleteConfirm') }}</p>
+      <FormFieldError :message="removeError" />
     </BaseModal>
   </div>
 </template>
