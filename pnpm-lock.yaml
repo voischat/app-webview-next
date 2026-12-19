@@ -248,6 +248,9 @@ catalogs:
     '@iconify-json/ph':
       specifier: ^1.2.2
       version: 1.2.2
+    '@iconify-json/teenyicons':
+      specifier: ^1.2.0
+      version: 1.2.2
     '@internationalized/date':
       specifier: ^3.12.4
       version: 3.12.4
@@ -389,6 +392,9 @@ importers:
       '@x18n/core':
         specifier: 'catalog:'
         version: 0.2.0(typescript@7.0.2)
+      apipost-diff:
+        specifier: https://pkg.pr.new/kvoon9/apipost-diff@2faef8dc69d4040d38a8ef94ddf35b4083c285fb
+        version: https://pkg.pr.new/kvoon9/apipost-diff@2faef8dc69d4040d38a8ef94ddf35b4083c285fb
       bumpp:
         specifier: ^12.3.0
         version: 12.3.0
@@ -520,6 +526,9 @@ importers:
       '@iconify-json/ph':
         specifier: 'catalog:'
         version: 1.2.2
+      '@iconify-json/teenyicons':
+        specifier: 'catalog:'
+        version: 1.2.2
       '@types/md5':
         specifier: ^2.3.6
         version: 2.3.6
@@ -568,24 +577,6 @@ importers:
       vite-plugin-vue-devtools:
         specifier: catalog:build
         version: 8.2.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.153.0)(rolldown@1.3.4)(unplugin@3.7.0(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(@volar/typescript@2.4.28)(@vue/language-core@3.3.13)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@7.0.2)(yaml@2.9.1))(esbuild@0.28.2)(rolldown@1.3.4)(rollup@4.71.0)))(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(@volar/typescript@2.4.28)(@vue/language-core@3.3.13)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(typescript@7.0.2)(yaml@2.9.1))(vue@3.6.0-rc.19(typescript@7.0.2))
-      vite-plus:
-        specifier: catalog:tooling
-        version: 1.10.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28)(@vue/language-core@3.3.13)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0)(svelte@5.57.3(@typescript-eslint/types@8.75.0))(terser@5.51.4)(typescript@7.0.2)(yaml@2.9.1)
-
-  packages/apipost:
-    devDependencies:
-      '@types/node':
-        specifier: catalog:tooling
-        version: 26.6.12
-      '@typescript/native-preview':
-        specifier: 7.0.0-dev.20260707.2
-        version: 7.0.0-dev.20260707.2
-      fast-check:
-        specifier: ^4.11.0
-        version: 4.11.0
-      typescript:
-        specifier: catalog:tooling
-        version: 7.0.2
       vite-plus:
         specifier: catalog:tooling
         version: 1.10.0(@types/node@26.6.12)(@vitest/ui@5.1.2)(@volar/typescript@2.4.28)(@vue/language-core@3.3.13)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0)(svelte@5.57.3(@typescript-eslint/types@8.75.0))(terser@5.51.4)(typescript@7.0.2)(yaml@2.9.1)
@@ -1804,6 +1795,9 @@ packages:
 
   '@iconify-json/ph@1.2.2':
     resolution: {integrity: sha512-PgkEZNtqa8hBGjHXQa4pMwZa93hmfu8FUSjs/nv4oUU6yLsgv+gh9nu28Kqi8Fz9CCVu4hj1MZs9/60J57IzFw==}
+
+  '@iconify-json/teenyicons@1.2.2':
+    resolution: {integrity: sha512-Do08DrvNpT+pKVeyFqn7nZiIviAAY8KbduSfpNKzE1bgVekAIJ/AAJtOBSUFpV4vTk+hXw195+jmCv8/0cJSKA==}
 
   '@iconify/collections@1.0.777':
     resolution: {integrity: sha512-01qRawicMH2S01TM4Pb7lvl3Mie0SKJGfZfNTGK2jkD2OVBs2GErxMP/TwU4cCCcstq17PSN4Q0VfHxJZgeSPA==}
@@ -5058,6 +5052,12 @@ packages:
   anymatch@3.1.3:
     resolution: {integrity: sha512-KMReFUr0B4t+D+OBkjR3KYqvocp2XaSzO55UcB6mgQMd3KbcE+mWTyvVV7D/zsdEbNnV6acZUutkiHQXvTr1Rw==}
     engines: {node: '>= 8'}
+
+  apipost-diff@https://pkg.pr.new/kvoon9/apipost-diff@2faef8dc69d4040d38a8ef94ddf35b4083c285fb:
+    resolution: {integrity: sha512-z6sQ1JZjWY1gnzAptjMWMmPUOoQhfIshTDHEQLn+SYmg3TehMyzzPlLM8kbU2jihYr+g+B7HEiLc186/i55wrw==, tarball: https://pkg.pr.new/kvoon9/apipost-diff@2faef8dc69d4040d38a8ef94ddf35b4083c285fb}
+    version: 0.1.0
+    engines: {node: '>=20'}
+    hasBin: true
 
   archiver@8.0.0:
     resolution: {integrity: sha512-fV1orZfsnPn9BaSByR/qE67rJCLJEy2Ox5bq7nJh+jquWaNh6Sfec75kJ2T6PtdGUbPQlrVoSVCEOa5SdiTQ1g==}
@@ -10662,6 +10662,10 @@ snapshots:
     dependencies:
       '@iconify/types': 2.0.0
 
+  '@iconify-json/teenyicons@1.2.2':
+    dependencies:
+      '@iconify/types': 2.0.0
+
   '@iconify/collections@1.0.777':
     dependencies:
       '@iconify/types': 2.0.0
@@ -14836,6 +14840,8 @@ snapshots:
     dependencies:
       normalize-path: 3.0.0
       picomatch: 2.3.2
+
+  apipost-diff@https://pkg.pr.new/kvoon9/apipost-diff@2faef8dc69d4040d38a8ef94ddf35b4083c285fb: {}
 
   archiver@8.0.0:
     dependencies:

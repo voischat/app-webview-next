@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [vue()],
   test: {
     clearMocks: false,
-    exclude: [...configDefaults.exclude, '**/.claude/worktrees/**'],
+    exclude: [...configDefaults.exclude, '**/.claude/worktrees/**', 'apps/website/**'],
   },
   staged: {
     '*': 'vp check --fix',
@@ -117,11 +117,6 @@ export default defineConfig({
         command: 'pnpm exec apipost diff',
         cache: false,
       },
-    },
-  },
-  resolve: {
-    alias: {
-      '~/': new URL('./apps/website/src/', import.meta.url).pathname,
     },
   },
 })
