@@ -1,5 +1,6 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
 import { defineConfig, loadEnv } from 'vite-plus'
 import { minify, transformWithOxc, type Plugin } from 'vite-plus'
 import vue from '@vitejs/plugin-vue'
@@ -40,6 +41,42 @@ function downlevelChunks(target: string): Plugin {
         )
       }
       return { code: compacted.code, map: null }
+    },
+  }
+}
+
+const WEILA_SDK_ASSETS_DIR = join(import.meta.dirname, 'src/vendor/weila-sdk-core/assets')
+
+const WEILA_SDK_ASSET_MIME = {
+  '.wav': 'audio/wav',
+  '.wasm': 'application/wasm',
+} satisfies Record<string, string>
+
+function weilaSdkAssets(): Plugin {
+  const fileNames = readdirSync(WEILA_SDK_ASSETS_DIR)
+  return {
+    name: 'vois-weila-sdk-assets',
+    configureServer(server) {
+      server.middlewares.use('/assets', (req, res, next) => {
+        const name = (req.url ?? '').split('?')[0].split('/').pop() ?? ''
+        const extension = name.slice(name.lastIndexOf('.'))
+        if (!fileNames.includes(name) || !(extension in WEILA_SDK_ASSET_MIME)) return next()
+        // SAFETY: the `in` guard above proved `extension` is a MIME map key.
+        res.setHeader(
+          'Content-Type',
+          WEILA_SDK_ASSET_MIME[extension as keyof typeof WEILA_SDK_ASSET_MIME],
+        )
+        res.end(readFileSync(join(WEILA_SDK_ASSETS_DIR, name)))
+      })
+    },
+    generateBundle() {
+      for (const name of fileNames) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `assets/${name}`,
+          source: readFileSync(join(WEILA_SDK_ASSETS_DIR, name)),
+        })
+      }
     },
   }
 }
@@ -105,6 +142,7 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
       },
     },
     plugins: [
+      weilaSdkAssets(),
       ...(isPreview ? [vconsoleDev()] : []),
       voisBridgeAuth({ apiBase: process.env.VOIS_BRIDGE_API_BASE || apiTarget }),
       ...(webviewDebug
@@ -129,6 +167,8 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
     resolve: {
       alias: {
         '~/': '/src/',
+        '@vois/weila-sdk-core': '/src/vendor/weila-sdk-core/sdk.mjs',
+        'ali-oss': '/src/vendor/weila-sdk-core/stubs/ali-oss.ts',
       },
     },
   }

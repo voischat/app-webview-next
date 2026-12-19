@@ -1,0 +1,52 @@
+import { WLAudioEvent, WLPlayerType } from '../runtime/audio/audio-data';
+import type { WL_AudioEventPayload } from '../runtime/audio/audio-data';
+interface WLEventCallback {
+    (event: WLAudioEvent, data: WL_AudioEventPayload): void;
+}
+declare class WLAudio {
+    private audioContext;
+    private playerWorkNode;
+    private recorderWorkNode;
+    private playerSource;
+    private sendingEventListMap;
+    private micMedia;
+    private micSource;
+    private emitter;
+    private playSampleRate;
+    private playState;
+    private recordState;
+    private isInited;
+    constructor();
+    private requireAudioContext;
+    private requirePlayerWorkNode;
+    init(): Promise<boolean>;
+    onAudioEvent(callback: WLEventCallback): void;
+    addAudioEventListener(callback: WLEventCallback): void;
+    removeAudioEventListener(callback: WLEventCallback): void;
+    private sendAudioEvent;
+    private replyPlayRequest;
+    private onPlayerMessage;
+    private sendPlayerEvent;
+    openPlayer(playerType: WLPlayerType, sampleRate: number): Promise<boolean>;
+    private playOperation;
+    private startAudioSource;
+    private stopAudioSource;
+    startPlay(playerType: WLPlayerType): Promise<boolean>;
+    pausePlay(playerType: WLPlayerType): Promise<boolean>;
+    resumePlay(playerType: WLPlayerType): Promise<boolean>;
+    stopPlay(playerType: WLPlayerType): Promise<boolean>;
+    isPlayerPaused(playerType: WLPlayerType): boolean;
+    isPlayerStarted(playerType: WLPlayerType): boolean;
+    closePlayer(playerType: WLPlayerType): Promise<boolean>;
+    putPlayerOpusData(playerType: WLPlayerType, opusData: Uint8Array[] | null): void;
+    getPlayerPlayedMs(playerType: WLPlayerType): Promise<number>;
+    private sendRecorderEvent;
+    private replyRecordRequest;
+    private onRecorderMessage;
+    openRecorder(sampleRate: number, bitRate: number): Promise<boolean>;
+    private recordOperation;
+    startRecord(): Promise<boolean>;
+    stopRecord(): Promise<boolean>;
+    closeRecorder(): Promise<boolean>;
+}
+export { WLAudio };

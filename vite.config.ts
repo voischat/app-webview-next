@@ -22,6 +22,7 @@ export default defineConfig({
       '.agents/skills/**',
       '.claude/skills/**',
       '.pi/skills/**',
+      'apps/website/src/vendor/**',
       'packages/lint-config/src/rules/**',
       'packages/lint-config/src/shared/**',
       'apps/docs/**',
@@ -97,6 +98,7 @@ export default defineConfig({
     ],
     ignorePatterns: [
       'apps/docs/**',
+      'apps/website/src/vendor/**',
       '.agents/skills/**',
       '.claude/skills/**',
       '.pi/skills/**',

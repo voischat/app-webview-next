@@ -407,6 +407,20 @@
     "startChatUnavailable": "Open this page in the App.",
     "startChatUnsupported": "This App version cannot start a chat. Please update the App.",
     "startChatFailed": "Could not start the chat. Please try again.",
+    "chat": {
+      "title": "Chat",
+      "connecting": "Connecting…",
+      "preparing": "Syncing messages…",
+      "error": "Chat connection failed",
+      "noCredentials": "Web chat is unavailable for this account",
+      "retry": "Retry",
+      "empty": "No messages yet, say hello",
+      "sendHint": "Type a message",
+      "send": "Send",
+      "sending": "Sending",
+      "sendFailed": "Could not send. Please try again.",
+      "unsupported": "Unsupported message type"
+    },
     "startChatTimeout": "Starting the chat timed out. Please try again."
   },
   "profile": {

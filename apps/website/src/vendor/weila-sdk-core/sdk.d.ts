@@ -1,0 +1,11 @@
+export { createWeilaCore } from './core';
+export type { WeilaCore, WL_FileUploader, WL_InitOptions, WL_LoginOptions, } from './runtime/main/core';
+export { createWeilaAudioInitController } from './runtime/main/audio-init-controller';
+export type { WL_AudioInitializable, WL_AudioInitController, WL_AudioInitControllerOptions, } from './runtime/main/audio-init-controller';
+export { calculateAudioDuration, getErrorMsg } from './runtime/main/utils';
+export type { SetConfigDataParam } from './runtime/main/config';
+export { setConfigData, WL_ConfigID } from './runtime/main/config';
+export { createLogger, getLogLevel, setLogLevel } from './runtime/log/logger';
+export type { Logger, LogLevel, LogLevelSetting } from './runtime/log/logger';
+export * from './sdk-data';
+export declare const WL_BUILD_ID: string;

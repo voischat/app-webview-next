@@ -407,6 +407,20 @@
     "startChatUnavailable": "请在 App 中打开本页面。",
     "startChatUnsupported": "当前 App 版本不支持发起聊天，请升级 App。",
     "startChatFailed": "发起聊天失败，请重试。",
+    "chat": {
+      "title": "聊天",
+      "connecting": "连接中…",
+      "preparing": "正在同步消息…",
+      "error": "聊天连接失败",
+      "noCredentials": "当前帐号不支持网页聊天",
+      "retry": "重试",
+      "empty": "还没有消息，发一条试试",
+      "sendHint": "输入消息",
+      "send": "发送",
+      "sending": "发送中",
+      "sendFailed": "发送失败，请重试。",
+      "unsupported": "暂不支持的消息类型"
+    },
     "startChatTimeout": "发起聊天超时，请重试。"
   },
   "permissionTest": {

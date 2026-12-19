@@ -3,6 +3,7 @@ import { defineConfig } from '@x18n/core'
 export default defineConfig({
   sourceLocale: 'zh-CN',
   presets: ['vue-i18n'],
+  usage: { exclude: ['apps/website/src/vendor/**'] },
   ignoreKeys: [
     'feedback.*',
     'report.*',

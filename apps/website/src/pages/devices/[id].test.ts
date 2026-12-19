@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
+import { useAccountRegistry } from '~/composables/useAccountRegistry'
+import { useCredentialSession } from '~/auth'
 import type { Device } from '~/api/device'
 import DetailPage from './[id].vue'
 
@@ -16,10 +18,24 @@ const featureFlag = vi.hoisted(() => {
   }
 })
 
+const bridgeMocks = vi.hoisted(() => ({
+  openSession: vi.fn(),
+}))
+
 vi.mock('~/bridge/feature-bridge', () => ({
   probeFeatureSupport: vi.fn(async () => {}),
   featureSupported: (key: string) => (key === 'open-session' ? featureFlag.openSession : 'unknown'),
 }))
+
+vi.mock('~/bridge/session-bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/bridge/session-bridge')>()
+  return { ...actual, openSession: bridgeMocks.openSession }
+})
+
+vi.mock('~/composables/useWebviewBridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/composables/useWebviewBridge')>()
+  return { ...actual, useWebviewBridge: () => null }
+})
 
 const apiMocks = vi.hoisted(() => ({
   getDeviceDetail: vi.fn(),
@@ -64,11 +80,23 @@ const DEVICE: Device = {
 
 let mounted: MountedPage | null = null
 
+function seedWebChatCredentials(): void {
+  const { savedCredentials } = useAccountRegistry()
+  const { session } = useCredentialSession()
+  savedCredentials.value = [{ account: '10100464', password: 'pw', userId: 441 }]
+  session.value = { token: 't', userId: 441, account: '10100464', source: 'credentials' }
+}
+
 afterEach(() => {
   if (mounted) disposePage(mounted)
   mounted = null
   featureFlag.openSession = 'unknown'
   for (const mock of Object.values(apiMocks)) mock.mockReset()
+  bridgeMocks.openSession.mockReset()
+  const { savedCredentials } = useAccountRegistry()
+  const { session } = useCredentialSession()
+  savedCredentials.value = []
+  session.value = null
 })
 
 function chatButton(): HTMLButtonElement | null {
@@ -96,7 +124,7 @@ async function mountDetail(): Promise<void> {
 }
 
 describe('device detail chat CTA visibility', () => {
-  it('hides the CTA when the probe cannot answer (unknown)', async () => {
+  it('hides the CTA when neither web chat nor the bridge answers', async () => {
     featureFlag.openSession = 'unknown'
     await mountDetail()
 
@@ -104,7 +132,7 @@ describe('device detail chat CTA visibility', () => {
     expect(mainPaddingClasses()).not.toContain('pb-28')
   })
 
-  it('shows the CTA only when open-session is explicitly supported', async () => {
+  it('shows the CTA when open-session is explicitly supported', async () => {
     featureFlag.openSession = true
     await mountDetail()
 
@@ -118,5 +146,41 @@ describe('device detail chat CTA visibility', () => {
 
     expect(chatButton()).toBeNull()
     expect(mainPaddingClasses()).not.toContain('pb-28')
+  })
+
+  it('shows the CTA from saved web chat credentials alone', async () => {
+    featureFlag.openSession = 'unknown'
+    seedWebChatCredentials()
+    await mountDetail()
+
+    expect(chatButton()).not.toBeNull()
+    expect(mainPaddingClasses()).toContain('pb-28')
+  })
+})
+
+describe('device detail chat CTA click', () => {
+  it('routes into the in-app chat page when web chat is available', async () => {
+    seedWebChatCredentials()
+    await mountDetail()
+    if (!mounted) throw new Error('page not mounted')
+
+    chatButton()?.click()
+    await flush()
+    await flush()
+
+    expect(mounted.router.currentRoute.value.path).toBe('/devices/1848581/chat')
+    expect(bridgeMocks.openSession).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the native open-session handoff without credentials', async () => {
+    featureFlag.openSession = true
+    bridgeMocks.openSession.mockResolvedValue({ ok: true })
+    await mountDetail()
+
+    chatButton()?.click()
+    await flush()
+
+    expect(bridgeMocks.openSession).toHaveBeenCalledWith({ id: 1848581, type: 1 })
+    expect(mounted?.router.currentRoute.value.path).toBe('/devices/1848581')
   })
 })
