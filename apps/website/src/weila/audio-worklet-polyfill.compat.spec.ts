@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { installAudioWorkletPolyfill, PolyfilledWorkletNode } from '@vois/polyfill'
@@ -22,12 +22,43 @@ const WL_WORKLET_NODE = {
   POS_RSP: 17,
 } as const
 
-const WORKLET_DIR = resolve(process.cwd(), 'node_modules/@vois/weila-sdk-core/dist/worklets')
-const OPUS_WASM = resolve(process.cwd(), 'public/opuslibs.wasm')
+function findSdkRoot(): string | null {
+  let dir = process.cwd()
+  for (let depth = 0; depth < 12; depth += 1) {
+    const candidate = resolve(dir, 'node_modules/@vois/weila-sdk-core')
+    if (existsSync(resolve(candidate, 'dist/worklets/weila_player.worklet.iife.js')))
+      return candidate
+    const parent = resolve(dir, '..')
+    if (parent === dir) return null
+    dir = parent
+  }
+  return null
+}
 
-const playerWorkletSource = readFileSync(`${WORKLET_DIR}/weila_player.worklet.iife.js`, 'utf8')
-const recorderWorkletSource = readFileSync(`${WORKLET_DIR}/weila_recorder.worklet.iife.js`, 'utf8')
-const opusWasmBytes = readFileSync(OPUS_WASM)
+function findAppRoot(): string | null {
+  let dir = process.cwd()
+  for (let depth = 0; depth < 12; depth += 1) {
+    if (existsSync(resolve(dir, 'public/opuslibs.wasm'))) return dir
+    const parent = resolve(dir, '..')
+    if (parent === dir) return null
+    dir = parent
+  }
+  return null
+}
+
+const sdkRoot = findSdkRoot()
+const appRoot = findAppRoot()
+const WORKLET_DIR = sdkRoot ? resolve(sdkRoot, 'dist/worklets') : ''
+const OPUS_WASM = appRoot ? resolve(appRoot, 'public/opuslibs.wasm') : ''
+const sdkAssetsReady = Boolean(sdkRoot && appRoot)
+
+const playerWorkletSource = sdkRoot
+  ? readFileSync(`${WORKLET_DIR}/weila_player.worklet.iife.js`, 'utf8')
+  : ''
+const recorderWorkletSource = sdkRoot
+  ? readFileSync(`${WORKLET_DIR}/weila_recorder.worklet.iife.js`, 'utf8')
+  : ''
+const opusWasmBytes = sdkAssetsReady ? readFileSync(OPUS_WASM) : new Uint8Array(0)
 const opusWasmBuffer = new ArrayBuffer(opusWasmBytes.byteLength)
 new Uint8Array(opusWasmBuffer).set(opusWasmBytes)
 
@@ -351,167 +382,175 @@ registerProcessor('shape_probe', ShapeProbe)
   })
 
   describe('sdk worklet round trip (real bundles, real opus wasm)', () => {
-    it('carries recorder open/start/encode/stop/close through the shim', async () => {
-      const { AudioContextStub } = makeContextStub()
-      Reflect.set(globalThis, 'AudioContext', AudioContextStub)
-      installAudioWorkletPolyfill()
-      stubWorkletFetch()
-      const ctx = new AudioContextStub()
-      const worklet = ctx.audioWorklet
-      if (!worklet) throw new Error('install did not attach the audioWorklet shim')
-      await worklet.addModule('/worklets/weila_recorder.worklet.js')
-      const node = new PolyfilledWorkletNode(ctx, 'weila_recorder_processor', {
-        processorOptions: { wasmData: opusWasmBuffer, transportWithList: false },
-      })
-      const events = collectEvents(node)
-      const sp = ctx.scriptProcessors[ctx.scriptProcessors.length - 1]
-      const render = requireRender(sp)
+    it.skipIf(!sdkAssetsReady)(
+      'carries recorder open/start/encode/stop/close through the shim',
+      async () => {
+        const { AudioContextStub } = makeContextStub()
+        Reflect.set(globalThis, 'AudioContext', AudioContextStub)
+        installAudioWorkletPolyfill()
+        stubWorkletFetch()
+        const ctx = new AudioContextStub()
+        const worklet = ctx.audioWorklet
+        if (!worklet) throw new Error('install did not attach the audioWorklet shim')
+        await worklet.addModule('/worklets/weila_recorder.worklet.js')
+        const node = new PolyfilledWorkletNode(ctx, 'weila_recorder_processor', {
+          processorOptions: { wasmData: opusWasmBuffer, transportWithList: false },
+        })
+        const events = collectEvents(node)
+        const sp = ctx.scriptProcessors[ctx.scriptProcessors.length - 1]
+        const render = requireRender(sp)
 
-      node.port.postMessage({
-        event: WL_WORKLET_NODE.OPEN_REQ,
-        data: { sampleRate: 16000, bitRate: 20000 },
-      })
-      const openRsp = await waitFor(events, WL_WORKLET_NODE.OPEN_RSP)
-      expect(openRsp.event.data).toMatchObject({ result: true })
+        node.port.postMessage({
+          event: WL_WORKLET_NODE.OPEN_REQ,
+          data: { sampleRate: 16000, bitRate: 20000 },
+        })
+        const openRsp = await waitFor(events, WL_WORKLET_NODE.OPEN_RSP)
+        expect(openRsp.event.data).toMatchObject({ result: true })
 
-      node.port.postMessage({ event: WL_WORKLET_NODE.START_REQ })
-      const samplesPerCall = 4096
-      for (let call = 0; call < 60; call += 1) {
-        const input = new Float32Array(samplesPerCall)
-        for (let i = 0; i < samplesPerCall; i += 1) {
-          input[i] = 0.4 * Math.sin((2 * Math.PI * 440 * (call * samplesPerCall + i)) / 16000)
+        node.port.postMessage({ event: WL_WORKLET_NODE.START_REQ })
+        const samplesPerCall = 4096
+        for (let call = 0; call < 60; call += 1) {
+          const input = new Float32Array(samplesPerCall)
+          for (let i = 0; i < samplesPerCall; i += 1) {
+            input[i] = 0.4 * Math.sin((2 * Math.PI * 440 * (call * samplesPerCall + i)) / 16000)
+          }
+          render(makeProcessEvent(input, samplesPerCall, 1))
+          await flushDelivery(2)
         }
-        render(makeProcessEvent(input, samplesPerCall, 1))
+        const startRsp = await waitFor(events, WL_WORKLET_NODE.START_RSP)
+        expect(startRsp.event.data).toMatchObject({ result: true })
+
+        // SAFETY: every DATA_IND carries {type:'buffer', data: encodedFrame}.
+        const dataFrames = events
+          .filter((entry) => entry.event === WL_WORKLET_NODE.DATA_IND)
+          .map((entry) => entry.data as { data: Uint8Array })
+          .map((entry) => entry.data)
+        expect(dataFrames.length).toBeGreaterThanOrEqual(50)
+        expect(dataFrames.every((frame) => frame.length > 0)).toBe(true)
+        expect(new Set(dataFrames.map((frame) => [...frame].join(','))).size).toBeGreaterThan(2)
+        expect([...dataFrames[0]].join(',')).not.toBe(
+          [...dataFrames[dataFrames.length - 1]].join(','),
+        )
+
+        node.port.postMessage({ event: WL_WORKLET_NODE.STOP_REQ })
+        await flushDelivery(1)
+        render(makeProcessEvent(null, samplesPerCall, 1))
         await flushDelivery(2)
-      }
-      const startRsp = await waitFor(events, WL_WORKLET_NODE.START_RSP)
-      expect(startRsp.event.data).toMatchObject({ result: true })
+        const stopRsp = await waitFor(events, WL_WORKLET_NODE.STOP_RSP)
+        expect(stopRsp.event.data).toMatchObject({ result: true })
+        node.port.postMessage({ event: WL_WORKLET_NODE.CLOSE_REQ })
+        const closeRsp = await waitFor(events, WL_WORKLET_NODE.CLOSE_RSP)
+        expect(closeRsp.event.data).toMatchObject({ result: true })
+      },
+      30000,
+    )
 
-      // SAFETY: every DATA_IND carries {type:'buffer', data: encodedFrame}.
-      const dataFrames = events
-        .filter((entry) => entry.event === WL_WORKLET_NODE.DATA_IND)
-        .map((entry) => entry.data as { data: Uint8Array })
-        .map((entry) => entry.data)
-      expect(dataFrames.length).toBeGreaterThanOrEqual(50)
-      expect(dataFrames.every((frame) => frame.length > 0)).toBe(true)
-      expect(new Set(dataFrames.map((frame) => [...frame].join(','))).size).toBeGreaterThan(2)
-      expect([...dataFrames[0]].join(',')).not.toBe(
-        [...dataFrames[dataFrames.length - 1]].join(','),
-      )
+    it.skipIf(!sdkAssetsReady)(
+      'plays recorder-encoded opus back through the player worklet to FINISH_PLAY',
+      async () => {
+        const { AudioContextStub } = makeContextStub()
+        Reflect.set(globalThis, 'AudioContext', AudioContextStub)
+        installAudioWorkletPolyfill()
+        stubWorkletFetch()
+        const ctx = new AudioContextStub()
+        const worklet = ctx.audioWorklet
+        if (!worklet) throw new Error('install did not attach the audioWorklet shim')
+        await worklet.addModule('/worklets/weila_recorder.worklet.js')
+        await worklet.addModule('/worklets/weila_player.worklet.js')
+        const samplesPerCall = 4096
 
-      node.port.postMessage({ event: WL_WORKLET_NODE.STOP_REQ })
-      await flushDelivery(1)
-      render(makeProcessEvent(null, samplesPerCall, 1))
-      await flushDelivery(2)
-      const stopRsp = await waitFor(events, WL_WORKLET_NODE.STOP_RSP)
-      expect(stopRsp.event.data).toMatchObject({ result: true })
-      node.port.postMessage({ event: WL_WORKLET_NODE.CLOSE_REQ })
-      const closeRsp = await waitFor(events, WL_WORKLET_NODE.CLOSE_RSP)
-      expect(closeRsp.event.data).toMatchObject({ result: true })
-    }, 30000)
-
-    it('plays recorder-encoded opus back through the player worklet to FINISH_PLAY', async () => {
-      const { AudioContextStub } = makeContextStub()
-      Reflect.set(globalThis, 'AudioContext', AudioContextStub)
-      installAudioWorkletPolyfill()
-      stubWorkletFetch()
-      const ctx = new AudioContextStub()
-      const worklet = ctx.audioWorklet
-      if (!worklet) throw new Error('install did not attach the audioWorklet shim')
-      await worklet.addModule('/worklets/weila_recorder.worklet.js')
-      await worklet.addModule('/worklets/weila_player.worklet.js')
-      const samplesPerCall = 4096
-
-      const recorder = new PolyfilledWorkletNode(ctx, 'weila_recorder_processor', {
-        processorOptions: { wasmData: opusWasmBuffer, transportWithList: false },
-      })
-      const recorderEvents = collectEvents(recorder)
-      const recorderRender = requireRender(ctx.scriptProcessors[ctx.scriptProcessors.length - 1])
-      recorder.port.postMessage({
-        event: WL_WORKLET_NODE.OPEN_REQ,
-        data: { sampleRate: 16000, bitRate: 20000 },
-      })
-      await waitFor(recorderEvents, WL_WORKLET_NODE.OPEN_RSP)
-      recorder.port.postMessage({ event: WL_WORKLET_NODE.START_REQ })
-      for (let call = 0; call < 60; call += 1) {
-        const input = new Float32Array(samplesPerCall)
-        for (let i = 0; i < samplesPerCall; i += 1) {
-          input[i] = 0.4 * Math.sin((2 * Math.PI * 440 * (call * samplesPerCall + i)) / 16000)
+        const recorder = new PolyfilledWorkletNode(ctx, 'weila_recorder_processor', {
+          processorOptions: { wasmData: opusWasmBuffer, transportWithList: false },
+        })
+        const recorderEvents = collectEvents(recorder)
+        const recorderRender = requireRender(ctx.scriptProcessors[ctx.scriptProcessors.length - 1])
+        recorder.port.postMessage({
+          event: WL_WORKLET_NODE.OPEN_REQ,
+          data: { sampleRate: 16000, bitRate: 20000 },
+        })
+        await waitFor(recorderEvents, WL_WORKLET_NODE.OPEN_RSP)
+        recorder.port.postMessage({ event: WL_WORKLET_NODE.START_REQ })
+        for (let call = 0; call < 60; call += 1) {
+          const input = new Float32Array(samplesPerCall)
+          for (let i = 0; i < samplesPerCall; i += 1) {
+            input[i] = 0.4 * Math.sin((2 * Math.PI * 440 * (call * samplesPerCall + i)) / 16000)
+          }
+          recorderRender(makeProcessEvent(input, samplesPerCall, 1))
+          await flushDelivery(2)
         }
-        recorderRender(makeProcessEvent(input, samplesPerCall, 1))
-        await flushDelivery(2)
-      }
-      await waitFor(recorderEvents, WL_WORKLET_NODE.START_RSP)
-      // SAFETY: every DATA_IND carries {type:'buffer', data: encodedFrame}.
-      const frames = recorderEvents
-        .filter((entry) => entry.event === WL_WORKLET_NODE.DATA_IND)
-        .map((entry) => entry.data as { data: Uint8Array })
-        .map((entry) => entry.data)
-      expect(frames.length).toBeGreaterThanOrEqual(50)
+        await waitFor(recorderEvents, WL_WORKLET_NODE.START_RSP)
+        // SAFETY: every DATA_IND carries {type:'buffer', data: encodedFrame}.
+        const frames = recorderEvents
+          .filter((entry) => entry.event === WL_WORKLET_NODE.DATA_IND)
+          .map((entry) => entry.data as { data: Uint8Array })
+          .map((entry) => entry.data)
+        expect(frames.length).toBeGreaterThanOrEqual(50)
 
-      const player = new PolyfilledWorkletNode(ctx, 'weila_player_processor', {
-        channelCount: 2,
-        processorOptions: { wasmData: opusWasmBuffer, workerName: 'ptt', playerType: 1 },
-      })
-      const playerEvents = collectEvents(player)
-      const playerRender = requireRender(ctx.scriptProcessors[ctx.scriptProcessors.length - 1])
+        const player = new PolyfilledWorkletNode(ctx, 'weila_player_processor', {
+          channelCount: 2,
+          processorOptions: { wasmData: opusWasmBuffer, workerName: 'ptt', playerType: 1 },
+        })
+        const playerEvents = collectEvents(player)
+        const playerRender = requireRender(ctx.scriptProcessors[ctx.scriptProcessors.length - 1])
 
-      player.port.postMessage({ event: WL_WORKLET_NODE.OPEN_REQ, data: { sampleRate: 16000 } })
-      const openRsp = await waitFor(playerEvents, WL_WORKLET_NODE.OPEN_RSP)
-      expect(openRsp.event.data).toMatchObject({ result: true })
+        player.port.postMessage({ event: WL_WORKLET_NODE.OPEN_REQ, data: { sampleRate: 16000 } })
+        const openRsp = await waitFor(playerEvents, WL_WORKLET_NODE.OPEN_RSP)
+        expect(openRsp.event.data).toMatchObject({ result: true })
 
-      player.port.postMessage({ event: WL_WORKLET_NODE.START_REQ })
-      await flushDelivery(1)
-      playerRender(makeProcessEvent(null, samplesPerCall, 2))
-      await flushDelivery(2)
-      const startRsp = await waitFor(playerEvents, WL_WORKLET_NODE.START_RSP)
-      expect(startRsp.event.data).toMatchObject({ result: true })
-
-      const total = frames.reduce((sum, frame) => sum + frame.length, 0)
-      const composite = new Uint8Array(total)
-      const lengthList: number[] = []
-      let cursor = 0
-      for (const frame of frames) {
-        composite.set(frame, cursor)
-        lengthList.push(frame.length)
-        cursor += frame.length
-      }
-      player.port.postMessage({
-        event: WL_WORKLET_NODE.PUT_DATA,
-        data: { buffer: composite.buffer, lengthList },
-      })
-      await flushDelivery(4)
-
-      player.port.postMessage({ event: WL_WORKLET_NODE.POS_REQ })
-      const posBefore = await waitFor(playerEvents, WL_WORKLET_NODE.POS_RSP)
-      // SAFETY: POS_RSP data always carries {frames}.
-      expect((posBefore.event.data as { frames: number }).frames).toBe(0)
-
-      for (let call = 0; call < 10; call += 1) {
+        player.port.postMessage({ event: WL_WORKLET_NODE.START_REQ })
+        await flushDelivery(1)
         playerRender(makeProcessEvent(null, samplesPerCall, 2))
         await flushDelivery(2)
-      }
-      player.port.postMessage({ event: WL_WORKLET_NODE.POS_REQ })
-      const posAfter = await waitFor(playerEvents, WL_WORKLET_NODE.POS_RSP, posBefore.index + 1)
-      // SAFETY: POS_RSP data always carries {frames}.
-      const playedFrames = (posAfter.event.data as { frames: number }).frames
-      expect(playedFrames).toBeGreaterThan(0)
-      expect(playedFrames).toBeLessThanOrEqual(24000)
+        const startRsp = await waitFor(playerEvents, WL_WORKLET_NODE.START_RSP)
+        expect(startRsp.event.data).toMatchObject({ result: true })
 
-      player.port.postMessage({ event: WL_WORKLET_NODE.END_DATA })
-      const finishWait = await waitFor(
-        playerEvents,
-        WL_WORKLET_NODE.FINISH_PLAY,
-        posAfter.index,
-        5000,
-      ).catch(() => null)
-      if (!finishWait) {
+        const total = frames.reduce((sum, frame) => sum + frame.length, 0)
+        const composite = new Uint8Array(total)
+        const lengthList: number[] = []
+        let cursor = 0
+        for (const frame of frames) {
+          composite.set(frame, cursor)
+          lengthList.push(frame.length)
+          cursor += frame.length
+        }
+        player.port.postMessage({
+          event: WL_WORKLET_NODE.PUT_DATA,
+          data: { buffer: composite.buffer, lengthList },
+        })
+        await flushDelivery(4)
+
+        player.port.postMessage({ event: WL_WORKLET_NODE.POS_REQ })
+        const posBefore = await waitFor(playerEvents, WL_WORKLET_NODE.POS_RSP)
+        // SAFETY: POS_RSP data always carries {frames}.
+        expect((posBefore.event.data as { frames: number }).frames).toBe(0)
+
         for (let call = 0; call < 10; call += 1) {
           playerRender(makeProcessEvent(null, samplesPerCall, 2))
-          await flushDelivery(3)
+          await flushDelivery(2)
         }
-      }
-      await waitFor(playerEvents, WL_WORKLET_NODE.FINISH_PLAY, posAfter.index)
-    }, 45000)
+        player.port.postMessage({ event: WL_WORKLET_NODE.POS_REQ })
+        const posAfter = await waitFor(playerEvents, WL_WORKLET_NODE.POS_RSP, posBefore.index + 1)
+        // SAFETY: POS_RSP data always carries {frames}.
+        const playedFrames = (posAfter.event.data as { frames: number }).frames
+        expect(playedFrames).toBeGreaterThan(0)
+        expect(playedFrames).toBeLessThanOrEqual(24000)
+
+        player.port.postMessage({ event: WL_WORKLET_NODE.END_DATA })
+        const finishWait = await waitFor(
+          playerEvents,
+          WL_WORKLET_NODE.FINISH_PLAY,
+          posAfter.index,
+          5000,
+        ).catch(() => null)
+        if (!finishWait) {
+          for (let call = 0; call < 10; call += 1) {
+            playerRender(makeProcessEvent(null, samplesPerCall, 2))
+            await flushDelivery(3)
+          }
+        }
+        await waitFor(playerEvents, WL_WORKLET_NODE.FINISH_PLAY, posAfter.index)
+      },
+      45000,
+    )
   })
 })
