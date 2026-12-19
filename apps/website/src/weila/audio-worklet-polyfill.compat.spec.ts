@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { installAudioWorkletPolyfill, PolyfilledWorkletNode } from './audio-worklet-polyfill'
+import { installAudioWorkletPolyfill, PolyfilledWorkletNode } from '@vois/polyfill'
 
 const WL_WORKLET_NODE = {
   OPEN_REQ: 0,

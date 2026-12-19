@@ -27,6 +27,7 @@
     "@turf/helpers": "catalog:",
     "@ui-sdk/vue": "catalog:vue",
     "@valibot/i18n": "^1.4.0",
+    "@vois/polyfill": "catalog:",
     "@vois/webview-bridge": "catalog:",
     "@vois/weila-sdk-core": "catalog:",
     "@vois/weila-sdk-ui": "catalog:",

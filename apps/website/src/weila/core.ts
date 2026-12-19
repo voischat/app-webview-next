@@ -2,7 +2,7 @@ import type { WeilaCore, WL_ExtEventID, WL_IDbUserInfo } from '@vois/weila-sdk-c
 import { shallowRef } from 'vue'
 import { weilaUpload } from '~/api/client'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
-import { installAudioWorkletPolyfill } from '~/weila/audio-worklet-polyfill'
+import { installAudioWorkletPolyfill } from '@vois/polyfill'
 
 export type WeilaFailureReason = 'no-credentials' | 'init-failed' | 'login-failed' | 'kicked'
 

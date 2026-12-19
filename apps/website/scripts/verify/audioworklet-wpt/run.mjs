@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 const here = fileURLToPath(new URL('.', import.meta.url))
 const vendorDir = join(here, 'vendor')
 const shimSource = stripTypeScriptTypes(
-  readFileSync(join(here, '../../../src/weila/audio-worklet-polyfill.ts'), 'utf8'),
+  readFileSync(join(here, '../../../node_modules/@vois/polyfill/dist/index.js'), 'utf8'),
 ).replace(/^export /gm, '')
 
 const args = process.argv.slice(2)
