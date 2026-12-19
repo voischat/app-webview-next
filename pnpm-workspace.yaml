@@ -97,6 +97,7 @@ minimumReleaseAgeExclude:
   - '@vue/compiler-vapor@3.6.0-rc.19'
   - vite-plugin-vois-webview-debug@0.1.0
   - '@vois/webview-bridge@0.6.0'
+  - '@vois/polyfill@0.1.0'
   - '@iconify-json/lucide@1.2.143'
   - '@nuxt/content@3.16.2'
   - '@voidzero-dev/vite-plus-core@8.4.2000'
@@ -129,6 +130,7 @@ catalog:
   '@turf/bbox': ^7.5.1
   '@turf/distance': ^7.5.1
   '@turf/helpers': ^7.5.1
+  '@vois/polyfill': https://github.com/voischat/work/releases/download/%40vois/polyfill%400.1.0/vois-polyfill-0.1.0.tgz
   '@vois/webview-bridge': https://pkg.pr.new/kvoon9/vois-webview-bridge/@vois/webview-bridge@0ab3640
   '@vois/weila-sdk-core': https://github.com/voischat/work/releases/download/%40vois/weila-sdk-core%402.0.1/vois-weila-sdk-core-2.0.1.tgz
   '@vois/weila-sdk-ui': https://github.com/voischat/work/releases/download/%40vois/weila-sdk-ui%400.2.0/vois-weila-sdk-ui-0.2.0.tgz
