@@ -26,7 +26,7 @@ export function createAppBridge(
     let timer: ReturnType<typeof setTimeout> | undefined
     const timeoutError = new AppBridgeError(
       'BRIDGE_TIMEOUT',
-      '本页面获取登录信息超时，请关闭当前窗口后重新打开。',
+      '页面打开超时，请关闭当前页面后重新进入。',
     )
 
     try {
@@ -44,26 +44,29 @@ export function createAppBridge(
       ])
       const decoded = safeParse(tokenResponseSchema, response)
       if (!decoded.success) {
-        throw new AppBridgeError('BRIDGE_INVALID_RESPONSE', 'App 返回的登录信息格式不正确。')
+        throw new AppBridgeError(
+          'BRIDGE_INVALID_RESPONSE',
+          '页面暂时无法打开，请关闭当前页面后重新进入。',
+        )
       }
       const { errcode, data } = decoded.output
       if (errcode !== 0) {
         throw new AppBridgeError(
           'NATIVE_ERROR',
-          '本页面未能获取登录信息，请关闭当前窗口后重新打开。',
+          '页面加载失败，请关闭当前页面后重新进入。',
           errcode,
         )
       }
       if (!data?.['access-token']?.trim()) {
-        throw new AppBridgeError(
-          'AUTH_REQUIRED',
-          '本页面未能获取登录信息，请关闭当前窗口后重新打开。',
-        )
+        throw new AppBridgeError('AUTH_REQUIRED', '页面暂不可用，请关闭当前页面后重新进入。')
       }
       return data['access-token']
     } catch (error) {
       if (error instanceof BridgeProtocolError) {
-        throw new AppBridgeError('BRIDGE_INVALID_RESPONSE', 'App 返回的登录信息格式不正确。')
+        throw new AppBridgeError(
+          'BRIDGE_INVALID_RESPONSE',
+          '页面暂时无法打开，请关闭当前页面后重新进入。',
+        )
       }
       throw error
     } finally {
@@ -84,10 +87,7 @@ export function createAppBridge(
       const selectedToken = readCredentialToken()
       if (selectedToken !== undefined) return selectedToken
       if (!token.trim()) {
-        throw new AppBridgeError(
-          'AUTH_REQUIRED',
-          '本页面未能获取登录信息，请关闭当前窗口后重新打开。',
-        )
+        throw new AppBridgeError('AUTH_REQUIRED', '页面暂不可用，请关闭当前页面后重新进入。')
       }
       return token
     }
@@ -96,10 +96,7 @@ export function createAppBridge(
   function readCredentialToken(): string | undefined {
     const token = source.credentialToken?.()
     if (token !== undefined && !token.trim()) {
-      throw new AppBridgeError(
-        'AUTH_REQUIRED',
-        '本页面未能获取登录信息，请关闭当前窗口后重新打开。',
-      )
+      throw new AppBridgeError('AUTH_REQUIRED', '页面暂不可用，请关闭当前页面后重新进入。')
     }
     return token
   }
