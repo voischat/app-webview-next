@@ -24,7 +24,10 @@ export function createAppBridge(
     const page = source.getPage()
     let active = true
     let timer: ReturnType<typeof setTimeout> | undefined
-    const timeoutError = new AppBridgeError('BRIDGE_TIMEOUT', '获取登录信息超时，请重试。')
+    const timeoutError = new AppBridgeError(
+      'BRIDGE_TIMEOUT',
+      '本页面获取登录信息超时，请关闭当前窗口后重新打开。',
+    )
 
     try {
       const response = await Promise.race([
@@ -45,10 +48,17 @@ export function createAppBridge(
       }
       const { errcode, data } = decoded.output
       if (errcode !== 0) {
-        throw new AppBridgeError('NATIVE_ERROR', 'App 无法提供登录信息，请重试。', errcode)
+        throw new AppBridgeError(
+          'NATIVE_ERROR',
+          '本页面未能获取登录信息，请关闭当前窗口后重新打开。',
+          errcode,
+        )
       }
       if (!data?.['access-token']?.trim()) {
-        throw new AppBridgeError('AUTH_REQUIRED', '登录信息不可用，请在 App 中登录后重试。')
+        throw new AppBridgeError(
+          'AUTH_REQUIRED',
+          '本页面未能获取登录信息，请关闭当前窗口后重新打开。',
+        )
       }
       return data['access-token']
     } catch (error) {
@@ -74,7 +84,10 @@ export function createAppBridge(
       const selectedToken = readCredentialToken()
       if (selectedToken !== undefined) return selectedToken
       if (!token.trim()) {
-        throw new AppBridgeError('AUTH_REQUIRED', '登录信息不可用，请重试。')
+        throw new AppBridgeError(
+          'AUTH_REQUIRED',
+          '本页面未能获取登录信息，请关闭当前窗口后重新打开。',
+        )
       }
       return token
     }
@@ -83,7 +96,10 @@ export function createAppBridge(
   function readCredentialToken(): string | undefined {
     const token = source.credentialToken?.()
     if (token !== undefined && !token.trim()) {
-      throw new AppBridgeError('AUTH_REQUIRED', '登录信息不可用，请重新登录。')
+      throw new AppBridgeError(
+        'AUTH_REQUIRED',
+        '本页面未能获取登录信息，请关闭当前窗口后重新打开。',
+      )
     }
     return token
   }

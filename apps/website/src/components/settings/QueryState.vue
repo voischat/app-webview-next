@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { closePage, isClosableBridgeError } from '~/bridge/close-page-bridge'
 
 const { t } = useI18n()
 
@@ -17,6 +18,7 @@ defineEmits<{
 }>()
 
 const errorMessage = computed(() => props.error?.message ?? '')
+const canClosePage = computed(() => isClosableBridgeError(props.error))
 </script>
 
 <template>
@@ -32,9 +34,9 @@ const errorMessage = computed(() => props.error?.message ?? '')
     <button
       type="button"
       class="mt-4 rounded-small bg-primary px-4 py-2 text-primary-text"
-      @click="$emit('retry')"
+      @click="canClosePage ? closePage() : $emit('retry')"
     >
-      {{ t('translation.retry') }}
+      {{ canClosePage ? t('modal.close') : t('translation.retry') }}
     </button>
   </div>
 

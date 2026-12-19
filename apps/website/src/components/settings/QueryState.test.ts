@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h } from 'vue'
 import { createI18n } from 'vue-i18n'
+import { AppBridgeError } from '~/bridge/errors'
 import QueryState from './QueryState.vue'
 
 type Status = 'pending' | 'error' | 'success'
@@ -42,6 +43,7 @@ afterEach(() => {
 function mountState(
   props: { status: Status; optional: boolean; empty: boolean },
   onRetry: () => void = () => {},
+  error: Error = new Error('Boom'),
 ): HTMLElement {
   const host = document.createElement('div')
   document.body.append(host)
@@ -52,7 +54,7 @@ function mountState(
         {
           ...props,
           emptyText: 'Nothing here',
-          error: new Error('Boom'),
+          error,
           onRetry,
         },
         { default: () => h('p', 'Content') },
@@ -62,7 +64,12 @@ function mountState(
     createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: { translation: { loading: 'Loading…', retry: 'Try again' } } },
+      messages: {
+        en: {
+          translation: { loading: 'Loading…', retry: 'Try again' },
+          modal: { close: 'Close' },
+        },
+      },
     }),
   )
   app.mount(host)
@@ -105,5 +112,27 @@ describe('QueryState state table', () => {
 
     const optional = mountState({ status: 'error', optional: true, empty: false }, () => retries++)
     expect(optional.querySelector('button')).toBeNull()
+  })
+
+  it('offers closing the page instead of retrying for bridge auth failures', () => {
+    let retries = 0
+    const host = mountState(
+      { status: 'error', optional: false, empty: false },
+      () => retries++,
+      new AppBridgeError('AUTH_REQUIRED', 'Login info unavailable'),
+    )
+    const button = host.querySelector('button')
+    expect(button?.textContent?.trim()).toBe('Close')
+    button?.click()
+    expect(retries).toBe(0)
+  })
+
+  it('keeps retry for BRIDGE_UNAVAILABLE where there is no page to close', () => {
+    const host = mountState(
+      { status: 'error', optional: false, empty: false },
+      () => {},
+      new AppBridgeError('BRIDGE_UNAVAILABLE', 'Open this page in the App'),
+    )
+    expect(host.querySelector('button')?.textContent?.trim()).toBe('Try again')
   })
 })

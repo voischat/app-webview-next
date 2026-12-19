@@ -1,7 +1,7 @@
 import { nullish, number, object, optional, safeParse, string } from 'valibot'
 import { useRouter, type HistoryState } from 'vue-router'
 
-import { useWebviewBridge } from '~/composables/useWebviewBridge'
+import { closePage } from '~/bridge/close-page-bridge'
 
 const entrySchema = object({
   back: nullish(string()),
@@ -48,7 +48,7 @@ export function usePageBack() {
     const count = Number.isInteger(steps) ? steps : 1
     const depth = historyDepth(window.history.state, sessionStart)
     if (depth === 0) {
-      useWebviewBridge()?.send('close-page')
+      closePage()
       return
     }
 
