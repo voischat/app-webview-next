@@ -16,3 +16,6 @@ jobs:
           node-version: lts/*
       - run: corepack enable && pnpm install --frozen-lockfile
       - run: pnpm exec vp check && pnpm exec vp run lint:template && pnpm exec vp test
+      # The website's vitest config carries the sdk mock wiring; the root run
+      # cannot load it, so the website suite runs with its own config.
+      - run: pnpm --filter website exec vp test
