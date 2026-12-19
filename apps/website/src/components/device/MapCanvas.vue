@@ -493,6 +493,7 @@ function drawOverlays(): void {
   updateAnchorPosition()
 
   if (!props.picker) {
+    if (props.focus) return
     if (viewerFitSignature() === fittedSignature) return
     meFitIncluded = meIsNear(props.me)
     meFitPending = !meFitIncluded
