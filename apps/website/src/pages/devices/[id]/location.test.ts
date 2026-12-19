@@ -166,6 +166,7 @@ async function mountLocation(
     fixError?: boolean
     fallbackFix?: TrackPoint | null
     fence?: DeviceFence | null
+    fencePromise?: Promise<DeviceFence | null>
   } = {},
 ) {
   const fake = createFakeAmap()
@@ -177,6 +178,8 @@ async function mountLocation(
   } else if (options.deviceDataPending) {
     apiMocks.getDeviceFence.mockReturnValue(new Promise(() => {}))
     apiMocks.getDeviceRealtimeLocation.mockReturnValue(new Promise(() => {}))
+  } else if (options.fencePromise) {
+    apiMocks.getDeviceFence.mockReturnValue(options.fencePromise)
   } else {
     apiMocks.getDeviceFence.mockResolvedValue(options.fence ?? null)
     if (options.fixError) {
@@ -457,6 +460,30 @@ describe('location page shared view', () => {
     expect(mounted?.host.querySelector('button[aria-label="Share"]')).not.toBeNull()
     expect(mounted?.host.querySelector('button[aria-label="Add fence"]')).toBeNull()
     expect(mounted?.host.querySelector('a[aria-label="Track reporting settings"]')).toBeNull()
+  })
+
+  it('keeps the entry camera on the first shared point when a fence lands after the map', async () => {
+    let resolveFence: (fence: DeviceFence | null) => void = () => {}
+    const fake = await mountLocation({
+      url: SHARED_URL,
+      fencePromise: new Promise<DeviceFence | null>((resolve) => {
+        resolveFence = resolve
+      }),
+    })
+
+    expect(fake.calls.zoomCenters.length).toBeGreaterThan(0)
+    const fitsAtEntry = fake.calls.fits.length
+    const zoomsAtEntry = fake.calls.zoomCenters.length
+    const setsAtEntry = fake.calls.setCenters.length
+
+    resolveFence({ id: 1, name: 'Fence', lng: 114.06843, lat: 22.626526, radius: 300 })
+    await flush()
+    await flush()
+
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.06843, 22.626526])
+    expect(fake.calls.fits.length).toBe(fitsAtEntry)
+    expect(fake.calls.zoomCenters.length).toBe(zoomsAtEntry)
+    expect(fake.calls.setCenters.length).toBe(setsAtEntry)
   })
 
   it('shows the full date and no counter for a lone shared point', async () => {
