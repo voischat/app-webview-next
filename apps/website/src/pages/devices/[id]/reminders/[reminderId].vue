@@ -65,16 +65,6 @@ const timeLabel = computed(() => {
   const period = hours < 12 ? t('device.reminderAM') : t('device.reminderPM')
   return `${period} ${hour12}:${String(minutes).padStart(2, '0')}`
 })
-
-function onTimeInput(event: Event): void {
-  const input = event.target
-  if (!(input instanceof HTMLInputElement)) return
-  if (input.value === '') {
-    input.value = time.value
-    return
-  }
-  time.value = input.value
-}
 const content = shallowRef('')
 const repeat = shallowRef<ReminderRepeat>('once')
 const repeatDays = shallowRef<number[]>([])
@@ -312,6 +302,13 @@ function saveContent(value: string): void {
   content.value = value
   contentError.value = ''
   editingContent.value = false
+}
+
+function onTimeInput(event: Event): void {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+  time.value = input.value || time.value
+  input.value = time.value
 }
 
 const headerTitle = computed(() =>
