@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h } from 'vue'
 import { createI18n } from 'vue-i18n'
+import { WeilaApiError } from '~/api/client'
 import { AppBridgeError } from '~/bridge/errors'
+import { closePage } from '~/bridge/close-page-bridge'
 import QueryState from './QueryState.vue'
+
+vi.mock('~/bridge/close-page-bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/bridge/close-page-bridge')>()
+  return { ...actual, closePage: vi.fn() }
+})
 
 type Status = 'pending' | 'error' | 'success'
 
@@ -38,6 +45,7 @@ afterEach(() => {
   active?.app.unmount()
   active?.host.remove()
   active = null
+  vi.clearAllMocks()
 })
 
 function mountState(
@@ -134,5 +142,35 @@ describe('QueryState state table', () => {
       new AppBridgeError('BRIDGE_UNAVAILABLE', 'Open this page in the App'),
     )
     expect(host.querySelector('button')?.textContent?.trim()).toBe('Try again')
+  })
+
+  it('covers the page with a close-only overlay when the session has expired', () => {
+    let retries = 0
+    const host = mountState(
+      { status: 'error', optional: false, empty: false },
+      () => retries++,
+      new WeilaApiError(31, '', 'Your session has expired. Please reopen the page.'),
+    )
+    const overlay = document.body.querySelector('.fixed.inset-0')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.parentElement).toBe(document.body)
+    expect(host.querySelector('button')).toBeNull()
+    const button = overlay?.querySelector<HTMLButtonElement>('button')
+    expect(button?.textContent?.trim()).toBe('Close')
+    button?.click()
+    expect(retries).toBe(0)
+    expect(vi.mocked(closePage)).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the inline retry for a session-expiring error code other than 31', () => {
+    const host = mountState(
+      { status: 'error', optional: false, empty: false },
+      () => {},
+      new WeilaApiError(1, 'boom', 'boom'),
+    )
+    expect(document.body.querySelector('.fixed.inset-0')).toBeNull()
+    expect(
+      [...host.querySelectorAll('button')].map((button) => button.textContent?.trim()),
+    ).toContain('Try again')
   })
 })

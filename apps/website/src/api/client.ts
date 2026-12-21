@@ -40,6 +40,10 @@ export class WeilaApiError extends Error {
   }
 }
 
+export function isSessionExpiredError(error: Error | null | undefined): boolean {
+  return error instanceof WeilaApiError && error.errcode === AUTH_EXPIRED_ERRCODE
+}
+
 function errorMessage(errcode: number, errmsg: string): string {
   if (errcode === AUTH_EXPIRED_ERRCODE) return i18n.global.t('error.authExpired')
   return errmsg || i18n.global.t('error.description')

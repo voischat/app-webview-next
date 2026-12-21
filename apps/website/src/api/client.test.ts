@@ -5,6 +5,7 @@ import {
   AUTH_EXPIRED_ERRCODE,
   WeilaApiError,
   generateV2Query,
+  isSessionExpiredError,
   weilaFetch,
   weilaUpload,
 } from './client'
@@ -35,6 +36,18 @@ describe('generateV2Query', () => {
     expect(query.appid).toBe('app-id')
     expect(query.et).toMatch(/^\d+$/)
     expect(query.sign).toHaveLength(8)
+  })
+})
+
+describe('isSessionExpiredError', () => {
+  it.each([
+    ['an auth-expired WeilaApiError', new WeilaApiError(AUTH_EXPIRED_ERRCODE, '', 'expired'), true],
+    ['another WeilaApiError', new WeilaApiError(1, 'boom', 'boom'), false],
+    ['a plain Error', new Error('boom'), false],
+    ['null', null, false],
+    ['undefined', undefined, false],
+  ] as const)('%s', (_name, error, expected) => {
+    expect(isSessionExpiredError(error)).toBe(expected)
   })
 })
 
