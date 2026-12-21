@@ -10,6 +10,7 @@ import ChatLocationBubble from '~/components/chat/ChatLocationBubble.vue'
 import ChatMediaBubble from '~/components/chat/ChatMediaBubble.vue'
 import ChatServiceBubble from '~/components/chat/ChatServiceBubble.vue'
 import ChatVoiceBubble from '~/components/chat/ChatVoiceBubble.vue'
+import { parseChatText } from '~/weila/chat-emoji'
 import type { ChatLocation } from '~/weila/chat-location'
 
 const props = withDefaults(
@@ -82,6 +83,8 @@ function isEmojiOnlyText(text: string): boolean {
 
 const emojiOnly = computed(() => isEmojiOnlyText(props.message.textData ?? ''))
 
+const textSegments = computed(() => parseChatText(props.message.textData ?? ''))
+
 const textBubbleSize = computed(() => (emojiOnly.value ? 'text-[2rem] leading-8' : 'text-body'))
 </script>
 
@@ -107,7 +110,15 @@ const textBubbleSize = computed(() => (emojiOnly.value ? 'text-[2rem] leading-8'
           self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-primary',
         ]"
       >
-        {{ message.textData }}
+        <template v-for="(segment, index) in textSegments" :key="index">
+          <img
+            v-if="segment.kind === 'emoji'"
+            :src="segment.src"
+            :alt="segment.code"
+            class="inline h-6 w-6 align-middle"
+          />
+          <template v-else>{{ segment.text }}</template>
+        </template>
       </div>
       <div
         v-else-if="isAudio"
