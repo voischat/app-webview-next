@@ -462,10 +462,7 @@ function onCropFailed(): void {
       </QueryState>
     </main>
 
-    <footer
-      v-if="chatCtaVisible"
-      class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[env(safe-area-inset-bottom,0px)]"
-    >
+    <footer v-if="chatCtaVisible" class="bottom-bar px-4 pb-[env(safe-area-inset-bottom,0px)]">
       <button type="button" class="btn-primary" :disabled="startingChat" @click="openDeviceChat">
         {{ t('device.startChat') }}
       </button>
