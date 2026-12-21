@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { isSessionExpiredError } from '~/api/client'
 import { closePage, isClosableBridgeError } from '~/bridge/close-page-bridge'
 
 const { t } = useI18n()
@@ -19,6 +20,7 @@ defineEmits<{
 
 const errorMessage = computed(() => props.error?.message ?? '')
 const canClosePage = computed(() => isClosableBridgeError(props.error))
+const sessionExpired = computed(() => isSessionExpiredError(props.error))
 </script>
 
 <template>
@@ -30,14 +32,32 @@ const canClosePage = computed(() => isClosableBridgeError(props.error))
   </div>
 
   <div v-else-if="!optional && status === 'error'" class="py-12 text-center">
-    <p class="text-body text-danger">{{ errorMessage }}</p>
-    <button
-      type="button"
-      class="mt-4 rounded-small bg-primary px-4 py-2 text-primary-text"
-      @click="canClosePage ? closePage() : $emit('retry')"
-    >
-      {{ canClosePage ? t('modal.close') : t('translation.retry') }}
-    </button>
+    <template v-if="!sessionExpired">
+      <p class="text-body text-danger">{{ errorMessage }}</p>
+      <button
+        type="button"
+        class="mt-4 rounded-small bg-primary px-4 py-2 text-primary-text"
+        @click="canClosePage ? closePage() : $emit('retry')"
+      >
+        {{ canClosePage ? t('modal.close') : t('translation.retry') }}
+      </button>
+    </template>
+
+    <Teleport to="body">
+      <div
+        v-if="sessionExpired"
+        class="fixed inset-0 z-modal flex flex-col items-center justify-center bg-surface px-8"
+      >
+        <p class="text-center text-body text-danger">{{ errorMessage }}</p>
+        <button
+          type="button"
+          class="mt-6 rounded-small bg-primary px-4 py-2 text-primary-text"
+          @click="closePage()"
+        >
+          {{ t('modal.close') }}
+        </button>
+      </div>
+    </Teleport>
   </div>
 
   <p v-else-if="empty" class="py-12 text-center text-body text-text-secondary">
