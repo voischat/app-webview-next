@@ -299,14 +299,14 @@ async function done(): Promise<void> {
               />
             </div>
 
-            <div class="mt-4 flex items-center space-x-2" :class="{ 'opacity-50': !enabled }">
+            <div class="mt-4 flex items-center space-x-2">
               <template v-for="(side, index) in sides" :key="side.key">
                 <button
                   type="button"
-                  class="min-w-0 flex-1 rounded-standard px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
+                  class="min-w-0 flex-1 rounded-standard px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-primary/40"
                   :class="
                     step === side.key
-                      ? 'bg-primary text-primary-text'
+                      ? 'bg-primary text-primary-text disabled:bg-primary-disabled disabled:text-primary-disabled-text'
                       : 'bg-surface-field text-text-primary'
                   "
                   :aria-pressed="step === side.key"
