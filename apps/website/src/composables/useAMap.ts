@@ -197,13 +197,27 @@ export function useAMap() {
   async function reverseGeocode(point: AMapPoint): Promise<string> {
     const amap = await loadAMap()
     const geocoder = new amap.Geocoder({ radius: 500 })
-    return new Promise((resolve, reject) => {
-      geocoder.getAddress([point.lng, point.lat], (status, result) => {
-        const address = result?.regeocode?.formattedAddress
-        if (status === 'complete' && address) resolve(address)
-        else reject(new Error(`Reverse geocode failed: ${status}`))
-      })
-    })
+    const maxAttempts = 5
+    const retryBaseMs = 800
+    let lastError = new Error('Reverse geocode failed')
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      try {
+        return await new Promise<string>((resolve, reject) => {
+          geocoder.getAddress([point.lng, point.lat], (status, result) => {
+            const address = result?.regeocode?.formattedAddress
+            if (status === 'complete' && address) resolve(address)
+            else reject(new Error(`Reverse geocode failed: ${status}`))
+          })
+        })
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error(String(error))
+        console.warn(`[map] reverse geocode attempt ${attempt}/${maxAttempts} failed`)
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, retryBaseMs * 2 ** (attempt - 1)))
+        }
+      }
+    }
+    throw lastError
   }
 
   return {
