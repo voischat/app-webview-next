@@ -221,6 +221,30 @@ describe('ChatMessageBubble', () => {
     }
   })
 
+  it('renders known bracket emoji codes as face images', () => {
+    mountBubble({ message: textMessage(2, '[感冒][不高兴][傲慢]') })
+
+    const bubble = active?.host.querySelector('li div.break-words')
+    const images = [...(bubble?.querySelectorAll('img') ?? [])]
+    expect(images.map((image) => image.getAttribute('alt'))).toEqual([
+      '[感冒]',
+      '[不高兴]',
+      '[傲慢]',
+    ])
+    expect(images.every((image) => image.getAttribute('src'))).toBe(true)
+    expect(bubble?.textContent).toBe('')
+  })
+
+  it('keeps unknown bracket codes as raw text beside rendered emoji', () => {
+    mountBubble({ message: textMessage(2, '你好[啤酒][未收录][气球]') })
+
+    const bubble = active?.host.querySelector('li div.break-words')
+    expect(bubble?.textContent).toBe('你好[未收录]')
+    expect(
+      [...(bubble?.querySelectorAll('img') ?? [])].map((image) => image.getAttribute('alt')),
+    ).toEqual(['[啤酒]', '[气球]'])
+  })
+
   it('shows the sender avatar and name only when requested', () => {
     mountBubble({
       message: textMessage(2, 'hello there'),
