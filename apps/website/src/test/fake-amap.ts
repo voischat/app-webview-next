@@ -250,16 +250,32 @@ class FakeScale implements AMapControl {
   addTo(_map: AMapMap): void {}
 }
 
+export interface FakeGeocoderResponse {
+  status: string
+  address?: string
+}
+
+let geocoderResponses: FakeGeocoderResponse[] | null = null
+let lastGeocoderResponse: FakeGeocoderResponse | null = null
+
 class FakeGeocoder implements AMapGeocoder {
   getAddress(
     _lnglat: [number, number],
-    _callback: (status: string, result: { regeocode?: { formattedAddress?: string } }) => void,
-  ): void {}
+    callback: (status: string, result: { regeocode?: { formattedAddress?: string } }) => void,
+  ): void {
+    if (!geocoderResponses) return
+    const step = geocoderResponses.shift() ?? lastGeocoderResponse
+    if (!step) return
+    lastGeocoderResponse = step
+    setTimeout(() => callback(step.status, { regeocode: { formattedAddress: step.address } }), 0)
+  }
 }
 
 let activeCalls: FakeAmapCalls | null = null
 
-export function createFakeAmap(webgl = true) {
+export function createFakeAmap(webgl = true, geocoder: FakeGeocoderResponse[] | null = null) {
+  geocoderResponses = geocoder
+  lastGeocoderResponse = null
   const calls: FakeAmapCalls = {
     maps: [],
     adds: [],

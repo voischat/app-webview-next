@@ -7,15 +7,27 @@ import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { BridgeLocation } from '~/bridge/location-bridge'
 import { wgs84ToGcj02 } from '~/utils/geo/coords'
-import type { TrackPoint } from '~/api/device'
+import type { DeviceFence, TrackPoint } from '~/api/device'
 import FencePage from './fence.vue'
 
+interface FakeAmapHolder {
+  current: { amap: unknown } | null
+}
+
 const loadAMapMock = vi.hoisted(() => vi.fn())
+const fakeAmapHolder = vi.hoisted((): FakeAmapHolder => ({ current: null }))
 
 vi.mock('~/composables/useAMap', async () => {
   const { useAMap } = await import('~/composables/useAMap')
   return { useAMap: () => ({ ...useAMap(), loadAMap: loadAMapMock }) }
 })
+
+vi.mock('@amap/amap-jsapi-loader', () => ({
+  load: async () => fakeAmapHolder.current?.amap,
+}))
+
+vi.stubEnv('VITE_AMAP_KEY', 'test-key')
+vi.stubEnv('VITE_AMAP_SECURITY_CODE', 'test-code')
 
 const locationSource = vi.hoisted(() => ({
   // SAFETY: the slot starts empty and only this file's mounts write a source.
@@ -74,6 +86,7 @@ afterEach(() => {
   if (mounted) disposePage(mounted)
   mounted = null
   loadAMapMock.mockReset()
+  fakeAmapHolder.current = null
   locationSource.current = null
   showToast.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
@@ -98,11 +111,14 @@ async function mountFence(
     realtimeError?: boolean
     fallbackFix?: TrackPoint | null
     locale?: string
+    fence?: DeviceFence | null
+    geocoder?: Parameters<typeof createFakeAmap>[1]
   } = {},
 ) {
-  const fake = createFakeAmap()
+  const fake = createFakeAmap(true, options.geocoder ?? null)
+  fakeAmapHolder.current = fake
   loadAMapMock.mockResolvedValue(fake.amap)
-  apiMocks.getDeviceFence.mockResolvedValue(null)
+  apiMocks.getDeviceFence.mockResolvedValue(options.fence ?? null)
   if (options.realtimeError) {
     apiMocks.getDeviceRealtimeLocation.mockRejectedValue(new Error('404'))
   } else {
@@ -152,6 +168,24 @@ describe('fence editor location wiring', () => {
 
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
     expect(mounted?.host.textContent).not.toContain('114.06100')
+  })
+
+  it('recovers the centre address after a transient reverse-geocode failure', async () => {
+    await mountFence({
+      locale: 'zh-CN',
+      fence: { id: 7, name: '家', lng: 114.06843, lat: 22.626526, radius: 300 },
+      geocoder: [
+        { status: 'error' },
+        { status: 'complete', address: '广东省深圳市龙岗区坂田街道绿怡居德润荣君府' },
+      ],
+    })
+
+    await vi.waitFor(
+      () => {
+        expect(mounted?.host.textContent).toContain('绿怡居德润荣君府')
+      },
+      { timeout: 3000 },
+    )
   })
 
   it('converts a WGS-84 fix before seeding', async () => {
