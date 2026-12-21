@@ -153,7 +153,11 @@ const mutedText = computed(() =>
 <template>
   <div
     class="max-w-full break-all rounded-2xl px-3 py-2 text-2nd-body"
-    :class="self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-primary'"
+    :class="
+      self
+        ? 'bg-chat-accent text-chat-accent-text'
+        : 'bg-surface-field border border-surface-border text-text-primary'
+    "
   >
     <div v-if="qrcode" class="flex max-w-full flex-col">
       <img

@@ -107,7 +107,9 @@ const textBubbleSize = computed(() => (emojiOnly.value ? 'text-[2rem] leading-8'
         class="min-w-0 max-w-full break-words rounded-3xl px-4 py-2.5"
         :class="[
           textBubbleSize,
-          self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-primary',
+          self
+            ? 'bg-chat-accent text-chat-accent-text'
+            : 'bg-surface-field border border-surface-border text-text-primary',
         ]"
       >
         <template v-for="(segment, index) in textSegments" :key="index">
@@ -124,7 +126,9 @@ const textBubbleSize = computed(() => (emojiOnly.value ? 'text-[2rem] leading-8'
         v-else-if="isAudio"
         class="flex items-center rounded-3xl px-3 py-2"
         :class="
-          self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-primary'
+          self
+            ? 'bg-chat-accent text-chat-accent-text'
+            : 'bg-surface-field border border-surface-border text-text-primary'
         "
       >
         <ChatVoiceBubble
@@ -159,7 +163,9 @@ const textBubbleSize = computed(() => (emojiOnly.value ? 'text-[2rem] leading-8'
         v-else
         class="min-w-0 max-w-full truncate rounded-3xl px-4 py-2.5 text-body"
         :class="
-          self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-secondary'
+          self
+            ? 'bg-chat-accent text-chat-accent-text'
+            : 'bg-surface-field border border-surface-border text-text-secondary'
         "
       >
         {{ weila.t('message.unsupported') }}
