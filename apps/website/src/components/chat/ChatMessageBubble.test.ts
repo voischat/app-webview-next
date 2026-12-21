@@ -225,6 +225,7 @@ describe('ChatMessageBubble', () => {
     mountBubble({ message: textMessage(2, '[感冒][不高兴][傲慢]') })
 
     const bubble = active?.host.querySelector('li div.break-words')
+    expect(bubble?.className).toContain('border-surface-border')
     const images = [...(bubble?.querySelectorAll('img') ?? [])]
     expect(images.map((image) => image.getAttribute('alt'))).toEqual([
       '[感冒]',

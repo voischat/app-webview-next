@@ -4,11 +4,13 @@ import { CHAT_EMOJI, parseChatText } from './chat-emoji'
 describe('CHAT_EMOJI', () => {
   it('covers the bracket codes named in the issue with their face assets', () => {
     const expected = {
+      '[微笑]': 'face_1.png',
       '[感冒]': 'face_12.png',
       '[不高兴]': 'face_6.png',
       '[傲慢]': 'face_3.png',
       '[啤酒]': 'face_65.png',
       '[气球]': 'face_66.png',
+      '[9]': 'face_79.png',
     }
     for (const [code, asset] of Object.entries(expected)) {
       expect(CHAT_EMOJI.get(code)).toContain(asset)
