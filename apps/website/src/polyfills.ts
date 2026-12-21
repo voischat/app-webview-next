@@ -98,3 +98,13 @@ if (!hasBootApi('AbortController')) {
     writable: true,
   })
 }
+
+if (hasBootApi('AbortController') && !('throwIfAborted' in AbortSignal.prototype)) {
+  objectApi.defineProperty(AbortSignal.prototype, 'throwIfAborted', {
+    value: function (this: AbortSignalLike) {
+      if (this.aborted) throw this.reason ?? new Error('Aborted')
+    },
+    configurable: true,
+    writable: true,
+  })
+}
