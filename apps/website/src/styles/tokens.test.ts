@@ -90,6 +90,8 @@ describe('disabled primary button contrast', () => {
   })
 
   it('paints disabled primary buttons from the token pair instead of half opacity', () => {
+    expect(UNO_CONFIG).toContain(`'primary-disabled': 'var(--color-primary-disabled)'`)
+    expect(UNO_CONFIG).toContain(`'primary-disabled-text': 'var(--color-primary-disabled-text)'`)
     for (const name of ['btn-primary', 'modal-action']) {
       const value = shortcut(name)
       expect(value).toContain('disabled:bg-primary-disabled')
@@ -121,7 +123,7 @@ describe('elevated surface boundary contrast', () => {
     ).toBeGreaterThanOrEqual(MIN_UI_CONTRAST)
   })
 
-  it('keeps the dark-theme boundary clearer than the bare surface step', () => {
+  it('keeps the dark-theme boundary clearer than the bare surface step, not the 3:1 floor', () => {
     const boundary = tokenContrast(
       DARK_TOKENS,
       '--color-surface-border',
@@ -137,5 +139,11 @@ describe('elevated surface boundary contrast', () => {
       expect(shortcut(name)).toContain('border-surface-border')
     }
     expect(shortcut('bottom-bar')).toContain('border-t')
+  })
+
+  it('draws the boundary around form inputs', () => {
+    expect(shortcut('input-field')).toContain('!border !border-solid !border-surface-border')
+    expect(shortcut('input-field')).toContain('bg-surface-input')
+    expect(SEARCH_FIELD).toContain('!border !border-solid !border-surface-border')
   })
 })

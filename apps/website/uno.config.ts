@@ -126,7 +126,7 @@ input[type='search']::-webkit-search-cancel-button {
     'page-title': 'text-title-compact font-semibold text-text-primary',
     'section-title': 'text-subtitle font-semibold text-text-primary',
     'input-field':
-      'w-full bg-surface-input rounded-standard p-4 text-body text-text-primary resize-none outline-none opacity-75 focus:opacity-100 transition-opacity',
+      'w-full bg-surface-input !border !border-solid !border-surface-border rounded-standard p-4 text-body text-text-primary resize-none outline-none opacity-75 focus:opacity-100 transition-opacity',
     'z-modal': 'z-50',
     'z-drawer': 'z-60',
     'z-drawer-content': 'z-70',
