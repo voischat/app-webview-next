@@ -85,7 +85,9 @@ function seedFence(stored: DeviceFence): void {
 
 function seedFix(fix: AMapPoint): void {
   if (pending.value || picked.value) return
-  center.value = { lng: fix.lng, lat: fix.lat }
+  const point = { lng: fix.lng, lat: fix.lat }
+  center.value = point
+  void showAddress(point)
 }
 
 watch(
@@ -157,7 +159,6 @@ function formatPoint(point: AMapPoint): string {
 const centerText = computed(() => {
   const point = shownPoint.value
   if (!point) return ''
-  if (!pending.value && !(picked.value || fence.value)) return ''
   return address.value || formatPoint(point)
 })
 
