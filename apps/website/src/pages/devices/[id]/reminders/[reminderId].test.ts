@@ -82,6 +82,25 @@ function typeDialogText(value: string): void {
   input.dispatchEvent(new Event('input'))
 }
 
+describe('reminder time picker reset', () => {
+  it('keeps the current time label and value when the native picker clears the input', async () => {
+    const page = await mountReminder('/devices/1/reminders')
+    const input = page.host.querySelector<HTMLInputElement>('input[type="time"]')
+    if (!input) throw new Error('time input is missing')
+    const label = input.closest('section')?.querySelector('.text-title')
+    const before = label?.textContent
+    expect(before).toMatch(/^(上午|下午) \d{1,2}:\d{2}$/)
+
+    input.value = ''
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+
+    expect(label?.textContent).toBe(before)
+    expect(input.value).toMatch(/^\d{2}:\d{2}$/)
+    expect(page.host.textContent).not.toContain('undefined')
+  })
+})
+
 describe('reminder form errors', () => {
   it('renders the empty-content alert inline and opens no modal and toasts nothing', async () => {
     const page = await mountReminder('/devices/1/reminders')
