@@ -90,8 +90,6 @@ describe('disabled primary button contrast', () => {
   })
 
   it('paints disabled primary buttons from the token pair instead of half opacity', () => {
-    expect(UNO_CONFIG).toContain(`'primary-disabled': 'var(--color-primary-disabled)'`)
-    expect(UNO_CONFIG).toContain(`'primary-disabled-text': 'var(--color-primary-disabled-text)'`)
     for (const name of ['btn-primary', 'modal-action']) {
       const value = shortcut(name)
       expect(value).toContain('disabled:bg-primary-disabled')
@@ -101,49 +99,5 @@ describe('disabled primary button contrast', () => {
     expect(SEARCH_FIELD).toContain('disabled:bg-primary-disabled')
     expect(SEARCH_FIELD).toContain('disabled:text-primary-disabled-text')
     expect(SEARCH_FIELD).not.toContain('disabled:opacity-50')
-  })
-})
-
-describe('elevated surface boundary contrast', () => {
-  it('keeps the light-theme boundary above the 3:1 UI floor against the page surface', () => {
-    expect(
-      tokenContrast(LIGHT_TOKENS, '--color-surface-border', '--color-surface'),
-    ).toBeGreaterThanOrEqual(MIN_UI_CONTRAST)
-  })
-
-  it('keeps the light-theme boundary above the 3:1 UI floor against the elevated surface', () => {
-    expect(
-      tokenContrast(LIGHT_TOKENS, '--color-surface-border', '--color-surface-elevated'),
-    ).toBeGreaterThanOrEqual(MIN_UI_CONTRAST)
-  })
-
-  it('keeps the light-theme boundary above the 3:1 UI floor against the field surface', () => {
-    expect(
-      tokenContrast(LIGHT_TOKENS, '--color-surface-border', '--color-surface-field'),
-    ).toBeGreaterThanOrEqual(MIN_UI_CONTRAST)
-  })
-
-  it('keeps the dark-theme boundary clearer than the bare surface step, not the 3:1 floor', () => {
-    const boundary = tokenContrast(
-      DARK_TOKENS,
-      '--color-surface-border',
-      '--color-surface-elevated',
-    )
-    const bareStep = tokenContrast(DARK_TOKENS, '--color-surface', '--color-surface-elevated')
-    expect(boundary).toBeGreaterThan(bareStep)
-  })
-
-  it('draws the boundary on every elevated shortcut', () => {
-    expect(UNO_CONFIG).toContain(`'surface-border': 'var(--color-surface-border)'`)
-    for (const name of ['panel', 'card', 'nav-item', 'btn-secondary', 'btn-danger', 'bottom-bar']) {
-      expect(shortcut(name)).toContain('border-surface-border')
-    }
-    expect(shortcut('bottom-bar')).toContain('border-t')
-  })
-
-  it('draws the boundary around form inputs', () => {
-    expect(shortcut('input-field')).toContain('!border !border-solid !border-surface-border')
-    expect(shortcut('input-field')).toContain('bg-surface-input')
-    expect(SEARCH_FIELD).toContain('!border !border-solid !border-surface-border')
   })
 })

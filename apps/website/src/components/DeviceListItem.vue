@@ -42,7 +42,7 @@ const CHARGING_ICON = 'i-teenyicons-battery-charge-outline'
   <li>
     <button
       type="button"
-      class="w-full card flex items-center text-left active:bg-surface-field"
+      class="w-full rounded-standard bg-surface-elevated p-4 flex items-center text-left active:bg-surface-field"
       @click="$emit('click')"
     >
       <Avatar :name="name" :src="avatar" />

@@ -149,7 +149,7 @@ async function submit(): Promise<void> {
 
     <footer
       v-if="state.data && candidates.length > 0"
-      class="bottom-bar px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-3"
+      class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-3"
     >
       <button
         type="button"

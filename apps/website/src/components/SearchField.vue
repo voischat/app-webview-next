@@ -41,7 +41,7 @@ function onSearchKeydown(event: KeyboardEvent): void {
         ref="input"
         v-model="model"
         type="search"
-        class="h-10 w-full text-ellipsis rounded-standard !border !border-solid !border-surface-border bg-surface-field pl-11 text-body text-text-primary outline-none opacity-75 transition-opacity placeholder:text-text-secondary focus:opacity-100 motion-reduce:transition-none"
+        class="h-10 w-full text-ellipsis rounded-standard bg-surface-field pl-11 text-body text-text-primary outline-none opacity-75 transition-opacity placeholder:text-text-secondary focus:opacity-100 motion-reduce:transition-none"
         :class="clearable ? 'pr-11' : 'pr-4'"
         :placeholder="placeholder"
         :aria-label="placeholder"

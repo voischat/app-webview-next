@@ -79,7 +79,7 @@ function handlePreview(): void {
     v-if="isImage || isVideo"
     type="button"
     class="relative flex h-50 w-40 max-w-full items-center justify-center overflow-hidden rounded-2xl"
-    :class="self ? 'bg-chat-accent' : 'bg-surface-field border border-surface-border'"
+    :class="self ? 'bg-chat-accent' : 'bg-surface-field'"
     :aria-label="mediaLabel"
     @click="handlePreview"
   >
@@ -129,11 +129,7 @@ function handlePreview(): void {
   <div
     v-else
     class="min-w-0 max-w-full truncate rounded-3xl px-4 py-2.5 text-body"
-    :class="
-      self
-        ? 'bg-chat-accent text-chat-accent-text'
-        : 'bg-surface-field border border-surface-border text-text-secondary'
-    "
+    :class="self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-secondary'"
   >
     <a
       v-if="displayUrl"
