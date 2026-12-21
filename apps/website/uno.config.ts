@@ -54,6 +54,8 @@ input[type='search']::-webkit-search-cancel-button {
       'chat-accent-deep': 'var(--color-chat-accent-deep)',
       primary: 'var(--color-primary)',
       'primary-text': 'var(--color-primary-text)',
+      'primary-disabled': 'var(--color-primary-disabled)',
+      'primary-disabled-text': 'var(--color-primary-disabled-text)',
       danger: 'var(--color-danger)',
       'danger-text': 'var(--color-danger-text)',
       'danger-soft': 'var(--color-danger-soft)',
@@ -104,13 +106,13 @@ input[type='search']::-webkit-search-cancel-button {
     'radio-off': 'bg-fill',
     'status-dot': 'absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-surface',
     'btn-primary':
-      'w-full h-12 rounded-button bg-primary text-primary-text text-header font-medium flex items-center justify-center disabled:opacity-50',
+      'w-full h-12 rounded-button bg-primary text-primary-text text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text',
     'btn-secondary':
       'w-full rounded-button bg-surface-elevated px-4 py-3 text-body disabled:opacity-50',
     'btn-danger':
       'w-full rounded-button bg-surface-elevated px-4 py-3 text-body text-danger disabled:opacity-50',
     'modal-action':
-      'h-12 flex-1 rounded-button text-header font-medium flex items-center justify-center disabled:opacity-50',
+      'h-12 flex-1 rounded-button text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text',
     chip: 'h-10 px-4 rounded-standard text-2nd-body font-medium flex items-center justify-center transition-colors',
     'chip-selected': 'bg-primary text-primary-text',
     'chip-unselected': 'bg-surface-muted text-text-primary',

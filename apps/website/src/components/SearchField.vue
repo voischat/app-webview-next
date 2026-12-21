@@ -63,7 +63,7 @@ function onSearchKeydown(event: KeyboardEvent): void {
     </div>
     <button
       type="submit"
-      class="ml-3 h-10 flex-none rounded-standard bg-primary px-4 text-header font-medium text-primary-text disabled:opacity-50"
+      class="ml-3 h-10 flex-none rounded-standard bg-primary px-4 text-header font-medium text-primary-text disabled:bg-primary-disabled disabled:text-primary-disabled-text"
       :disabled="disabled"
     >
       {{ t('device.search') }}

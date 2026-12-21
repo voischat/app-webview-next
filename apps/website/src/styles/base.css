@@ -4,6 +4,8 @@
   --color-chat-accent-text: #ffffff;
   --color-primary: #54b893;
   --color-primary-text: #ffffff;
+  --color-primary-disabled: #dbeae4;
+  --color-primary-disabled-text: #42645a;
   --color-danger: #d6322d;
   --color-danger-text: #ffffff;
 
@@ -51,6 +53,9 @@
   --color-fill: #3a3b3c;
   --color-text-primary: #f8fff7;
   --color-text-secondary: #999a9b;
+
+  --color-primary-disabled: #243a33;
+  --color-primary-disabled-text: #9bb4aa;
 }
 
 html,
