@@ -163,11 +163,26 @@ describe('fence editor location wiring', () => {
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
   })
 
-  it('seeds the centre from the realtime fix when no fence is stored', async () => {
-    const fake = await mountFence({ fix: DEVICE_FIX })
+  it('shows the reverse-geocoded address seeded from the realtime fix', async () => {
+    const fake = await mountFence({
+      fix: DEVICE_FIX,
+      geocoder: [{ status: 'complete', address: '广东省深圳市龙岗区坂田街道神舟天运大厦' }],
+    })
 
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
-    expect(mounted?.host.textContent).not.toContain('114.06100')
+    await vi.waitFor(
+      () => {
+        expect(mounted?.host.textContent).toContain('神舟天运大厦')
+      },
+      { timeout: 3000 },
+    )
+  })
+
+  it('shows the five-decimal coordinates seeded from the realtime fix when no address resolves', async () => {
+    await mountFence({ fix: DEVICE_FIX })
+    await flush()
+
+    expect(mounted?.host.textContent).toContain('114.06100, 22.64800')
   })
 
   it('recovers the centre address after a transient reverse-geocode failure', async () => {
