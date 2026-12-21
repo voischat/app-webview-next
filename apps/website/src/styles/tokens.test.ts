@@ -101,3 +101,41 @@ describe('disabled primary button contrast', () => {
     expect(SEARCH_FIELD).not.toContain('disabled:opacity-50')
   })
 })
+
+describe('elevated surface boundary contrast', () => {
+  it('keeps the light-theme boundary above the 3:1 UI floor against the page surface', () => {
+    expect(
+      tokenContrast(LIGHT_TOKENS, '--color-surface-border', '--color-surface'),
+    ).toBeGreaterThanOrEqual(MIN_UI_CONTRAST)
+  })
+
+  it('keeps the light-theme boundary above the 3:1 UI floor against the elevated surface', () => {
+    expect(
+      tokenContrast(LIGHT_TOKENS, '--color-surface-border', '--color-surface-elevated'),
+    ).toBeGreaterThanOrEqual(MIN_UI_CONTRAST)
+  })
+
+  it('keeps the light-theme boundary above the 3:1 UI floor against the field surface', () => {
+    expect(
+      tokenContrast(LIGHT_TOKENS, '--color-surface-border', '--color-surface-field'),
+    ).toBeGreaterThanOrEqual(MIN_UI_CONTRAST)
+  })
+
+  it('keeps the dark-theme boundary clearer than the bare surface step', () => {
+    const boundary = tokenContrast(
+      DARK_TOKENS,
+      '--color-surface-border',
+      '--color-surface-elevated',
+    )
+    const bareStep = tokenContrast(DARK_TOKENS, '--color-surface', '--color-surface-elevated')
+    expect(boundary).toBeGreaterThan(bareStep)
+  })
+
+  it('draws the boundary on every elevated shortcut', () => {
+    expect(UNO_CONFIG).toContain(`'surface-border': 'var(--color-surface-border)'`)
+    for (const name of ['panel', 'card', 'nav-item', 'btn-secondary', 'btn-danger', 'bottom-bar']) {
+      expect(shortcut(name)).toContain('border-surface-border')
+    }
+    expect(shortcut('bottom-bar')).toContain('border-t')
+  })
+})

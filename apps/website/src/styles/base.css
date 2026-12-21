@@ -23,6 +23,7 @@
   --color-surface-field: #f3f4f6;
 
   --color-surface-input: #ffffff;
+  --color-surface-border: #788d86;
   --color-surface-selected: #e4f8e7;
 
   --color-surface-online: #ebfef5;
@@ -43,6 +44,7 @@
   --color-surface-muted: #262626;
   --color-surface-field: #2c2c2c;
   --color-surface-input: #2c2c2c;
+  --color-surface-border: #3d4442;
   --color-surface-selected: #173e32;
   --color-surface-online: #17352c;
   --color-status-online: #45c894;
