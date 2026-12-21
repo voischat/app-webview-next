@@ -65,6 +65,16 @@ const timeLabel = computed(() => {
   const period = hours < 12 ? t('device.reminderAM') : t('device.reminderPM')
   return `${period} ${hour12}:${String(minutes).padStart(2, '0')}`
 })
+
+function onTimeInput(event: Event): void {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+  if (input.value === '') {
+    input.value = time.value
+    return
+  }
+  time.value = input.value
+}
 const content = shallowRef('')
 const repeat = shallowRef<ReminderRepeat>('once')
 const repeatDays = shallowRef<number[]>([])
@@ -332,11 +342,12 @@ const headerTitle = computed(() =>
           <span class="text-title">{{ timeLabel }}</span>
 
           <input
-            v-model="time"
+            :value="time"
             type="time"
             :aria-label="t('device.reminderTime')"
             class="absolute inset-0 h-full w-full opacity-0"
             tabindex="-1"
+            @input="onTimeInput"
           />
         </section>
 
