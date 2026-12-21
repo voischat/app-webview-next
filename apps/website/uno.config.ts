@@ -67,7 +67,6 @@ input[type='search']::-webkit-search-cancel-button {
       'surface-muted': 'var(--color-surface-muted)',
       'surface-field': 'var(--color-surface-field)',
       'surface-input': 'var(--color-surface-input)',
-      'surface-border': 'var(--color-surface-border)',
       'surface-selected': 'var(--color-surface-selected)',
       'surface-online': 'var(--color-surface-online)',
       'status-online': 'var(--color-status-online)',
@@ -97,11 +96,10 @@ input[type='search']::-webkit-search-cancel-button {
   ],
   shortcuts: {
     page: 'min-h-screen bg-surface text-text-primary',
-    panel: 'rounded-standard bg-surface-elevated border border-surface-border',
+    panel: 'rounded-standard bg-surface-elevated',
     'panel-row': 'flex items-center justify-between px-4',
-    'nav-item':
-      'panel-row rounded-standard bg-surface-elevated border border-surface-border text-body',
-    card: 'bg-surface-elevated rounded-standard p-4 border border-surface-border',
+    'nav-item': 'panel-row rounded-standard bg-surface-elevated text-body',
+    card: 'bg-surface-elevated rounded-standard p-4',
     'map-viewport': 'fixed left-0 right-0 top-14 bottom-0',
     radio: 'h-5 w-5 flex-none rounded-full',
     'radio-on': 'bg-primary',
@@ -110,12 +108,11 @@ input[type='search']::-webkit-search-cancel-button {
     'btn-primary':
       'w-full h-12 rounded-button bg-primary text-primary-text text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text',
     'btn-secondary':
-      'w-full rounded-button bg-surface-elevated border border-surface-border px-4 py-3 text-body disabled:opacity-50',
+      'w-full rounded-button bg-surface-elevated px-4 py-3 text-body disabled:opacity-50',
     'btn-danger':
-      'w-full rounded-button bg-surface-elevated border border-surface-border px-4 py-3 text-body text-danger disabled:opacity-50',
+      'w-full rounded-button bg-surface-elevated px-4 py-3 text-body text-danger disabled:opacity-50',
     'modal-action':
       'h-12 flex-1 rounded-button text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text',
-    'bottom-bar': 'fixed inset-x-0 bottom-0 border-t border-surface-border bg-surface-elevated',
     chip: 'h-10 px-4 rounded-standard text-2nd-body font-medium flex items-center justify-center transition-colors',
     'chip-selected': 'bg-primary text-primary-text',
     'chip-unselected': 'bg-surface-muted text-text-primary',
@@ -126,7 +123,7 @@ input[type='search']::-webkit-search-cancel-button {
     'page-title': 'text-title-compact font-semibold text-text-primary',
     'section-title': 'text-subtitle font-semibold text-text-primary',
     'input-field':
-      'w-full bg-surface-input !border !border-solid !border-surface-border rounded-standard p-4 text-body text-text-primary resize-none outline-none opacity-75 focus:opacity-100 transition-opacity',
+      'w-full bg-surface-input rounded-standard p-4 text-body text-text-primary resize-none outline-none opacity-75 focus:opacity-100 transition-opacity',
     'z-modal': 'z-50',
     'z-drawer': 'z-60',
     'z-drawer-content': 'z-70',

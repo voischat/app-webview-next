@@ -125,7 +125,9 @@ function closeModal(): void {
           </p>
         </section>
 
-        <footer class="bottom-bar px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-3">
+        <footer
+          class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-3"
+        >
           <FormFieldError :message="submitError" />
           <button type="submit" class="btn-primary" :disabled="isSubmitting">
             {{ t(`${i18nNamespace}.${submitKey}`) }}

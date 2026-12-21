@@ -73,7 +73,7 @@ async function confirmPay(): Promise<void> {
           <li v-for="card in state.data" :key="card.iccid">
             <button
               type="button"
-              class="block w-full card text-left active:bg-surface-field disabled:opacity-60"
+              class="block w-full rounded-standard bg-surface-elevated p-4 text-left active:bg-surface-field disabled:opacity-60"
               :disabled="busy"
               @click="startRenew(card)"
             >

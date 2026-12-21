@@ -11,7 +11,7 @@ const { t } = useI18n({ useScope: 'global' })
 <template>
   <footer
     data-slot="version-footer"
-    class="bottom-bar z-20 flex items-center justify-center px-4 pb-[env(safe-area-inset-bottom,0px)] pt-2"
+    class="fixed inset-x-0 bottom-0 z-20 flex items-center justify-center bg-surface-elevated px-4 pb-[env(safe-area-inset-bottom,0px)] pt-2"
   >
     <p class="text-center text-small text-text-secondary">
       {{ t('home.version', { version: `v${version}` }) }}

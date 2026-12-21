@@ -54,7 +54,7 @@ function handlePreview(): void {
   <button
     type="button"
     class="block max-w-[240px] cursor-pointer overflow-hidden rounded-2xl text-left"
-    :class="self ? 'bg-chat-accent' : 'bg-surface-field border border-surface-border'"
+    :class="self ? 'bg-chat-accent' : 'bg-surface-field'"
     @click="handlePreview"
   >
     <img v-if="mapSrc" :src="mapSrc" alt="" class="h-30 w-full max-w-full object-cover" />
