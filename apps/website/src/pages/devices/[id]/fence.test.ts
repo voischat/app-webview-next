@@ -474,7 +474,7 @@ describe('fence editor fit band', () => {
 
   it('fits the picker with the measured drawer height', async () => {
     await withMeasuredDrawer(433, ({ fake }) => {
-      expect(fake.fitAvoids.at(-1)).toEqual([104, 445, 40, 40])
+      expect(fake.fitAvoids.at(-1)).toEqual([104, 416, 40, 40])
       expect(fake.fitImmediate.at(-1)).toBe(false)
     })
   })
@@ -485,7 +485,7 @@ describe('fence editor fit band', () => {
       await flush()
       await flush()
 
-      expect(fake.fitAvoids.at(-1)).toEqual([104, 56, 40, 40])
+      expect(fake.fitAvoids.at(-1)).toEqual([104, 40, 40, 40])
       expect(fake.fitImmediate.at(-1)).toBe(false)
     })
   })

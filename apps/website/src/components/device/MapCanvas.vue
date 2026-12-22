@@ -97,7 +97,13 @@ let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
 const ANCHOR_PREFERRED_SIDE: 'above' | 'below' = 'below'
 const ANCHOR_CARD_HEIGHT = 104
-const editorAvoid = computed<FitAvoid>(() => [104, Math.max(40, props.bottomInset), 40, 40])
+const EDITOR_PIN_HEAD_ROOM = 29
+const editorAvoid = computed<FitAvoid>(() => [
+  104,
+  Math.max(40, props.bottomInset - EDITOR_PIN_HEAD_ROOM),
+  40,
+  40,
+])
 const anchorBottomChrome = computed(() => Math.max(32, props.bottomInset))
 
 const anchorPosition = shallowRef<{
