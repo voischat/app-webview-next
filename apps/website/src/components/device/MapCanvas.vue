@@ -46,6 +46,7 @@ const props = withDefaults(
     focus?: AMapPoint | AMapPoint[] | null
     focusInsets?: { top: number; bottom: number }
     picker?: boolean
+    editing?: boolean
     bottomInset?: number
   }>(),
   {
@@ -92,6 +93,7 @@ const FOCUS_FIT_SIDES = [80, 104]
 type FitAvoid = [top: number, bottom: number, left: number, right: number]
 let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
+const editorMode = computed(() => props.picker || props.editing)
 const EDITOR_FIT_AVOID_TOP = 40
 const LONG_PRESS_MS = 550
 const LONG_PRESS_SLOP_PX = 10
@@ -376,9 +378,9 @@ function syncMeMarker(me: AMapPoint | null | undefined): void {
       content:
         '<div style="width:14px;height:14px;border-radius:50%;background:#2f7bf6;border:3px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.4)"></div>',
       offset: [-10, -10],
-      bubble: props.picker,
+      bubble: editorMode.value,
     })
-    if (!props.picker) onOverlayTap(meMarker, () => emit('me-marker-click'))
+    if (!editorMode.value) onOverlayTap(meMarker, () => emit('me-marker-click'))
     mapValue.add([meMarker])
   } else {
     meMarker.setPosition(pointValue(me))
@@ -466,7 +468,7 @@ function drawOverlays(): void {
   const center = props.center
   if (!centeredPoint || centeredPoint.lng !== center.lng || centeredPoint.lat !== center.lat) {
     centeredPoint = { lng: center.lng, lat: center.lat }
-    if (!props.picker || !lastFitted) map.value.setCenter(pointValue(center))
+    if (!editorMode.value || !lastFitted) map.value.setCenter(pointValue(center))
   }
   fenceCircleForFit = null
   deviceMarkerForFit = null
@@ -515,7 +517,7 @@ function drawOverlays(): void {
           strokeWeight: 2,
           fillColor: '#000000',
           fillOpacity: 0.08,
-          bubble: props.picker,
+          bubble: editorMode.value,
         }),
       )
     }
@@ -528,11 +530,11 @@ function drawOverlays(): void {
       strokeWeight: 2,
       fillColor: '#000000',
       fillOpacity: 0.08,
-      bubble: props.picker,
+      bubble: editorMode.value,
     })
     nextOverlays.push(fenceCircle)
-    if (!props.picker) onOverlayTap(fenceCircle, () => emit('fence-click'))
-    if (props.picker) {
+    if (!editorMode.value) onOverlayTap(fenceCircle, () => emit('fence-click'))
+    if (editorMode.value) {
       const label = props.fence.name.trim()
       nextOverlays.push(
         new amap.value.Marker({
@@ -633,7 +635,7 @@ function drawOverlays(): void {
   if (nextOverlays.length > 0) map.value.add(nextOverlays)
   syncMeMarker(props.me)
 
-  if (!props.picker) {
+  if (!editorMode.value) {
     if (props.focus) return
     if (viewerFitSignature() === fittedSignature) return
     meFitIncluded = meIsNear(props.me)
@@ -665,9 +667,8 @@ onMounted(async () => {
       mapStyle: 'amap://styles/whitesmoke',
     })
     if (props.picker) map.value.addControl(new amap.value.Scale())
-    if (props.picker) {
-      bindPickerGestures()
-    } else {
+    if (editorMode.value) bindPickerGestures()
+    if (!props.picker) {
       map.value.on('click', (event) => {
         suppressGhostMouseClick(event)
         emit('map-interaction')
@@ -750,7 +751,7 @@ watch(
 watch(
   () => props.fitNonce,
   () => {
-    if (!map.value || !props.picker || !fenceCircleForFit) return
+    if (!map.value || !editorMode.value || !fenceCircleForFit) return
     map.value.setFitView([fenceCircleForFit], false, editorAvoid.value)
   },
 )
@@ -758,7 +759,7 @@ watch(
 watch(
   () => props.bottomInset,
   () => {
-    if (!props.picker) return
+    if (!editorMode.value) return
     if (map.value && fenceCircleForFit && lastFitted) {
       map.value.setFitView([fenceCircleForFit], false, editorAvoid.value)
     }
@@ -843,7 +844,7 @@ onUnmounted(() => {
     <div
       ref="container"
       class="relative z-0 h-full w-full"
-      :class="picker ? 'map-picker-surface' : undefined"
+      :class="editorMode ? 'map-picker-surface' : undefined"
     />
 
     <img

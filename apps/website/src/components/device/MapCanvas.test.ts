@@ -91,6 +91,7 @@ function mountMapCanvas(initial: {
   focus?: AMapPoint | AMapPoint[] | null
   focusInsets?: { top: number; bottom: number }
   picker?: boolean
+  editing?: boolean
   bottomInset?: number
   fitNonce?: number
 }) {
@@ -131,6 +132,7 @@ function mountMapCanvas(initial: {
         focus: focus.value,
         focusInsets: initial.focusInsets,
         picker: initial.picker,
+        editing: initial.editing,
         bottomInset: bottomInset.value,
         fitNonce: fitNonce.value,
         onSelectPoint: (index: number) => selected.push(index),
@@ -859,6 +861,79 @@ describe('MapCanvas editor fit band', () => {
     await nextTick()
 
     expect(fake.calls.setCenters).toHaveLength(centres)
+  })
+})
+
+describe('MapCanvas editing mode', () => {
+  it('draws the device marker and the named centre pin together while editing', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ marker: { lng: 116.4, lat: 39.91 }, fence: FENCE, editing: true })
+    await flush()
+
+    const device = deviceMarkerCalls(fake.calls)[0]
+    expect(device).toBeDefined()
+    expect(device?.clickHandlers).toHaveLength(1)
+    const centrePin = fake.calls.markers.find((marker) => marker.title === 'Fence centre')
+    expect(centrePin?.bubble).toBe(true)
+    expect(markerElement(centrePin).textContent).toBe('Home')
+  })
+
+  it('emits the press point on a long press while editing', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { picks } = mountMapCanvas({ fence: FENCE, editing: true })
+    await flush()
+    const container = mapContainer()
+    const expected = pickAt(fake.calls, 100, 100)
+
+    vi.useFakeTimers()
+    try {
+      clickMap(container, 'mousedown', 100, 100)
+      vi.advanceTimersByTime(549)
+      expect(picks).toEqual([])
+      vi.advanceTimersByTime(1)
+      expect(picks).toEqual([expected])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports map taps and drags while editing', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { interactions } = mountMapCanvas({ fence: FENCE, editing: true })
+    await flush()
+
+    fake.calls.mapHandlers.click?.[0]?.()
+    fake.calls.mapHandlers.dragstart?.[0]?.()
+
+    expect(interactions).toHaveLength(2)
+  })
+
+  it('fits the fence circle into the editor band with the passed inset', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
+    await flush()
+
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+  })
+
+  it('refits with the new avoid when the inset changes while editing', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { bottomInset } = mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
+    await flush()
+    const fits = fake.calls.fits.length
+
+    bottomInset.value = 200
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(fits + 1)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 200, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
   })
 })
 
