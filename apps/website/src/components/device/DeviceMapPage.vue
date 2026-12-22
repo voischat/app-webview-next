@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@pinia/colada'
+import { useResizeObserver } from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -13,7 +14,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
-import FenceLocationDrawer from '~/components/device/FenceLocationDrawer.vue'
+import FenceTabContent from '~/components/device/FenceTabContent.vue'
 import MapCanvas from '~/components/device/MapCanvas.vue'
 import MapPointPanel from '~/components/device/MapPointPanel.vue'
 import MapRailButton from '~/components/device/MapRailButton.vue'
@@ -22,7 +23,7 @@ import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import type { AMapPoint } from '~/composables/useAMap'
 import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
-import { useFenceEditor, type FencePanelKey } from '~/composables/useFenceEditor'
+import { useFenceEditor } from '~/composables/useFenceEditor'
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import { useSelfLocationStatus } from '~/composables/useSelfLocationStatus'
@@ -35,7 +36,7 @@ import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/geo/shared-points'
 import { buildDayTrack, formatTrackPoint, formatTrackTime } from '~/utils/geo/track'
 
-type PanelKey = 'me' | 'device' | 'sos'
+type PanelKey = 'me' | 'device' | 'fence' | 'old' | 'sos'
 type PanelSelection = { key: PanelKey; index?: number }
 
 const props = defineProps<{ fenceEntry?: boolean }>()
@@ -88,6 +89,7 @@ const sharedPoints = computed(() => parseSharedPoints(route.query))
 const sharedView = computed(() => sharedPoints.value.length > 0)
 
 const FALLBACK_PANEL_HEIGHT = 338
+const DRAWER_PEEK = 44
 const focusInsets = shallowRef({ top: 0, bottom: FALLBACK_PANEL_HEIGHT })
 const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
 
@@ -149,7 +151,17 @@ const defaultSelection = computed<PanelSelection | null>(() => {
   return null
 })
 const active = computed(() => selection.value ?? defaultSelection.value)
+const activeKey = computed(() => active.value?.key ?? '')
 const collapsed = shallowRef(!sharedView.value)
+
+const panelEl = computed(() =>
+  panelRef.value?.$el instanceof HTMLElement ? panelRef.value.$el : null,
+)
+const drawerHeight = shallowRef(0)
+useResizeObserver(panelEl, () => {
+  drawerHeight.value = panelEl.value ? Math.ceil(panelEl.value.getBoundingClientRect().height) : 0
+})
+const bottomInset = computed(() => (collapsed.value ? DRAWER_PEEK : drawerHeight.value) + 12)
 
 const meSubject = computed<MapSubject | null>(() => {
   const fix = realtime.point.value
@@ -164,8 +176,6 @@ const meSubject = computed<MapSubject | null>(() => {
     coordType: realtime.coordType.value === 'wgs84' ? 1 : 0,
   }
 })
-
-const meRows = computed(() => (meSubject.value ? subjectRows(meSubject.value, t) : []))
 
 const deviceSubject = computed<MapSubject | null>(() => {
   const point = dayPoint.value
@@ -206,6 +216,8 @@ function subjectAt(selected: PanelSelection | null): MapSubject | null {
       return deviceSubject.value
     case 'sos':
       return sosSubjects.value[selected.index ?? 0] ?? null
+    default:
+      return null
   }
 }
 
@@ -214,11 +226,13 @@ const activeSubject = computed(() => subjectAt(active.value))
 const tabs = computed(() => {
   const list: { key: PanelKey; label: string }[] = [{ key: 'me', label: t('device.myLocation') }]
   if (deviceSubject.value) list.push({ key: 'device', label: deviceSubject.value.label })
+  list.push({ key: 'fence', label: t('device.fenceLocation') })
+  if (editor.fence.value && editor.pending.value) {
+    list.push({ key: 'old', label: t('device.fenceOldLocation') })
+  }
   if (sosSubjects.value.length > 0) list.push({ key: 'sos', label: t('device.sosLocation') })
   return list
 })
-
-const activeRows = computed(() => (activeSubject.value ? subjectRows(activeSubject.value, t) : []))
 
 const selectedSharedIndex = computed(() =>
   active.value?.key === 'sos' ? (active.value.index ?? 0) : null,
@@ -241,7 +255,6 @@ watch(deviceFix, (fix) => {
 function openSubject(next: PanelSelection): void {
   const subject = subjectAt(next)
   if (!subject && next.key !== 'me') return
-  fenceDrawerOpen.value = false
   selection.value = next
   if (subject) loadSubjectAddress(subject)
   else clearAddress()
@@ -267,6 +280,15 @@ watch(collapsed, (value, was) => {
 })
 
 function selectTab(key: string): void {
+  if (key === 'fence') {
+    if (active.value?.key !== 'fence') selection.value = { key: 'fence' }
+    return
+  }
+  if (key === 'old') {
+    if (!(editor.fence.value && editor.pending.value)) return
+    if (active.value?.key !== 'old') selection.value = { key: 'old' }
+    return
+  }
   if (key !== 'me' && key !== 'device' && key !== 'sos') return
   if (active.value?.key === key) return
   openSubject({ key })
@@ -308,24 +330,45 @@ onMounted(() => {
 })
 
 const selfStatus = useSelfLocationStatus(realtime, t)
-const myTitle = selfStatus.titleText
 const canRetryRealtime = selfStatus.canRetry
 
-const activeIsMe = computed(() => active.value?.key === 'me')
+const activeIsMe = computed(() => activeKey.value === 'me')
+const activeIsFence = computed(() => activeKey.value === 'fence')
+const activeIsOld = computed(() => activeKey.value === 'old')
+const activeShowsNavigate = computed(
+  () =>
+    (active.value?.key === 'device' || active.value?.key === 'sos') && activeSubject.value != null,
+)
 
 const activeTitle = computed(() => {
-  if (!activeIsMe.value) return activeSubject.value?.time
-  return selfStatus.titleText.value
+  if (activeIsMe.value) return selfStatus.titleText.value
+  if (activeIsFence.value || activeIsOld.value) return ''
+  return activeSubject.value?.time
 })
 
 const activeAddress = computed(() => {
+  if (activeIsFence.value) {
+    return editor.editing.value
+      ? editor.centerText.value || t('device.fencePickHint')
+      : editor.oldAddress.value
+  }
+  if (activeIsOld.value) return editor.oldAddress.value
   const subject = activeIsMe.value ? meSubject.value : activeSubject.value
   return subject ? subject.addressName || address.value || formatTrackPoint(subject.point) : ''
 })
 
-const activeAddressPending = computed(() =>
-  activeIsMe.value && !meSubject.value ? false : addressPending.value,
-)
+const activeAddressPending = computed(() => {
+  if (activeIsFence.value || activeIsOld.value) return false
+  return activeIsMe.value && !meSubject.value ? false : addressPending.value
+})
+
+const activeRows = computed(() => {
+  if (activeIsFence.value) {
+    return editor.editing.value ? editor.fenceRows.value : editor.oldRows.value
+  }
+  if (activeIsOld.value) return editor.oldRows.value
+  return activeSubject.value ? subjectRows(activeSubject.value, t) : []
+})
 
 const navigating = shallowRef(false)
 
@@ -351,23 +394,25 @@ async function navigateToPoint(): Promise<void> {
   }
 }
 
-const fencePanel = shallowRef<FencePanelKey>('fence')
-const fenceCollapsed = shallowRef(false)
-const fenceDrawerOpen = shallowRef(false)
-
 const fenceEditing = computed(
-  () => fenceDrawerOpen.value && editor.editing.value && !sharedView.value,
+  () => activeIsFence.value && editor.editing.value && !sharedView.value,
 )
 
-const fenceDrawer = useTemplateRef<InstanceType<typeof FenceLocationDrawer>>('fenceDrawer')
-const fenceInset = computed(() => fenceDrawer.value?.bottomInset ?? 0)
-
-function openFenceDrawerView(): void {
-  fenceDrawerOpen.value = true
-  fenceCollapsed.value = false
-  fencePanel.value = 'fence'
+function openFenceView(): void {
+  selection.value = { key: 'fence' }
+  collapsed.value = false
   editor.editing.value = false
   focus.value = null
+}
+
+function onFencePick(point: AMapPoint): void {
+  selection.value = { key: 'fence' }
+  editor.pickCenter(point)
+}
+
+function onMapInteraction(): void {
+  if (fenceEditing.value) return
+  collapsed.value = true
 }
 
 let fenceEntryOpened = false
@@ -378,17 +423,13 @@ if (props.fenceEntry) {
       if (status !== 'success' || fenceEntryOpened) return
       fenceEntryOpened = true
       if (sharedView.value) return
-      openFenceDrawerView()
+      selection.value = { key: 'fence' }
+      collapsed.value = false
       editor.editing.value = editor.fence.value == null
+      focus.value = null
     },
     { immediate: true },
   )
-}
-
-function selectFencePanel(key: string): void {
-  if (key !== 'fence' && key !== 'old' && key !== 'me') return
-  if (key === 'old' && !(editor.fence.value && editor.pending.value)) return
-  fencePanel.value = key
 }
 
 function openFenceEdit(): void {
@@ -398,14 +439,14 @@ function openFenceEdit(): void {
 
 watch(editor.fence, (stored) => {
   if (!stored) {
-    if (fencePanel.value === 'old') fencePanel.value = 'fence'
+    if (selection.value?.key === 'old') selection.value = { key: 'fence' }
     return
   }
   void editor.showAddress({ lng: stored.lng, lat: stored.lat })
 })
 
 watch(editor.pending, (value) => {
-  if (!value && fencePanel.value === 'old') fencePanel.value = 'fence'
+  if (!value && selection.value?.key === 'old') selection.value = { key: 'fence' }
 })
 
 async function navigateToFence(): Promise<void> {
@@ -433,13 +474,11 @@ async function navigateToFence(): Promise<void> {
 
 const addConfirmation = shallowRef(false)
 
-const railVisible = computed(
-  () => collapsed.value && (fenceCollapsed.value || !fenceDrawerOpen.value),
-)
+const railVisible = computed(() => collapsed.value)
 
 function openFence(): void {
   if (editor.fence.value) {
-    if (!fenceDrawerOpen.value) openFenceDrawerView()
+    openFenceView()
     return
   }
   addConfirmation.value = true
@@ -447,9 +486,8 @@ function openFence(): void {
 
 function confirmAddFence(): void {
   addConfirmation.value = false
-  fenceDrawerOpen.value = true
-  fenceCollapsed.value = false
-  fencePanel.value = 'fence'
+  selection.value = { key: 'fence' }
+  collapsed.value = false
   editor.editing.value = true
   focus.value = null
 }
@@ -474,7 +512,7 @@ function confirmAddFence(): void {
           :fence="fenceEditing ? editor.preview.value : editor.fence.value"
           :fence-from="fenceEditing ? editor.fenceFrom.value : null"
           :fit-nonce="editor.fitNonce.value"
-          :bottom-inset="fenceEditing ? fenceInset : 0"
+          :bottom-inset="fenceEditing ? bottomInset : 0"
           :editing="fenceEditing"
           :points="sharedPoints"
           :selected-point-index="selectedSharedIndex"
@@ -484,28 +522,9 @@ function confirmAddFence(): void {
           @select-point="openSharedPanel"
           @me-marker-click="openMePanel"
           @my-location-click="openMePanel"
-          @fence-click="openFenceDrawerView"
-          @map-interaction="collapsed = true"
-          @pick="editor.pickCenter"
-        />
-
-        <FenceLocationDrawer
-          ref="fenceDrawer"
-          data-fence-drawer=""
-          v-model:collapsed="fenceCollapsed"
-          :editor="editor"
-          :active="fencePanel"
-          :hidden="!fenceDrawerOpen"
-          :can-edit="!sharedView"
-          :me-tab="{
-            title: myTitle,
-            rows: meRows,
-            canRetry: canRetryRealtime,
-            retry: selfStatus.restart,
-          }"
-          @select="selectFencePanel"
-          @edit="openFenceEdit"
-          @navigate="navigateToFence"
+          @fence-click="openFenceView"
+          @map-interaction="onMapInteraction"
+          @pick="onFencePick"
         />
 
         <Transition name="sheet">
@@ -513,9 +532,8 @@ function confirmAddFence(): void {
             v-if="active"
             ref="panel"
             v-model:collapsed="collapsed"
-            :hidden="fenceDrawerOpen"
             :tabs="tabs"
-            :active="active?.key ?? ''"
+            :active="activeKey"
             :title="activeTitle"
             :address="activeAddress"
             :address-pending="activeAddressPending"
@@ -525,7 +543,14 @@ function confirmAddFence(): void {
             @previous="stepSubject(-1)"
             @next="stepSubject(1)"
           >
-            <template v-if="!activeIsMe" #actions>
+            <FenceTabContent
+              v-if="activeIsFence"
+              :editor="editor"
+              :can-edit="!sharedView"
+              @edit="openFenceEdit"
+              @navigate="navigateToFence"
+            />
+            <template v-if="activeShowsNavigate" #actions>
               <button
                 type="button"
                 class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
@@ -534,7 +559,7 @@ function confirmAddFence(): void {
                 {{ t('device.navigateTo') }}
               </button>
             </template>
-            <template v-else-if="canRetryRealtime" #actions>
+            <template v-else-if="activeIsMe && canRetryRealtime" #actions>
               <button
                 type="button"
                 class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"

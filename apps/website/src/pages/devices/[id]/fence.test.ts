@@ -143,15 +143,7 @@ function drawerButton(tabpanel: HTMLElement | null | undefined, label: string) {
 }
 
 function drawerRegion(): HTMLElement | null {
-  return mounted?.host.querySelector<HTMLElement>('[data-fence-drawer]') ?? null
-}
-
-function subjectRegion(): HTMLElement | null {
-  return (
-    [...(mounted?.host.querySelectorAll<HTMLElement>('[role="region"]') ?? [])]
-      .filter((region) => !region.classList.contains('base-drawer-hidden'))
-      .find((region) => region !== drawerRegion()) ?? null
-  )
+  return mounted?.host.querySelector<HTMLElement>('[role="region"]') ?? null
 }
 
 function fenceTabpanel(): HTMLElement | null | undefined {
@@ -334,7 +326,7 @@ describe('fence editor location wiring', () => {
     ).toEqual(['Edit', 'Navigate to them'])
     expect(drawerButton(tabpanel, 'Save')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Delete fence')).toBeUndefined()
-    expect(tabLabels()).toEqual(['Fence location', 'My location'])
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
   })
 
   it('switches the drawer between the fence and my location tabs', async () => {
@@ -390,12 +382,12 @@ describe('fence editor location wiring', () => {
     await flush()
     await flush()
 
-    const subject = subjectRegion()
-    expect(drawerRegion()?.classList.contains('base-drawer-hidden')).toBe(true)
+    const subject = drawerRegion()
     expect(subject?.getAttribute('aria-label')).toBe('My location')
     expect(subject?.classList.contains('base-drawer-collapsed')).toBe(false)
     expect(subject?.textContent).toContain('Getting my location')
     expect(subject?.querySelectorAll('.modal-action')).toHaveLength(1)
+    expect(mounted?.host.querySelectorAll('[role="region"]')).toHaveLength(1)
 
     const retry = [...(subject?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
       (button) => button.textContent?.trim() === 'Try again',
@@ -429,7 +421,7 @@ describe('fence editor location wiring', () => {
     await flush()
     await flush()
 
-    const subject = subjectRegion()
+    const subject = drawerRegion()
     expect(subject?.getAttribute('aria-label')).toBe('My location')
     expect(subject?.textContent).toContain('Location permission is off')
 
@@ -578,7 +570,7 @@ describe('fence editor location wiring', () => {
     expect(drawerButton(tabpanel, 'Cancel')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Save')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Edit')).toBeDefined()
-    expect(tabLabels()).toEqual(['Fence location', 'My location'])
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
   })
 
   it('saves the pending pick straight from the drawer', async () => {
@@ -725,7 +717,7 @@ describe('fence drawer radius control', () => {
     expect(panel?.contains(slider ?? null)).toBe(true)
     expect(panel?.contains(minus ?? null)).toBe(true)
     expect(panel?.contains(plus ?? null)).toBe(true)
-    expect(mounted?.host.querySelectorAll('section')).toHaveLength(2)
+    expect(mounted?.host.querySelectorAll('section')).toHaveLength(1)
   })
 
   it('steps the radius from the drawer controls and updates the fence row', async () => {
@@ -770,7 +762,7 @@ describe('fence editor old location tab', () => {
       geocoder: [{ status: 'complete', address: '广东省深圳市龙岗区坂田街道神舟天运大厦' }],
     })
 
-    expect(tabLabels()).toEqual(['Fence location', 'My location'])
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
     await vi.waitFor(
       () => {
         expect(mounted?.host.textContent).toContain('神舟天运大厦')
@@ -786,12 +778,17 @@ describe('fence editor old location tab', () => {
 
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
-    expect(tabLabels()).toEqual(['Fence location', 'Electronic fence (old)', 'My location'])
+    expect(tabLabels()).toEqual([
+      'My location',
+      'Device location',
+      'Fence location',
+      'Electronic fence (old)',
+    ])
 
     selectTab('Electronic fence (old)')
     await flush()
 
-    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    const panel = drawerRegion()
     expect(panel?.getAttribute('aria-label')).toBe('Electronic fence (old)')
     expect(tabAddress()).toBe('广东省深圳市龙岗区坂田街道神舟天运大厦')
     expect(
@@ -809,11 +806,11 @@ describe('fence editor old location tab', () => {
     const fake = await mountFence({ fix: DEVICE_FIX })
     await enterEdit()
 
-    expect(tabLabels()).toEqual(['Fence location', 'My location'])
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
 
-    expect(tabLabels()).toEqual(['Fence location', 'My location'])
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
     expect(mounted?.host.textContent).not.toContain('Electronic fence (old)')
   })
 
@@ -880,15 +877,20 @@ describe('fence location view and edit loop', () => {
   it('offers the old location tab only while a new centre is pending and clears it on Cancel', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
     const tabpanel = fenceTabpanel()
-    expect(tabLabels()).toEqual(['Fence location', 'My location'])
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
 
     drawerButton(tabpanel, 'Edit')?.click()
     await flush()
-    expect(tabLabels()).toEqual(['Fence location', 'My location'])
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
 
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
-    expect(tabLabels()).toEqual(['Fence location', 'Electronic fence (old)', 'My location'])
+    expect(tabLabels()).toEqual([
+      'My location',
+      'Device location',
+      'Fence location',
+      'Electronic fence (old)',
+    ])
     expect(drawerButton(tabpanel, 'Cancel')).toBeDefined()
     expect(drawerButton(tabpanel, 'Save')).toBeDefined()
 
@@ -905,7 +907,7 @@ describe('fence location view and edit loop', () => {
 
     expect(fake.calls.fits).toHaveLength(fitsBefore + 1)
     expect(fake.calls.fitImmediate.at(-1)).toBe(false)
-    expect(tabLabels()).toEqual(['Fence location', 'My location'])
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
     expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location')
     expect(drawerButton(fenceTabpanel(), 'Edit')).toBeDefined()
     expect(fenceTabpanel()?.querySelector('input[type="range"]')).toBeNull()
@@ -914,7 +916,7 @@ describe('fence location view and edit loop', () => {
 
   it('starts a device without a stored fence in the edit state', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX })
-    expect(tabLabels()).toEqual(['Fence location', 'My location'])
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
     const tabpanel = fenceTabpanel()
     expect(tabpanel?.querySelector('input[type="range"]')).not.toBeNull()
     expect(tabpanel?.querySelector('input[maxlength="16"]')).not.toBeNull()
@@ -927,7 +929,7 @@ describe('fence location view and edit loop', () => {
 
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
-    expect(tabLabels()).toEqual(['Fence location', 'My location'])
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
     expect(drawerButton(tabpanel, 'Cancel')).toBeDefined()
     expect(drawerButton(tabpanel, 'Save')).toBeDefined()
     expect(mounted?.host.textContent).not.toContain('Electronic fence (old)')
@@ -941,8 +943,10 @@ describe('fence location view and edit loop', () => {
     await flush()
     await flush()
 
-    expect(drawerRegion()?.classList.contains('base-drawer-hidden')).toBe(true)
-    expect(subjectRegion()?.getAttribute('aria-label')).toBe('Marked location')
+    const panel = drawerRegion()
+    expect(panel?.getAttribute('aria-label')).toBe('Marked location')
+    expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(tabLabels()).toEqual(['My location', 'Fence location', 'Marked location'])
   })
 
   it('toggles edit and view on the same map instance', async () => {
@@ -1088,5 +1092,44 @@ describe('fence form errors', () => {
     expect(alert?.textContent).toContain('请先在地图上选择围栏中心')
     expect(apiMocks.setDeviceFence).not.toHaveBeenCalled()
     expect(showToast).not.toHaveBeenCalled()
+  })
+})
+
+describe('unified fence tab state', () => {
+  const STORED: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+
+  it('keeps the editing draft when another tab is opened and resumes on the fence tab', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+    fillFenceName('Garden')
+    await flush()
+
+    selectTab('Device location')
+    await flush()
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Device location')
+    expect(drawerRegion()?.querySelector('input[type="range"]')).toBeNull()
+
+    selectTab('Fence location')
+    await flush()
+    const tabpanel = fenceTabpanel()
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location')
+    expect(tabpanel?.querySelector<HTMLInputElement>('input[type="range"]')?.value).toBe('300')
+    expect(tabpanel?.querySelector<HTMLInputElement>('input[maxlength="16"]')?.value).toBe('Garden')
+    expect(drawerButton(tabpanel, 'Cancel')).toBeDefined()
+    expect(drawerButton(tabpanel, 'Save')).toBeDefined()
+  })
+
+  it('keeps the drawer open on a map tap while editing the fence', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    expect(drawerRegion()?.classList.contains('base-drawer-collapsed')).toBe(false)
+
+    fake.calls.mapHandlers.click?.[0]?.()
+    await flush()
+
+    expect(drawerRegion()?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(fenceTabpanel()?.querySelector('input[type="range"]')).not.toBeNull()
   })
 })

@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import FormFieldError from '~/components/FormFieldError.vue'
+import { MAX_RADIUS, MIN_RADIUS, RADIUS_STEP, type FenceEditor } from '~/composables/useFenceEditor'
+import { MAX_NAME_LENGTH } from '~/utils/field-schema'
+
+withDefaults(
+  defineProps<{
+    editor: FenceEditor
+    canEdit?: boolean
+  }>(),
+  { canEdit: true },
+)
+
+const emit = defineEmits<{
+  edit: []
+  navigate: []
+}>()
+
+const { t } = useI18n({ useScope: 'global' })
+</script>
+
+<template>
+  <template v-if="editor.editing.value">
+    <div class="mt-2 flex items-center">
+      <button
+        type="button"
+        class="h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
+        aria-label="-50"
+        @click="editor.stepRadius(-RADIUS_STEP)"
+      >
+        −
+      </button>
+      <span class="ml-3 flex-none text-small text-text-secondary">
+        {{ t('device.fenceRadiusValue', { n: MIN_RADIUS }) }}
+      </span>
+      <input
+        v-model.number="editor.radius.value"
+        type="range"
+        :min="MIN_RADIUS"
+        :max="MAX_RADIUS"
+        :step="RADIUS_STEP"
+        class="mx-3 min-w-0 flex-1 accent-primary"
+        :aria-label="t('device.fenceRadius')"
+      />
+      <span class="mr-3 flex-none text-small text-text-secondary">
+        {{ t('device.fenceRadiusValue', { n: MAX_RADIUS }) }}
+      </span>
+      <button
+        type="button"
+        class="h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
+        aria-label="+50"
+        @click="editor.stepRadius(RADIUS_STEP)"
+      >
+        +
+      </button>
+    </div>
+    <label class="mt-2 min-h-12 flex items-center rounded-standard bg-surface-muted px-4">
+      <span class="flex-none text-2nd-body text-text-secondary">
+        {{ t('device.fenceName') }}
+      </span>
+      <input
+        v-model="editor.data.value.name"
+        type="text"
+        class="ml-3 min-w-0 flex-1 bg-transparent text-right text-body outline-none placeholder:text-text-secondary"
+        :maxlength="MAX_NAME_LENGTH"
+        :placeholder="t('device.fenceNamePlaceholder')"
+        :aria-label="t('device.fenceName')"
+        @input="editor.validateField('name')"
+      />
+    </label>
+    <FormFieldError :message="editor.errors.value.name" />
+
+    <FormFieldError :message="editor.submitError.value" />
+    <div v-if="editor.fence.value || editor.pending.value" class="mt-3 flex space-x-3">
+      <button
+        type="button"
+        class="h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
+        @click="editor.cancelEdit"
+      >
+        {{ t('modal.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="h-12 flex-1 rounded-button bg-primary text-primary-text text-header font-medium disabled:bg-primary-disabled disabled:text-primary-disabled-text"
+        :disabled="editor.saveMutation.isLoading.value"
+        @click="editor.save"
+      >
+        {{ editor.saveMutation.isLoading.value ? t('device.saving') : t('device.fenceSave') }}
+      </button>
+    </div>
+    <button
+      v-else
+      type="button"
+      class="mt-3 btn-primary"
+      :disabled="editor.saveMutation.isLoading.value"
+      @click="editor.save"
+    >
+      {{ editor.saveMutation.isLoading.value ? t('device.saving') : t('device.fenceSave') }}
+    </button>
+
+    <button
+      v-if="editor.fence.value"
+      type="button"
+      class="mt-3 btn-danger"
+      :disabled="editor.removeMutation.isLoading.value"
+      @click="editor.askRemoveFence"
+    >
+      {{ t('device.fenceDelete') }}
+    </button>
+  </template>
+  <div v-else class="mt-3 flex space-x-3">
+    <button
+      v-if="canEdit"
+      type="button"
+      class="h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
+      @click="emit('edit')"
+    >
+      {{ t('device.edit') }}
+    </button>
+    <button
+      type="button"
+      class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+      @click="emit('navigate')"
+    >
+      {{ t('device.navigateTo') }}
+    </button>
+  </div>
+</template>
