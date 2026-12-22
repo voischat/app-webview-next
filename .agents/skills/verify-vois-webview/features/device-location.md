@@ -85,4 +85,5 @@ Preconditions:
 - `loc-get-realtime-location` was in the ApiPost contract but answered HTTP 404 on `https://api.voischat.cn` on 2026-12-10. The pages fall back to `track-get`, so a missing realtime request is not a code regression; re-probe the route before reporting the fallback as the expected source.
 - With `VITE_API_TARGET=http://192.168.0.106`, the route is deployed. An offline device answers `errcode: 0` with `location: null`; the page draws no device marker and shows no error. A null is not an endpoint failure and does not start the `track-get` fallback.
 - Map pages need a real network for tiles; a rendered-but-blank canvas is usually a tile or blocked-network problem, not an app regression.
+- The `location-source` override is read once at page setup. Changing only the hash query on an already-mounted page (same route, new query) keeps the bridge source — the component never remounts. Reload for real (goto `about:blank` first, then the URL with the query) or the drawer keeps answering from the debug bridge.
 - Judge by `errcode`, not HTTP status. No fence and no points are valid `errcode: 0` cases (`geofence: null`, empty `tracks`).
