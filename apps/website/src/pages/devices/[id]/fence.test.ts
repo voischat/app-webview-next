@@ -694,7 +694,7 @@ describe('fence editor old location tab', () => {
       geocoder: [{ status: 'complete', address: '广东省深圳市龙岗区坂田街道神舟天运大厦' }],
     })
 
-    expect(tabLabels()).toEqual(['Electronic fence', 'Fence location (old)', 'My location'])
+    expect(tabLabels()).toEqual(['Electronic fence', 'Electronic fence (old)', 'My location'])
     await vi.waitFor(
       () => {
         expect(mounted?.host.textContent).toContain('神舟天运大厦')
@@ -707,11 +707,11 @@ describe('fence editor old location tab', () => {
     await flush()
     expect(tabpanel?.querySelector('dd')?.textContent?.trim()).toBe('350 m')
 
-    selectTab('Fence location (old)')
+    selectTab('Electronic fence (old)')
     await flush()
 
     const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
-    expect(panel?.getAttribute('aria-label')).toBe('Fence location (old)')
+    expect(panel?.getAttribute('aria-label')).toBe('Electronic fence (old)')
     expect(tabAddress()).toBe('广东省深圳市龙岗区坂田街道神舟天运大厦')
     expect(panel?.textContent).toContain('Home')
     expect(
@@ -729,12 +729,12 @@ describe('fence editor old location tab', () => {
     await mountFence({ fix: DEVICE_FIX })
 
     expect(tabLabels()).toEqual(['Electronic fence', 'My location'])
-    expect(mounted?.host.textContent).not.toContain('Fence location (old)')
+    expect(mounted?.host.textContent).not.toContain('Electronic fence (old)')
   })
 
   it('falls back to five-decimal coordinates on the old tab while the address lookup fails', async () => {
     await mountFence({ fix: DEVICE_FIX, fence: STORED })
-    selectTab('Fence location (old)')
+    selectTab('Electronic fence (old)')
     await flush()
     await flush()
 
