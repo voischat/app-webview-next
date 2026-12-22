@@ -38,7 +38,6 @@ const props = withDefaults(
     me?: AMapPoint | null
     fence?: DeviceFence | null
     fenceFrom?: (AMapPoint & { radius?: number }) | null
-    anchor?: AMapPoint | null
     fitNonce?: number
     track?: TrackMapPoint[]
     selectedTrackIndex?: number | null
@@ -91,12 +90,8 @@ const FOCUS_ZOOM = 16
 const FOCUS_MARGIN = 16
 const FOCUS_FIT_SIDES = [80, 104]
 type FitAvoid = [top: number, bottom: number, left: number, right: number]
-const EDITOR_PICK_PAN = 32
-const EDITOR_CAMERA_DURATION = 450
 let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
-const ANCHOR_PREFERRED_SIDE: 'above' | 'below' = 'below'
-const ANCHOR_CARD_HEIGHT = 104
 const EDITOR_FIT_AVOID_TOP = 40
 const editorAvoid = computed<FitAvoid>(() => [
   EDITOR_FIT_AVOID_TOP,
@@ -104,13 +99,6 @@ const editorAvoid = computed<FitAvoid>(() => [
   40,
   40,
 ])
-const anchorBottomChrome = computed(() => Math.max(32, props.bottomInset))
-
-const anchorPosition = shallowRef<{
-  left: number
-  top: number
-  side: 'above' | 'below'
-} | null>(null)
 
 function pointValue(point: AMapPoint): [number, number] {
   return [point.lng, point.lat]
@@ -127,52 +115,6 @@ function onOverlayTap(overlay: AMapMarker | AMapCircle, handler: () => void): vo
     handler()
   })
 }
-
-function updateAnchorPosition(): void {
-  const mapValue = map.value
-  const point = props.anchor
-  const element = container.value
-  if (!mapValue || !point || !element) {
-    anchorPosition.value = null
-    return
-  }
-  const pixel = mapValue.lngLatToContainer(pointValue(point))
-  const x = pixel.getX()
-  const y = pixel.getY()
-  const width = element.clientWidth
-  const height = element.clientHeight
-  const alternateSide = ANCHOR_PREFERRED_SIDE === 'above' ? 'below' : 'above'
-  const cardTop = (side: 'above' | 'below') => {
-    const natural = side === 'above' ? y - 56 : y + 56
-    const min = side === 'above' ? 80 + ANCHOR_CARD_HEIGHT : 80
-    const max =
-      side === 'above'
-        ? height - anchorBottomChrome.value
-        : height - anchorBottomChrome.value - ANCHOR_CARD_HEIGHT
-    return { natural, clamped: Math.min(Math.max(natural, min), max) }
-  }
-  const preferred = cardTop(ANCHOR_PREFERRED_SIDE)
-  const alternate = cardTop(alternateSide)
-  const useAlternate =
-    preferred.clamped !== preferred.natural && alternate.clamped === alternate.natural
-  anchorPosition.value = {
-    left: Math.min(Math.max(x, 8 + 56), width - 8 - 56),
-    top: useAlternate ? alternate.clamped : preferred.clamped,
-    side: useAlternate ? alternateSide : ANCHOR_PREFERRED_SIDE,
-  }
-}
-
-const anchorStyle = computed(() => {
-  const position = anchorPosition.value
-  const element = container.value
-  if (!position || !element) return undefined
-  const rect = element.getBoundingClientRect()
-  return {
-    left: `${rect.left + position.left}px`,
-    top: `${rect.top + position.top}px`,
-    transform: position.side === 'above' ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
-  }
-})
 
 function deviceMarkerContent(): HTMLElement {
   const root = document.createElement('div')
@@ -329,15 +271,7 @@ function drawOverlays(): void {
   const center = props.center
   if (!centeredPoint || centeredPoint.lng !== center.lng || centeredPoint.lat !== center.lat) {
     centeredPoint = { lng: center.lng, lat: center.lat }
-    if (props.picker && lastFitted) {
-      const pixel = map.value.lngLatToContainer(pointValue(center))
-      const target = map.value.containerToLngLat(
-        new amap.value.Pixel(pixel.getX(), pixel.getY() - EDITOR_PICK_PAN),
-      )
-      map.value.setCenter([target.lng, target.lat], false, EDITOR_CAMERA_DURATION)
-    } else {
-      map.value.setCenter(pointValue(center))
-    }
+    if (!props.picker || !lastFitted) map.value.setCenter(pointValue(center))
   }
   fenceCircleForFit = null
   deviceMarkerForFit = null
@@ -502,7 +436,6 @@ function drawOverlays(): void {
   overlays.value = nextOverlays
   if (nextOverlays.length > 0) map.value.add(nextOverlays)
   syncMeMarker(props.me)
-  updateAnchorPosition()
 
   if (!props.picker) {
     if (props.focus) return
@@ -541,8 +474,6 @@ onMounted(async () => {
         suppressGhostMouseClick(event)
         emit('pick', { lng: event.lnglat.lng, lat: event.lnglat.lat })
       })
-      map.value.on('mapmove', updateAnchorPosition)
-      map.value.on('zoomchange', updateAnchorPosition)
     } else {
       map.value.on('click', (event) => {
         suppressGhostMouseClick(event)
@@ -619,11 +550,6 @@ watch(
 )
 
 watch(
-  () => props.anchor,
-  () => updateAnchorPosition(),
-)
-
-watch(
   () => props.me,
   (me) => syncMeMarker(me),
 )
@@ -640,7 +566,6 @@ watch(
   () => props.bottomInset,
   () => {
     if (!props.picker) return
-    updateAnchorPosition()
     if (map.value && fenceCircleForFit && lastFitted) {
       map.value.setFitView([fenceCircleForFit], false, editorAvoid.value)
     }
@@ -720,12 +645,6 @@ onUnmounted(() => {
 <template>
   <div class="relative z-0 h-full w-full overflow-hidden bg-surface-muted">
     <div ref="container" class="relative z-0 h-full w-full" />
-
-    <Teleport to="body">
-      <div v-if="anchor && anchorStyle" class="fixed z-120" :style="anchorStyle">
-        <slot name="anchor-popup" />
-      </div>
-    </Teleport>
 
     <img
       :src="compassUrl"

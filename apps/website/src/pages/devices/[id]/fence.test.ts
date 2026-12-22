@@ -106,6 +106,23 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
+function drawerButton(tabpanel: HTMLElement | null | undefined, label: string) {
+  return [...(tabpanel?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+    (button) => button.textContent?.trim() === label,
+  )
+}
+
+function fenceTabpanel(): HTMLElement | null | undefined {
+  return mounted?.host.querySelector<HTMLElement>('[role="region"] [role="tabpanel"]')
+}
+
+function fillFenceName(name: string): void {
+  const input = mounted?.host.querySelector<HTMLInputElement>('input[maxlength="16"]')
+  if (!input) throw new Error('name input is missing')
+  input.value = name
+  input.dispatchEvent(new Event('input'))
+}
+
 async function mountFence(
   options: {
     fix?: TrackPoint | null
@@ -367,53 +384,103 @@ describe('fence editor location wiring', () => {
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
   })
 
-  it('renders the pick confirmation outside the page host', async () => {
-    const fake = await mountFence()
+  it('sets a pending centre from a map tap with cancel and save in the drawer', async () => {
+    const fake = await mountFence({
+      fix: DEVICE_FIX,
+      fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
+    })
+    const fitsBefore = fake.calls.fits.length
+    const centresBefore = fake.calls.setCenters.length
 
     // SAFETY: the fake map merges this lnglat into the event its handler sees.
     const pick = { lnglat: { lng: 114.07, lat: 22.65 } } as AMapClickEvent
     fake.calls.mapHandlers.click?.[0]?.(pick)
-    await flush()
-
-    const card = [...document.body.querySelectorAll<HTMLElement>('.z-120')].find((element) =>
-      element.textContent?.includes('Set the fence here?'),
-    )
-    expect(card).toBeDefined()
-    expect(mounted?.host.contains(card ?? null)).toBe(false)
-
-    const cancel = [...(card?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
-      (button) => button.textContent?.trim() === 'Cancel',
-    )
-    cancel?.click()
     await flush()
 
     expect(document.body.textContent).not.toContain('Set the fence here?')
+    expect(document.body.querySelector('.z-120')).toBeNull()
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
+    expect(fake.calls.fits).toHaveLength(fitsBefore + 1)
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.setCenters).toHaveLength(centresBefore)
+
+    const tabpanel = fenceTabpanel()
+    expect(drawerButton(tabpanel, 'Cancel')).toBeDefined()
+    const save = drawerButton(tabpanel, 'Save')
+    expect(save).toBeDefined()
+    expect(save?.disabled).toBe(false)
   })
 
-  it('never lets a late fix overwrite a confirmed pick', async () => {
-    const answer = deferred<TrackPoint | null>()
-    const fake = await mountFence({ answer: answer.promise })
+  it('discards the pending centre from the drawer and refits the confirmed centre', async () => {
+    const fake = await mountFence({
+      fix: DEVICE_FIX,
+      fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
+    })
 
     // SAFETY: the fake map merges this lnglat into the event its handler sees.
     const pick = { lnglat: { lng: 114.07, lat: 22.65 } } as AMapClickEvent
     fake.calls.mapHandlers.click?.[0]?.(pick)
     await flush()
-    const confirm = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent?.trim() === 'Confirm',
-    )
-    expect(confirm).toBeDefined()
-    confirm?.click()
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
+
+    const fitsBefore = fake.calls.fits.length
+    const tabpanel = fenceTabpanel()
+    drawerButton(tabpanel, 'Cancel')?.click()
     await flush()
+
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
+    expect(fake.calls.fits).toHaveLength(fitsBefore + 1)
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(drawerButton(tabpanel, 'Cancel')).toBeUndefined()
+    expect(drawerButton(tabpanel, 'Save')).toBeDefined()
+  })
+
+  it('saves the pending pick straight from the drawer', async () => {
+    const fake = await mountFence()
+    apiMocks.setDeviceFence.mockResolvedValue(undefined)
+
+    // SAFETY: the fake map merges this lnglat into the event its handler sees.
+    const pick = { lnglat: { lng: 114.07, lat: 22.65 } } as AMapClickEvent
+    fake.calls.mapHandlers.click?.[0]?.(pick)
+    await flush()
+
+    fillFenceName('Home')
+    await flush()
+    drawerButton(fenceTabpanel(), 'Save')?.click()
+    await flush()
+    await flush()
+
+    expect(apiMocks.setDeviceFence).toHaveBeenCalledWith(1848581, {
+      lat: 22.65,
+      lng: 114.07,
+      radius: 300,
+      name: 'Home',
+    })
+  })
+
+  it('never lets a late fix overwrite a saved pick', async () => {
+    const answer = deferred<TrackPoint | null>()
+    const fake = await mountFence({ answer: answer.promise })
+    apiMocks.setDeviceFence.mockResolvedValue(undefined)
+
+    // SAFETY: the fake map merges this lnglat into the event its handler sees.
+    const pick = { lnglat: { lng: 114.07, lat: 22.65 } } as AMapClickEvent
+    fake.calls.mapHandlers.click?.[0]?.(pick)
+    await flush()
+
+    fillFenceName('Home')
+    await flush()
+    drawerButton(fenceTabpanel(), 'Save')?.click()
+    await flush()
+    await flush()
+    expect(apiMocks.setDeviceFence).toHaveBeenCalledTimes(1)
 
     answer.resolve(DEVICE_FIX)
     await flush()
     await flush()
 
     expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
-    const stillPending = [...document.body.querySelectorAll<HTMLButtonElement>('button')].some(
-      (button) => button.textContent?.trim() === 'Confirm',
-    )
-    expect(stillPending).toBe(false)
+    expect(document.body.textContent).not.toContain('Set the fence here?')
   })
 })
 

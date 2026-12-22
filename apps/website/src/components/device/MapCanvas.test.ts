@@ -845,6 +845,19 @@ describe('MapCanvas editor fit band', () => {
     expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
     expect(fake.calls.fitImmediate.at(-1)).toBe(false)
   })
+
+  it('leaves the camera to the fit when the picked centre changes after entry', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { center } = mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
+    await flush()
+    const centres = fake.calls.setCenters.length
+
+    center.value = { lng: 116.42, lat: 39.93 }
+    await nextTick()
+
+    expect(fake.calls.setCenters).toHaveLength(centres)
+  })
 })
 
 describe('MapCanvas fence editor', () => {

@@ -239,20 +239,14 @@ async function showAddress(point: AMapPoint): Promise<void> {
 
 function pickCenter(point: AMapPoint): void {
   pending.value = point
+  fitNonce.value += 1
   void showAddress(point)
 }
 
-function confirmPick(): void {
-  if (!pending.value) return
-  center.value = pending.value
-  pending.value = null
-  picked.value = true
-  fitNonce.value += 1
-  submitError.value = ''
-}
-
 function cancelPick(): void {
+  if (!pending.value) return
   pending.value = null
+  fitNonce.value += 1
 }
 
 function stepRadius(delta: number): void {
@@ -275,6 +269,11 @@ const removeMutation = useMutation({
 
 async function save(): Promise<void> {
   if (saveMutation.isLoading.value) return
+  if (pending.value) {
+    center.value = pending.value
+    pending.value = null
+    picked.value = true
+  }
   if (!center.value) {
     submitError.value = t('device.fencePickCenterRequired')
     return
@@ -330,34 +329,11 @@ async function removeFence(): Promise<void> {
             :me="myMarker"
             :fence="preview"
             :fence-from="fenceFrom"
-            :anchor="pending"
             :fit-nonce="fitNonce"
             :bottom-inset="panelBottomInset"
             @pick="pickCenter"
             @my-location-click="openSelfPanel"
-          >
-            <template #anchor-popup>
-              <div class="w-28 rounded-standard bg-surface-elevated p-2 shadow-xl">
-                <p class="text-small font-medium">{{ t('device.fenceSetCenterConfirm') }}</p>
-                <div class="mt-2 flex space-x-2">
-                  <button
-                    type="button"
-                    class="h-11 flex-1 rounded-small bg-surface-muted text-small"
-                    @click="cancelPick"
-                  >
-                    {{ t('modal.cancel') }}
-                  </button>
-                  <button
-                    type="button"
-                    class="h-11 flex-1 rounded-small bg-primary text-primary-text text-small"
-                    @click="confirmPick"
-                  >
-                    {{ t('modal.confirm') }}
-                  </button>
-                </div>
-              </div>
-            </template>
-          </MapCanvas>
+          />
 
           <MapPointPanel
             ref="panel"
@@ -421,10 +397,28 @@ async function removeFence(): Promise<void> {
               <FormFieldError :message="errors.name" />
 
               <FormFieldError :message="submitError" />
+              <div v-if="pending" class="mt-3 flex space-x-3">
+                <button
+                  type="button"
+                  class="h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
+                  @click="cancelPick"
+                >
+                  {{ t('modal.cancel') }}
+                </button>
+                <button
+                  type="button"
+                  class="h-12 flex-1 rounded-button bg-primary text-primary-text text-header font-medium disabled:bg-primary-disabled disabled:text-primary-disabled-text"
+                  :disabled="saveMutation.isLoading.value"
+                  @click="save"
+                >
+                  {{ saveMutation.isLoading.value ? t('device.saving') : t('device.fenceSave') }}
+                </button>
+              </div>
               <button
+                v-else
                 type="button"
                 class="mt-3 btn-primary"
-                :disabled="saveMutation.isLoading.value || pending !== null"
+                :disabled="saveMutation.isLoading.value"
                 @click="save"
               >
                 {{ saveMutation.isLoading.value ? t('device.saving') : t('device.fenceSave') }}
