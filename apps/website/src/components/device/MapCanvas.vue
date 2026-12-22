@@ -284,7 +284,7 @@ function fenceCenterMarkerContent(name: string): HTMLElement {
   const head = document.createElement('span')
   head.style.cssText =
     'max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' +
-    'padding:3px 8px;border:1.5px solid #ffffff;border-radius:10px;background:#FF5F5F;' +
+    'padding:3px 8px;border-radius:10px;background:#FF5F5F;' +
     'box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:12px;line-height:16px;font-weight:600;' +
     'color:#ffffff;pointer-events:none'
   head.textContent = name

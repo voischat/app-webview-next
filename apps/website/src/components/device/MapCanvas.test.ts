@@ -906,7 +906,7 @@ describe('MapCanvas fence editor', () => {
     expect(head()?.textContent).toBe('Home')
     expect(head()?.style.backgroundColor).toBe('rgb(255, 95, 95)')
     expect(head()?.style.color).toBe('rgb(255, 255, 255)')
-    expect(head()?.style.borderTop).toBe('1.5px solid rgb(255, 255, 255)')
+    expect(head()?.style.borderTop).toBe('')
     expect(tail()?.style.borderTopColor).toBe('rgb(255, 95, 95)')
 
     fence.value = { ...FENCE, name: '   ' }
