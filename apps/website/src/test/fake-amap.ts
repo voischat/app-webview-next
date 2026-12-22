@@ -21,6 +21,7 @@ export interface MarkerCall {
   title: string
   position: [number, number]
   content?: string | HTMLElement
+  contents: (string | HTMLElement)[]
   bubble: boolean
   zIndex?: number
   zIndexes: number[]
@@ -173,6 +174,7 @@ class FakeMarker implements AMapMarker {
       title: options.title ?? '',
       position: options.position,
       content: options.content,
+      contents: [],
       bubble: options.bubble ?? false,
       zIndex: options.zIndex,
       zIndexes: [],
@@ -185,7 +187,9 @@ class FakeMarker implements AMapMarker {
   on(_event: 'click', handler: (event?: AMapClickEvent) => void): void {
     this.call.clickHandlers.push(handler)
   }
-  setContent(_content: string): void {}
+  setContent(content: string | HTMLElement): void {
+    this.call.contents.push(content)
+  }
   setOptions(options: { zIndex?: number }): void {
     if (options.zIndex !== undefined) this.call.zIndexes.push(options.zIndex)
   }
