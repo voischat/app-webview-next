@@ -697,7 +697,7 @@ onUnmounted(() => {
 
 <template>
   <div class="relative z-0 h-full w-full overflow-hidden bg-surface-muted">
-    <div ref="container" class="h-full w-full" />
+    <div ref="container" class="relative z-0 h-full w-full" />
 
     <div v-if="anchor && anchorStyle" class="absolute z-120" :style="anchorStyle">
       <slot name="anchor-popup" />
