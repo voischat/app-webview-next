@@ -353,7 +353,7 @@ async function removeFence(): Promise<void> {
             :tabs="panelTabs"
             :active="activePanel"
             :title="activePanel === 'me' ? myTitle : ''"
-            :address="activePanel === 'fence' ? centerText : ''"
+            :address="activePanel === 'fence' ? centerText || t('device.fencePickHint') : ''"
             :address-pending="false"
             :rows="activePanel === 'fence' ? fenceRows : meRows"
             @select="selectPanel"
