@@ -949,6 +949,7 @@ describe('MapCanvas editing mode', () => {
     })
     await flush()
     const container = mapContainer()
+    container.classList.add('amap-container')
     expect(fake.calls.maps).toHaveLength(1)
     expect(container.classList.contains('map-picker-surface')).toBe(false)
 
@@ -958,6 +959,7 @@ describe('MapCanvas editing mode', () => {
 
     expect(fake.calls.maps).toHaveLength(1)
     expect(fake.calls.destroys).toBe(0)
+    expect(container.classList.contains('amap-container')).toBe(true)
     expect(container.classList.contains('map-picker-surface')).toBe(true)
     const centrePin = fake.calls.markers.find((marker) => marker.title === 'Fence centre')
     expect(markerElement(centrePin).textContent).toBe('Home')

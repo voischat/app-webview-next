@@ -94,6 +94,11 @@ type FitAvoid = [top: number, bottom: number, left: number, right: number]
 let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
 const editorMode = computed(() => props.picker || props.editing)
+
+function syncPickerSurface(): void {
+  container.value?.classList.toggle('map-picker-surface', editorMode.value)
+}
+
 const EDITOR_FIT_AVOID_TOP = 40
 const LONG_PRESS_MS = 550
 const LONG_PRESS_SLOP_PX = 10
@@ -661,6 +666,7 @@ function drawOverlays(): void {
 
 onMounted(async () => {
   try {
+    syncPickerSurface()
     amap.value = await loadAMap()
     if (!container.value || !amap.value) return
     map.value = new amap.value.Map(container.value, {
@@ -736,6 +742,7 @@ watch(
   () => props.editing,
   (now, before) => {
     if (now === before) return
+    syncPickerSurface()
     if (now) {
       bindPickerGestures()
       removeMeMarker()
@@ -862,11 +869,7 @@ onUnmounted(() => {
 
 <template>
   <div class="relative z-0 h-full w-full overflow-hidden bg-surface-muted">
-    <div
-      ref="container"
-      class="relative z-0 h-full w-full"
-      :class="editorMode ? 'map-picker-surface' : undefined"
-    />
+    <div ref="container" class="relative z-0 h-full w-full" />
 
     <img
       :src="compassUrl"
