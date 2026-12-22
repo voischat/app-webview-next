@@ -246,6 +246,10 @@ function onMouseUp(): void {
   endPress()
 }
 
+function onContextMenu(event: Event): void {
+  event.preventDefault()
+}
+
 function bindPickerGestures(): void {
   const el = container.value
   if (!el) return
@@ -254,6 +258,7 @@ function bindPickerGestures(): void {
   el.addEventListener('touchend', onTouchEnd, true)
   el.addEventListener('touchcancel', onTouchCancel, true)
   el.addEventListener('mousedown', onMouseDown, true)
+  el.addEventListener('contextmenu', onContextMenu)
   window.addEventListener('mousemove', onMouseMove, true)
   window.addEventListener('mouseup', onMouseUp, true)
 }
@@ -266,6 +271,7 @@ function unbindPickerGestures(): void {
   el.removeEventListener('touchend', onTouchEnd, true)
   el.removeEventListener('touchcancel', onTouchCancel, true)
   el.removeEventListener('mousedown', onMouseDown, true)
+  el.removeEventListener('contextmenu', onContextMenu)
   window.removeEventListener('mousemove', onMouseMove, true)
   window.removeEventListener('mouseup', onMouseUp, true)
 }
@@ -280,14 +286,14 @@ function fenceCenterMarkerContent(name: string): HTMLElement {
   root.append(pin)
   const label = name.trim()
   if (label) {
-    const tag = document.createElement('span')
-    tag.style.cssText =
-      'position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:2px;' +
+    const badge = document.createElement('span')
+    badge.style.cssText =
+      'position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:-2px;' +
       'max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' +
-      'padding:2px 8px;border-radius:9999px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18);' +
-      'font-size:12px;line-height:16px;font-weight:500;color:#1f2937;pointer-events:none'
-    tag.textContent = label
-    root.append(tag)
+      'padding:2px 8px;border-radius:9999px;background:#FF5F5F;box-shadow:0 2px 6px rgba(0,0,0,.18);' +
+      'font-size:12px;line-height:16px;font-weight:600;color:#fff;pointer-events:none'
+    badge.textContent = label
+    root.append(badge)
   }
   return root
 }
@@ -654,7 +660,6 @@ onMounted(async () => {
     if (props.picker) map.value.addControl(new amap.value.Scale())
     if (props.picker) {
       bindPickerGestures()
-      map.value.on('dragstart', () => cancelPress())
     } else {
       map.value.on('click', (event) => {
         suppressGhostMouseClick(event)
@@ -828,7 +833,11 @@ onUnmounted(() => {
 
 <template>
   <div class="relative z-0 h-full w-full overflow-hidden bg-surface-muted">
-    <div ref="container" class="relative z-0 h-full w-full" />
+    <div
+      ref="container"
+      class="relative z-0 h-full w-full"
+      :class="picker ? 'map-picker-surface' : undefined"
+    />
 
     <img
       :src="compassUrl"
@@ -880,3 +889,11 @@ onUnmounted(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.map-picker-surface {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+</style>

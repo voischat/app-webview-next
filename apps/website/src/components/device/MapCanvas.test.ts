@@ -887,7 +887,7 @@ describe('MapCanvas fence editor', () => {
     expect(oldPin?.content instanceof HTMLElement).toBe(false)
   })
 
-  it('shows the fence name tag on the picker centre pin only while the name is set', async () => {
+  it('shows the fence name as a fused red badge on the picker centre pin only while the name is set', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { fence } = mountMapCanvas({ fence: FENCE, picker: true })
@@ -895,21 +895,26 @@ describe('MapCanvas fence editor', () => {
 
     const centrePin = () =>
       fake.calls.markers.filter((marker) => marker.title === 'Fence centre').at(-1)
+    const badge = () => markerElement(centrePin()).querySelector('span')
 
     expect(centrePin()?.bubble).toBe(true)
-    const content = markerElement(centrePin())
-    expect(content.querySelector('img')).not.toBeNull()
-    expect(content.textContent).toBe('Home')
+    expect(markerElement(centrePin()).querySelector('img')).not.toBeNull()
+    expect(markerElement(centrePin()).textContent).toBe('Home')
+    expect(badge()?.textContent).toBe('Home')
+    expect(badge()?.style.backgroundColor).toBe('rgb(255, 95, 95)')
+    expect(badge()?.style.color).toBe('rgb(255, 255, 255)')
 
     fence.value = { ...FENCE, name: '   ' }
     await flush()
     await nextTick()
     expect(markerElement(centrePin()).textContent).toBe('')
+    expect(badge()).toBeNull()
 
     fence.value = { ...FENCE, name: 'Front gate' }
     await flush()
     await nextTick()
     expect(markerElement(centrePin()).textContent).toBe('Front gate')
+    expect(badge()?.textContent).toBe('Front gate')
   })
 })
 
@@ -1020,6 +1025,73 @@ describe('MapCanvas picker long press', () => {
     }
   })
 
+  it('keeps the mouse press alive when the map fires dragstart during the press', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { picks } = mountMapCanvas({ picker: true, fence: FENCE })
+    await flush()
+    const container = mapContainer()
+    const expected = pickAt(fake.calls, 100, 100)
+
+    vi.useFakeTimers()
+    try {
+      clickMap(container, 'mousedown', 100, 100)
+      fake.calls.mapHandlers.dragstart?.[0]?.()
+      vi.advanceTimersByTime(550)
+      expect(picks).toEqual([expected])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps a touch long press through jitter within the slop and a map dragstart', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { picks } = mountMapCanvas({ picker: true, fence: FENCE })
+    await flush()
+    const container = mapContainer()
+    const expected = pickAt(fake.calls, 100, 100)
+
+    vi.useFakeTimers()
+    try {
+      touchMap(container, 'touchstart', 100, 100)
+      touchMap(container, 'touchmove', 103, 102)
+      fake.calls.mapHandlers.dragstart?.[0]?.()
+      vi.advanceTimersByTime(549)
+      expect(picks).toEqual([])
+      vi.advanceTimersByTime(1)
+      expect(picks).toEqual([expected])
+
+      touchMap(container, 'touchend', 103, 102)
+      await nextTick()
+      expect(active!.host.textContent).not.toContain('Long press to set the fence')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('cancels a touch long press when the finger moves past the slop', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { picks } = mountMapCanvas({ picker: true, fence: FENCE })
+    await flush()
+    const container = mapContainer()
+
+    vi.useFakeTimers()
+    try {
+      touchMap(container, 'touchstart', 100, 100)
+      touchMap(container, 'touchmove', 115, 100)
+      vi.advanceTimersByTime(600)
+      touchMap(container, 'touchend', 115, 100)
+      await nextTick()
+
+      expect(picks).toEqual([])
+      expect(active!.host.textContent).not.toContain('Long press to set the fence')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('picks from a touch long press and ignores the synthesized mouse tap after it', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
@@ -1045,6 +1117,32 @@ describe('MapCanvas picker long press', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('blocks the webview context menu and text selection on the picker map surface', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ picker: true })
+    await flush()
+    const container = mapContainer()
+
+    expect(container.classList.contains('map-picker-surface')).toBe(true)
+    const event = new Event('contextmenu', { bubbles: true, cancelable: true })
+    container.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it('keeps the viewer map selectable and leaves its context menu alone', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({})
+    await flush()
+    const container = mapContainer()
+
+    expect(container.classList.contains('map-picker-surface')).toBe(false)
+    const event = new Event('contextmenu', { bubbles: true, cancelable: true })
+    container.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
   })
 })
 
