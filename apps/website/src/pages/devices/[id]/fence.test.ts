@@ -474,7 +474,7 @@ describe('fence editor fit band', () => {
 
   it('fits the picker with the measured drawer height', async () => {
     await withMeasuredDrawer(433, ({ fake }) => {
-      expect(fake.fitAvoids.at(-1)).toEqual([104, 416, 40, 40])
+      expect(fake.fitAvoids.at(-1)).toEqual([40, 445, 40, 40])
       expect(fake.fitImmediate.at(-1)).toBe(false)
     })
   })
@@ -485,9 +485,63 @@ describe('fence editor fit band', () => {
       await flush()
       await flush()
 
-      expect(fake.fitAvoids.at(-1)).toEqual([104, 40, 40, 40])
+      expect(fake.fitAvoids.at(-1)).toEqual([40, 56, 40, 40])
       expect(fake.fitImmediate.at(-1)).toBe(false)
     })
+  })
+})
+
+describe('fence drawer radius control', () => {
+  it('keeps the radius slider and step buttons inside the fence tab panel', async () => {
+    await mountFence({
+      fix: DEVICE_FIX,
+      fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
+    })
+
+    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    const tabpanel = panel?.querySelector<HTMLElement>('[role="tabpanel"]')
+    expect(tabpanel).not.toBeNull()
+    const slider = tabpanel?.querySelector<HTMLInputElement>('input[type="range"]')
+    const minus = tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="-50"]')
+    const plus = tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')
+    expect(slider?.getAttribute('aria-label')).toBe('Fence radius')
+    expect(slider?.value).toBe('300')
+    expect(minus).not.toBeNull()
+    expect(plus).not.toBeNull()
+    expect(panel?.contains(slider ?? null)).toBe(true)
+    expect(panel?.contains(minus ?? null)).toBe(true)
+    expect(panel?.contains(plus ?? null)).toBe(true)
+    expect(mounted?.host.querySelectorAll('section')).toHaveLength(1)
+  })
+
+  it('steps the radius from the drawer controls and updates the fence row', async () => {
+    const fake = await mountFence({
+      fix: DEVICE_FIX,
+      fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
+    })
+
+    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    const tabpanel = panel?.querySelector<HTMLElement>('[role="tabpanel"]')
+    const rowValue = () => tabpanel?.querySelector('dd')?.textContent?.trim()
+    const slider = () => tabpanel?.querySelector<HTMLInputElement>('input[type="range"]')
+
+    expect(rowValue()).toBe('300 m')
+
+    tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
+    await flush()
+
+    expect(rowValue()).toBe('350 m')
+    expect(slider()?.value).toBe('350')
+    expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(350)
+
+    const minus = tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="-50"]')
+    minus?.click()
+    minus?.click()
+    await flush()
+
+    expect(rowValue()).toBe('250 m')
+    expect(slider()?.value).toBe('250')
+    expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(250)
   })
 })
 

@@ -786,13 +786,13 @@ describe('MapCanvas viewer taps', () => {
 })
 
 describe('MapCanvas editor fit band', () => {
-  it('fits the fence circle into the editor band with pin head room', async () => {
+  it('fits the fence circle into the editor band with a clear map top', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
     await flush()
 
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([104, 291, 40, 40])
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
     expect(fake.calls.fitImmediate.at(-1)).toBe(false)
   })
 
@@ -802,7 +802,7 @@ describe('MapCanvas editor fit band', () => {
     mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 12 })
     await flush()
 
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([104, 40, 40, 40])
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
   })
 
   it('refits with the new avoid when the inset changes after the entry fit', async () => {
@@ -816,7 +816,7 @@ describe('MapCanvas editor fit band', () => {
     await nextTick()
 
     expect(fake.calls.fits).toHaveLength(fits + 1)
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([104, 171, 40, 40])
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 200, 40, 40])
     expect(fake.calls.fitImmediate.at(-1)).toBe(false)
   })
 
@@ -842,7 +842,7 @@ describe('MapCanvas editor fit band', () => {
     fitNonce.value += 1
     await nextTick()
 
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([104, 291, 40, 40])
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
     expect(fake.calls.fitImmediate.at(-1)).toBe(false)
   })
 })

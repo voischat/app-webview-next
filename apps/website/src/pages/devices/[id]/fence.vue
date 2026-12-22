@@ -371,6 +371,39 @@ async function removeFence(): Promise<void> {
             @select="selectPanel"
           >
             <template v-if="activePanel === 'fence'">
+              <div class="mt-2 flex items-center">
+                <button
+                  type="button"
+                  class="h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
+                  aria-label="-50"
+                  @click="stepRadius(-RADIUS_STEP)"
+                >
+                  −
+                </button>
+                <span class="ml-3 flex-none text-small text-text-secondary">
+                  {{ t('device.fenceRadiusValue', { n: MIN_RADIUS }) }}
+                </span>
+                <input
+                  v-model.number="radius"
+                  type="range"
+                  :min="MIN_RADIUS"
+                  :max="MAX_RADIUS"
+                  :step="RADIUS_STEP"
+                  class="mx-3 min-w-0 flex-1 accent-primary"
+                  :aria-label="t('device.fenceRadius')"
+                />
+                <span class="mr-3 flex-none text-small text-text-secondary">
+                  {{ t('device.fenceRadiusValue', { n: MAX_RADIUS }) }}
+                </span>
+                <button
+                  type="button"
+                  class="h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
+                  aria-label="+50"
+                  @click="stepRadius(RADIUS_STEP)"
+                >
+                  +
+                </button>
+              </div>
               <label class="mt-2 min-h-12 flex items-center rounded-standard bg-surface-muted px-4">
                 <span class="flex-none text-2nd-body text-text-secondary">
                   {{ t('device.fenceName') }}
@@ -417,44 +450,6 @@ async function removeFence(): Promise<void> {
               </button>
             </template>
           </MapPointPanel>
-
-          <section
-            class="absolute left-0 right-0 top-0 z-2 rounded-b-[28px] bg-surface-elevated px-4 pb-4 pt-3 shadow-lg"
-          >
-            <div class="flex items-center">
-              <button
-                type="button"
-                class="h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
-                aria-label="-50"
-                @click="stepRadius(-RADIUS_STEP)"
-              >
-                −
-              </button>
-              <span class="ml-3 flex-none text-small text-text-secondary">
-                {{ t('device.fenceRadiusValue', { n: MIN_RADIUS }) }}
-              </span>
-              <input
-                v-model.number="radius"
-                type="range"
-                :min="MIN_RADIUS"
-                :max="MAX_RADIUS"
-                :step="RADIUS_STEP"
-                class="mx-3 min-w-0 flex-1 accent-primary"
-                :aria-label="t('device.fenceRadius')"
-              />
-              <span class="mr-3 flex-none text-small text-text-secondary">
-                {{ t('device.fenceRadiusValue', { n: MAX_RADIUS }) }}
-              </span>
-              <button
-                type="button"
-                class="h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
-                aria-label="+50"
-                @click="stepRadius(RADIUS_STEP)"
-              >
-                +
-              </button>
-            </div>
-          </section>
         </div>
       </QueryState>
     </main>

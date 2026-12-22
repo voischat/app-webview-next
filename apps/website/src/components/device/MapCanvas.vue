@@ -97,10 +97,10 @@ let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
 const ANCHOR_PREFERRED_SIDE: 'above' | 'below' = 'below'
 const ANCHOR_CARD_HEIGHT = 104
-const EDITOR_PIN_HEAD_ROOM = 29
+const EDITOR_FIT_AVOID_TOP = 40
 const editorAvoid = computed<FitAvoid>(() => [
-  104,
-  Math.max(40, props.bottomInset - EDITOR_PIN_HEAD_ROOM),
+  EDITOR_FIT_AVOID_TOP,
+  Math.max(40, props.bottomInset),
   40,
   40,
 ])
