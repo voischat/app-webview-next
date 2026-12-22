@@ -205,6 +205,7 @@ describe('fence editor location wiring', () => {
 
     const panel = () => mounted?.host.querySelector<HTMLElement>('[role="region"]')
     expect(panel()?.getAttribute('aria-label')).toBe('Electronic fence')
+    expect(panel()?.textContent).toContain('Press and hold the map to set the fence centre')
     expect(panel()?.querySelector('input[maxlength="16"]')).not.toBeNull()
 
     const meTab = [...(panel()?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find(
