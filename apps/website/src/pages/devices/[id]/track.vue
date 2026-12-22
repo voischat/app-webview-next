@@ -208,9 +208,7 @@ const selectedTrackIndex = computed(() => {
 })
 
 const sheetExpanded = computed(
-  () =>
-    (active.value != null && !panelCollapsed.value) ||
-    (listOpen.value && !listCollapsed.value),
+  () => (active.value != null && !panelCollapsed.value) || (listOpen.value && !listCollapsed.value),
 )
 
 function focusSubject(): void {
