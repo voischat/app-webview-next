@@ -269,7 +269,10 @@ describe('track page location wiring', () => {
     meMarkers(fake.calls)[0]?.clickHandlers[0]?.()
     await flush()
 
-    expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
+    const panel = panelEl()
+    expect(panel?.getAttribute('aria-label')).toBe('My location')
+    expect(panel?.textContent).toContain('My live location')
+    expect(panel?.textContent).toContain('±15 m')
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.061, 22.648])
     expect(pixel?.getY()).toBeCloseTo(-202)
   })

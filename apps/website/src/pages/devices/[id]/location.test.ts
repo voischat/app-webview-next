@@ -429,7 +429,11 @@ describe('location page plain view', () => {
     fake.calls.markers.find((marker) => marker.title === 'My location')?.clickHandlers[0]?.()
     await flush()
 
-    expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
+    const panel = panelEl()
+    expect(panel?.getAttribute('aria-label')).toBe('My location')
+    expect(panel?.textContent).toContain('My live location')
+    expect(panel?.textContent).toContain('±15 m')
+    expect(panel?.textContent).toContain('114.050000, 22.660000')
   })
 
   it('keeps the My location tab first without a realtime fix', async () => {
