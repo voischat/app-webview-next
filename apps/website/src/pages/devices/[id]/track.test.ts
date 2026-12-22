@@ -5,6 +5,7 @@ import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { BridgeLocation } from '~/bridge/location-bridge'
+import { LOCATION_ERR_PERMISSION_DENIED } from '~/bridge/location-bridge'
 import type { Device, TrackPoint } from '~/api/device'
 import TrackPage from './track.vue'
 
@@ -131,7 +132,13 @@ function tabLabels(panel: HTMLElement | null): string[] {
   )
 }
 
-async function mountTrack(options: { fixError?: boolean; fallbackFix?: TrackPoint | null } = {}) {
+async function mountTrack(
+  options: {
+    fixError?: boolean
+    fallbackFix?: TrackPoint | null
+    source?: RealtimeLocationSource
+  } = {},
+) {
   const fake = createFakeAmap()
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
@@ -142,7 +149,7 @@ async function mountTrack(options: { fixError?: boolean; fallbackFix?: TrackPoin
     apiMocks.getDeviceRealtimeLocation.mockResolvedValue(TRACK.at(-1) ?? null)
   }
   apiMocks.getRecentTrackPoint.mockResolvedValue(options.fallbackFix ?? null)
-  locationSource.current = createFakeLocationSource(FIX)
+  locationSource.current = options.source ?? createFakeLocationSource(FIX)
   mounted = await mountPage(TrackPage, {
     path: '/devices/:id/track',
     url: '/devices/1848581/track',
@@ -150,6 +157,20 @@ async function mountTrack(options: { fixError?: boolean; fallbackFix?: TrackPoin
   await flush()
   await flush()
   return fake
+}
+
+function createEmptyLocationSource(): RealtimeLocationSource {
+  return {
+    async permissions() {
+      return { granted: true }
+    },
+    async start() {
+      return { errcode: 0, errmsg: 'ok', data: { interval: 5_000, time: 30_000 } }
+    },
+    async get() {
+      return { errcode: 0, errmsg: 'ok', data: { coordType: 'gcj02', location: null } }
+    },
+  }
 }
 
 describe('track page location wiring', () => {
@@ -251,6 +272,58 @@ describe('track page location wiring', () => {
     expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.061, 22.648])
     expect(pixel?.getY()).toBeCloseTo(-202)
+  })
+
+  it('keeps the My location tab and opens it from the map button without a fix', async () => {
+    await mountTrack({ source: createEmptyLocationSource() })
+
+    expect(tabLabels(panelEl())?.[0]).toBe('My location')
+
+    mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
+    await flush()
+    await flush()
+
+    const panel = panelEl()
+    expect(panel?.getAttribute('aria-label')).toBe('My location')
+    expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(panel?.textContent).toContain('My live location')
+    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(0)
+  })
+
+  it('offers retry in the My location drawer when permission is denied', async () => {
+    const starts: number[] = []
+    const deniedSource: RealtimeLocationSource = {
+      async permissions() {
+        return { granted: false }
+      },
+      async start() {
+        starts.push(0)
+        return { errcode: LOCATION_ERR_PERMISSION_DENIED, errmsg: 'denied' }
+      },
+      async get() {
+        return { errcode: LOCATION_ERR_PERMISSION_DENIED, errmsg: 'denied' }
+      },
+    }
+    await mountTrack({ source: deniedSource })
+    expect(starts).toHaveLength(1)
+
+    mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
+    await flush()
+    await flush()
+
+    const panel = panelEl()
+    expect(panel?.getAttribute('aria-label')).toBe('My location')
+    expect(panel?.textContent).toContain('Location permission is off')
+
+    const retry = [...(panel?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Try again',
+    )
+    expect(retry).toBeDefined()
+    retry?.click()
+    await flush()
+    await flush()
+
+    expect(starts).toHaveLength(2)
   })
 
   it('steps the day points from the track tab', async () => {

@@ -192,8 +192,9 @@ function subjectAt(
 const activeSubject = computed(() => subjectAt(active.value))
 
 const tabs = computed(() => {
-  const list: { key: 'me' | 'device' | 'track'; label: string }[] = []
-  if (meSubject.value) list.push({ key: 'me', label: meSubject.value.label })
+  const list: { key: 'me' | 'device' | 'track'; label: string }[] = [
+    { key: 'me', label: t('device.myLocation') },
+  ]
   if (deviceSubject.value) list.push({ key: 'device', label: deviceSubject.value.label })
   if (trackSubjects.value.length > 0) list.push({ key: 'track', label: t('device.trackLocation') })
   return list
@@ -208,7 +209,7 @@ const selectedTrackIndex = computed(() => {
 
 const sheetExpanded = computed(
   () =>
-    (activeSubject.value != null && !panelCollapsed.value) ||
+    (active.value != null && !panelCollapsed.value) ||
     (listOpen.value && !listCollapsed.value),
 )
 
@@ -228,10 +229,11 @@ watch(panelCollapsed, (value, was) => {
 
 function openSubject(next: { key: 'me' | 'device' | 'track'; index?: number }): void {
   const subject = subjectAt(next)
-  if (!subject) return
+  if (!subject && next.key !== 'me') return
   selection.value = next
   listOpen.value = false
-  void loadPointAddress(subject.point)
+  if (subject) void loadPointAddress(subject.point)
+  else clearPointAddress()
   if (panelCollapsed.value) {
     panelCollapsed.value = false
     return
@@ -285,6 +287,56 @@ function collapseSheets(): void {
   if (listOpen.value) listCollapsed.value = true
   else panelCollapsed.value = true
 }
+
+const myTime = computed(() => {
+  const fix = realtime.point.value
+  if (!fix) return ''
+  const date = new Date(fix.time)
+  const hh = `${date.getHours()}`.padStart(2, '0')
+  const mm = `${date.getMinutes()}`.padStart(2, '0')
+  const ss = `${date.getSeconds()}`.padStart(2, '0')
+  return `${hh}:${mm}:${ss}`
+})
+
+const canRetryRealtime = computed(
+  () => realtime.status.value === 'error' || realtime.status.value === 'denied',
+)
+
+const myStatus = computed(() => {
+  switch (realtime.status.value) {
+    case 'tracking':
+      return t('device.myLocationTracking')
+    case 'starting':
+      return realtime.permission.value === 'denied'
+        ? t('device.realtimePendingPermission')
+        : t('device.myLocationWaiting')
+    case 'denied':
+      return t('device.realtimeDenied')
+    case 'error':
+      return t('device.myLocationError')
+    default:
+      return t('device.myLocationIdle')
+  }
+})
+
+const activeIsMe = computed(() => active.value?.key === 'me')
+
+const activeTitle = computed(() => {
+  if (!activeIsMe.value) return activeSubject.value?.time
+  if (realtime.status.value === 'tracking' && myTime.value) {
+    return `${myStatus.value} ${myTime.value}`
+  }
+  return myStatus.value
+})
+
+const activeAddress = computed(() => {
+  const subject = activeIsMe.value ? meSubject.value : activeSubject.value
+  return subject ? pointAddress.value || formatTrackPoint(subject.point) : ''
+})
+
+const activeAddressPending = computed(() =>
+  activeIsMe.value && !meSubject.value ? false : pointAddressPending.value,
+)
 
 const navigating = shallowRef(false)
 
@@ -419,32 +471,42 @@ function confirmDate(date: string): void {
           @select-track-point="selectPoint"
           @device-marker-click="openDevicePanel"
           @me-marker-click="openMePanel"
+          @my-location-click="openMePanel"
           @map-interaction="collapseSheets"
         />
         <Transition name="sheet">
           <MapPointPanel
-            v-if="activeSubject"
+            v-if="active"
             ref="panel"
             v-model:collapsed="panelCollapsed"
             :hidden="listOpen"
             :tabs="tabs"
             :active="active?.key ?? ''"
-            :title="activeSubject.time"
-            :address="pointAddress || formatTrackPoint(activeSubject.point)"
-            :address-pending="pointAddressPending"
+            :title="activeTitle"
+            :address="activeAddress"
+            :address-pending="activeAddressPending"
             :rows="activeRows"
-            :step="activeSubject.step ?? null"
+            :step="activeSubject?.step ?? null"
             @select="selectTab"
             @previous="stepPoint(-1)"
             @next="stepPoint(1)"
           >
-            <template v-if="activeSubject.key !== 'me'" #actions>
+            <template v-if="!activeIsMe" #actions>
               <button
                 type="button"
                 class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
                 @click="navigateToPoint"
               >
                 {{ t('device.navigateTo') }}
+              </button>
+            </template>
+            <template v-else-if="canRetryRealtime" #actions>
+              <button
+                type="button"
+                class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+                @click="realtime.start()"
+              >
+                {{ t('error.retry') }}
               </button>
             </template>
           </MapPointPanel>
