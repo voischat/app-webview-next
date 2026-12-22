@@ -360,15 +360,18 @@ function selectedTrackMarkerContent(index: number): string {
   )
 }
 
+function removeMeMarker(): void {
+  if (!meMarker || !map.value) return
+  map.value.remove([meMarker])
+  meMarker = null
+}
+
 function syncMeMarker(me: AMapPoint | null | undefined): void {
   const mapValue = map.value
   const amapValue = amap.value
   if (!mapValue || !amapValue) return
   if (!me) {
-    if (meMarker) {
-      mapValue.remove([meMarker])
-      meMarker = null
-    }
+    removeMeMarker()
     return
   }
   if (!meMarker) {
@@ -453,6 +456,7 @@ function fitViewer(includeMe: boolean): void {
 }
 
 function maybeRefitForMe(): void {
+  if (editorMode.value) return
   if (!meFitPending || !meIsNear(props.me)) return
   meFitPending = false
   meFitIncluded = true
@@ -729,6 +733,26 @@ function zoomOut(): void {
 }
 
 watch(
+  () => props.editing,
+  (now, before) => {
+    if (now === before) return
+    if (now) {
+      bindPickerGestures()
+      removeMeMarker()
+      lastFitted = null
+      drawOverlays()
+      return
+    }
+    cancelPress()
+    hideTapHint()
+    unbindPickerGestures()
+    removeMeMarker()
+    fittedSignature = null
+    drawOverlays()
+  },
+)
+
+watch(
   () => [
     props.center,
     props.marker,
@@ -825,10 +849,7 @@ onUnmounted(() => {
   cancelPress()
   hideTapHint()
   removeOverlays()
-  if (meMarker && map.value) {
-    map.value.remove([meMarker])
-    meMarker = null
-  }
+  removeMeMarker()
   map.value?.destroy()
   map.value = null
   for (const canvas of teardownCanvases) {

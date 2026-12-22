@@ -341,7 +341,7 @@ describe('fence editor location wiring', () => {
 
     const panel = () => drawerRegion()
     expect(panel()?.getAttribute('aria-label')).toBe('Fence location')
-    expect(panel()?.querySelector('input[maxlength="16"]')).toBeNull()
+    expect(panel()?.querySelector('input[maxlength="16"]')).not.toBeNull()
 
     const meTab = [...(panel()?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find(
       (tab) => tab.textContent?.trim() === 'My location',
@@ -360,11 +360,6 @@ describe('fence editor location wiring', () => {
     fenceTab?.click()
     await flush()
     await flush()
-
-    expect(panel()?.getAttribute('aria-label')).toBe('Fence location')
-    expect(panel()?.querySelector('input[maxlength="16"]')).toBeNull()
-
-    await enterEdit()
 
     expect(panel()?.getAttribute('aria-label')).toBe('Fence location')
     expect(panel()?.querySelector('input[maxlength="16"]')).not.toBeNull()
@@ -916,21 +911,18 @@ describe('fence location view and edit loop', () => {
     expect(fenceTabpanel()?.querySelector('input[maxlength="16"]')).toBeNull()
   })
 
-  it('starts a device without a stored fence in the view state and edits on demand', async () => {
+  it('starts a device without a stored fence in the edit state', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX })
     expect(tabLabels()).toEqual(['Fence location', 'My location'])
     const tabpanel = fenceTabpanel()
-    expect(tabpanel?.querySelector('input[type="range"]')).toBeNull()
-    expect(drawerButton(tabpanel, 'Edit')).toBeDefined()
-    expect(drawerButton(tabpanel, 'Save')).toBeUndefined()
-    expect(drawerButton(tabpanel, 'Delete fence')).toBeUndefined()
-
-    await enterEdit()
     expect(tabpanel?.querySelector('input[type="range"]')).not.toBeNull()
     expect(tabpanel?.querySelector('input[maxlength="16"]')).not.toBeNull()
     expect(drawerButton(tabpanel, 'Save')).toBeDefined()
     expect(drawerButton(tabpanel, 'Delete fence')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Edit')).toBeUndefined()
+    expect(drawerButton(tabpanel, 'Cancel')).toBeUndefined()
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
 
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
@@ -938,6 +930,24 @@ describe('fence location view and edit loop', () => {
     expect(drawerButton(tabpanel, 'Cancel')).toBeDefined()
     expect(drawerButton(tabpanel, 'Save')).toBeDefined()
     expect(mounted?.host.textContent).not.toContain('Electronic fence (old)')
+  })
+
+  it('toggles edit and view on the same map instance', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    const mapsAtEntry = fake.calls.maps.length
+    const tabpanel = fenceTabpanel()
+
+    drawerButton(tabpanel, 'Edit')?.click()
+    await flush()
+    expect(drawerButton(tabpanel, 'Save')).toBeDefined()
+    drawerButton(tabpanel, 'Cancel')?.click()
+    await flush()
+    drawerButton(tabpanel, 'Edit')?.click()
+    await flush()
+
+    expect(mapsAtEntry).toBeGreaterThan(0)
+    expect(fake.calls.maps).toHaveLength(mapsAtEntry)
+    expect(fake.calls.destroys).toBe(0)
   })
 
   it('asks for confirmation before deleting the stored fence from the drawer', async () => {

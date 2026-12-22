@@ -106,6 +106,7 @@ function mountMapCanvas(initial: {
   const selectedTrackIndex = shallowRef<number | null>(initial.selectedTrackIndex ?? null)
   const bottomInset = shallowRef(initial.bottomInset ?? 0)
   const fitNonce = shallowRef(initial.fitNonce ?? 0)
+  const editing = shallowRef(initial.editing ?? false)
   const selected: number[] = []
   const meClicks: number[] = []
   const myLocationClicks: number[] = []
@@ -132,7 +133,7 @@ function mountMapCanvas(initial: {
         focus: focus.value,
         focusInsets: initial.focusInsets,
         picker: initial.picker,
-        editing: initial.editing,
+        editing: editing.value,
         bottomInset: bottomInset.value,
         fitNonce: fitNonce.value,
         onSelectPoint: (index: number) => selected.push(index),
@@ -169,6 +170,7 @@ function mountMapCanvas(initial: {
     fenceFrom,
     bottomInset,
     fitNonce,
+    editing,
   }
 }
 
@@ -933,6 +935,123 @@ describe('MapCanvas editing mode', () => {
 
     expect(fake.calls.fits).toHaveLength(fits + 1)
     expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 200, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+  })
+
+  it('enters editing on the same map when editing turns on', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { editing, picks } = mountMapCanvas({
+      marker: { lng: 116.4, lat: 39.91 },
+      me: { lng: 116.405, lat: 39.915 },
+      fence: FENCE,
+      bottomInset: 320,
+    })
+    await flush()
+    const container = mapContainer()
+    expect(fake.calls.maps).toHaveLength(1)
+    expect(container.classList.contains('map-picker-surface')).toBe(false)
+
+    editing.value = true
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.maps).toHaveLength(1)
+    expect(fake.calls.destroys).toBe(0)
+    expect(container.classList.contains('map-picker-surface')).toBe(true)
+    const centrePin = fake.calls.markers.find((marker) => marker.title === 'Fence centre')
+    expect(markerElement(centrePin).textContent).toBe('Home')
+    const circle = fake.calls.circleCalls.at(-1)
+    expect(circle?.options.bubble).toBe(true)
+    expect(circle?.clickHandlers).toHaveLength(0)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.fits.at(-1)).toHaveLength(1)
+    const me = meMarkerCalls(fake.calls).at(-1)
+    expect(me?.bubble).toBe(true)
+    expect(me?.clickHandlers).toHaveLength(0)
+
+    const expected = pickAt(fake.calls, 100, 100)
+    vi.useFakeTimers()
+    try {
+      clickMap(container, 'mousedown', 100, 100)
+      vi.advanceTimersByTime(550)
+      expect(picks).toEqual([expected])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('returns to the viewer on the same map when editing turns off', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { editing, picks, fenceClicks } = mountMapCanvas({
+      marker: { lng: 116.4, lat: 39.91 },
+      me: { lng: 116.405, lat: 39.915 },
+      fence: FENCE,
+      editing: true,
+      bottomInset: 320,
+    })
+    await flush()
+    const container = mapContainer()
+    const centrePin = fake.calls.markers.find((marker) => marker.title === 'Fence centre')
+    expect(centrePin).toBeDefined()
+
+    editing.value = false
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.maps).toHaveLength(1)
+    expect(fake.calls.destroys).toBe(0)
+    expect(container.classList.contains('map-picker-surface')).toBe(false)
+    expect(fake.calls.removes.flat()).toContain(centrePin?.markerRef)
+    expect(fake.calls.markers.filter((marker) => marker.title === 'Fence centre')).toHaveLength(1)
+    const circle = fake.calls.circleCalls.at(-1)
+    expect(circle?.options.bubble).toBeFalsy()
+    expect(circle?.clickHandlers).toHaveLength(1)
+    circle?.clickHandlers[0]?.({ originEvent: new Event('mouseup', { cancelable: true }) })
+    expect(fenceClicks).toHaveLength(1)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([80, 120, 80, 104])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.fits.at(-1)).toHaveLength(3)
+    const me = meMarkerCalls(fake.calls).at(-1)
+    expect(me?.bubble).toBe(false)
+    expect(me?.clickHandlers).toHaveLength(1)
+
+    vi.useFakeTimers()
+    try {
+      clickMap(container, 'mousedown', 100, 100)
+      vi.advanceTimersByTime(120)
+      clickMap(window, 'mouseup', 100, 100)
+      await nextTick()
+      expect(picks).toEqual([])
+      expect(active!.host.querySelector('[role="status"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('refits the editor band each time editing turns on again', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { editing } = mountMapCanvas({ fence: FENCE, bottomInset: 320 })
+    await flush()
+
+    editing.value = true
+    await flush()
+    await nextTick()
+    const fitsAfterFirstEntry = fake.calls.fits.length
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
+
+    editing.value = false
+    await flush()
+    await nextTick()
+    editing.value = true
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(fitsAfterFirstEntry + 2)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
     expect(fake.calls.fitImmediate.at(-1)).toBe(false)
   })
 })

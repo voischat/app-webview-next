@@ -378,6 +378,7 @@ if (props.fenceEntry) {
       if (status !== 'success' || fenceEntryOpened) return
       fenceEntryOpened = true
       openFenceDrawerView()
+      editor.editing.value = editor.fence.value == null
     },
     { immediate: true },
   )
@@ -464,7 +465,6 @@ function confirmAddFence(): void {
         @retry="editor.reload()"
       >
         <MapCanvas
-          :key="fenceEditing ? 'edit' : 'view'"
           :center="fenceEditing ? editor.mapCenter.value : center"
           :marker="deviceMarker"
           :marker-avatar="device?.avatar ?? null"
@@ -472,7 +472,7 @@ function confirmAddFence(): void {
           :me="myMarker"
           :fence="fenceEditing ? editor.preview.value : editor.fence.value"
           :fence-from="fenceEditing ? editor.fenceFrom.value : null"
-          :fit-nonce="fenceEditing ? editor.fitNonce.value : undefined"
+          :fit-nonce="editor.fitNonce.value"
           :bottom-inset="fenceEditing ? fenceInset : 0"
           :editing="fenceEditing"
           :points="sharedPoints"
