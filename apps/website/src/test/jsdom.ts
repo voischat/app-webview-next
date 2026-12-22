@@ -15,6 +15,21 @@ class ResizeObserverStub implements ResizeObserver {
   disconnect(): void {}
 }
 
+function isScrollToOptions(value: ScrollToOptions | number | undefined): value is ScrollToOptions {
+  return value !== undefined && !Number.isFinite(value) && !Number.isNaN(value)
+}
+
+function scrollElementTo(this: Element, optionsOrX?: ScrollToOptions | number, y?: number): void {
+  if (Number.isFinite(optionsOrX)) {
+    this.scrollLeft = Number(optionsOrX)
+    this.scrollTop = y ?? 0
+    return
+  }
+  if (!isScrollToOptions(optionsOrX)) return
+  if (optionsOrX.top !== undefined) this.scrollTop = optionsOrX.top
+  if (optionsOrX.left !== undefined) this.scrollLeft = optionsOrX.left
+}
+
 let installed = false
 
 export function installJsdomStubs(): void {
@@ -37,6 +52,14 @@ export function installJsdomStubs(): void {
 
   Element.prototype.scrollIntoView = () => {}
   Element.prototype.checkVisibility = () => true
+
+  if (!('scrollTo' in Element.prototype)) {
+    Object.defineProperty(Element.prototype, 'scrollTo', {
+      configurable: true,
+      writable: true,
+      value: scrollElementTo,
+    })
+  }
 
   window.ResizeObserver = ResizeObserverStub
 
