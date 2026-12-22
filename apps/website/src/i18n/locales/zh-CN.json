@@ -306,7 +306,7 @@
     "fencePickHint": "请长按地图设置围栏中心点",
     "fenceLongPressHint": "长按设置围栏",
     "fenceCenter": "围栏中心",
-    "fenceAddConfirm": "将为该设备创建一个新的电子围栏。进入创建页后，长按地图设置围栏中心，调整半径后保存即可生效。",
+    "fenceAddConfirm": "将为该设备创建一个新的电子围栏。长按地图设置围栏中心，调整半径后保存即可生效。",
     "fenceSave": "保存",
     "fencePickCenterRequired": "请先在地图上选择围栏中心",
     "fenceRadius": "围栏半径",

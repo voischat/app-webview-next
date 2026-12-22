@@ -306,7 +306,7 @@
     "fencePickHint": "Press and hold the map to set the fence centre",
     "fenceLongPressHint": "Long press to set the fence",
     "fenceCenter": "Fence centre",
-    "fenceAddConfirm": "This creates a new electronic fence for this device. On the next page, press and hold the map to set the fence centre, adjust the radius, then save to apply it.",
+    "fenceAddConfirm": "This creates a new electronic fence for this device. Press and hold the map to set the fence centre, adjust the radius, then save to apply it.",
     "fenceSave": "Save",
     "fencePickCenterRequired": "Choose a fence centre on the map first",
     "fenceRadius": "Fence radius",

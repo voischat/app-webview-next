@@ -4,7 +4,7 @@ import { parseAccountId } from '~/composables/useAccountId'
 const ENTRY_SUFFIX = new Map([
   ['/devices', ''],
   ['/devices/groups', '/groups'],
-  ['/devices/fence', '/location'],
+  ['/devices/fence', '/fence'],
 ])
 
 export function deviceEntryTarget(

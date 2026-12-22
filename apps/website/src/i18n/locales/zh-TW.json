@@ -306,7 +306,7 @@
     "fencePickHint": "請長按地圖設定圍欄中心點",
     "fenceLongPressHint": "長按設置圍欄",
     "fenceCenter": "圍欄中心",
-    "fenceAddConfirm": "將為該設備建立一個新的電子圍欄。進入建立頁後，長按地圖設定圍欄中心，調整半徑後儲存即可生效。",
+    "fenceAddConfirm": "將為該設備建立一個新的電子圍欄。長按地圖設定圍欄中心，調整半徑後儲存即可生效。",
     "fenceSave": "儲存",
     "fencePickCenterRequired": "請先在地圖上選擇圍欄中心",
     "fenceRadius": "圍欄半徑",

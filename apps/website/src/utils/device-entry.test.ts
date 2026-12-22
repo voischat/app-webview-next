@@ -20,13 +20,13 @@ describe('deviceEntryTarget', () => {
     })
   })
 
-  it('rewrites the native fence entry to the location page', () => {
+  it('rewrites the native fence entry to the fence page', () => {
     expect(deviceEntryTarget('/devices/fence', { 'hardware-id': '441' })).toEqual({
-      path: '/devices/441/location',
+      path: '/devices/441/fence',
       query: {},
     })
     expect(deviceEntryTarget('/devices/fence/', { 'hardware-id': '441' })).toEqual({
-      path: '/devices/441/location',
+      path: '/devices/441/fence',
       query: {},
     })
   })
@@ -39,7 +39,7 @@ describe('deviceEntryTarget', () => {
       coord: 'wgs84',
     })
     expect(target).toEqual({
-      path: '/devices/441/location',
+      path: '/devices/441/fence',
       query: {
         markers: '114.0668,22.6305;114.07,22.635',
         time: '1791954485000',
