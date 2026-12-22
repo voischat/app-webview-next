@@ -93,12 +93,29 @@ type FitAvoid = [top: number, bottom: number, left: number, right: number]
 let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
 const EDITOR_FIT_AVOID_TOP = 40
+const LONG_PRESS_MS = 550
+const LONG_PRESS_SLOP_PX = 10
+const TAP_HINT_MS = 1600
+const TOUCH_MOUSE_GUARD_MS = 800
 const editorAvoid = computed<FitAvoid>(() => [
   EDITOR_FIT_AVOID_TOP,
   Math.max(40, props.bottomInset),
   40,
   40,
 ])
+
+interface PressPoint {
+  lng: number
+  lat: number
+  x: number
+  y: number
+}
+
+const tapHint = shallowRef(false)
+let press: PressPoint | null = null
+let pressTimer: ReturnType<typeof setTimeout> | null = null
+let hintTimer: ReturnType<typeof setTimeout> | null = null
+let lastTouchAt = 0
 
 function pointValue(point: AMapPoint): [number, number] {
   return [point.lng, point.lat]
@@ -107,6 +124,171 @@ function pointValue(point: AMapPoint): [number, number] {
 function suppressGhostMouseClick(event?: AMapClickEvent): void {
   const origin = event?.originEvent
   if (origin?.type === 'touchend' && origin.cancelable) origin.preventDefault()
+}
+
+function clearPressTimer(): void {
+  if (pressTimer == null) return
+  clearTimeout(pressTimer)
+  pressTimer = null
+}
+
+function cancelPress(): void {
+  clearPressTimer()
+  press = null
+}
+
+function hideTapHint(): void {
+  if (hintTimer != null) {
+    clearTimeout(hintTimer)
+    hintTimer = null
+  }
+  tapHint.value = false
+}
+
+function showTapHint(): void {
+  hideTapHint()
+  tapHint.value = true
+  hintTimer = setTimeout(() => {
+    hintTimer = null
+    tapHint.value = false
+  }, TAP_HINT_MS)
+}
+
+function pressPoint(clientX: number, clientY: number): PressPoint | null {
+  const mapValue = map.value
+  const mapContainer = container.value
+  const amapValue = amap.value
+  if (!mapValue || !mapContainer || !amapValue) return null
+  const rect = mapContainer.getBoundingClientRect()
+  const pixel = new amapValue.Pixel(clientX - rect.left, clientY - rect.top)
+  const point = mapValue.containerToLngLat(pixel)
+  return { lng: point.lng, lat: point.lat, x: clientX, y: clientY }
+}
+
+function startPress(clientX: number, clientY: number): void {
+  clearPressTimer()
+  const point = pressPoint(clientX, clientY)
+  if (!point) {
+    press = null
+    return
+  }
+  press = point
+  pressTimer = setTimeout(() => {
+    pressTimer = null
+    if (press !== point) return
+    press = null
+    hideTapHint()
+    emit('pick', { lng: point.lng, lat: point.lat })
+  }, LONG_PRESS_MS)
+}
+
+function movePress(clientX: number, clientY: number): void {
+  if (!press) return
+  const dx = clientX - press.x
+  const dy = clientY - press.y
+  if (dx * dx + dy * dy > LONG_PRESS_SLOP_PX * LONG_PRESS_SLOP_PX) cancelPress()
+}
+
+function endPress(): void {
+  if (!press) return
+  clearPressTimer()
+  press = null
+  showTapHint()
+}
+
+function markTouch(): void {
+  lastTouchAt = Date.now()
+}
+
+function isTouchGhost(): boolean {
+  return Date.now() - lastTouchAt < TOUCH_MOUSE_GUARD_MS
+}
+
+function onTouchStart(event: TouchEvent): void {
+  markTouch()
+  const touch = event.changedTouches[0] ?? event.touches[0]
+  if (!touch || event.touches.length > 1) {
+    cancelPress()
+    return
+  }
+  startPress(touch.clientX, touch.clientY)
+}
+
+function onTouchMove(event: TouchEvent): void {
+  markTouch()
+  const touch = event.changedTouches[0] ?? event.touches[0]
+  if (touch) movePress(touch.clientX, touch.clientY)
+}
+
+function onTouchEnd(): void {
+  markTouch()
+  endPress()
+}
+
+function onTouchCancel(): void {
+  markTouch()
+  cancelPress()
+}
+
+function onMouseDown(event: MouseEvent): void {
+  if (isTouchGhost() || event.button !== 0) return
+  startPress(event.clientX, event.clientY)
+}
+
+function onMouseMove(event: MouseEvent): void {
+  if (isTouchGhost()) return
+  movePress(event.clientX, event.clientY)
+}
+
+function onMouseUp(): void {
+  if (isTouchGhost()) return
+  endPress()
+}
+
+function bindPickerGestures(): void {
+  const el = container.value
+  if (!el) return
+  el.addEventListener('touchstart', onTouchStart, true)
+  el.addEventListener('touchmove', onTouchMove, true)
+  el.addEventListener('touchend', onTouchEnd, true)
+  el.addEventListener('touchcancel', onTouchCancel, true)
+  el.addEventListener('mousedown', onMouseDown, true)
+  window.addEventListener('mousemove', onMouseMove, true)
+  window.addEventListener('mouseup', onMouseUp, true)
+}
+
+function unbindPickerGestures(): void {
+  const el = container.value
+  if (!el) return
+  el.removeEventListener('touchstart', onTouchStart, true)
+  el.removeEventListener('touchmove', onTouchMove, true)
+  el.removeEventListener('touchend', onTouchEnd, true)
+  el.removeEventListener('touchcancel', onTouchCancel, true)
+  el.removeEventListener('mousedown', onMouseDown, true)
+  window.removeEventListener('mousemove', onMouseMove, true)
+  window.removeEventListener('mouseup', onMouseUp, true)
+}
+
+function fenceCenterMarkerContent(name: string): HTMLElement {
+  const root = document.createElement('div')
+  root.style.cssText = 'position:relative;width:53px;height:53px'
+  const pin = document.createElement('img')
+  pin.src = devicePinUrl
+  pin.alt = ''
+  pin.style.cssText = 'display:block;width:53px;height:53px'
+  root.append(pin)
+  const label = name.trim()
+  if (label) {
+    const tag = document.createElement('span')
+    tag.style.cssText =
+      'position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:2px;' +
+      'max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' +
+      'padding:2px 8px;border-radius:9999px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18);' +
+      'font-size:12px;line-height:16px;font-weight:500;color:#1f2937;pointer-events:none'
+    tag.textContent = label
+    root.append(tag)
+  }
+  return root
 }
 
 function onOverlayTap(overlay: AMapMarker | AMapCircle, handler: () => void): void {
@@ -342,7 +524,7 @@ function drawOverlays(): void {
         new amap.value.Marker({
           position: pointValue(props.fence),
           title: t('device.fenceCenter'),
-          content: `<img src="${devicePinUrl}" alt="" style="width:53px;height:53px">`,
+          content: fenceCenterMarkerContent(props.fence.name),
           offset: [-26.5, -51],
           bubble: true,
         }),
@@ -470,10 +652,8 @@ onMounted(async () => {
     })
     if (props.picker) map.value.addControl(new amap.value.Scale())
     if (props.picker) {
-      map.value.on('click', (event) => {
-        suppressGhostMouseClick(event)
-        emit('pick', { lng: event.lnglat.lng, lat: event.lnglat.lat })
-      })
+      bindPickerGestures()
+      map.value.on('dragstart', () => cancelPress())
     } else {
       map.value.on('click', (event) => {
         suppressGhostMouseClick(event)
@@ -623,10 +803,13 @@ watch(
 let teardownCanvases: HTMLCanvasElement[] = []
 
 onBeforeUnmount(() => {
+  unbindPickerGestures()
   teardownCanvases = container.value ? [...container.value.querySelectorAll('canvas')] : []
 })
 
 onUnmounted(() => {
+  cancelPress()
+  hideTapHint()
   removeOverlays()
   if (meMarker && map.value) {
     map.value.remove([meMarker])
@@ -678,6 +861,14 @@ onUnmounted(() => {
         <span class="i-ph-minus-bold text-xl" aria-hidden="true" />
       </button>
     </div>
+
+    <p
+      v-if="tapHint"
+      role="status"
+      class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-surface-elevated px-4 py-2 text-small text-text-secondary shadow-lg"
+    >
+      {{ t('device.fenceLongPressHint') }}
+    </p>
 
     <div
       v-if="error"
