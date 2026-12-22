@@ -949,7 +949,7 @@ describe('MapCanvas picker long press', () => {
   it('shows the long-press hint on a short tap and emits no pick', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { picks } = mountMapCanvas({ picker: true, fence: FENCE })
+    const { picks } = mountMapCanvas({ picker: true, fence: FENCE, bottomInset: 480 })
     await flush()
     const container = mapContainer()
 
@@ -961,7 +961,9 @@ describe('MapCanvas picker long press', () => {
       await nextTick()
 
       expect(picks).toEqual([])
-      expect(active!.host.textContent).toContain('Long press to set the fence')
+      const hint = active!.host.querySelector<HTMLElement>('[role="status"]')
+      expect(hint?.textContent).toContain('Long press to set the fence')
+      expect(hint?.getAttribute('style')).toContain('calc(50% - 240px)')
 
       vi.advanceTimersByTime(1600)
       await nextTick()

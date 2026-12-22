@@ -112,6 +112,7 @@ interface PressPoint {
 }
 
 const tapHint = shallowRef(false)
+const tapHintTop = computed(() => `calc(50% - ${props.bottomInset / 2}px)`)
 let press: PressPoint | null = null
 let pressTimer: ReturnType<typeof setTimeout> | null = null
 let hintTimer: ReturnType<typeof setTimeout> | null = null
@@ -865,7 +866,8 @@ onUnmounted(() => {
     <p
       v-if="tapHint"
       role="status"
-      class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-surface-elevated px-4 py-2 text-small text-text-secondary shadow-lg"
+      class="pointer-events-none absolute left-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-surface-elevated px-4 py-2 text-small text-text-secondary shadow-lg"
+      :style="{ top: tapHintTop }"
     >
       {{ t('device.fenceLongPressHint') }}
     </p>
