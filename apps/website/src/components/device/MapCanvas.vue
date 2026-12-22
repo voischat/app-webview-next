@@ -94,6 +94,7 @@ let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
 const ANCHOR_PREFERRED_SIDE: 'above' | 'below' = 'below'
 const ANCHOR_CARD_HEIGHT = 104
+const ANCHOR_CARD_WIDTH = 180
 const ANCHOR_BOTTOM_CHROME = 32
 
 const anchorPosition = shallowRef<{
@@ -146,7 +147,7 @@ function updateAnchorPosition(): void {
   const useAlternate =
     preferred.clamped !== preferred.natural && alternate.clamped === alternate.natural
   anchorPosition.value = {
-    left: Math.min(Math.max(x, 8 + 56), width - 8 - 56),
+    left: Math.min(Math.max(x, 8 + ANCHOR_CARD_WIDTH / 2), width - 8 - ANCHOR_CARD_WIDTH / 2),
     top: useAlternate ? alternate.clamped : preferred.clamped,
     side: useAlternate ? alternateSide : ANCHOR_PREFERRED_SIDE,
   }
@@ -159,6 +160,7 @@ const anchorStyle = computed(() => {
     left: `${position.left}px`,
     top: `${position.top}px`,
     transform: position.side === 'above' ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
+    minWidth: `${ANCHOR_CARD_WIDTH}px`,
   }
 })
 

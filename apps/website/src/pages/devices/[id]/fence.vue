@@ -271,7 +271,7 @@ async function removeFence(): Promise<void> {
             @pick="pickCenter"
           >
             <template #anchor-popup>
-              <div class="w-28 rounded-standard bg-surface-elevated p-2 shadow-xl">
+              <div class="rounded-standard bg-surface-elevated p-2 shadow-xl">
                 <p class="text-small font-medium">{{ t('device.fenceSetCenterConfirm') }}</p>
                 <div class="mt-2 flex space-x-2">
                   <button
