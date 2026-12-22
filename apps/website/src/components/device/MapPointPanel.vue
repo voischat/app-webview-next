@@ -51,7 +51,7 @@ function onTablistKeydown(event: KeyboardEvent): void {
 }
 
 watch(
-  () => props.active,
+  () => [props.active, tablist.value],
   async () => {
     if (!hasTabs.value) return
     await nextTick()
@@ -60,7 +60,7 @@ watch(
     if (!list || !tab) return
     list.scrollLeft = Math.max(0, tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2)
   },
-  { immediate: true },
+  { immediate: true, flush: 'post' },
 )
 </script>
 
@@ -72,7 +72,7 @@ watch(
         ref="tablist"
         role="tablist"
         :aria-label="t('device.coordinateTypes')"
-        class="map-point-tabs relative mb-3 flex space-x-2 overflow-x-auto"
+        class="map-point-tabs relative mb-3 flex space-x-1 overflow-x-auto"
         @keydown="onTablistKeydown"
       >
         <button
@@ -170,7 +170,7 @@ watch(
   display: none;
 }
 .map-point-tabs .chip {
-  padding-left: 0.75rem;
-  padding-right: 0.75rem;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
 }
 </style>
