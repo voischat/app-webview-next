@@ -6,6 +6,7 @@ import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { BridgeLocation } from '~/bridge/location-bridge'
+import { LOCATION_ERR_PERMISSION_DENIED } from '~/bridge/location-bridge'
 import { wgs84ToGcj02 } from '~/utils/geo/coords'
 import type { DeviceFence, TrackPoint } from '~/api/device'
 import FencePage from './fence.vue'
@@ -113,6 +114,7 @@ async function mountFence(
     locale?: string
     fence?: DeviceFence | null
     geocoder?: Parameters<typeof createFakeAmap>[1]
+    source?: RealtimeLocationSource
   } = {},
 ) {
   const fake = createFakeAmap(true, options.geocoder ?? null)
@@ -127,7 +129,7 @@ async function mountFence(
     )
   }
   apiMocks.getRecentTrackPoint.mockResolvedValue(options.fallbackFix ?? null)
-  locationSource.current = createFakeLocationSource(FIX)
+  locationSource.current = options.source ?? createFakeLocationSource(FIX)
   mounted = await mountPage(FencePage, {
     path: '/devices/:id/fence',
     url: '/devices/1848581/fence',
@@ -136,6 +138,20 @@ async function mountFence(
   await flush()
   await flush()
   return fake
+}
+
+function createEmptyLocationSource(): RealtimeLocationSource {
+  return {
+    async permissions() {
+      return { granted: true }
+    },
+    async start() {
+      return { errcode: 0, errmsg: 'ok', data: { interval: 5_000, time: 30_000 } }
+    },
+    async get() {
+      return { errcode: 0, errmsg: 'ok', data: { coordType: 'gcj02', location: null } }
+    },
+  }
 }
 
 describe('fence editor location wiring', () => {
@@ -161,6 +177,56 @@ describe('fence editor location wiring', () => {
     locate.click()
 
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
+  })
+
+  it('opens the me drawer from the map button without a fix', async () => {
+    await mountFence({ source: createEmptyLocationSource() })
+
+    mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
+    await flush()
+    await flush()
+
+    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    expect(panel?.getAttribute('aria-label')).toBe('My location')
+    expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(panel?.textContent).toContain('My live location')
+    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(0)
+  })
+
+  it('offers retry in the me drawer when permission is denied', async () => {
+    const starts: number[] = []
+    const deniedSource: RealtimeLocationSource = {
+      async permissions() {
+        return { granted: false }
+      },
+      async start() {
+        starts.push(0)
+        return { errcode: LOCATION_ERR_PERMISSION_DENIED, errmsg: 'denied' }
+      },
+      async get() {
+        return { errcode: LOCATION_ERR_PERMISSION_DENIED, errmsg: 'denied' }
+      },
+    }
+    await mountFence({ source: deniedSource })
+    expect(starts).toHaveLength(1)
+
+    mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
+    await flush()
+    await flush()
+
+    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    expect(panel?.getAttribute('aria-label')).toBe('My location')
+    expect(panel?.textContent).toContain('Location permission is off')
+
+    const retry = [...(panel?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Try again',
+    )
+    expect(retry).toBeDefined()
+    retry?.click()
+    await flush()
+    await flush()
+
+    expect(starts).toHaveLength(2)
   })
 
   it('shows the reverse-geocoded address seeded from the realtime fix', async () => {

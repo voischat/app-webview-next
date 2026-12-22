@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
 import MapCanvas from '~/components/device/MapCanvas.vue'
+import MapPointPanel from '~/components/device/MapPointPanel.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -18,6 +19,7 @@ import { useToast } from '~/composables/useToast'
 import { deleteDeviceFence, getDeviceFence, setDeviceFence, type DeviceFence } from '~/api/device'
 import { MAX_NAME_LENGTH, nameSchema } from '~/utils/field-schema'
 import { object } from 'valibot'
+import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { toMapPoint } from '~/utils/geo/track'
 
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
@@ -123,6 +125,69 @@ const realtime = useRealtimeLocation({
 const myMarker = computed(() => {
   const fix = realtime.point.value
   return fix ? { lng: fix.longitude, lat: fix.latitude } : null
+})
+
+const meSubject = computed<MapSubject | null>(() => {
+  const fix = realtime.point.value
+  if (!fix) return null
+  return {
+    key: 'me',
+    label: t('device.myLocation'),
+    point: { lng: fix.longitude, lat: fix.latitude },
+    rawLng: fix.longitude,
+    rawLat: fix.latitude,
+    accuracy: fix.accuracy,
+    coordType: realtime.coordType.value === 'wgs84' ? 1 : 0,
+  }
+})
+
+const meTabs = computed(() => [{ key: 'me', label: t('device.myLocation') }])
+const meRows = computed(() => (meSubject.value ? subjectRows(meSubject.value, t) : []))
+
+const selfPanelOpened = shallowRef(false)
+const selfPanelCollapsed = shallowRef(true)
+
+function openSelfPanel(): void {
+  selfPanelOpened.value = true
+  selfPanelCollapsed.value = false
+}
+
+const myTime = computed(() => {
+  const fix = realtime.point.value
+  if (!fix) return ''
+  const date = new Date(fix.time)
+  const hh = `${date.getHours()}`.padStart(2, '0')
+  const mm = `${date.getMinutes()}`.padStart(2, '0')
+  const ss = `${date.getSeconds()}`.padStart(2, '0')
+  return `${hh}:${mm}:${ss}`
+})
+
+const canRetryRealtime = computed(
+  () => realtime.status.value === 'error' || realtime.status.value === 'denied',
+)
+
+const myStatus = computed(() => {
+  switch (realtime.status.value) {
+    case 'tracking':
+      return t('device.myLocationTracking')
+    case 'starting':
+      return realtime.permission.value === 'denied'
+        ? t('device.realtimePendingPermission')
+        : t('device.myLocationWaiting')
+    case 'denied':
+      return t('device.realtimeDenied')
+    case 'error':
+      return t('device.myLocationError')
+    default:
+      return t('device.myLocationIdle')
+  }
+})
+
+const myTitle = computed(() => {
+  if (realtime.status.value === 'tracking' && myTime.value) {
+    return `${myStatus.value} ${myTime.value}`
+  }
+  return myStatus.value
 })
 
 const shownPoint = computed(() => pending.value ?? center.value)
@@ -269,6 +334,7 @@ async function removeFence(): Promise<void> {
             :anchor="pending"
             :fit-nonce="fitNonce"
             @pick="pickCenter"
+            @my-location-click="openSelfPanel"
           >
             <template #anchor-popup>
               <div class="w-28 rounded-standard bg-surface-elevated p-2 shadow-xl">
@@ -292,6 +358,27 @@ async function removeFence(): Promise<void> {
               </div>
             </template>
           </MapCanvas>
+
+          <MapPointPanel
+            v-if="selfPanelOpened"
+            v-model:collapsed="selfPanelCollapsed"
+            :tabs="meTabs"
+            active="me"
+            :title="myTitle"
+            address=""
+            :address-pending="false"
+            :rows="meRows"
+          >
+            <template v-if="canRetryRealtime" #actions>
+              <button
+                type="button"
+                class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+                @click="realtime.start()"
+              >
+                {{ t('error.retry') }}
+              </button>
+            </template>
+          </MapPointPanel>
 
           <section
             class="absolute left-0 right-0 top-0 z-2 rounded-b-[28px] bg-surface-elevated px-4 pb-4 pt-3 shadow-lg"
