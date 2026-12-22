@@ -367,6 +367,29 @@ describe('fence editor location wiring', () => {
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
   })
 
+  it('renders the pick confirmation outside the page host', async () => {
+    const fake = await mountFence()
+
+    // SAFETY: the fake map merges this lnglat into the event its handler sees.
+    const pick = { lnglat: { lng: 114.07, lat: 22.65 } } as AMapClickEvent
+    fake.calls.mapHandlers.click?.[0]?.(pick)
+    await flush()
+
+    const card = [...document.body.querySelectorAll<HTMLElement>('.z-120')].find((element) =>
+      element.textContent?.includes('Set the fence here?'),
+    )
+    expect(card).toBeDefined()
+    expect(mounted?.host.contains(card ?? null)).toBe(false)
+
+    const cancel = [...(card?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Cancel',
+    )
+    cancel?.click()
+    await flush()
+
+    expect(document.body.textContent).not.toContain('Set the fence here?')
+  })
+
   it('never lets a late fix overwrite a confirmed pick', async () => {
     const answer = deferred<TrackPoint | null>()
     const fake = await mountFence({ answer: answer.promise })
@@ -375,7 +398,7 @@ describe('fence editor location wiring', () => {
     const pick = { lnglat: { lng: 114.07, lat: 22.65 } } as AMapClickEvent
     fake.calls.mapHandlers.click?.[0]?.(pick)
     await flush()
-    const confirm = [...(mounted?.host.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+    const confirm = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent?.trim() === 'Confirm',
     )
     expect(confirm).toBeDefined()
@@ -387,9 +410,9 @@ describe('fence editor location wiring', () => {
     await flush()
 
     expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
-    const stillPending = [
-      ...(mounted?.host.querySelectorAll<HTMLButtonElement>('button') ?? []),
-    ].some((button) => button.textContent?.trim() === 'Confirm')
+    const stillPending = [...document.body.querySelectorAll<HTMLButtonElement>('button')].some(
+      (button) => button.textContent?.trim() === 'Confirm',
+    )
     expect(stillPending).toBe(false)
   })
 })
@@ -451,8 +474,8 @@ describe('fence editor fit band', () => {
 
   it('fits the picker with the measured drawer height', async () => {
     await withMeasuredDrawer(433, ({ fake }) => {
-      expect(fake.fitAvoids.at(-1)).toEqual([80, 445, 40, 40])
-      expect(fake.fitImmediate.at(-1)).toBe(true)
+      expect(fake.fitAvoids.at(-1)).toEqual([104, 445, 40, 40])
+      expect(fake.fitImmediate.at(-1)).toBe(false)
     })
   })
 
@@ -462,8 +485,8 @@ describe('fence editor fit band', () => {
       await flush()
       await flush()
 
-      expect(fake.fitAvoids.at(-1)).toEqual([80, 56, 40, 40])
-      expect(fake.fitImmediate.at(-1)).toBe(true)
+      expect(fake.fitAvoids.at(-1)).toEqual([104, 56, 40, 40])
+      expect(fake.fitImmediate.at(-1)).toBe(false)
     })
   })
 })

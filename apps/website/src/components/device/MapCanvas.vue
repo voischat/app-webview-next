@@ -97,7 +97,7 @@ let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
 const ANCHOR_PREFERRED_SIDE: 'above' | 'below' = 'below'
 const ANCHOR_CARD_HEIGHT = 104
-const editorAvoid = computed<FitAvoid>(() => [80, Math.max(40, props.bottomInset), 40, 40])
+const editorAvoid = computed<FitAvoid>(() => [104, Math.max(40, props.bottomInset), 40, 40])
 const anchorBottomChrome = computed(() => Math.max(32, props.bottomInset))
 
 const anchorPosition = shallowRef<{
@@ -158,10 +158,12 @@ function updateAnchorPosition(): void {
 
 const anchorStyle = computed(() => {
   const position = anchorPosition.value
-  if (!position) return undefined
+  const element = container.value
+  if (!position || !element) return undefined
+  const rect = element.getBoundingClientRect()
   return {
-    left: `${position.left}px`,
-    top: `${position.top}px`,
+    left: `${rect.left + position.left}px`,
+    top: `${rect.top + position.top}px`,
     transform: position.side === 'above' ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
   }
 })
@@ -624,7 +626,7 @@ watch(
   () => props.fitNonce,
   () => {
     if (!map.value || !props.picker || !fenceCircleForFit) return
-    map.value.setFitView([fenceCircleForFit], true, editorAvoid.value)
+    map.value.setFitView([fenceCircleForFit], false, editorAvoid.value)
   },
 )
 
@@ -634,7 +636,7 @@ watch(
     if (!props.picker) return
     updateAnchorPosition()
     if (map.value && fenceCircleForFit && lastFitted) {
-      map.value.setFitView([fenceCircleForFit], true, editorAvoid.value)
+      map.value.setFitView([fenceCircleForFit], false, editorAvoid.value)
     }
   },
 )
@@ -713,9 +715,11 @@ onUnmounted(() => {
   <div class="relative z-0 h-full w-full overflow-hidden bg-surface-muted">
     <div ref="container" class="relative z-0 h-full w-full" />
 
-    <div v-if="anchor && anchorStyle" class="absolute z-120" :style="anchorStyle">
-      <slot name="anchor-popup" />
-    </div>
+    <Teleport to="body">
+      <div v-if="anchor && anchorStyle" class="fixed z-120" :style="anchorStyle">
+        <slot name="anchor-popup" />
+      </div>
+    </Teleport>
 
     <img
       :src="compassUrl"
@@ -731,10 +735,7 @@ onUnmounted(() => {
     >
       <img :src="myLocationUrl" alt="" class="h-6 w-6" />
     </button>
-    <div
-      class="right-4 absolute flex flex-col space-y-1.5"
-      :class="picker ? 'bottom-4' : 'bottom-16'"
-    >
+    <div class="right-4 bottom-16 absolute flex flex-col space-y-1.5">
       <button
         type="button"
         class="h-11 w-11 flex items-center justify-center rounded-lg border border-fill bg-surface-elevated text-header text-text-primary shadow-sm"

@@ -321,7 +321,7 @@ async function removeFence(): Promise<void> {
   <div class="page">
     <PageHeader :title="t('device.fenceTitle')" />
 
-    <main class="fixed inset-x-0 top-14 bottom-0 flex flex-col">
+    <main class="map-viewport flex flex-col">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <div class="relative min-h-0 flex-1">
           <MapCanvas

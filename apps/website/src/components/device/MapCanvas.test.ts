@@ -792,7 +792,7 @@ describe('MapCanvas editor fit band', () => {
     mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
     await flush()
 
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([80, 320, 40, 40])
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([104, 320, 40, 40])
     expect(fake.calls.fitImmediate.at(-1)).toBe(false)
   })
 
@@ -802,10 +802,10 @@ describe('MapCanvas editor fit band', () => {
     mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 12 })
     await flush()
 
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([80, 40, 40, 40])
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([104, 40, 40, 40])
   })
 
-  it('refits immediately with the new avoid when the inset changes after the entry fit', async () => {
+  it('refits with the new avoid when the inset changes after the entry fit', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { bottomInset } = mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
@@ -816,8 +816,8 @@ describe('MapCanvas editor fit band', () => {
     await nextTick()
 
     expect(fake.calls.fits).toHaveLength(fits + 1)
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([80, 200, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(true)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([104, 200, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
   })
 
   it('leaves the viewer fit alone when the inset changes', async () => {
@@ -833,7 +833,7 @@ describe('MapCanvas editor fit band', () => {
     expect(fake.calls.fits).toHaveLength(fits)
   })
 
-  it('fits immediately with the current inset when a pick is confirmed', async () => {
+  it('fits with the current inset when a pick is confirmed', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { fitNonce } = mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
@@ -842,8 +842,8 @@ describe('MapCanvas editor fit band', () => {
     fitNonce.value += 1
     await nextTick()
 
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([80, 320, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(true)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([104, 320, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
   })
 })
 
