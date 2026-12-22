@@ -169,4 +169,8 @@ watch(
 .map-point-tabs::-webkit-scrollbar {
   display: none;
 }
+.map-point-tabs .chip {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+}
 </style>
