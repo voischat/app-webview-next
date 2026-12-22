@@ -442,8 +442,21 @@ describe('location page plain view', () => {
     expect(tabLabels(panelEl())).toEqual(['My location', 'Device location'])
   })
 
-  it('opens the My location drawer from the map button without a fix', async () => {
-    await mountLocation({ source: createEmptyLocationSource() })
+  it('opens the My location drawer with retry while tracking without a fix', async () => {
+    const starts: number[] = []
+    const trackingSource: RealtimeLocationSource = {
+      async permissions() {
+        return { granted: true }
+      },
+      async start() {
+        starts.push(0)
+        return { errcode: 0, errmsg: 'ok', data: { interval: 5_000, time: 30_000 } }
+      },
+      async get() {
+        return { errcode: 0, errmsg: 'ok', data: { coordType: 'gcj02', location: null } }
+      },
+    }
+    await mountLocation({ source: trackingSource })
 
     mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
     await flush()
@@ -452,8 +465,14 @@ describe('location page plain view', () => {
     const panel = panelEl()
     expect(panel?.getAttribute('aria-label')).toBe('My location')
     expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
-    expect(panel?.textContent).toContain('My live location')
-    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(0)
+    expect(panel?.textContent).toContain('Getting my location')
+    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(1)
+
+    clickAction(panel, 'Try again')
+    await flush()
+    await flush()
+
+    expect(starts).toHaveLength(2)
   })
 
   it('offers retry in the My location drawer when permission is denied', async () => {

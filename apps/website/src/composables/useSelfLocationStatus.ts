@@ -4,33 +4,15 @@ import type { UseRealtimeLocation } from '~/composables/useRealtimeLocation'
 type Translate = (key: string) => string
 
 export interface SelfLocationStatus {
-  statusText: ComputedRef<string>
-  timeText: ComputedRef<string>
   titleText: ComputedRef<string>
   canRetry: ComputedRef<boolean>
+  restart: () => void
 }
 
 export function useSelfLocationStatus(
   realtime: UseRealtimeLocation,
   t: Translate,
 ): SelfLocationStatus {
-  const statusText = computed(() => {
-    switch (realtime.status.value) {
-      case 'tracking':
-        return t('device.myLocationTracking')
-      case 'starting':
-        return realtime.permission.value === 'denied'
-          ? t('device.realtimePendingPermission')
-          : t('device.myLocationWaiting')
-      case 'denied':
-        return t('device.realtimeDenied')
-      case 'error':
-        return t('device.myLocationError')
-      default:
-        return t('device.myLocationIdle')
-    }
-  })
-
   const timeText = computed(() => {
     const fix = realtime.point.value
     if (!fix) return ''
@@ -41,15 +23,33 @@ export function useSelfLocationStatus(
     return `${hh}:${mm}:${ss}`
   })
 
-  const titleText = computed(() =>
-    realtime.status.value === 'tracking' && timeText.value
-      ? `${statusText.value} ${timeText.value}`
-      : statusText.value,
-  )
+  const titleText = computed(() => {
+    switch (realtime.status.value) {
+      case 'denied':
+        return t('device.realtimeDenied')
+      case 'error':
+        return t('device.myLocationError')
+      case 'starting':
+        return realtime.permission.value === 'denied'
+          ? t('device.realtimePendingPermission')
+          : t('device.myLocationWaiting')
+      case 'tracking':
+        return timeText.value
+          ? `${t('device.myLocationTracking')} ${timeText.value}`
+          : t('device.myLocationWaiting')
+      default:
+        return t('device.myLocationIdle')
+    }
+  })
 
   const canRetry = computed(
-    () => realtime.status.value === 'error' || realtime.status.value === 'denied',
+    () => realtime.status.value !== 'starting' && realtime.point.value == null,
   )
 
-  return { statusText, timeText, titleText, canRetry }
+  function restart(): void {
+    realtime.stop()
+    realtime.start()
+  }
+
+  return { titleText, canRetry, restart }
 }

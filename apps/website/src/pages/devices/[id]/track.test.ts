@@ -159,20 +159,6 @@ async function mountTrack(
   return fake
 }
 
-function createEmptyLocationSource(): RealtimeLocationSource {
-  return {
-    async permissions() {
-      return { granted: true }
-    },
-    async start() {
-      return { errcode: 0, errmsg: 'ok', data: { interval: 5_000, time: 30_000 } }
-    },
-    async get() {
-      return { errcode: 0, errmsg: 'ok', data: { coordType: 'gcj02', location: null } }
-    },
-  }
-}
-
 describe('track page location wiring', () => {
   it('draws the phone fix as the me marker', async () => {
     const fake = await mountTrack()
@@ -277,8 +263,21 @@ describe('track page location wiring', () => {
     expect(pixel?.getY()).toBeCloseTo(-202)
   })
 
-  it('keeps the My location tab and opens it from the map button without a fix', async () => {
-    await mountTrack({ source: createEmptyLocationSource() })
+  it('keeps the My location tab first and offers retry while tracking without a fix', async () => {
+    const starts: number[] = []
+    const trackingSource: RealtimeLocationSource = {
+      async permissions() {
+        return { granted: true }
+      },
+      async start() {
+        starts.push(0)
+        return { errcode: 0, errmsg: 'ok', data: { interval: 5_000, time: 30_000 } }
+      },
+      async get() {
+        return { errcode: 0, errmsg: 'ok', data: { coordType: 'gcj02', location: null } }
+      },
+    }
+    await mountTrack({ source: trackingSource })
 
     expect(tabLabels(panelEl())?.[0]).toBe('My location')
 
@@ -289,8 +288,18 @@ describe('track page location wiring', () => {
     const panel = panelEl()
     expect(panel?.getAttribute('aria-label')).toBe('My location')
     expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
-    expect(panel?.textContent).toContain('My live location')
-    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(0)
+    expect(panel?.textContent).toContain('Getting my location')
+    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(1)
+
+    const retry = [...(panel?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Try again',
+    )
+    expect(retry).toBeDefined()
+    retry?.click()
+    await flush()
+    await flush()
+
+    expect(starts).toHaveLength(2)
   })
 
   it('offers retry in the My location drawer when permission is denied', async () => {

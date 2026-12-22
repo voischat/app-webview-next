@@ -472,7 +472,7 @@ function confirmDate(date: string): void {
               <button
                 type="button"
                 class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
-                @click="realtime.start()"
+                @click="selfStatus.restart"
               >
                 {{ t('error.retry') }}
               </button>

@@ -336,10 +336,6 @@ function openFencePanel(): void {
 const selfStatus = useSelfLocationStatus(realtime, t)
 const canRetryRealtime = selfStatus.canRetry
 
-function retryRealtime(): void {
-  if (canRetryRealtime.value) realtime.start()
-}
-
 const activeIsMe = computed(() => active.value?.key === 'me')
 
 const activeTitle = computed(() => {
@@ -456,7 +452,7 @@ function startFence(): void {
               <button
                 type="button"
                 class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
-                @click="retryRealtime"
+                @click="selfStatus.restart"
               >
                 {{ t('error.retry') }}
               </button>
