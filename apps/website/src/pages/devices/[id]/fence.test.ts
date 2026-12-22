@@ -308,8 +308,9 @@ describe('fence editor location wiring', () => {
     expect(panel?.querySelector('input[maxlength="16"]')).toBeNull()
     expect(panel?.querySelector('input[type="range"]')).toBeNull()
     const tabpanel = fenceTabpanel()
-    expect(drawerButton(tabpanel, 'Navigate to them')).toBeDefined()
-    expect(drawerButton(tabpanel, 'Edit')).toBeDefined()
+    expect(
+      [...(tabpanel?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim()),
+    ).toEqual(['Edit', 'Navigate to them'])
     expect(drawerButton(tabpanel, 'Save')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Delete fence')).toBeUndefined()
     expect(tabLabels()).toEqual(['Fence location', 'My location'])

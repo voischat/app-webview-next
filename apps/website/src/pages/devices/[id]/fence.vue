@@ -564,17 +564,17 @@ async function navigateToFence(): Promise<void> {
             <template v-if="activePanel === 'fence' && !editing" #actions>
               <button
                 type="button"
-                class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
-                @click="navigateToFence"
-              >
-                {{ t('device.navigateTo') }}
-              </button>
-              <button
-                type="button"
                 class="h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
                 @click="editFence"
               >
                 {{ t('device.edit') }}
+              </button>
+              <button
+                type="button"
+                class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+                @click="navigateToFence"
+              >
+                {{ t('device.navigateTo') }}
               </button>
             </template>
             <template v-if="activePanel === 'me' && canRetryRealtime" #actions>
