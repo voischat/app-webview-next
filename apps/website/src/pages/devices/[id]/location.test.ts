@@ -203,8 +203,24 @@ async function mountLocation(
   return fake
 }
 
+function regions(): HTMLElement[] {
+  return [...(mounted?.host.querySelectorAll<HTMLElement>('[role="region"]') ?? [])]
+}
+
+function isFenceDrawer(region: HTMLElement): boolean {
+  return region.hasAttribute('data-fence-drawer')
+}
+
+function fenceDrawerEl(): HTMLElement | null {
+  return mounted?.host.querySelector<HTMLElement>('[data-fence-drawer]') ?? null
+}
+
 function panelEl(): HTMLElement | null {
-  return mounted?.host.querySelector<HTMLElement>('[role="region"]') ?? null
+  return (
+    regions()
+      .filter((region) => !region.classList.contains('base-drawer-hidden'))
+      .find((region) => !isFenceDrawer(region)) ?? null
+  )
 }
 
 function clickRail(label: string): void {
@@ -409,21 +425,60 @@ describe('location page plain view', () => {
     expect(pixel?.getY()).toBeCloseTo(-169)
   })
 
-  it('opens the fence tab from the fence circle and shows its radius', async () => {
+  it('opens the fence drawer in view state from the fence circle', async () => {
     const fence: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
     const fake = await mountLocation({ fence })
 
     fake.calls.circleCalls.at(-1)?.clickHandlers[0]?.()
     await flush()
 
-    const panel = panelEl()
-    expect(panel?.getAttribute('aria-label')).toBe('Fence location')
-    expect(tabLabels(panel)).toEqual(['My location', 'Device location', 'Fence location'])
-    expect(panel?.textContent).toContain('Fence name')
-    expect(panel?.textContent).toContain('Home')
-    expect(panel?.textContent).toContain('Fence radius')
-    expect(panel?.textContent).toContain('300 m')
-    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(1)
+    const drawer = fenceDrawerEl()
+    expect(drawer?.getAttribute('aria-label')).toBe('Fence location')
+    expect(drawer?.classList.contains('base-drawer-hidden')).toBe(false)
+    expect(drawer?.textContent).toContain('Fence name')
+    expect(drawer?.textContent).toContain('Home')
+    expect(drawer?.textContent).toContain('Fence radius')
+    expect(drawer?.textContent).toContain('300 m')
+    expect(drawer?.querySelector('input[type="range"]')).toBeNull()
+    const tabpanel = drawer?.querySelector<HTMLElement>('[role="tabpanel"]')
+    expect(
+      [...(tabpanel?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim()),
+    ).toEqual(['Edit', 'Navigate to them'])
+    expect(panelEl()).toBeNull()
+  })
+
+  it('opens the fence drawer in view state from the rail fence tool', async () => {
+    const fence: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+    await mountLocation({ fence })
+
+    clickRail('Edit fence')
+    await flush()
+
+    const drawer = fenceDrawerEl()
+    expect(drawer?.classList.contains('base-drawer-hidden')).toBe(false)
+    expect(drawer?.querySelector('input[type="range"]')).toBeNull()
+    expect(drawer?.textContent).toContain('Home')
+    expect(panelEl()).toBeNull()
+  })
+
+  it('enters the drawer edit state after the add-fence confirmation', async () => {
+    await mountLocation({ fence: null })
+
+    clickRail('Add fence')
+    await flush()
+
+    const confirm = [...(document.body.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Confirm',
+    )
+    confirm?.click()
+    await flush()
+    await flush()
+
+    const drawer = fenceDrawerEl()
+    expect(drawer?.classList.contains('base-drawer-hidden')).toBe(false)
+    expect(drawer?.querySelector('input[type="range"]')).not.toBeNull()
+    expect(drawer?.querySelector('input[maxlength="16"]')).not.toBeNull()
+    expect(panelEl()).toBeNull()
   })
 
   it('opens the My location tab from the viewer dot', async () => {
@@ -622,6 +677,30 @@ describe('location page shared view', () => {
     expect(panel?.textContent).not.toContain('10:00:00')
     expect(panel?.textContent).toContain('2/2')
     expect(panel?.textContent).toContain('Navigate to them')
+  })
+
+  it('views the fence in the drawer without editing in the shared view', async () => {
+    const fence: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+    const fake = await mountLocation({ url: SHARED_URL, fence })
+
+    fake.calls.circleCalls.at(-1)?.clickHandlers[0]?.()
+    await flush()
+
+    const drawer = fenceDrawerEl()
+    expect(drawer?.classList.contains('base-drawer-hidden')).toBe(false)
+    expect(drawer?.getAttribute('aria-label')).toBe('Fence location')
+    expect(drawer?.textContent).toContain('300 m')
+    const tabpanel = drawer?.querySelector<HTMLElement>('[role="tabpanel"]')
+    expect(
+      [...(tabpanel?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim()),
+    ).toEqual(['Navigate to them'])
+    expect(panelEl()).toBeNull()
+
+    pinAt(fake.calls, 114.07, 22.635)?.clickHandlers[0]?.()
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Marked location')
+    expect(fenceDrawerEl()?.classList.contains('base-drawer-hidden')).toBe(true)
   })
 
   it('steps the SOS points and keeps the pin and camera in sync', async () => {

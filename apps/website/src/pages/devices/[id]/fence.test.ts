@@ -52,6 +52,7 @@ const apiMocks = vi.hoisted(() => ({
   getDeviceFence: vi.fn(),
   setDeviceFence: vi.fn(),
   deleteDeviceFence: vi.fn(),
+  getDeviceTrackMode: vi.fn(),
 }))
 
 vi.mock('~/api/device', () => apiMocks)
@@ -79,6 +80,7 @@ const navigateFeature = vi.hoisted(() => {
 })
 
 vi.mock('~/bridge/feature-bridge', () => ({
+  probeFeatureSupport: vi.fn(async () => {}),
   featureSupported: (key: string) =>
     key === 'navigate-to' ? navigateFeature.supported : 'unknown',
 }))
@@ -140,8 +142,29 @@ function drawerButton(tabpanel: HTMLElement | null | undefined, label: string) {
   )
 }
 
+function drawerRegion(): HTMLElement | null {
+  return mounted?.host.querySelector<HTMLElement>('[data-fence-drawer]') ?? null
+}
+
+function subjectRegion(): HTMLElement | null {
+  return (
+    [...(mounted?.host.querySelectorAll<HTMLElement>('[role="region"]') ?? [])]
+      .filter((region) => !region.classList.contains('base-drawer-hidden'))
+      .find((region) => region !== drawerRegion()) ?? null
+  )
+}
+
 function fenceTabpanel(): HTMLElement | null | undefined {
-  return mounted?.host.querySelector<HTMLElement>('[role="region"] [role="tabpanel"]')
+  return drawerRegion()?.querySelector<HTMLElement>('[role="tabpanel"]')
+}
+
+async function enterEdit(): Promise<void> {
+  const button = [...(fenceTabpanel()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+    (item) => ['Edit', '编辑'].includes(item.textContent?.trim() ?? ''),
+  )
+  button?.click()
+  await flush()
+  await flush()
 }
 
 function mapContainer(): HTMLElement {
@@ -154,7 +177,7 @@ function mapPointPixel(
   fake: ReturnType<typeof createFakeAmap>,
   point: { lng: number; lat: number },
 ) {
-  const mapValue = fake.calls.maps[0]
+  const mapValue = fake.calls.maps.at(-1)
   if (!mapValue) throw new Error('map is missing')
   const pixel = mapValue.lngLatToContainer([point.lng, point.lat])
   return { x: pixel.getX(), y: pixel.getY() }
@@ -182,13 +205,13 @@ function longPressPick(
 }
 
 function tabLabels(): string[] {
-  return [...(mounted?.host.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].map(
+  return [...(drawerRegion()?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].map(
     (tab) => tab.textContent?.trim() ?? '',
   )
 }
 
 function selectTab(label: string): void {
-  const tab = [...(mounted?.host.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find(
+  const tab = [...(drawerRegion()?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find(
     (item) => item.textContent?.trim() === label,
   )
   tab?.click()
@@ -196,10 +219,6 @@ function selectTab(label: string): void {
 
 function tabAddress(): string {
   return fenceTabpanel()?.querySelector('p[aria-live="polite"]')?.textContent?.trim() ?? ''
-}
-
-function panelRegion(): HTMLElement | null | undefined {
-  return mounted?.host.querySelector<HTMLElement>('[role="region"]')
 }
 
 function fillFenceName(name: string): void {
@@ -225,6 +244,7 @@ async function mountFence(
   fakeAmapHolder.current = fake
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceFence.mockResolvedValue(options.fence ?? null)
+  apiMocks.getDeviceTrackMode.mockResolvedValue('high')
   if (options.realtimeError) {
     apiMocks.getDeviceRealtimeLocation.mockRejectedValue(new Error('404'))
   } else {
@@ -259,13 +279,13 @@ function createEmptyLocationSource(): RealtimeLocationSource {
 }
 
 describe('fence editor location wiring', () => {
-  it('draws the phone fix as a bubbled me marker', async () => {
-    const fake = await mountFence()
+  it('draws the phone fix as a bubbled me marker in the editor mode', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX })
+    await enterEdit()
 
     const markers = meMarkers(fake.calls)
-    expect(markers).toHaveLength(1)
-    expect(markers[0]?.position).toEqual([114.061, 22.648])
-    expect(markers[0]?.bubble).toBe(true)
+    expect(markers.at(-1)?.position).toEqual([114.061, 22.648])
+    expect(markers.at(-1)?.bubble).toBe(true)
   })
 
   it('centres the camera on the fix from the locate-me button', async () => {
@@ -289,7 +309,7 @@ describe('fence editor location wiring', () => {
       fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
     })
 
-    const panel = panelRegion()
+    const panel = drawerRegion()
     expect(panel?.getAttribute('aria-label')).toBe('Fence location')
     expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
     expect(panel?.textContent).toContain('114.06100, 22.64800')
@@ -319,10 +339,9 @@ describe('fence editor location wiring', () => {
   it('switches the drawer between the fence and my location tabs', async () => {
     await mountFence({ source: createEmptyLocationSource() })
 
-    const panel = () => mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    const panel = () => drawerRegion()
     expect(panel()?.getAttribute('aria-label')).toBe('Fence location')
-    expect(panel()?.textContent).toContain('Press and hold the map to set the fence centre')
-    expect(panel()?.querySelector('input[maxlength="16"]')).not.toBeNull()
+    expect(panel()?.querySelector('input[maxlength="16"]')).toBeNull()
 
     const meTab = [...(panel()?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find(
       (tab) => tab.textContent?.trim() === 'My location',
@@ -343,10 +362,15 @@ describe('fence editor location wiring', () => {
     await flush()
 
     expect(panel()?.getAttribute('aria-label')).toBe('Fence location')
+    expect(panel()?.querySelector('input[maxlength="16"]')).toBeNull()
+
+    await enterEdit()
+
+    expect(panel()?.getAttribute('aria-label')).toBe('Fence location')
     expect(panel()?.querySelector('input[maxlength="16"]')).not.toBeNull()
   })
 
-  it('switches to the me tab and expands from the map button without a fix', async () => {
+  it('opens the my-location subject sheet from the map button without a fix', async () => {
     const starts: number[] = []
     const trackingSource: RealtimeLocationSource = {
       async permissions() {
@@ -362,21 +386,22 @@ describe('fence editor location wiring', () => {
     }
     await mountFence({ source: trackingSource })
 
-    const panel = () => mounted?.host.querySelector<HTMLElement>('[role="region"]')
-    panel()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+    drawerRegion()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
     await flush()
-    expect(panel()?.classList.contains('base-drawer-collapsed')).toBe(true)
+    expect(drawerRegion()?.classList.contains('base-drawer-collapsed')).toBe(true)
 
     mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
     await flush()
     await flush()
 
-    expect(panel()?.getAttribute('aria-label')).toBe('My location')
-    expect(panel()?.classList.contains('base-drawer-collapsed')).toBe(false)
-    expect(panel()?.textContent).toContain('Getting my location')
-    expect(panel()?.querySelectorAll('.modal-action')).toHaveLength(1)
+    const subject = subjectRegion()
+    expect(drawerRegion()?.classList.contains('base-drawer-hidden')).toBe(true)
+    expect(subject?.getAttribute('aria-label')).toBe('My location')
+    expect(subject?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(subject?.textContent).toContain('Getting my location')
+    expect(subject?.querySelectorAll('.modal-action')).toHaveLength(1)
 
-    const retry = [...(panel()?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
+    const retry = [...(subject?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
       (button) => button.textContent?.trim() === 'Try again',
     )
     expect(retry).toBeDefined()
@@ -387,7 +412,7 @@ describe('fence editor location wiring', () => {
     expect(starts).toHaveLength(2)
   })
 
-  it('offers retry in the me drawer when permission is denied', async () => {
+  it('offers retry in the my-location subject sheet when permission is denied', async () => {
     const starts: number[] = []
     const deniedSource: RealtimeLocationSource = {
       async permissions() {
@@ -408,11 +433,11 @@ describe('fence editor location wiring', () => {
     await flush()
     await flush()
 
-    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
-    expect(panel?.getAttribute('aria-label')).toBe('My location')
-    expect(panel?.textContent).toContain('Location permission is off')
+    const subject = subjectRegion()
+    expect(subject?.getAttribute('aria-label')).toBe('My location')
+    expect(subject?.textContent).toContain('Location permission is off')
 
-    const retry = [...(panel?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
+    const retry = [...(subject?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
       (button) => button.textContent?.trim() === 'Try again',
     )
     expect(retry).toBeDefined()
@@ -426,6 +451,7 @@ describe('fence editor location wiring', () => {
   it('shows the reverse-geocoded address seeded from the realtime fix', async () => {
     const fake = await mountFence({
       fix: DEVICE_FIX,
+      fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
       geocoder: [{ status: 'complete', address: '广东省深圳市龙岗区坂田街道神舟天运大厦' }],
     })
 
@@ -439,7 +465,10 @@ describe('fence editor location wiring', () => {
   })
 
   it('shows the five-decimal coordinates seeded from the realtime fix when no address resolves', async () => {
-    await mountFence({ fix: DEVICE_FIX })
+    await mountFence({
+      fix: DEVICE_FIX,
+      fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
+    })
     await flush()
 
     expect(mounted?.host.textContent).toContain('114.06100, 22.64800')
@@ -480,6 +509,7 @@ describe('fence editor location wiring', () => {
 
   it('shows the long-press hint on a map tap without setting a pending centre', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX, locale: 'zh-CN' })
+    await enterEdit()
     const point = { lng: 114.07, lat: 22.65 }
     const { x, y } = mapPointPixel(fake, point)
     const fitsBefore = fake.calls.fits.length
@@ -509,6 +539,7 @@ describe('fence editor location wiring', () => {
       fix: DEVICE_FIX,
       fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
     })
+    await enterEdit()
     const fitsBefore = fake.calls.fits.length
     const centresBefore = fake.calls.setCenters.length
 
@@ -534,6 +565,7 @@ describe('fence editor location wiring', () => {
       fix: DEVICE_FIX,
       fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
     })
+    await enterEdit()
 
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
@@ -545,7 +577,7 @@ describe('fence editor location wiring', () => {
     await flush()
 
     expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
-    expect(fake.calls.fits).toHaveLength(fitsBefore + 1)
+    expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
     expect(fake.calls.fitImmediate.at(-1)).toBe(false)
     expect(drawerButton(tabpanel, 'Cancel')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Save')).toBeUndefined()
@@ -555,6 +587,7 @@ describe('fence editor location wiring', () => {
 
   it('saves the pending pick straight from the drawer', async () => {
     const fake = await mountFence()
+    await enterEdit()
     apiMocks.setDeviceFence.mockResolvedValue(undefined)
 
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
@@ -572,11 +605,13 @@ describe('fence editor location wiring', () => {
       radius: 300,
       name: 'Home',
     })
+    expect(mounted?.router.currentRoute.value.path).toBe('/devices/1848581/fence')
   })
 
   it('never lets a late fix overwrite a saved pick', async () => {
     const answer = deferred<TrackPoint | null>()
     const fake = await mountFence({ answer: answer.promise })
+    await enterEdit()
     apiMocks.setDeviceFence.mockResolvedValue(undefined)
 
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
@@ -637,7 +672,7 @@ describe('fence editor fit band', () => {
         fix: DEVICE_FIX,
         fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
       })
-      const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+      const panel = drawerRegion()
       if (!panel) throw new Error('panel is missing')
       const record = recorder.records.find((item) => item.elements.includes(panel))
       if (!record) throw new Error('drawer observer is missing')
@@ -646,6 +681,7 @@ describe('fence editor fit band', () => {
       record.trigger()
       await flush()
       await flush()
+      await enterEdit()
       await run({ fake: calls, panel })
     } finally {
       rect?.mockRestore()
@@ -679,11 +715,10 @@ describe('fence drawer radius control', () => {
       fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
     })
 
-    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    await enterEdit()
+    const panel = drawerRegion()
     const tabpanel = panel?.querySelector<HTMLElement>('[role="tabpanel"]')
     expect(tabpanel).not.toBeNull()
-    drawerButton(tabpanel, 'Edit')?.click()
-    await flush()
     const slider = tabpanel?.querySelector<HTMLInputElement>('input[type="range"]')
     const minus = tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="-50"]')
     const plus = tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')
@@ -694,7 +729,7 @@ describe('fence drawer radius control', () => {
     expect(panel?.contains(slider ?? null)).toBe(true)
     expect(panel?.contains(minus ?? null)).toBe(true)
     expect(panel?.contains(plus ?? null)).toBe(true)
-    expect(mounted?.host.querySelectorAll('section')).toHaveLength(1)
+    expect(mounted?.host.querySelectorAll('section')).toHaveLength(2)
   })
 
   it('steps the radius from the drawer controls and updates the fence row', async () => {
@@ -703,10 +738,9 @@ describe('fence drawer radius control', () => {
       fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
     })
 
-    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    await enterEdit()
+    const panel = drawerRegion()
     const tabpanel = panel?.querySelector<HTMLElement>('[role="tabpanel"]')
-    drawerButton(tabpanel, 'Edit')?.click()
-    await flush()
     const rowValue = () => tabpanel?.querySelector('dd')?.textContent?.trim()
     const slider = () => tabpanel?.querySelector<HTMLInputElement>('input[type="range"]')
 
@@ -749,8 +783,7 @@ describe('fence editor old location tab', () => {
     )
 
     const tabpanel = fenceTabpanel()
-    drawerButton(tabpanel, 'Edit')?.click()
-    await flush()
+    await enterEdit()
     tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
     await flush()
     expect(tabpanel?.querySelector('dd')?.textContent?.trim()).toBe('350 m')
@@ -778,6 +811,7 @@ describe('fence editor old location tab', () => {
 
   it('never shows the old location tab when the device has no stored fence', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX })
+    await enterEdit()
 
     expect(tabLabels()).toEqual(['Fence location', 'My location'])
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
@@ -789,6 +823,7 @@ describe('fence editor old location tab', () => {
 
   it('falls back to five-decimal coordinates on the old tab while the address lookup fails', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
     selectTab('Electronic fence (old)')
@@ -863,7 +898,7 @@ describe('fence location view and edit loop', () => {
 
     selectTab('Electronic fence (old)')
     await flush()
-    expect(panelRegion()?.getAttribute('aria-label')).toBe('Electronic fence (old)')
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Electronic fence (old)')
     expect(tabAddress()).toBe('114.06100, 22.64800')
 
     selectTab('Fence location')
@@ -875,16 +910,22 @@ describe('fence location view and edit loop', () => {
     expect(fake.calls.fits).toHaveLength(fitsBefore + 1)
     expect(fake.calls.fitImmediate.at(-1)).toBe(false)
     expect(tabLabels()).toEqual(['Fence location', 'My location'])
-    expect(panelRegion()?.getAttribute('aria-label')).toBe('Fence location')
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location')
     expect(drawerButton(fenceTabpanel(), 'Edit')).toBeDefined()
     expect(fenceTabpanel()?.querySelector('input[type="range"]')).toBeNull()
     expect(fenceTabpanel()?.querySelector('input[maxlength="16"]')).toBeNull()
   })
 
-  it('starts a device without a stored fence in the edit state and never offers the old tab', async () => {
+  it('starts a device without a stored fence in the view state and edits on demand', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX })
     expect(tabLabels()).toEqual(['Fence location', 'My location'])
     const tabpanel = fenceTabpanel()
+    expect(tabpanel?.querySelector('input[type="range"]')).toBeNull()
+    expect(drawerButton(tabpanel, 'Edit')).toBeDefined()
+    expect(drawerButton(tabpanel, 'Save')).toBeUndefined()
+    expect(drawerButton(tabpanel, 'Delete fence')).toBeUndefined()
+
+    await enterEdit()
     expect(tabpanel?.querySelector('input[type="range"]')).not.toBeNull()
     expect(tabpanel?.querySelector('input[maxlength="16"]')).not.toBeNull()
     expect(drawerButton(tabpanel, 'Save')).toBeDefined()
@@ -897,6 +938,33 @@ describe('fence location view and edit loop', () => {
     expect(drawerButton(tabpanel, 'Cancel')).toBeDefined()
     expect(drawerButton(tabpanel, 'Save')).toBeDefined()
     expect(mounted?.host.textContent).not.toContain('Electronic fence (old)')
+  })
+
+  it('asks for confirmation before deleting the stored fence from the drawer', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    apiMocks.deleteDeviceFence.mockResolvedValue(undefined)
+    await enterEdit()
+
+    drawerButton(fenceTabpanel(), 'Delete fence')?.click()
+    await flush()
+
+    expect(
+      [...(document.body.querySelectorAll<HTMLButtonElement>('button') ?? [])].some(
+        (button) => button.textContent?.trim() === 'Confirm',
+      ),
+    ).toBe(true)
+
+    apiMocks.getDeviceFence.mockResolvedValue(null)
+    const confirm = [...(document.body.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Confirm',
+    )
+    confirm?.click()
+    await flush()
+    await flush()
+
+    expect(apiMocks.deleteDeviceFence).toHaveBeenCalledWith(1848581, 7)
+    expect(drawerButton(fenceTabpanel(), 'Delete fence')).toBeUndefined()
+    expect(drawerButton(fenceTabpanel(), 'Save')).toBeDefined()
   })
 })
 
@@ -957,6 +1025,7 @@ describe('fence form errors', () => {
 
   it('renders the name-required alert inline and never toasts', async () => {
     await mountFence({ fix: DEVICE_FIX, locale: 'zh-CN' })
+    await enterEdit()
     showToast.mockClear()
 
     saveButton().click()
@@ -970,6 +1039,7 @@ describe('fence form errors', () => {
 
   it('clears the name alert once the name is filled', async () => {
     await mountFence({ fix: DEVICE_FIX, locale: 'zh-CN' })
+    await enterEdit()
 
     saveButton().click()
     await flush()
@@ -985,6 +1055,7 @@ describe('fence form errors', () => {
 
   it('renders the pick-centre alert form-level when no centre is set', async () => {
     await mountFence({ locale: 'zh-CN' })
+    await enterEdit()
     showToast.mockClear()
 
     saveButton().click()
