@@ -102,6 +102,7 @@ function mountMapCanvas(initial: {
   const selectedTrackIndex = shallowRef<number | null>(initial.selectedTrackIndex ?? null)
   const selected: number[] = []
   const meClicks: number[] = []
+  const myLocationClicks: number[] = []
   const fenceClicks: number[] = []
   const deviceClicks: number[] = []
   const trackSelections: number[] = []
@@ -128,6 +129,7 @@ function mountMapCanvas(initial: {
         onSelectPoint: (index: number) => selected.push(index),
         onSelectTrackPoint: (index: number) => trackSelections.push(index),
         onMeMarkerClick: () => meClicks.push(0),
+        onMyLocationClick: () => myLocationClicks.push(0),
         onDeviceMarkerClick: () => deviceClicks.push(0),
         onFenceClick: () => fenceClicks.push(0),
         onPick: (point: AMapPoint) => picks.push(point),
@@ -146,6 +148,7 @@ function mountMapCanvas(initial: {
     selectedTrackIndex,
     selected,
     meClicks,
+    myLocationClicks,
     fenceClicks,
     deviceClicks,
     trackSelections,
@@ -258,6 +261,35 @@ describe('MapCanvas me marker', () => {
     marker?.clickHandlers[0]?.()
 
     expect(meClicks).toHaveLength(1)
+  })
+})
+
+describe('MapCanvas my-location button', () => {
+  it('centres a present fix and emits my-location-click on button click', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { myLocationClicks } = mountMapCanvas({ me: { lng: 121.47, lat: 31.23 }, track })
+    await flush()
+    const centresBefore = fake.calls.setCenters.length
+
+    active!.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
+
+    expect(fake.calls.setCenters).toHaveLength(centresBefore + 1)
+    expect(fake.calls.setCenters.at(-1)).toEqual([121.47, 31.23])
+    expect(myLocationClicks).toHaveLength(1)
+  })
+
+  it('still emits my-location-click without a fix', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { myLocationClicks } = mountMapCanvas({ track })
+    await flush()
+    const centresBefore = fake.calls.setCenters.length
+
+    active!.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
+
+    expect(fake.calls.setCenters).toHaveLength(centresBefore)
+    expect(myLocationClicks).toHaveLength(1)
   })
 })
 

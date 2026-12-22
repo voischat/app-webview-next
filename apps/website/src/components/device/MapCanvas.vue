@@ -60,6 +60,7 @@ const emit = defineEmits<{
   'device-marker-click': []
   'me-marker-click': []
   'fence-click': []
+  'my-location-click': []
   'map-interaction': []
 }>()
 
@@ -578,6 +579,11 @@ function centerOnMe(): void {
   if (map.value && props.me) map.value.setCenter(pointValue(props.me))
 }
 
+function onMyLocationClick(): void {
+  centerOnMe()
+  emit('my-location-click')
+}
+
 function zoomIn(): void {
   map.value?.zoomIn()
 }
@@ -707,7 +713,7 @@ onUnmounted(() => {
       type="button"
       class="bottom-20 left-4 h-12 w-12 absolute flex items-center justify-center rounded-xl bg-surface-elevated shadow-lg"
       :aria-label="t('device.myLocation')"
-      @click="centerOnMe"
+      @click="onMyLocationClick"
     >
       <img :src="myLocationUrl" alt="" class="h-6 w-6" />
     </button>
