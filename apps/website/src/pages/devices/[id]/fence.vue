@@ -359,9 +359,7 @@ async function removeFence(): Promise<void> {
             @select="selectPanel"
           >
             <template v-if="activePanel === 'fence'">
-              <label
-                class="mt-3 min-h-14 flex items-center rounded-standard bg-surface-elevated px-4"
-              >
+              <label class="mt-3 min-h-14 flex items-center rounded-standard bg-surface-muted px-4">
                 <span class="flex-none text-2nd-body text-text-secondary">
                   {{ t('device.fenceName') }}
                 </span>
