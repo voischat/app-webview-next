@@ -179,18 +179,95 @@ describe('fence editor location wiring', () => {
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
   })
 
-  it('opens the me drawer from the map button without a fix', async () => {
+  it('opens the editor drawer on the fence tab on entry', async () => {
+    await mountFence({
+      fix: DEVICE_FIX,
+      fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
+    })
+
+    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    expect(panel?.getAttribute('aria-label')).toBe('Electronic fence')
+    expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(panel?.textContent).toContain('114.06100, 22.64800')
+    expect(panel?.textContent).toContain('Fence radius')
+    expect(panel?.textContent).toContain('300 m')
+    expect(panel?.querySelector('input[maxlength="16"]')).not.toBeNull()
+    expect(
+      [...(panel?.querySelectorAll<HTMLButtonElement>('button') ?? [])].some(
+        (button) => button.textContent?.trim() === 'Save',
+      ),
+    ).toBe(true)
+    expect(panel?.textContent).toContain('Delete fence')
+  })
+
+  it('switches the drawer between the fence and my location tabs', async () => {
     await mountFence({ source: createEmptyLocationSource() })
+
+    const panel = () => mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    expect(panel()?.getAttribute('aria-label')).toBe('Electronic fence')
+    expect(panel()?.querySelector('input[maxlength="16"]')).not.toBeNull()
+
+    const meTab = [...(panel()?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find(
+      (tab) => tab.textContent?.trim() === 'My location',
+    )
+    meTab?.click()
+    await flush()
+    await flush()
+
+    expect(panel()?.getAttribute('aria-label')).toBe('My location')
+    expect(panel()?.textContent).toContain('Getting my location')
+    expect(panel()?.querySelector('input[maxlength="16"]')).toBeNull()
+
+    const fenceTab = [...(panel()?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find(
+      (tab) => tab.textContent?.trim() === 'Electronic fence',
+    )
+    fenceTab?.click()
+    await flush()
+    await flush()
+
+    expect(panel()?.getAttribute('aria-label')).toBe('Electronic fence')
+    expect(panel()?.querySelector('input[maxlength="16"]')).not.toBeNull()
+  })
+
+  it('switches to the me tab and expands from the map button without a fix', async () => {
+    const starts: number[] = []
+    const trackingSource: RealtimeLocationSource = {
+      async permissions() {
+        return { granted: true }
+      },
+      async start() {
+        starts.push(0)
+        return { errcode: 0, errmsg: 'ok', data: { interval: 5_000, time: 30_000 } }
+      },
+      async get() {
+        return { errcode: 0, errmsg: 'ok', data: { coordType: 'gcj02', location: null } }
+      },
+    }
+    await mountFence({ source: trackingSource })
+
+    const panel = () => mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    panel()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+    await flush()
+    expect(panel()?.classList.contains('base-drawer-collapsed')).toBe(true)
 
     mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
     await flush()
     await flush()
 
-    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
-    expect(panel?.getAttribute('aria-label')).toBe('My location')
-    expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
-    expect(panel?.textContent).toContain('My live location')
-    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(0)
+    expect(panel()?.getAttribute('aria-label')).toBe('My location')
+    expect(panel()?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(panel()?.textContent).toContain('Getting my location')
+    expect(panel()?.querySelectorAll('.modal-action')).toHaveLength(1)
+
+    const retry = [...(panel()?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Try again',
+    )
+    expect(retry).toBeDefined()
+    retry?.click()
+    await flush()
+    await flush()
+
+    expect(starts).toHaveLength(2)
   })
 
   it('offers retry in the me drawer when permission is denied', async () => {

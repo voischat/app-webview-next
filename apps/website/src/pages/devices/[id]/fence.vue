@@ -142,22 +142,44 @@ const meSubject = computed<MapSubject | null>(() => {
   }
 })
 
-const meTabs = computed(() => [{ key: 'me', label: t('device.myLocation') }])
 const meRows = computed(() => (meSubject.value ? subjectRows(meSubject.value, t) : []))
-
-const selfPanelOpened = shallowRef(false)
-const selfPanelCollapsed = shallowRef(true)
-
-function openSelfPanel(): void {
-  selfPanelOpened.value = true
-  selfPanelCollapsed.value = false
-}
 
 const selfStatus = useSelfLocationStatus(realtime, t)
 const myTitle = selfStatus.titleText
 const canRetryRealtime = selfStatus.canRetry
 
+const panelTabs = computed(() => [
+  { key: 'fence' as const, label: t('device.fenceTitle') },
+  { key: 'me' as const, label: t('device.myLocation') },
+])
+const activePanel = shallowRef<'fence' | 'me'>('fence')
+const panelCollapsed = shallowRef(false)
+
+function selectPanel(key: string): void {
+  if (key !== 'fence' && key !== 'me') return
+  activePanel.value = key
+}
+
+function openSelfPanel(): void {
+  activePanel.value = 'me'
+  panelCollapsed.value = false
+}
+
 const shownPoint = computed(() => pending.value ?? center.value)
+
+const fenceSubject = computed<MapSubject | null>(() => {
+  const point = shownPoint.value
+  if (!point) return null
+  return {
+    key: 'fence',
+    label: t('device.fenceTitle'),
+    point,
+    radius: radius.value,
+    coordType: 0,
+  }
+})
+
+const fenceRows = computed(() => (fenceSubject.value ? subjectRows(fenceSubject.value, t) : []))
 
 const preview = computed<DeviceFence | null>(() => {
   const point = shownPoint.value
@@ -327,20 +349,59 @@ async function removeFence(): Promise<void> {
           </MapCanvas>
 
           <MapPointPanel
-            v-if="selfPanelOpened"
-            v-model:collapsed="selfPanelCollapsed"
-            :tabs="meTabs"
-            active="me"
-            :title="myTitle"
-            address=""
+            v-model:collapsed="panelCollapsed"
+            :tabs="panelTabs"
+            :active="activePanel"
+            :title="activePanel === 'me' ? myTitle : ''"
+            :address="activePanel === 'fence' ? centerText : ''"
             :address-pending="false"
-            :rows="meRows"
+            :rows="activePanel === 'fence' ? fenceRows : meRows"
+            @select="selectPanel"
           >
-            <template v-if="canRetryRealtime" #actions>
+            <template v-if="activePanel === 'fence'">
+              <label
+                class="mt-3 min-h-14 flex items-center rounded-standard bg-surface-elevated px-4"
+              >
+                <span class="flex-none text-2nd-body text-text-secondary">
+                  {{ t('device.fenceName') }}
+                </span>
+                <input
+                  v-model="data.name"
+                  type="text"
+                  class="ml-3 min-w-0 flex-1 bg-transparent text-right text-body outline-none placeholder:text-text-secondary"
+                  :maxlength="MAX_NAME_LENGTH"
+                  :placeholder="t('device.fenceNamePlaceholder')"
+                  :aria-label="t('device.fenceName')"
+                  @input="validateField('name')"
+                />
+              </label>
+              <FormFieldError :message="errors.name" />
+
+              <FormFieldError :message="submitError" />
+              <button
+                type="button"
+                class="mt-4 btn-primary"
+                :disabled="saveMutation.isLoading.value || pending !== null"
+                @click="save"
+              >
+                {{ saveMutation.isLoading.value ? t('device.saving') : t('device.fenceSave') }}
+              </button>
+
+              <button
+                v-if="fence"
+                type="button"
+                class="mt-3 btn-danger"
+                :disabled="removeMutation.isLoading.value"
+                @click="askRemoveFence"
+              >
+                {{ t('device.fenceDelete') }}
+              </button>
+            </template>
+            <template v-if="activePanel === 'me' && canRetryRealtime" #actions>
               <button
                 type="button"
                 class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
-                @click="realtime.start()"
+                @click="selfStatus.restart"
               >
                 {{ t('error.retry') }}
               </button>
@@ -385,57 +446,6 @@ async function removeFence(): Promise<void> {
             </div>
           </section>
         </div>
-
-        <section class="flex-none rounded-t-[28px] bg-surface-dialog px-5 pb-6 pt-4">
-          <div class="min-h-11 flex items-center justify-between">
-            <span class="flex-none text-body">{{ t('device.fenceCenter') }}</span>
-            <span class="ml-4 min-w-0 flex-1 text-right text-2nd-body text-text-secondary">
-              {{ centerText }}
-            </span>
-          </div>
-          <div class="min-h-11 flex items-center justify-between">
-            <span class="flex-none text-body">{{ t('device.fenceRadius') }}</span>
-            <span class="text-2nd-body text-text-secondary">
-              {{ t('device.fenceRadiusValue', { n: radius }) }}
-            </span>
-          </div>
-
-          <label class="mt-3 min-h-14 flex items-center rounded-standard bg-surface-elevated px-4">
-            <span class="flex-none text-2nd-body text-text-secondary">
-              {{ t('device.fenceName') }}
-            </span>
-            <input
-              v-model="data.name"
-              type="text"
-              class="ml-3 min-w-0 flex-1 bg-transparent text-right text-body outline-none placeholder:text-text-secondary"
-              :maxlength="MAX_NAME_LENGTH"
-              :placeholder="t('device.fenceNamePlaceholder')"
-              :aria-label="t('device.fenceName')"
-              @input="validateField('name')"
-            />
-          </label>
-          <FormFieldError :message="errors.name" />
-
-          <FormFieldError :message="submitError" />
-          <button
-            type="button"
-            class="mt-4 btn-primary"
-            :disabled="saveMutation.isLoading.value || pending !== null"
-            @click="save"
-          >
-            {{ saveMutation.isLoading.value ? t('device.saving') : t('device.fenceSave') }}
-          </button>
-
-          <button
-            v-if="fence"
-            type="button"
-            class="mt-3 btn-danger"
-            :disabled="removeMutation.isLoading.value"
-            @click="askRemoveFence"
-          >
-            {{ t('device.fenceDelete') }}
-          </button>
-        </section>
       </QueryState>
     </main>
 

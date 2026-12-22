@@ -128,6 +128,8 @@ watch(
           </div>
         </dl>
 
+        <slot />
+
         <div v-if="step && step.count > 1" class="mt-3 flex space-x-3">
           <button
             type="button"
