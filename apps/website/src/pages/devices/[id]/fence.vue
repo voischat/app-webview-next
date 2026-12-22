@@ -37,6 +37,8 @@ const MAX_RADIUS = 1000
 const RADIUS_STEP = 50
 const DRAWER_PEEK = 44
 
+type PanelKey = 'fence' | 'old' | 'me'
+
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
 const queryCache = useQueryCache()
@@ -84,6 +86,7 @@ const { data, errors, submitError, resetErrors, validate, validateField } = useF
 )
 
 const addresses = shallowRef(new Map<string, string>())
+const pendingAddresses = new Set<string>()
 
 let seededDeviceId: number | null = null
 
@@ -157,11 +160,13 @@ const selfStatus = useSelfLocationStatus(realtime, t)
 const myTitle = selfStatus.titleText
 const canRetryRealtime = selfStatus.canRetry
 
-const panelTabs = computed(() => [
-  { key: 'fence' as const, label: t('device.fenceTitle') },
-  { key: 'me' as const, label: t('device.myLocation') },
-])
-const activePanel = shallowRef<'fence' | 'me'>('fence')
+const panelTabs = computed(() => {
+  const tabs: { key: PanelKey; label: string }[] = [{ key: 'fence', label: t('device.fenceTitle') }]
+  if (fence.value) tabs.push({ key: 'old', label: t('device.fenceOldLocation') })
+  tabs.push({ key: 'me', label: t('device.myLocation') })
+  return tabs
+})
+const activePanel = shallowRef<PanelKey>('fence')
 const panelCollapsed = shallowRef(false)
 const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
 const panelEl = computed(() =>
@@ -175,8 +180,21 @@ const panelBottomInset = computed(
   () => (panelCollapsed.value ? DRAWER_PEEK : drawerHeight.value) + 12,
 )
 
+watch(
+  fence,
+  (stored) => {
+    if (!stored) {
+      if (activePanel.value === 'old') activePanel.value = 'fence'
+      return
+    }
+    void showAddress({ lng: stored.lng, lat: stored.lat })
+  },
+  { immediate: true },
+)
+
 function selectPanel(key: string): void {
-  if (key !== 'fence' && key !== 'me') return
+  if (key !== 'fence' && key !== 'old' && key !== 'me') return
+  if (key === 'old' && !fence.value) return
   activePanel.value = key
 }
 
@@ -190,6 +208,32 @@ const shownPoint = computed(() => pending.value ?? center.value)
 const fenceRows = computed(() => [
   { label: t('device.fenceRadius'), value: t('device.fenceRadiusValue', { n: radius.value }) },
 ])
+
+const oldPoint = computed<AMapPoint | null>(() => {
+  const stored = fence.value
+  return stored ? { lng: stored.lng, lat: stored.lat } : null
+})
+
+const oldSubject = computed<MapSubject | null>(() => {
+  const stored = fence.value
+  const point = oldPoint.value
+  if (!stored || !point) return null
+  return {
+    key: 'fence',
+    label: t('device.fenceOldLocation'),
+    point,
+    radius: stored.radius,
+    coordType: 0,
+  }
+})
+
+const oldRows = computed(() => (oldSubject.value ? subjectRows(oldSubject.value, t) : []))
+
+const oldAddress = computed(() => {
+  const point = oldPoint.value
+  if (!point) return ''
+  return addresses.value.get(pointKey(point)) || formatPoint(point)
+})
 
 const preview = computed<DeviceFence | null>(() => {
   const point = shownPoint.value
@@ -226,15 +270,37 @@ const centerText = computed(() => {
   return address.value || formatPoint(point)
 })
 
+const panelTitle = computed(() => {
+  if (activePanel.value === 'me') return myTitle.value
+  if (activePanel.value === 'old') return fence.value?.name ?? ''
+  return ''
+})
+
+const panelAddress = computed(() => {
+  if (activePanel.value === 'fence') return centerText.value || t('device.fencePickHint')
+  if (activePanel.value === 'old') return oldAddress.value
+  return ''
+})
+
+const panelRows = computed(() => {
+  if (activePanel.value === 'fence') return fenceRows.value
+  if (activePanel.value === 'old') return oldRows.value
+  return meRows.value
+})
+
 async function showAddress(point: AMapPoint): Promise<void> {
   const key = pointKey(point)
-  if (addresses.value.has(key)) return
+  if (addresses.value.has(key) || pendingAddresses.has(key)) return
+  pendingAddresses.add(key)
   try {
     const next = await reverseGeocode(point)
     const cache = new Map(addresses.value)
     cache.set(key, next)
     addresses.value = cache
-  } catch {}
+  } catch {
+  } finally {
+    pendingAddresses.delete(key)
+  }
 }
 
 function pickCenter(point: AMapPoint): void {
@@ -340,10 +406,10 @@ async function removeFence(): Promise<void> {
             v-model:collapsed="panelCollapsed"
             :tabs="panelTabs"
             :active="activePanel"
-            :title="activePanel === 'me' ? myTitle : ''"
-            :address="activePanel === 'fence' ? centerText || t('device.fencePickHint') : ''"
+            :title="panelTitle"
+            :address="panelAddress"
             :address-pending="false"
-            :rows="activePanel === 'fence' ? fenceRows : meRows"
+            :rows="panelRows"
             @select="selectPanel"
           >
             <template v-if="activePanel === 'fence'">

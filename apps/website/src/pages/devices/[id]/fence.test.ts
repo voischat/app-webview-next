@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import type { AMapClickEvent } from '~/composables/useAMap'
+import { nextTick } from 'vue'
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import { createFakeLocationSource } from '~/test/fake-location-source'
@@ -114,6 +114,49 @@ function drawerButton(tabpanel: HTMLElement | null | undefined, label: string) {
 
 function fenceTabpanel(): HTMLElement | null | undefined {
   return mounted?.host.querySelector<HTMLElement>('[role="region"] [role="tabpanel"]')
+}
+
+function mapContainer(): HTMLElement {
+  const el = mounted?.host.querySelector('.relative.z-0 > div')
+  if (!(el instanceof HTMLElement)) throw new Error('map container is missing')
+  return el
+}
+
+function mapPointPixel(
+  fake: ReturnType<typeof createFakeAmap>,
+  point: { lng: number; lat: number },
+) {
+  const mapValue = fake.calls.maps[0]
+  if (!mapValue) throw new Error('map is missing')
+  const pixel = mapValue.lngLatToContainer([point.lng, point.lat])
+  return { x: pixel.getX(), y: pixel.getY() }
+}
+
+function clickMap(target: EventTarget, type: string, x: number, y: number): void {
+  target.dispatchEvent(
+    new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true }),
+  )
+}
+
+function longPressPick(
+  fake: ReturnType<typeof createFakeAmap>,
+  point: { lng: number; lat: number },
+): void {
+  const { x, y } = mapPointPixel(fake, point)
+  vi.useFakeTimers()
+  try {
+    clickMap(mapContainer(), 'mousedown', x, y)
+    vi.advanceTimersByTime(600)
+    clickMap(window, 'mouseup', x, y)
+  } finally {
+    vi.useRealTimers()
+  }
+}
+
+function tabLabels(): string[] {
+  return [...(mounted?.host.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].map(
+    (tab) => tab.textContent?.trim() ?? '',
+  )
 }
 
 function fillFenceName(name: string): void {
@@ -384,7 +427,33 @@ describe('fence editor location wiring', () => {
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
   })
 
-  it('sets a pending centre from a map tap with cancel and save in the drawer', async () => {
+  it('shows the long-press hint on a map tap without setting a pending centre', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, locale: 'zh-CN' })
+    const point = { lng: 114.07, lat: 22.65 }
+    const { x, y } = mapPointPixel(fake, point)
+    const fitsBefore = fake.calls.fits.length
+
+    vi.useFakeTimers()
+    try {
+      clickMap(mapContainer(), 'mousedown', x, y)
+      vi.advanceTimersByTime(120)
+      clickMap(window, 'mouseup', x, y)
+      await nextTick()
+
+      expect(mounted?.host.textContent).toContain('长按设置围栏')
+      expect(drawerButton(fenceTabpanel(), '取消')).toBeUndefined()
+      expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
+      expect(fake.calls.fits).toHaveLength(fitsBefore)
+
+      vi.advanceTimersByTime(1600)
+      await nextTick()
+      expect(mounted?.host.textContent).not.toContain('长按设置围栏')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('sets a pending centre from a map long press with cancel and save in the drawer', async () => {
     const fake = await mountFence({
       fix: DEVICE_FIX,
       fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
@@ -392,9 +461,7 @@ describe('fence editor location wiring', () => {
     const fitsBefore = fake.calls.fits.length
     const centresBefore = fake.calls.setCenters.length
 
-    // SAFETY: the fake map merges this lnglat into the event its handler sees.
-    const pick = { lnglat: { lng: 114.07, lat: 22.65 } } as AMapClickEvent
-    fake.calls.mapHandlers.click?.[0]?.(pick)
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
 
     expect(document.body.textContent).not.toContain('Set the fence here?')
@@ -417,9 +484,7 @@ describe('fence editor location wiring', () => {
       fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
     })
 
-    // SAFETY: the fake map merges this lnglat into the event its handler sees.
-    const pick = { lnglat: { lng: 114.07, lat: 22.65 } } as AMapClickEvent
-    fake.calls.mapHandlers.click?.[0]?.(pick)
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
     expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
 
@@ -439,9 +504,7 @@ describe('fence editor location wiring', () => {
     const fake = await mountFence()
     apiMocks.setDeviceFence.mockResolvedValue(undefined)
 
-    // SAFETY: the fake map merges this lnglat into the event its handler sees.
-    const pick = { lnglat: { lng: 114.07, lat: 22.65 } } as AMapClickEvent
-    fake.calls.mapHandlers.click?.[0]?.(pick)
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
 
     fillFenceName('Home')
@@ -463,9 +526,7 @@ describe('fence editor location wiring', () => {
     const fake = await mountFence({ answer: answer.promise })
     apiMocks.setDeviceFence.mockResolvedValue(undefined)
 
-    // SAFETY: the fake map merges this lnglat into the event its handler sees.
-    const pick = { lnglat: { lng: 114.07, lat: 22.65 } } as AMapClickEvent
-    fake.calls.mapHandlers.click?.[0]?.(pick)
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
 
     fillFenceName('Home')
@@ -609,6 +670,75 @@ describe('fence drawer radius control', () => {
     expect(rowValue()).toBe('250 m')
     expect(slider()?.value).toBe('250')
     expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(250)
+  })
+})
+
+describe('fence editor old location tab', () => {
+  const STORED: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+
+  function selectTab(label: string): void {
+    const tab = [...(mounted?.host.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find(
+      (item) => item.textContent?.trim() === label,
+    )
+    tab?.click()
+  }
+
+  function tabAddress(): string {
+    return fenceTabpanel()?.querySelector('p[aria-live="polite"]')?.textContent?.trim() ?? ''
+  }
+
+  it('shows the stored fence location and radius on the old tab', async () => {
+    await mountFence({
+      fix: DEVICE_FIX,
+      fence: STORED,
+      geocoder: [{ status: 'complete', address: '广东省深圳市龙岗区坂田街道神舟天运大厦' }],
+    })
+
+    expect(tabLabels()).toEqual(['Electronic fence', 'Fence location (old)', 'My location'])
+    await vi.waitFor(
+      () => {
+        expect(mounted?.host.textContent).toContain('神舟天运大厦')
+      },
+      { timeout: 3000 },
+    )
+
+    const tabpanel = fenceTabpanel()
+    tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
+    await flush()
+    expect(tabpanel?.querySelector('dd')?.textContent?.trim()).toBe('350 m')
+
+    selectTab('Fence location (old)')
+    await flush()
+
+    const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+    expect(panel?.getAttribute('aria-label')).toBe('Fence location (old)')
+    expect(tabAddress()).toBe('广东省深圳市龙岗区坂田街道神舟天运大厦')
+    expect(panel?.textContent).toContain('Home')
+    expect(
+      [...(tabpanel?.querySelectorAll('dt') ?? [])].map((dt) => dt.textContent?.trim()),
+    ).toEqual(['Coordinates', 'Fence radius', 'Coordinate system'])
+    expect(
+      [...(tabpanel?.querySelectorAll('dd') ?? [])].map((dd) => dd.textContent?.trim()),
+    ).toEqual(['114.061000, 22.648000', '300 m', 'GCJ-02'])
+    expect(tabpanel?.querySelector('input[maxlength="16"]')).toBeNull()
+    expect(tabpanel?.querySelector('input[type="range"]')).toBeNull()
+    expect(drawerButton(tabpanel, 'Save')).toBeUndefined()
+  })
+
+  it('hides the old location tab when the device has no stored fence', async () => {
+    await mountFence({ fix: DEVICE_FIX })
+
+    expect(tabLabels()).toEqual(['Electronic fence', 'My location'])
+    expect(mounted?.host.textContent).not.toContain('Fence location (old)')
+  })
+
+  it('falls back to five-decimal coordinates on the old tab while the address lookup fails', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    selectTab('Fence location (old)')
+    await flush()
+    await flush()
+
+    expect(tabAddress()).toBe('114.06100, 22.64800')
   })
 })
 
