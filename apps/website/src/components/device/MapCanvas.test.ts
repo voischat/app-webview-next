@@ -789,6 +789,45 @@ describe('MapCanvas viewer taps', () => {
     expect(fake.calls.circleCalls[0]?.options.bubble).toBe(true)
     expect(fake.calls.circleCalls[0]?.clickHandlers).toHaveLength(0)
   })
+
+  it('draws the named centre marker and opens the fence subject when the viewer taps it', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { fenceClicks } = mountMapCanvas({ fence: FENCE })
+    await flush()
+
+    const centre = fake.calls.markers.find((marker) => marker.title === 'Fence centre')
+    expect(centre?.position).toEqual([FENCE.lng, FENCE.lat])
+    expect(centre?.bubble).toBe(false)
+    expect(markerElement(centre).textContent).toBe('Home')
+    expect(centre?.clickHandlers).toHaveLength(1)
+
+    centre?.clickHandlers[0]?.({ originEvent: new Event('mouseup', { cancelable: true }) })
+    expect(fenceClicks).toHaveLength(1)
+  })
+
+  it('draws the fallback centre pin in the viewer when the fence has no name', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: { ...FENCE, name: '   ' } })
+    await flush()
+
+    const centre = fake.calls.markers.find((marker) => marker.title === 'Fence centre')
+    const content = markerElement(centre)
+    expect(content.tagName).toBe('IMG')
+    expect(content.querySelector('span')).toBeNull()
+  })
+
+  it('leaves the fence centre marker to the editor picker', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: FENCE, picker: true })
+    await flush()
+
+    const centre = fake.calls.markers.find((marker) => marker.title === 'Fence centre')
+    expect(centre?.bubble).toBe(true)
+    expect(centre?.clickHandlers).toHaveLength(0)
+  })
 })
 
 describe('MapCanvas editor fit band', () => {
@@ -1007,12 +1046,16 @@ describe('MapCanvas editing mode', () => {
     expect(fake.calls.destroys).toBe(0)
     expect(container.classList.contains('map-picker-surface')).toBe(false)
     expect(fake.calls.removes.flat()).toContain(centrePin?.markerRef)
-    expect(fake.calls.markers.filter((marker) => marker.title === 'Fence centre')).toHaveLength(1)
+    const viewerPin = fake.calls.markers.filter((marker) => marker.title === 'Fence centre').at(-1)
+    expect(viewerPin).not.toBe(centrePin)
+    expect(viewerPin?.bubble).toBe(false)
+    expect(markerElement(viewerPin).textContent).toBe('Home')
     const circle = fake.calls.circleCalls.at(-1)
     expect(circle?.options.bubble).toBeFalsy()
     expect(circle?.clickHandlers).toHaveLength(1)
     circle?.clickHandlers[0]?.({ originEvent: new Event('mouseup', { cancelable: true }) })
-    expect(fenceClicks).toHaveLength(1)
+    viewerPin?.clickHandlers[0]?.({ originEvent: new Event('mouseup', { cancelable: true }) })
+    expect(fenceClicks).toHaveLength(2)
     expect(fake.calls.fitAvoids.at(-1)).toEqual([80, 120, 80, 104])
     expect(fake.calls.fitImmediate.at(-1)).toBe(false)
     expect(fake.calls.fits.at(-1)).toHaveLength(3)

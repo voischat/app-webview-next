@@ -543,18 +543,16 @@ function drawOverlays(): void {
     })
     nextOverlays.push(fenceCircle)
     if (!editorMode.value) onOverlayTap(fenceCircle, () => emit('fence-click'))
-    if (editorMode.value) {
-      const label = props.fence.name.trim()
-      nextOverlays.push(
-        new amap.value.Marker({
-          position: pointValue(props.fence),
-          title: t('device.fenceCenter'),
-          content: label ? fenceCenterMarkerContent(label) : fenceCenterPinContent(),
-          offset: label ? [0, 0] : [-26.5, -51],
-          bubble: true,
-        }),
-      )
-    }
+    const label = props.fence.name.trim()
+    const fenceCenter = new amap.value.Marker({
+      position: pointValue(props.fence),
+      title: t('device.fenceCenter'),
+      content: label ? fenceCenterMarkerContent(label) : fenceCenterPinContent(),
+      offset: label ? [0, 0] : [-26.5, -51],
+      bubble: editorMode.value,
+    })
+    if (!editorMode.value) onOverlayTap(fenceCenter, () => emit('fence-click'))
+    nextOverlays.push(fenceCenter)
     fenceCircleForFit = fenceCircle
   }
   if (props.points) {
