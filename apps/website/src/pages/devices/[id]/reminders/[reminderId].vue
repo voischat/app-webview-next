@@ -4,6 +4,7 @@ import { computed, nextTick, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
+import ReminderTimeWheel from '~/components/device/ReminderTimeWheel.vue'
 import FieldEditModal from '~/components/FieldEditModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
@@ -58,13 +59,6 @@ function currentTime(): string {
 }
 
 const time = shallowRef(currentTime())
-
-const timeLabel = computed(() => {
-  const [hours, minutes] = time.value.split(':').map(Number)
-  const hour12 = hours % 12 === 0 ? 12 : hours % 12
-  const period = hours < 12 ? t('device.reminderAM') : t('device.reminderPM')
-  return `${period} ${hour12}:${String(minutes).padStart(2, '0')}`
-})
 const content = shallowRef('')
 const repeat = shallowRef<ReminderRepeat>('once')
 const repeatDays = shallowRef<number[]>([])
@@ -304,13 +298,6 @@ function saveContent(value: string): void {
   editingContent.value = false
 }
 
-function onTimeInput(event: Event): void {
-  const input = event.target
-  if (!(input instanceof HTMLInputElement)) return
-  time.value = input.value || time.value
-  input.value = time.value
-}
-
 const headerTitle = computed(() =>
   isEdit.value ? t('device.reminderEdit') : t('device.reminderNew'),
 )
@@ -335,17 +322,8 @@ const headerTitle = computed(() =>
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <FormFieldError :message="submitError" />
 
-        <section class="card relative flex items-center justify-center py-6">
-          <span class="text-title">{{ timeLabel }}</span>
-
-          <input
-            :value="time"
-            type="time"
-            :aria-label="t('device.reminderTime')"
-            class="absolute inset-0 h-full w-full opacity-0"
-            tabindex="-1"
-            @input="onTimeInput"
-          />
+        <section class="card reminder-time-card flex items-center justify-center">
+          <ReminderTimeWheel v-model="time" />
         </section>
 
         <div class="mt-4 space-y-3">
@@ -460,3 +438,10 @@ const headerTitle = computed(() =>
     </BaseModal>
   </div>
 </template>
+
+<style scoped>
+.reminder-time-card {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+</style>

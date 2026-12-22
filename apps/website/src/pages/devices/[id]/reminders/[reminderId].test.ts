@@ -82,22 +82,85 @@ function typeDialogText(value: string): void {
   input.dispatchEvent(new Event('input'))
 }
 
-describe('reminder time picker reset', () => {
-  it('keeps the current time label and value when the native picker clears the input', async () => {
-    const page = await mountReminder('/devices/1/reminders')
-    const input = page.host.querySelector<HTMLInputElement>('input[type="time"]')
-    if (!input) throw new Error('time input is missing')
-    const label = input.closest('section')?.querySelector('.text-title')
-    const before = label?.textContent
-    expect(before).toMatch(/^(上午|下午) \d{1,2}:\d{2}$/)
+function listbox(host: HTMLElement, label: string): HTMLElement {
+  const box = [...host.querySelectorAll<HTMLElement>('[role="listbox"]')].find(
+    (item) => item.getAttribute('aria-label') === label,
+  )
+  if (!box) throw new Error(`${label} listbox is missing`)
+  return box
+}
 
-    input.value = ''
-    input.dispatchEvent(new Event('input', { bubbles: true }))
+function optionOf(host: HTMLElement, columnLabel: string, optionLabel: string): HTMLElement {
+  const option = [
+    ...listbox(host, columnLabel).querySelectorAll<HTMLElement>(
+      '[role="option"]:not([aria-hidden="true"])',
+    ),
+  ].find((item) => item.textContent?.trim() === optionLabel)
+  if (!option) throw new Error(`${optionLabel} option is missing`)
+  return option
+}
+
+function selectedLabels(host: HTMLElement): string[] {
+  return [
+    ...host.querySelectorAll<HTMLElement>(
+      '[role="option"][aria-selected="true"]:not([aria-hidden="true"])',
+    ),
+  ].map((item) => item.textContent?.trim() ?? '')
+}
+
+describe('reminder edit time wheel', () => {
+  it('loads the existing time into the wheel and saves the edited time', async () => {
+    apiMocks.updateDeviceReminder.mockResolvedValue(undefined)
+    const page = await mountReminder('/devices/1/reminders/7')
+
+    expect(selectedLabels(page.host)).toEqual(['上午', '8', '00'])
+    for (const label of ['时段', '时', '分']) {
+      expect(
+        listbox(page.host, label).querySelectorAll(
+          '[role="option"][aria-selected="true"]:not([aria-hidden="true"])',
+        ),
+      ).toHaveLength(1)
+    }
+
+    optionOf(page.host, '时段', '下午').click()
+    await flush()
+    optionOf(page.host, '时', '9').click()
     await flush()
 
-    expect(label?.textContent).toBe(before)
-    expect(input.value).toMatch(/^\d{2}:\d{2}$/)
-    expect(page.host.textContent).not.toContain('undefined')
+    expect(selectedLabels(page.host)).toEqual(['下午', '9', '00'])
+
+    buttonWith(page.host, '确定').click()
+    await flush()
+
+    expect(apiMocks.updateDeviceReminder).toHaveBeenCalledWith(1, 7, {
+      time: '21:00',
+      content: '起床',
+      repeat: 'once',
+      repeatDays: [],
+      ringDuration: 30,
+      repeatCount: 3,
+      repeatInterval: 5,
+    })
+    expect(showToast).toHaveBeenCalledWith('提醒已保存。')
+  })
+
+  it('writes a clicked minute into the saved time', async () => {
+    apiMocks.updateDeviceReminder.mockResolvedValue(undefined)
+    const page = await mountReminder('/devices/1/reminders/7')
+
+    optionOf(page.host, '分', '15').click()
+    await flush()
+
+    expect(selectedLabels(page.host)).toEqual(['上午', '8', '15'])
+
+    buttonWith(page.host, '确定').click()
+    await flush()
+
+    expect(apiMocks.updateDeviceReminder).toHaveBeenCalledWith(
+      1,
+      7,
+      expect.objectContaining({ time: '08:15' }),
+    )
   })
 })
 
