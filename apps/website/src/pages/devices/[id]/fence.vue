@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
-import { computed, onMounted, shallowRef, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import {
+  computed,
+  onMounted,
+  shallowRef,
+  useTemplateRef,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
@@ -27,6 +35,7 @@ const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
 const MIN_RADIUS = 200
 const MAX_RADIUS = 1000
 const RADIUS_STEP = 50
+const DRAWER_PEEK = 44
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
@@ -154,6 +163,17 @@ const panelTabs = computed(() => [
 ])
 const activePanel = shallowRef<'fence' | 'me'>('fence')
 const panelCollapsed = shallowRef(false)
+const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
+const panelEl = computed(() =>
+  panelRef.value?.$el instanceof HTMLElement ? panelRef.value.$el : null,
+)
+const drawerHeight = shallowRef(0)
+useResizeObserver(panelEl, () => {
+  drawerHeight.value = panelEl.value ? Math.ceil(panelEl.value.getBoundingClientRect().height) : 0
+})
+const panelBottomInset = computed(
+  () => (panelCollapsed.value ? DRAWER_PEEK : drawerHeight.value) + 12,
+)
 
 function selectPanel(key: string): void {
   if (key !== 'fence' && key !== 'me') return
@@ -167,19 +187,9 @@ function openSelfPanel(): void {
 
 const shownPoint = computed(() => pending.value ?? center.value)
 
-const fenceSubject = computed<MapSubject | null>(() => {
-  const point = shownPoint.value
-  if (!point) return null
-  return {
-    key: 'fence',
-    label: t('device.fenceTitle'),
-    point,
-    radius: radius.value,
-    coordType: 0,
-  }
-})
-
-const fenceRows = computed(() => (fenceSubject.value ? subjectRows(fenceSubject.value, t) : []))
+const fenceRows = computed(() => [
+  { label: t('device.fenceRadius'), value: t('device.fenceRadiusValue', { n: radius.value }) },
+])
 
 const preview = computed<DeviceFence | null>(() => {
   const point = shownPoint.value
@@ -322,6 +332,7 @@ async function removeFence(): Promise<void> {
             :fence-from="fenceFrom"
             :anchor="pending"
             :fit-nonce="fitNonce"
+            :bottom-inset="panelBottomInset"
             @pick="pickCenter"
             @my-location-click="openSelfPanel"
           >
@@ -349,6 +360,7 @@ async function removeFence(): Promise<void> {
           </MapCanvas>
 
           <MapPointPanel
+            ref="panel"
             v-model:collapsed="panelCollapsed"
             :tabs="panelTabs"
             :active="activePanel"
@@ -359,7 +371,7 @@ async function removeFence(): Promise<void> {
             @select="selectPanel"
           >
             <template v-if="activePanel === 'fence'">
-              <label class="mt-3 min-h-14 flex items-center rounded-standard bg-surface-muted px-4">
+              <label class="mt-2 min-h-12 flex items-center rounded-standard bg-surface-muted px-4">
                 <span class="flex-none text-2nd-body text-text-secondary">
                   {{ t('device.fenceName') }}
                 </span>
@@ -378,7 +390,7 @@ async function removeFence(): Promise<void> {
               <FormFieldError :message="submitError" />
               <button
                 type="button"
-                class="mt-4 btn-primary"
+                class="mt-3 btn-primary"
                 :disabled="saveMutation.isLoading.value || pending !== null"
                 @click="save"
               >

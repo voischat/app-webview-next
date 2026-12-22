@@ -97,7 +97,10 @@ watch(
         :role="hasTabs ? 'tabpanel' : undefined"
         :aria-labelledby="hasTabs ? tabId(active) : undefined"
       >
-        <p class="min-h-6 flex items-center text-small text-text-secondary">
+        <p
+          v-if="title || (step && step.count > 1)"
+          class="min-h-6 flex items-center text-small text-text-secondary"
+        >
           <span v-if="title">{{ title }}</span>
           <span v-if="step && step.count > 1" class="ml-2"
             >{{ step.index + 1 }}/{{ step.count }}</span

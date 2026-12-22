@@ -50,6 +50,7 @@ export interface FakeAmapCalls {
   circleCalls: CircleCall[]
   fits: AMapOverlay[][]
   fitAvoids: number[][]
+  fitImmediate: boolean[]
   circles: number
   polylines: number
   setCenters: [number, number][]
@@ -134,9 +135,10 @@ class FakeMap implements AMapMap {
       avoid: avoid ?? [],
     })
   }
-  setFitView(overlays?: AMapOverlay[], _immediately?: boolean, avoid?: number[]): void {
+  setFitView(overlays?: AMapOverlay[], immediately?: boolean, avoid?: number[]): void {
     activeCalls?.fits.push(overlays ?? [])
     activeCalls?.fitAvoids.push(avoid ?? [])
+    activeCalls?.fitImmediate.push(immediately ?? false)
   }
   zoomIn(): void {}
   zoomOut(): void {}
@@ -285,6 +287,7 @@ export function createFakeAmap(webgl = true, geocoder: FakeGeocoderResponse[] | 
     circleCalls: [],
     fits: [],
     fitAvoids: [],
+    fitImmediate: [],
     circles: 0,
     polylines: 0,
     setCenters: [],

@@ -130,6 +130,29 @@ describe('MapPointPanel rows', () => {
   })
 })
 
+describe('MapPointPanel title line', () => {
+  it('omits the title line when there is no title or step', async () => {
+    mountPanel({ title: '' })
+    await flush()
+
+    expect(addressLine().previousElementSibling).toBeNull()
+  })
+
+  it('shows the step counter in the title line when the title is empty', async () => {
+    mountPanel({ title: '', step: { index: 0, count: 3 } })
+    await flush()
+
+    expect(addressLine().previousElementSibling?.textContent).toContain('1/3')
+  })
+
+  it('shows the title above the address', async () => {
+    mountPanel({ title: 'Device location' })
+    await flush()
+
+    expect(addressLine().previousElementSibling?.textContent).toContain('Device location')
+  })
+})
+
 describe('MapPointPanel tabs', () => {
   it('labels the region with the active tab and shows no chip row for one tab', async () => {
     mountPanel({})

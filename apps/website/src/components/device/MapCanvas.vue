@@ -47,9 +47,11 @@ const props = withDefaults(
     focus?: AMapPoint | AMapPoint[] | null
     focusInsets?: { top: number; bottom: number }
     picker?: boolean
+    bottomInset?: number
   }>(),
   {
     focusInsets: () => ({ top: 0, bottom: 300 }),
+    bottomInset: 0,
   },
 )
 
@@ -89,15 +91,14 @@ const FOCUS_ZOOM = 16
 const FOCUS_MARGIN = 16
 const FOCUS_FIT_SIDES = [80, 104]
 type FitAvoid = [top: number, bottom: number, left: number, right: number]
-const EDITOR_DRAWER_BAND = 500
-const EDITOR_FIT_AVOID: FitAvoid = [80, EDITOR_DRAWER_BAND, 40, 40]
 const EDITOR_PICK_PAN = 32
 const EDITOR_CAMERA_DURATION = 450
 let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
 const ANCHOR_PREFERRED_SIDE: 'above' | 'below' = 'below'
 const ANCHOR_CARD_HEIGHT = 104
-const ANCHOR_BOTTOM_CHROME = EDITOR_DRAWER_BAND
+const editorAvoid = computed<FitAvoid>(() => [80, Math.max(40, props.bottomInset), 40, 40])
+const anchorBottomChrome = computed(() => Math.max(32, props.bottomInset))
 
 const anchorPosition = shallowRef<{
   left: number
@@ -140,8 +141,8 @@ function updateAnchorPosition(): void {
     const min = side === 'above' ? 80 + ANCHOR_CARD_HEIGHT : 80
     const max =
       side === 'above'
-        ? height - ANCHOR_BOTTOM_CHROME
-        : height - ANCHOR_BOTTOM_CHROME - ANCHOR_CARD_HEIGHT
+        ? height - anchorBottomChrome.value
+        : height - anchorBottomChrome.value - ANCHOR_CARD_HEIGHT
     return { natural, clamped: Math.min(Math.max(natural, min), max) }
   }
   const preferred = cardTop(ANCHOR_PREFERRED_SIDE)
@@ -512,7 +513,7 @@ function drawOverlays(): void {
     lat: props.fence.lat,
     radius: props.fence.radius,
   }
-  map.value.setFitView([fenceCircleForFit], fitted != null, EDITOR_FIT_AVOID)
+  map.value.setFitView([fenceCircleForFit], fitted != null, editorAvoid.value)
 }
 
 onMounted(async () => {
@@ -623,7 +624,18 @@ watch(
   () => props.fitNonce,
   () => {
     if (!map.value || !props.picker || !fenceCircleForFit) return
-    map.value.setFitView([fenceCircleForFit], false, EDITOR_FIT_AVOID)
+    map.value.setFitView([fenceCircleForFit], true, editorAvoid.value)
+  },
+)
+
+watch(
+  () => props.bottomInset,
+  () => {
+    if (!props.picker) return
+    updateAnchorPosition()
+    if (map.value && fenceCircleForFit && lastFitted) {
+      map.value.setFitView([fenceCircleForFit], true, editorAvoid.value)
+    }
   },
 )
 

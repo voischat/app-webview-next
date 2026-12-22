@@ -90,6 +90,8 @@ function mountMapCanvas(initial: {
   focus?: AMapPoint | AMapPoint[] | null
   focusInsets?: { top: number; bottom: number }
   picker?: boolean
+  bottomInset?: number
+  fitNonce?: number
 }) {
   const marker = shallowRef<AMapPoint | null>(initial.marker ?? null)
   const focus = shallowRef<AMapPoint | AMapPoint[] | null>(initial.focus ?? null)
@@ -100,6 +102,8 @@ function mountMapCanvas(initial: {
   const fenceFrom = shallowRef<(AMapPoint & { radius?: number }) | null>(initial.fenceFrom ?? null)
   const selectedPointIndex = shallowRef<number | null>(initial.selectedPointIndex ?? null)
   const selectedTrackIndex = shallowRef<number | null>(initial.selectedTrackIndex ?? null)
+  const bottomInset = shallowRef(initial.bottomInset ?? 0)
+  const fitNonce = shallowRef(initial.fitNonce ?? 0)
   const selected: number[] = []
   const meClicks: number[] = []
   const myLocationClicks: number[] = []
@@ -126,6 +130,8 @@ function mountMapCanvas(initial: {
         focus: focus.value,
         focusInsets: initial.focusInsets,
         picker: initial.picker,
+        bottomInset: bottomInset.value,
+        fitNonce: fitNonce.value,
         onSelectPoint: (index: number) => selected.push(index),
         onSelectTrackPoint: (index: number) => trackSelections.push(index),
         onMeMarkerClick: () => meClicks.push(0),
@@ -157,6 +163,8 @@ function mountMapCanvas(initial: {
     center,
     focus,
     fenceFrom,
+    bottomInset,
+    fitNonce,
   }
 }
 
@@ -774,6 +782,68 @@ describe('MapCanvas viewer taps', () => {
 
     expect(fake.calls.circleCalls[0]?.options.bubble).toBe(true)
     expect(fake.calls.circleCalls[0]?.clickHandlers).toHaveLength(0)
+  })
+})
+
+describe('MapCanvas editor fit band', () => {
+  it('keeps the fence circle above the inset chrome', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
+    await flush()
+
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([80, 320, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+  })
+
+  it('never shrinks the bottom avoid below 40 on a short band', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 12 })
+    await flush()
+
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([80, 40, 40, 40])
+  })
+
+  it('refits immediately with the new avoid when the inset changes after the entry fit', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { bottomInset } = mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
+    await flush()
+    const fits = fake.calls.fits.length
+
+    bottomInset.value = 200
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(fits + 1)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([80, 200, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(true)
+  })
+
+  it('leaves the viewer fit alone when the inset changes', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { bottomInset } = mountMapCanvas({ fence: FENCE, bottomInset: 200 })
+    await flush()
+    const fits = fake.calls.fits.length
+
+    bottomInset.value = 320
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(fits)
+  })
+
+  it('fits immediately with the current inset when a pick is confirmed', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { fitNonce } = mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
+    await flush()
+
+    fitNonce.value += 1
+    await nextTick()
+
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([80, 320, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(true)
   })
 })
 

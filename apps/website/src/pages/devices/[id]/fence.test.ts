@@ -4,6 +4,7 @@ import type { AMapClickEvent } from '~/composables/useAMap'
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import { createFakeLocationSource } from '~/test/fake-location-source'
+import { installJsdomStubs } from '~/test/jsdom'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { BridgeLocation } from '~/bridge/location-bridge'
 import { LOCATION_ERR_PERMISSION_DENIED } from '~/bridge/location-bridge'
@@ -189,8 +190,12 @@ describe('fence editor location wiring', () => {
     expect(panel?.getAttribute('aria-label')).toBe('Electronic fence')
     expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
     expect(panel?.textContent).toContain('114.06100, 22.64800')
+    expect([...(panel?.querySelectorAll('dt') ?? [])].map((dt) => dt.textContent)).toEqual([
+      'Fence radius',
+    ])
     expect(panel?.textContent).toContain('Fence radius')
     expect(panel?.textContent).toContain('300 m')
+    expect(panel?.textContent).not.toContain('Coordinate')
     expect(panel?.querySelector('input[maxlength="16"]')).not.toBeNull()
     expect(
       [...(panel?.querySelectorAll<HTMLButtonElement>('button') ?? [])].some(
@@ -386,6 +391,80 @@ describe('fence editor location wiring', () => {
       ...(mounted?.host.querySelectorAll<HTMLButtonElement>('button') ?? []),
     ].some((button) => button.textContent?.trim() === 'Confirm')
     expect(stillPending).toBe(false)
+  })
+})
+
+describe('fence editor fit band', () => {
+  function recordResizeObservers() {
+    installJsdomStubs()
+    const records: { trigger(): void; elements: Element[] }[] = []
+    class RecordingResizeObserver implements ResizeObserver {
+      record: { trigger(): void; elements: Element[] }
+      constructor(callback: ResizeObserverCallback) {
+        this.record = { trigger: () => callback([], this), elements: [] }
+        records.push(this.record)
+      }
+      observe(element: Element): void {
+        this.record.elements.push(element)
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    const original = window.ResizeObserver
+    vi.stubGlobal('ResizeObserver', RecordingResizeObserver)
+    window.ResizeObserver = RecordingResizeObserver
+    return {
+      records,
+      restore() {
+        vi.unstubAllGlobals()
+        window.ResizeObserver = original
+      },
+    }
+  }
+
+  async function withMeasuredDrawer(
+    height: number,
+    run: (result: { fake: FakeAmapCalls; panel: HTMLElement }) => void | Promise<void>,
+  ) {
+    const recorder = recordResizeObservers()
+    let rect: { mockRestore(): void } | null = null
+    try {
+      const { calls } = await mountFence({
+        fix: DEVICE_FIX,
+        fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
+      })
+      const panel = mounted?.host.querySelector<HTMLElement>('[role="region"]')
+      if (!panel) throw new Error('panel is missing')
+      const record = recorder.records.find((item) => item.elements.includes(panel))
+      if (!record) throw new Error('drawer observer is missing')
+      // SAFETY: the drawer measurement reads only height from the returned rect.
+      rect = vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({ height } as DOMRect)
+      record.trigger()
+      await flush()
+      await flush()
+      await run({ fake: calls, panel })
+    } finally {
+      rect?.mockRestore()
+      recorder.restore()
+    }
+  }
+
+  it('fits the picker with the measured drawer height', async () => {
+    await withMeasuredDrawer(433, ({ fake }) => {
+      expect(fake.fitAvoids.at(-1)).toEqual([80, 445, 40, 40])
+      expect(fake.fitImmediate.at(-1)).toBe(true)
+    })
+  })
+
+  it('refits the picker to the peek band when the drawer folds', async () => {
+    await withMeasuredDrawer(433, async ({ fake, panel }) => {
+      panel.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+      await flush()
+      await flush()
+
+      expect(fake.fitAvoids.at(-1)).toEqual([80, 56, 40, 40])
+      expect(fake.fitImmediate.at(-1)).toBe(true)
+    })
   })
 })
 
