@@ -88,14 +88,16 @@ const SHARED_FIT_AVOID = [80, 120, 80, 104]
 const FOCUS_ZOOM = 16
 const FOCUS_MARGIN = 16
 const FOCUS_FIT_SIDES = [80, 104]
-const EDITOR_FIT_AVOID: [number, number, number, number] = [80, 40, 380, 40]
+type FitAvoid = [top: number, bottom: number, left: number, right: number]
+const EDITOR_DRAWER_BAND = 500
+const EDITOR_FIT_AVOID: FitAvoid = [80, EDITOR_DRAWER_BAND, 40, 40]
 const EDITOR_PICK_PAN = 32
 const EDITOR_CAMERA_DURATION = 450
 let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
 const ANCHOR_PREFERRED_SIDE: 'above' | 'below' = 'below'
 const ANCHOR_CARD_HEIGHT = 104
-const ANCHOR_BOTTOM_CHROME = 32
+const ANCHOR_BOTTOM_CHROME = EDITOR_DRAWER_BAND
 
 const anchorPosition = shallowRef<{
   left: number
