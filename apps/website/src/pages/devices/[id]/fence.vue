@@ -25,10 +25,14 @@ import { createPageLocationSource, useRealtimeLocation } from '~/composables/use
 import { useSelfLocationStatus } from '~/composables/useSelfLocationStatus'
 import { useFormValidation } from '~/composables/useFormValidation'
 import { useToast } from '~/composables/useToast'
+import { featureSupported } from '~/bridge/feature-bridge'
+import { navigateTo } from '~/bridge/navigation-bridge'
 import { deleteDeviceFence, getDeviceFence, setDeviceFence, type DeviceFence } from '~/api/device'
 import { MAX_NAME_LENGTH, nameSchema } from '~/utils/field-schema'
 import { object } from 'valibot'
+import { openExternalUrl } from '~/utils/external-navigation'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
+import { buildAmapNavigationUrl } from '~/utils/geo/shared-points'
 import { toMapPoint } from '~/utils/geo/track'
 
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
@@ -64,6 +68,7 @@ const deviceMapPoint = computed(() => (deviceFix.value ? toMapPoint(deviceFix.va
 
 const center = shallowRef<AMapPoint | null>(null)
 const pending = shallowRef<AMapPoint | null>(null)
+const editing = shallowRef(false)
 const fitNonce = shallowRef(0)
 const radius = shallowRef(300)
 const picked = shallowRef(false)
@@ -125,6 +130,15 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => state.value.status,
+  (status) => {
+    if (status !== 'success') return
+    editing.value = fence.value == null
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
   showToast(t('device.fencePickHint'), { type: 'info' })
 })
@@ -161,8 +175,12 @@ const myTitle = selfStatus.titleText
 const canRetryRealtime = selfStatus.canRetry
 
 const panelTabs = computed(() => {
-  const tabs: { key: PanelKey; label: string }[] = [{ key: 'fence', label: t('device.fenceTitle') }]
-  if (fence.value) tabs.push({ key: 'old', label: t('device.fenceOldLocation') })
+  const tabs: { key: PanelKey; label: string }[] = [
+    { key: 'fence', label: t('device.fenceLocation') },
+  ]
+  if (fence.value && pending.value) {
+    tabs.push({ key: 'old', label: t('device.fenceOldLocation') })
+  }
   tabs.push({ key: 'me', label: t('device.myLocation') })
   return tabs
 })
@@ -192,9 +210,13 @@ watch(
   { immediate: true },
 )
 
+watch(pending, (value) => {
+  if (!value && activePanel.value === 'old') activePanel.value = 'fence'
+})
+
 function selectPanel(key: string): void {
   if (key !== 'fence' && key !== 'old' && key !== 'me') return
-  if (key === 'old' && !fence.value) return
+  if (key === 'old' && !(fence.value && pending.value)) return
   activePanel.value = key
 }
 
@@ -222,6 +244,7 @@ const oldSubject = computed<MapSubject | null>(() => {
     key: 'fence',
     label: t('device.fenceOldLocation'),
     point,
+    name: stored.name,
     radius: stored.radius,
     coordType: 0,
   }
@@ -272,19 +295,20 @@ const centerText = computed(() => {
 
 const panelTitle = computed(() => {
   if (activePanel.value === 'me') return myTitle.value
-  if (activePanel.value === 'old') return fence.value?.name ?? ''
   return ''
 })
 
 const panelAddress = computed(() => {
-  if (activePanel.value === 'fence') return centerText.value || t('device.fencePickHint')
+  if (activePanel.value === 'fence') {
+    return editing.value ? centerText.value || t('device.fencePickHint') : oldAddress.value
+  }
   if (activePanel.value === 'old') return oldAddress.value
   return ''
 })
 
 const panelRows = computed(() => {
-  if (activePanel.value === 'fence') return fenceRows.value
-  if (activePanel.value === 'old') return oldRows.value
+  if (activePanel.value === 'fence' && editing.value) return fenceRows.value
+  if (activePanel.value === 'fence' || activePanel.value === 'old') return oldRows.value
   return meRows.value
 })
 
@@ -305,13 +329,25 @@ async function showAddress(point: AMapPoint): Promise<void> {
 
 function pickCenter(point: AMapPoint): void {
   pending.value = point
+  editing.value = true
   fitNonce.value += 1
   void showAddress(point)
 }
 
-function cancelPick(): void {
-  if (!pending.value) return
+function editFence(): void {
+  editing.value = true
+}
+
+function cancelEdit(): void {
   pending.value = null
+  const stored = fence.value
+  if (stored) {
+    editing.value = false
+    radius.value = stored.radius
+    data.value.name = stored.name
+    resetErrors()
+    submitError.value = ''
+  }
   fitNonce.value += 1
 }
 
@@ -380,6 +416,31 @@ async function removeFence(): Promise<void> {
     removeError.value = error instanceof Error ? error.message : String(error)
   }
 }
+
+const navigating = shallowRef(false)
+
+async function navigateToFence(): Promise<void> {
+  if (navigating.value) return
+  const stored = fence.value
+  if (!stored) return
+  const point = { lng: stored.lng, lat: stored.lat }
+  navigating.value = true
+  try {
+    if (featureSupported('navigate-to') === true) {
+      const result = await navigateTo({
+        longitude: point.lng,
+        latitude: point.lat,
+        coordType: 'gcj02',
+        name: stored.name || oldAddress.value,
+        address: oldAddress.value,
+      })
+      if (result.ok) return
+    }
+    openExternalUrl(buildAmapNavigationUrl(point, myMarker.value))
+  } finally {
+    navigating.value = false
+  }
+}
 </script>
 
 <template>
@@ -412,7 +473,7 @@ async function removeFence(): Promise<void> {
             :rows="panelRows"
             @select="selectPanel"
           >
-            <template v-if="activePanel === 'fence'">
+            <template v-if="activePanel === 'fence' && editing">
               <div class="mt-2 flex items-center">
                 <button
                   type="button"
@@ -463,11 +524,11 @@ async function removeFence(): Promise<void> {
               <FormFieldError :message="errors.name" />
 
               <FormFieldError :message="submitError" />
-              <div v-if="pending" class="mt-3 flex space-x-3">
+              <div v-if="fence || pending" class="mt-3 flex space-x-3">
                 <button
                   type="button"
                   class="h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
-                  @click="cancelPick"
+                  @click="cancelEdit"
                 >
                   {{ t('modal.cancel') }}
                 </button>
@@ -498,6 +559,22 @@ async function removeFence(): Promise<void> {
                 @click="askRemoveFence"
               >
                 {{ t('device.fenceDelete') }}
+              </button>
+            </template>
+            <template v-if="activePanel === 'fence' && !editing" #actions>
+              <button
+                type="button"
+                class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+                @click="navigateToFence"
+              >
+                {{ t('device.navigateTo') }}
+              </button>
+              <button
+                type="button"
+                class="h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
+                @click="editFence"
+              >
+                {{ t('device.edit') }}
               </button>
             </template>
             <template v-if="activePanel === 'me' && canRetryRealtime" #actions>

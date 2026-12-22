@@ -316,6 +316,7 @@
     "fenceNameRequired": "Enter a fence name",
     "fenceAdd": "Add fence",
     "fenceEdit": "Edit fence",
+    "edit": "Edit",
     "fenceDelete": "Delete fence",
     "fenceDeleteConfirm": "The device will no longer be monitored by this fence. Continue?",
     "fenceSaved": "Fence saved.",

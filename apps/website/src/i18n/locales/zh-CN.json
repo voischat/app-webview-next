@@ -316,6 +316,7 @@
     "fenceNameRequired": "请输入围栏名称",
     "fenceAdd": "添加围栏",
     "fenceEdit": "修改围栏",
+    "edit": "编辑",
     "fenceDelete": "删除围栏",
     "fenceDeleteConfirm": "删除后，该设备将不再受该电子围栏监控，确定继续吗？",
     "fenceSaved": "围栏已保存。",

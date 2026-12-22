@@ -316,6 +316,7 @@
     "fenceNameRequired": "請輸入圍欄名稱",
     "fenceAdd": "新增圍欄",
     "fenceEdit": "修改圍欄",
+    "edit": "編輯",
     "fenceDelete": "刪除圍欄",
     "fenceDeleteConfirm": "刪除後，該裝置將不再受該電子圍欄監控，確定繼續嗎？",
     "fenceSaved": "圍欄已儲存。",
