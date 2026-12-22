@@ -11,6 +11,8 @@ function t(key: string, named?: Record<string, string | number>): string {
       return `±${named?.meters} m`
     case 'device.accuracyUnknown':
       return 'Not reported'
+    case 'device.fenceName':
+      return 'Fence name'
     case 'device.fenceRadius':
       return 'Fence radius'
     case 'device.fenceRadiusValue':
@@ -52,6 +54,29 @@ describe('subjectRows', () => {
   it('shows the fence radius in place of the accuracy', () => {
     const rows = subjectRows(subject({ key: 'fence', accuracy: undefined, radius: 300 }), t)
     expect(rows[1]).toEqual({ label: 'Fence radius', value: '300 m' })
+  })
+
+  it('leads the fence rows with the trimmed fence name', () => {
+    const rows = subjectRows(
+      subject({ key: 'fence', accuracy: undefined, radius: 300, name: '  Home  ' }),
+      t,
+    )
+    expect(rows).toEqual([
+      { label: 'Fence name', value: 'Home' },
+      { label: 'Coordinates', value: '114.066800, 22.630500' },
+      { label: 'Fence radius', value: '300 m' },
+      { label: 'Coordinate system', value: 'GCJ-02' },
+    ])
+  })
+
+  it('omits a blank fence name and ignores names on other subjects', () => {
+    const blank = subjectRows(
+      subject({ key: 'fence', accuracy: undefined, radius: 300, name: '   ' }),
+      t,
+    )
+    expect(blank[0]).toEqual({ label: 'Coordinates', value: '114.066800, 22.630500' })
+    const device = subjectRows(subject({ name: 'Home' }), t)
+    expect(device[0]).toEqual({ label: 'Coordinates', value: '114.066800, 22.630500' })
   })
 
   it('labels a WGS-84 wire pair', () => {

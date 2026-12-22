@@ -212,6 +212,7 @@ const fenceSubject = computed<MapSubject | null>(() => {
     key: 'fence',
     label: t('device.fenceLocation'),
     point: { lng: current.lng, lat: current.lat },
+    name: current.name,
     radius: current.radius,
     coordType: 0,
   }

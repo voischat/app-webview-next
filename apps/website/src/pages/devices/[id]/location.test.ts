@@ -419,6 +419,8 @@ describe('location page plain view', () => {
     const panel = panelEl()
     expect(panel?.getAttribute('aria-label')).toBe('Fence location')
     expect(tabLabels(panel)).toEqual(['My location', 'Device location', 'Fence location'])
+    expect(panel?.textContent).toContain('Fence name')
+    expect(panel?.textContent).toContain('Home')
     expect(panel?.textContent).toContain('Fence radius')
     expect(panel?.textContent).toContain('300 m')
     expect(panel?.querySelectorAll('.modal-action')).toHaveLength(1)

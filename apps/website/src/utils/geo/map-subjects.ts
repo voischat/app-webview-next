@@ -6,6 +6,7 @@ export interface MapSubject {
   key: MapSubjectKey
   label: string
   point: AMapPoint
+  name?: string
   addressName?: string
   time?: string
   rawLng?: number
@@ -23,7 +24,10 @@ type Translate = (key: string, named?: Record<string, string | number>) => strin
 export function subjectRows(subject: MapSubject, t: Translate): { label: string; value: string }[] {
   const lng = subject.rawLng ?? subject.point.lng
   const lat = subject.rawLat ?? subject.point.lat
-  const rows = [{ label: t('device.coordinates'), value: `${lng.toFixed(6)}, ${lat.toFixed(6)}` }]
+  const rows: { label: string; value: string }[] = []
+  const name = subject.key === 'fence' ? (subject.name?.trim() ?? '') : ''
+  if (name) rows.push({ label: t('device.fenceName'), value: name })
+  rows.push({ label: t('device.coordinates'), value: `${lng.toFixed(6)}, ${lat.toFixed(6)}` })
   if (subject.key === 'fence' && subject.radius != null) {
     rows.push({
       label: t('device.fenceRadius'),
