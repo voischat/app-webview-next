@@ -278,24 +278,30 @@ function unbindPickerGestures(): void {
 
 function fenceCenterMarkerContent(name: string): HTMLElement {
   const root = document.createElement('div')
-  root.style.cssText = 'position:relative;width:53px;height:53px'
+  root.style.cssText = 'transform:translate(-50%,-100%)'
+  const column = document.createElement('div')
+  column.style.cssText = 'display:flex;flex-direction:column;align-items:center'
+  const head = document.createElement('span')
+  head.style.cssText =
+    'max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' +
+    'padding:3px 8px;border:1.5px solid #ffffff;border-radius:10px;background:#FF5F5F;' +
+    'box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:12px;line-height:16px;font-weight:600;' +
+    'color:#ffffff;pointer-events:none'
+  head.textContent = name
+  const tail = document.createElement('div')
+  tail.style.cssText =
+    'width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #FF5F5F'
+  column.append(head, tail)
+  root.append(column)
+  return root
+}
+
+function fenceCenterPinContent(): HTMLElement {
   const pin = document.createElement('img')
   pin.src = devicePinUrl
   pin.alt = ''
   pin.style.cssText = 'display:block;width:53px;height:53px'
-  root.append(pin)
-  const label = name.trim()
-  if (label) {
-    const badge = document.createElement('span')
-    badge.style.cssText =
-      'position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:-2px;' +
-      'max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' +
-      'padding:2px 8px;border-radius:9999px;background:#FF5F5F;box-shadow:0 2px 6px rgba(0,0,0,.18);' +
-      'font-size:12px;line-height:16px;font-weight:600;color:#fff;pointer-events:none'
-    badge.textContent = label
-    root.append(badge)
-  }
-  return root
+  return pin
 }
 
 function onOverlayTap(overlay: AMapMarker | AMapCircle, handler: () => void): void {
@@ -527,12 +533,13 @@ function drawOverlays(): void {
     nextOverlays.push(fenceCircle)
     if (!props.picker) onOverlayTap(fenceCircle, () => emit('fence-click'))
     if (props.picker) {
+      const label = props.fence.name.trim()
       nextOverlays.push(
         new amap.value.Marker({
           position: pointValue(props.fence),
           title: t('device.fenceCenter'),
-          content: fenceCenterMarkerContent(props.fence.name),
-          offset: [-26.5, -51],
+          content: label ? fenceCenterMarkerContent(label) : fenceCenterPinContent(),
+          offset: label ? [0, 0] : [-26.5, -51],
           bubble: true,
         }),
       )

@@ -887,7 +887,7 @@ describe('MapCanvas fence editor', () => {
     expect(oldPin?.content instanceof HTMLElement).toBe(false)
   })
 
-  it('shows the fence name as a fused red badge on the picker centre pin only while the name is set', async () => {
+  it('shows the fence name inside the picker centre pin head only while the name is set', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { fence } = mountMapCanvas({ fence: FENCE, picker: true })
@@ -895,26 +895,32 @@ describe('MapCanvas fence editor', () => {
 
     const centrePin = () =>
       fake.calls.markers.filter((marker) => marker.title === 'Fence centre').at(-1)
-    const badge = () => markerElement(centrePin()).querySelector('span')
+    const root = () => markerElement(centrePin())
+    const head = () => root().querySelector('span')
+    const tail = () => root().querySelector<HTMLDivElement>('span + div')
 
     expect(centrePin()?.bubble).toBe(true)
-    expect(markerElement(centrePin()).querySelector('img')).not.toBeNull()
-    expect(markerElement(centrePin()).textContent).toBe('Home')
-    expect(badge()?.textContent).toBe('Home')
-    expect(badge()?.style.backgroundColor).toBe('rgb(255, 95, 95)')
-    expect(badge()?.style.color).toBe('rgb(255, 255, 255)')
+    expect(root().style.transform).toBe('translate(-50%, -100%)')
+    expect(root().querySelector('img')).toBeNull()
+    expect(root().textContent).toBe('Home')
+    expect(head()?.textContent).toBe('Home')
+    expect(head()?.style.backgroundColor).toBe('rgb(255, 95, 95)')
+    expect(head()?.style.color).toBe('rgb(255, 255, 255)')
+    expect(head()?.style.borderTop).toBe('1.5px solid rgb(255, 255, 255)')
+    expect(tail()?.style.borderTopColor).toBe('rgb(255, 95, 95)')
 
     fence.value = { ...FENCE, name: '   ' }
     await flush()
     await nextTick()
-    expect(markerElement(centrePin()).textContent).toBe('')
-    expect(badge()).toBeNull()
+    const fallback = root()
+    expect(fallback.tagName).toBe('IMG')
+    expect(fallback.querySelector('span')).toBeNull()
 
     fence.value = { ...FENCE, name: 'Front gate' }
     await flush()
     await nextTick()
-    expect(markerElement(centrePin()).textContent).toBe('Front gate')
-    expect(badge()?.textContent).toBe('Front gate')
+    expect(root().textContent).toBe('Front gate')
+    expect(head()?.textContent).toBe('Front gate')
   })
 })
 
