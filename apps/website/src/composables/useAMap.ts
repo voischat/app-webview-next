@@ -20,7 +20,7 @@ export interface AMapClickEvent {
 
 export interface AMapMarker extends AMapOverlay {
   on(event: 'click', handler: (event?: AMapClickEvent) => void): void
-  setContent(content: string): void
+  setContent(content: string | HTMLElement): void
   setOptions(options: { zIndex?: number }): void
   setPosition(position: [number, number]): void
 }

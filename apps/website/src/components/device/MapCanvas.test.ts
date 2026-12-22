@@ -80,6 +80,8 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
 function mountMapCanvas(initial: {
   marker?: AMapPoint | null
+  markerAvatar?: string | null
+  markerName?: string
   me?: AMapPoint | null
   track?: TrackMapPoint[]
   points?: TrackMapPoint[]
@@ -95,6 +97,8 @@ function mountMapCanvas(initial: {
   fitNonce?: number
 }) {
   const marker = shallowRef<AMapPoint | null>(initial.marker ?? null)
+  const markerAvatar = shallowRef<string | null>(initial.markerAvatar ?? null)
+  const markerName = shallowRef<string | undefined>(initial.markerName)
   const focus = shallowRef<AMapPoint | AMapPoint[] | null>(initial.focus ?? null)
   const me = shallowRef<AMapPoint | null>(initial.me ?? null)
   const trackPoints = shallowRef<TrackMapPoint[]>(initial.track ?? [])
@@ -122,6 +126,8 @@ function mountMapCanvas(initial: {
       h(MapCanvas, {
         center: center.value,
         marker: marker.value,
+        markerAvatar: markerAvatar.value,
+        markerName: markerName.value,
         me: me.value,
         track: trackPoints.value,
         points: points.value,
@@ -150,6 +156,8 @@ function mountMapCanvas(initial: {
   return {
     me,
     marker,
+    markerAvatar,
+    markerName,
     trackPoints,
     points,
     selectedPointIndex,
@@ -322,6 +330,92 @@ describe('MapCanvas device marker', () => {
         : []
     expect(srcs.filter((src) => src.includes('icon_user_share_location_circle'))).toHaveLength(1)
     expect(srcs.filter((src) => src.includes('icon_user_share_location_bearing'))).toHaveLength(0)
+  })
+})
+
+describe('MapCanvas device marker sync', () => {
+  it('moves the device marker in place on later fixes', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { marker } = mountMapCanvas({ marker: { lng: 121.47, lat: 31.23 } })
+    await flush()
+
+    const deviceMarker = deviceMarkerCalls(fake.calls)[0]
+    expect(deviceMarker).toBeDefined()
+    const markersBefore = fake.calls.markers.length
+
+    marker.value = { lng: 121.48, lat: 31.24 }
+    await flush()
+    await nextTick()
+
+    expect(deviceMarker?.setPosition).toEqual([[121.48, 31.24]])
+    expect(fake.calls.markers).toHaveLength(markersBefore)
+    expect(fake.calls.removes.flat()).not.toContain(deviceMarker?.markerRef)
+  })
+
+  it('keeps the device marker alive when only the avatar changes', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { markerAvatar } = mountMapCanvas({
+      marker: { lng: 121.47, lat: 31.23 },
+      markerAvatar: 'https://example.com/before.png',
+      markerName: 'Ada',
+    })
+    await flush()
+
+    const deviceMarker = deviceMarkerCalls(fake.calls)[0]
+    expect(deviceMarker).toBeDefined()
+    const markersBefore = fake.calls.markers.length
+
+    markerAvatar.value = 'https://example.com/after.png'
+    await flush()
+    await nextTick()
+
+    expect(deviceMarker?.contents).toHaveLength(1)
+    const content = deviceMarker?.contents[0]
+    expect(content).toBeInstanceOf(HTMLElement)
+    if (content instanceof HTMLElement) {
+      const srcs = [...content.querySelectorAll('img')].map(
+        (image) => image.getAttribute('src') ?? '',
+      )
+      expect(srcs.some((src) => src.includes('after.png'))).toBe(true)
+    }
+    expect(fake.calls.markers).toHaveLength(markersBefore)
+    expect(fake.calls.removes.flat()).not.toContain(deviceMarker?.markerRef)
+  })
+
+  it('full redraw when the device marker appears', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { marker } = mountMapCanvas({ marker: null, track })
+    await flush()
+    expect(deviceMarkerCalls(fake.calls)).toHaveLength(0)
+    const fitsBefore = fake.calls.fits.length
+    expect(fitsBefore).toBeGreaterThan(0)
+
+    marker.value = { lng: 121.48, lat: 31.24 }
+    await flush()
+    await nextTick()
+
+    expect(deviceMarkerCalls(fake.calls)).toHaveLength(1)
+    expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
+  })
+
+  it('removes the device marker when the fix goes away', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { marker } = mountMapCanvas({ marker: { lng: 121.47, lat: 31.23 } })
+    await flush()
+
+    const deviceMarker = deviceMarkerCalls(fake.calls)[0]
+    expect(deviceMarker).toBeDefined()
+
+    marker.value = null
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.removes.flat()).toContain(deviceMarker?.markerRef)
+    expect(deviceMarkerCalls(fake.calls)).toHaveLength(1)
   })
 })
 

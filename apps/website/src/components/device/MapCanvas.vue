@@ -77,6 +77,9 @@ let selectedTrackMarker: AMapMarker | null = null
 let selectedTrackMarkerIndex: number | null = null
 let sharedPointOverlays: AMapMarker[] = []
 let meMarker: AMapMarker | null = null
+let deviceMarker: AMapMarker | null = null
+let deviceMarkerAvatar: string | null | undefined
+let deviceMarkerName: string | undefined
 let lastSelectedPointIndex: number | null = null
 const error = shallowRef<string | null>(null)
 let fenceCircleForFit: AMapOverlay | null = null
@@ -395,6 +398,40 @@ function syncMeMarker(me: AMapPoint | null | undefined): void {
   maybeRefitForMe()
 }
 
+function syncDeviceMarker(): void {
+  const mapValue = map.value
+  const amapValue = amap.value
+  if (!mapValue || !amapValue) return
+  if (!props.marker) {
+    if (deviceMarker) {
+      mapValue.remove([deviceMarker])
+      deviceMarker = null
+      deviceMarkerForFit = null
+    }
+    return
+  }
+  if (!deviceMarker) {
+    deviceMarker = new amapValue.Marker({
+      position: pointValue(props.marker),
+      title: t('device.deviceLocation'),
+      content: deviceMarkerContent(),
+      offset: [-31.5, -31.5],
+    })
+    onOverlayTap(deviceMarker, () => emit('device-marker-click'))
+    deviceMarkerAvatar = props.markerAvatar
+    deviceMarkerName = props.markerName
+    mapValue.add([deviceMarker])
+  } else {
+    deviceMarker.setPosition(pointValue(props.marker))
+    if (props.markerAvatar !== deviceMarkerAvatar || props.markerName !== deviceMarkerName) {
+      deviceMarkerAvatar = props.markerAvatar
+      deviceMarkerName = props.markerName
+      deviceMarker.setContent(deviceMarkerContent())
+    }
+  }
+  deviceMarkerForFit = deviceMarker
+}
+
 function removeOverlays(): void {
   if (map.value && overlays.value.length > 0) map.value.remove(overlays.value)
   overlays.value = []
@@ -482,17 +519,7 @@ function drawOverlays(): void {
   deviceMarkerForFit = null
 
   const nextOverlays: AMapOverlay[] = []
-  if (props.marker) {
-    const marker = new amap.value.Marker({
-      position: pointValue(props.marker),
-      title: t('device.deviceLocation'),
-      content: deviceMarkerContent(),
-      offset: [-31.5, -31.5],
-    })
-    onOverlayTap(marker, () => emit('device-marker-click'))
-    deviceMarkerForFit = marker
-    nextOverlays.push(marker)
-  }
+  syncDeviceMarker()
   if (props.fenceFrom) {
     if (props.fence) {
       nextOverlays.push(
@@ -754,17 +781,17 @@ watch(
 )
 
 watch(
-  () => [
-    props.center,
-    props.marker,
-    props.markerAvatar,
-    props.markerName,
-    props.fence,
-    props.fenceFrom,
-    props.track,
-    props.points,
-  ],
+  () => [props.center, props.fence, props.fenceFrom, props.track, props.points],
   () => drawOverlays(),
+  { deep: true },
+)
+
+watch(
+  () => [props.marker, props.markerAvatar, props.markerName],
+  () => {
+    if ((deviceMarker == null) !== (props.marker == null)) drawOverlays()
+    else syncDeviceMarker()
+  },
   { deep: true },
 )
 
@@ -851,6 +878,10 @@ onUnmounted(() => {
   hideTapHint()
   removeOverlays()
   removeMeMarker()
+  if (deviceMarker && map.value) {
+    map.value.remove([deviceMarker])
+    deviceMarker = null
+  }
   map.value?.destroy()
   map.value = null
   for (const canvas of teardownCanvases) {

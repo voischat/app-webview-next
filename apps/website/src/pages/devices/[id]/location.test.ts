@@ -300,7 +300,7 @@ describe('location page plain view', () => {
     await flush()
     await flush()
 
-    expect(deviceMarker(fake.calls)?.position).toEqual([114.07, 22.655])
+    expect(deviceMarker(fake.calls)?.setPosition).toEqual([[114.07, 22.655]])
     expect(fake.calls.setCenters).toHaveLength(centers)
   })
 
