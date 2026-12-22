@@ -90,7 +90,6 @@ function mountMapCanvas(initial: {
   center?: AMapPoint
   focus?: AMapPoint | AMapPoint[] | null
   focusInsets?: { top: number; bottom: number }
-  picker?: boolean
   editing?: boolean
   bottomInset?: number
   fitNonce?: number
@@ -132,7 +131,6 @@ function mountMapCanvas(initial: {
         selectedTrackIndex: selectedTrackIndex.value,
         focus: focus.value,
         focusInsets: initial.focusInsets,
-        picker: initial.picker,
         editing: editing.value,
         bottomInset: bottomInset.value,
         fitNonce: fitNonce.value,
@@ -256,7 +254,7 @@ describe('MapCanvas me marker', () => {
   it('lets map clicks through the me marker so the editor can pick anywhere', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ me: { lng: 121.47, lat: 31.23 }, track, picker: true })
+    mountMapCanvas({ me: { lng: 121.47, lat: 31.23 }, track, editing: true })
     await flush()
 
     const marker = meMarkerCalls(fake.calls)[0]
@@ -783,7 +781,7 @@ describe('MapCanvas viewer taps', () => {
   it('leaves the fence circle to the editor picker', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ fence: FENCE, picker: true })
+    mountMapCanvas({ fence: FENCE, editing: true })
     await flush()
 
     expect(fake.calls.circleCalls[0]?.options.bubble).toBe(true)
@@ -821,7 +819,7 @@ describe('MapCanvas viewer taps', () => {
   it('leaves the fence centre marker to the editor picker', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ fence: FENCE, picker: true })
+    mountMapCanvas({ fence: FENCE, editing: true })
     await flush()
 
     const centre = fake.calls.markers.find((marker) => marker.title === 'Fence centre')
@@ -834,7 +832,7 @@ describe('MapCanvas editor fit band', () => {
   it('fits the fence circle into the editor band with a clear map top', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
+    mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
     await flush()
 
     expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
@@ -844,7 +842,7 @@ describe('MapCanvas editor fit band', () => {
   it('never shrinks the bottom avoid below 40 on a short band', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 12 })
+    mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 12 })
     await flush()
 
     expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
@@ -853,7 +851,7 @@ describe('MapCanvas editor fit band', () => {
   it('refits with the new avoid when the inset changes after the entry fit', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { bottomInset } = mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
+    const { bottomInset } = mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
     await flush()
     const fits = fake.calls.fits.length
 
@@ -881,7 +879,7 @@ describe('MapCanvas editor fit band', () => {
   it('fits with the current inset when a pick is confirmed', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { fitNonce } = mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
+    const { fitNonce } = mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
     await flush()
 
     fitNonce.value += 1
@@ -894,7 +892,7 @@ describe('MapCanvas editor fit band', () => {
   it('leaves the camera to the fit when the picked centre changes after entry', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { center } = mountMapCanvas({ fence: FENCE, picker: true, bottomInset: 320 })
+    const { center } = mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
     await flush()
     const centres = fake.calls.setCenters.length
 
@@ -1108,7 +1106,7 @@ describe('MapCanvas fence editor', () => {
     mountMapCanvas({
       fence: FENCE,
       fenceFrom: { lng: 116.39, lat: 39.9, radius: 500 },
-      picker: true,
+      editing: true,
     })
     await flush()
 
@@ -1129,7 +1127,7 @@ describe('MapCanvas fence editor', () => {
   it('shows the fence name inside the picker centre pin head only while the name is set', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { fence } = mountMapCanvas({ fence: FENCE, picker: true })
+    const { fence } = mountMapCanvas({ fence: FENCE, editing: true })
     await flush()
 
     const centrePin = () =>
@@ -1199,7 +1197,7 @@ describe('MapCanvas picker long press', () => {
   it('shows the long-press hint on a short tap and emits no pick', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { picks } = mountMapCanvas({ picker: true, fence: FENCE, bottomInset: 480 })
+    const { picks } = mountMapCanvas({ editing: true, fence: FENCE, bottomInset: 480 })
     await flush()
     const container = mapContainer()
 
@@ -1226,7 +1224,7 @@ describe('MapCanvas picker long press', () => {
   it('emits the press point on a long press and shows no hint', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { picks } = mountMapCanvas({ picker: true, fence: FENCE })
+    const { picks } = mountMapCanvas({ editing: true, fence: FENCE })
     await flush()
     const container = mapContainer()
     const expected = pickAt(fake.calls, 100, 100)
@@ -1251,7 +1249,7 @@ describe('MapCanvas picker long press', () => {
   it('cancels the press when the pointer moves past the slop', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { picks } = mountMapCanvas({ picker: true, fence: FENCE })
+    const { picks } = mountMapCanvas({ editing: true, fence: FENCE })
     await flush()
     const container = mapContainer()
 
@@ -1273,7 +1271,7 @@ describe('MapCanvas picker long press', () => {
   it('keeps the mouse press alive when the map fires dragstart during the press', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { picks } = mountMapCanvas({ picker: true, fence: FENCE })
+    const { picks } = mountMapCanvas({ editing: true, fence: FENCE })
     await flush()
     const container = mapContainer()
     const expected = pickAt(fake.calls, 100, 100)
@@ -1292,7 +1290,7 @@ describe('MapCanvas picker long press', () => {
   it('keeps a touch long press through jitter within the slop and a map dragstart', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { picks } = mountMapCanvas({ picker: true, fence: FENCE })
+    const { picks } = mountMapCanvas({ editing: true, fence: FENCE })
     await flush()
     const container = mapContainer()
     const expected = pickAt(fake.calls, 100, 100)
@@ -1318,7 +1316,7 @@ describe('MapCanvas picker long press', () => {
   it('cancels a touch long press when the finger moves past the slop', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { picks } = mountMapCanvas({ picker: true, fence: FENCE })
+    const { picks } = mountMapCanvas({ editing: true, fence: FENCE })
     await flush()
     const container = mapContainer()
 
@@ -1340,7 +1338,7 @@ describe('MapCanvas picker long press', () => {
   it('picks from a touch long press and ignores the synthesized mouse tap after it', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { picks } = mountMapCanvas({ picker: true, fence: FENCE })
+    const { picks } = mountMapCanvas({ editing: true, fence: FENCE })
     await flush()
     const container = mapContainer()
     const expected = pickAt(fake.calls, 100, 100)
@@ -1367,7 +1365,7 @@ describe('MapCanvas picker long press', () => {
   it('blocks the webview context menu and text selection on the picker map surface', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ picker: true })
+    mountMapCanvas({ editing: true })
     await flush()
     const container = mapContainer()
 
@@ -1467,10 +1465,9 @@ describe('MapCanvas ghost clicks', () => {
   it('leaves the picker map click unwired once picks come from a long press', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { picks } = mountMapCanvas({ picker: true })
+    const { picks } = mountMapCanvas({ editing: true })
     await flush()
 
-    expect(fake.calls.mapHandlers.click).toBeUndefined()
     fake.calls.mapHandlers.click?.[0]?.(tap('touchend'))
     expect(picks).toEqual([])
   })
@@ -1478,7 +1475,7 @@ describe('MapCanvas ghost clicks', () => {
   it('leaves a real mouseup click on the device marker untouched', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { deviceClicks } = mountMapCanvas({ marker: DEVICE, picker: true })
+    const { deviceClicks } = mountMapCanvas({ marker: DEVICE, editing: true })
     await flush()
 
     const markerEvent = tap('mouseup')

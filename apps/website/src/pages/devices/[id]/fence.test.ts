@@ -1147,18 +1147,74 @@ describe('fence form errors', () => {
     expect(mounted?.host.querySelector('[role="alert"]')).toBeNull()
   })
 
-  it('renders the pick-centre alert form-level when no centre is set', async () => {
+  it('disables Save while no centre is set', async () => {
     await mountFence({ locale: 'zh-CN' })
     await enterEdit()
     showToast.mockClear()
 
-    saveButton().click()
+    const save = saveButton()
+    expect(save.disabled).toBe(true)
+    save.click()
     await flush()
 
-    const alert = mounted?.host.querySelector('[role="alert"]')
-    expect(alert?.textContent).toContain('请先在地图上选择围栏中心')
+    expect(mounted?.host.querySelector('[role="alert"]')).toBeNull()
     expect(apiMocks.setDeviceFence).not.toHaveBeenCalled()
     expect(showToast).not.toHaveBeenCalled()
+  })
+})
+
+describe('fence save gating and feedback', () => {
+  const STORED: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+
+  it('keeps Save disabled until the stored fence is edited', async () => {
+    await mountFence({ fence: STORED })
+    await enterEdit()
+
+    const tabpanel = fenceTabpanel()
+    expect(drawerButton(tabpanel, 'Save')?.disabled).toBe(true)
+
+    tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
+    await flush()
+    expect(drawerButton(tabpanel, 'Save')?.disabled).toBe(false)
+
+    drawerButton(tabpanel, 'Cancel')?.click()
+    await flush()
+    await flush()
+    await enterEdit()
+    expect(drawerButton(fenceTabpanel(), 'Save')?.disabled).toBe(true)
+  })
+
+  it('enables Save when only the name changes', async () => {
+    await mountFence({ fence: STORED })
+    await enterEdit()
+    expect(drawerButton(fenceTabpanel(), 'Save')?.disabled).toBe(true)
+
+    fillFenceName('Front gate')
+    await flush()
+    expect(drawerButton(fenceTabpanel(), 'Save')?.disabled).toBe(false)
+  })
+
+  it('confirms the save with a toast and returns to the view state', async () => {
+    await mountFence({ fence: STORED })
+    await enterEdit()
+    apiMocks.setDeviceFence.mockResolvedValue(undefined)
+    const tabpanel = fenceTabpanel()
+    tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
+    await flush()
+
+    drawerButton(tabpanel, 'Save')?.click()
+    await flush()
+    await flush()
+
+    expect(apiMocks.setDeviceFence).toHaveBeenCalledWith(1848581, {
+      lat: 22.648,
+      lng: 114.061,
+      radius: 350,
+      name: 'Home',
+    })
+    expect(showToast).toHaveBeenCalledWith('Fence saved.')
+    expect(fenceTabpanel()?.querySelector('input[type="range"]')).toBeNull()
+    expect(drawerButton(fenceTabpanel(), 'Edit')).toBeDefined()
   })
 })
 

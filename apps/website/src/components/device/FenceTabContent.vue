@@ -83,7 +83,7 @@ const { t } = useI18n({ useScope: 'global' })
       <button
         type="button"
         class="h-12 flex-1 rounded-button bg-primary text-primary-text text-header font-medium disabled:bg-primary-disabled disabled:text-primary-disabled-text"
-        :disabled="editor.saveMutation.isLoading.value"
+        :disabled="editor.saveMutation.isLoading.value || !editor.dirty.value"
         @click="editor.save"
       >
         {{ editor.saveMutation.isLoading.value ? t('device.saving') : t('device.fenceSave') }}
@@ -93,7 +93,7 @@ const { t } = useI18n({ useScope: 'global' })
       v-else
       type="button"
       class="mt-3 btn-primary"
-      :disabled="editor.saveMutation.isLoading.value"
+      :disabled="editor.saveMutation.isLoading.value || !editor.dirty.value"
       @click="editor.save"
     >
       {{ editor.saveMutation.isLoading.value ? t('device.saving') : t('device.fenceSave') }}

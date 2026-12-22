@@ -45,7 +45,6 @@ const props = withDefaults(
     selectedPointIndex?: number | null
     focus?: AMapPoint | AMapPoint[] | null
     focusInsets?: { top: number; bottom: number }
-    picker?: boolean
     editing?: boolean
     bottomInset?: number
   }>(),
@@ -93,7 +92,7 @@ const FOCUS_FIT_SIDES = [80, 104]
 type FitAvoid = [top: number, bottom: number, left: number, right: number]
 let lastFitted: { lng: number; lat: number; radius: number } | null = null
 
-const editorMode = computed(() => props.picker || props.editing)
+const editorMode = computed(() => props.editing)
 
 function syncPickerSurface(): void {
   container.value?.classList.toggle('map-picker-surface', editorMode.value)
@@ -674,15 +673,12 @@ onMounted(async () => {
       resizeEnable: true,
       mapStyle: 'amap://styles/whitesmoke',
     })
-    if (props.picker) map.value.addControl(new amap.value.Scale())
     if (editorMode.value) bindPickerGestures()
-    if (!props.picker) {
-      map.value.on('click', (event) => {
-        suppressGhostMouseClick(event)
-        emit('map-interaction')
-      })
-      map.value.on('dragstart', () => emit('map-interaction'))
-    }
+    map.value.on('click', (event) => {
+      suppressGhostMouseClick(event)
+      emit('map-interaction')
+    })
+    map.value.on('dragstart', () => emit('map-interaction'))
     drawOverlays()
     if (props.focus) focusOn(props.focus)
   } catch (reason) {

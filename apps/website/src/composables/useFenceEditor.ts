@@ -10,12 +10,10 @@ import { object } from 'valibot'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { toMapPoint } from '~/utils/geo/track'
 
-export const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
+const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
 export const MIN_RADIUS = 200
 export const MAX_RADIUS = 1000
 export const RADIUS_STEP = 50
-
-export type FencePanelKey = 'fence' | 'old' | 'me'
 
 type Translate = (key: string, named?: Record<string, string | number>) => string
 
@@ -118,6 +116,16 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
   const fenceRows = computed(() => [
     { label: t('device.fenceRadius'), value: t('device.fenceRadiusValue', { n: radius.value }) },
   ])
+
+  const dirty = computed(() => {
+    const stored = fence.value
+    if (!stored) return center.value != null || pending.value != null
+    return (
+      pending.value != null ||
+      radius.value !== stored.radius ||
+      data.value.name.trim() !== stored.name
+    )
+  })
 
   const oldPoint = computed<AMapPoint | null>(() => {
     const stored = fence.value
@@ -260,6 +268,7 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
       })
       resetErrors()
       await queryCache.invalidateQueries({ key: ['device-management'] })
+      editing.value = false
       showToast(t('device.fenceSaved'))
     } catch (error) {
       submitError.value = error instanceof Error ? error.message : String(error)
@@ -300,6 +309,7 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     preview,
     fenceFrom,
     centerText,
+    dirty,
     oldAddress,
     oldRows,
     fenceRows,
