@@ -14,6 +14,7 @@ import { useAMap, type AMapPoint } from '~/composables/useAMap'
 import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
 import { usePageBack } from '~/composables/usePageBack'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
+import { useSelfLocationStatus } from '~/composables/useSelfLocationStatus'
 import { useFormValidation } from '~/composables/useFormValidation'
 import { useToast } from '~/composables/useToast'
 import { deleteDeviceFence, getDeviceFence, setDeviceFence, type DeviceFence } from '~/api/device'
@@ -152,43 +153,9 @@ function openSelfPanel(): void {
   selfPanelCollapsed.value = false
 }
 
-const myTime = computed(() => {
-  const fix = realtime.point.value
-  if (!fix) return ''
-  const date = new Date(fix.time)
-  const hh = `${date.getHours()}`.padStart(2, '0')
-  const mm = `${date.getMinutes()}`.padStart(2, '0')
-  const ss = `${date.getSeconds()}`.padStart(2, '0')
-  return `${hh}:${mm}:${ss}`
-})
-
-const canRetryRealtime = computed(
-  () => realtime.status.value === 'error' || realtime.status.value === 'denied',
-)
-
-const myStatus = computed(() => {
-  switch (realtime.status.value) {
-    case 'tracking':
-      return t('device.myLocationTracking')
-    case 'starting':
-      return realtime.permission.value === 'denied'
-        ? t('device.realtimePendingPermission')
-        : t('device.myLocationWaiting')
-    case 'denied':
-      return t('device.realtimeDenied')
-    case 'error':
-      return t('device.myLocationError')
-    default:
-      return t('device.myLocationIdle')
-  }
-})
-
-const myTitle = computed(() => {
-  if (realtime.status.value === 'tracking' && myTime.value) {
-    return `${myStatus.value} ${myTime.value}`
-  }
-  return myStatus.value
-})
+const selfStatus = useSelfLocationStatus(realtime, t)
+const myTitle = selfStatus.titleText
+const canRetryRealtime = selfStatus.canRetry
 
 const shownPoint = computed(() => pending.value ?? center.value)
 

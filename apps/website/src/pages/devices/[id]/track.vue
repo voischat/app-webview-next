@@ -24,6 +24,7 @@ import type { AMapPoint } from '~/composables/useAMap'
 import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
+import { useSelfLocationStatus } from '~/composables/useSelfLocationStatus'
 import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceTrack } from '~/api/device'
@@ -286,45 +287,14 @@ function collapseSheets(): void {
   else panelCollapsed.value = true
 }
 
-const myTime = computed(() => {
-  const fix = realtime.point.value
-  if (!fix) return ''
-  const date = new Date(fix.time)
-  const hh = `${date.getHours()}`.padStart(2, '0')
-  const mm = `${date.getMinutes()}`.padStart(2, '0')
-  const ss = `${date.getSeconds()}`.padStart(2, '0')
-  return `${hh}:${mm}:${ss}`
-})
-
-const canRetryRealtime = computed(
-  () => realtime.status.value === 'error' || realtime.status.value === 'denied',
-)
-
-const myStatus = computed(() => {
-  switch (realtime.status.value) {
-    case 'tracking':
-      return t('device.myLocationTracking')
-    case 'starting':
-      return realtime.permission.value === 'denied'
-        ? t('device.realtimePendingPermission')
-        : t('device.myLocationWaiting')
-    case 'denied':
-      return t('device.realtimeDenied')
-    case 'error':
-      return t('device.myLocationError')
-    default:
-      return t('device.myLocationIdle')
-  }
-})
+const selfStatus = useSelfLocationStatus(realtime, t)
+const canRetryRealtime = selfStatus.canRetry
 
 const activeIsMe = computed(() => active.value?.key === 'me')
 
 const activeTitle = computed(() => {
   if (!activeIsMe.value) return activeSubject.value?.time
-  if (realtime.status.value === 'tracking' && myTime.value) {
-    return `${myStatus.value} ${myTime.value}`
-  }
-  return myStatus.value
+  return selfStatus.titleText.value
 })
 
 const activeAddress = computed(() => {

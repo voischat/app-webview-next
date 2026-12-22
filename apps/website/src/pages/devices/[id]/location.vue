@@ -22,6 +22,7 @@ import type { AMapPoint } from '~/composables/useAMap'
 import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
+import { useSelfLocationStatus } from '~/composables/useSelfLocationStatus'
 import { useToast } from '~/composables/useToast'
 import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
@@ -96,7 +97,7 @@ const sharedPoints = computed(() => parseSharedPoints(route.query))
 const sharedView = computed(() => sharedPoints.value.length > 0)
 
 const FALLBACK_PANEL_HEIGHT = 338
-const focusInsets = shallowRef({ top: 64, bottom: FALLBACK_PANEL_HEIGHT })
+const focusInsets = shallowRef({ top: 0, bottom: FALLBACK_PANEL_HEIGHT })
 const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
 
 function panelHeight(): number {
@@ -276,7 +277,7 @@ function openSubject(next: PanelSelection): void {
 function focusSubject(): void {
   const subject = activeSubject.value
   if (!subject) return
-  focusInsets.value = { top: 64, bottom: panelHeight() }
+  focusInsets.value = { top: 0, bottom: panelHeight() }
   focus.value = { lng: subject.point.lng, lat: subject.point.lat }
 }
 
@@ -332,49 +333,18 @@ function openFencePanel(): void {
   openSubject({ key: 'fence' })
 }
 
-const myTime = computed(() => {
-  const fix = realtime.point.value
-  if (!fix) return ''
-  const date = new Date(fix.time)
-  const hh = `${date.getHours()}`.padStart(2, '0')
-  const mm = `${date.getMinutes()}`.padStart(2, '0')
-  const ss = `${date.getSeconds()}`.padStart(2, '0')
-  return `${hh}:${mm}:${ss}`
-})
-
-const canRetryRealtime = computed(
-  () => realtime.status.value === 'error' || realtime.status.value === 'denied',
-)
+const selfStatus = useSelfLocationStatus(realtime, t)
+const canRetryRealtime = selfStatus.canRetry
 
 function retryRealtime(): void {
   if (canRetryRealtime.value) realtime.start()
 }
 
-const myStatus = computed(() => {
-  switch (realtime.status.value) {
-    case 'tracking':
-      return t('device.myLocationTracking')
-    case 'starting':
-      return realtime.permission.value === 'denied'
-        ? t('device.realtimePendingPermission')
-        : t('device.myLocationWaiting')
-    case 'denied':
-      return t('device.realtimeDenied')
-    case 'error':
-      return t('device.myLocationError')
-    default:
-      return t('device.myLocationIdle')
-  }
-})
-
 const activeIsMe = computed(() => active.value?.key === 'me')
 
 const activeTitle = computed(() => {
   if (!activeIsMe.value) return activeSubject.value?.time
-  if (realtime.status.value === 'tracking' && myTime.value) {
-    return `${myStatus.value} ${myTime.value}`
-  }
-  return myStatus.value
+  return selfStatus.titleText.value
 })
 
 const activeAddress = computed(() => {

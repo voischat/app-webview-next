@@ -265,7 +265,7 @@ describe('location page plain view', () => {
     expect(toastMock.showToast).not.toHaveBeenCalled()
     const pixel = offsetFromCentre(fake.calls, [next.lng, next.lat])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-137)
+    expect(pixel?.getY()).toBeCloseTo(-169)
   })
 
   it('moves the marker on a poll without moving the camera', async () => {
@@ -390,7 +390,7 @@ describe('location page plain view', () => {
     expect(panelEl()).not.toBeNull()
     const pixel = offsetFromCentre(fake.calls, [114.061, 22.648])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-137)
+    expect(pixel?.getY()).toBeCloseTo(-169)
     expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 
@@ -406,7 +406,7 @@ describe('location page plain view', () => {
     expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(0)
     const pixel = offsetFromCentre(fake.calls, [114.05, 22.66])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-137)
+    expect(pixel?.getY()).toBeCloseTo(-169)
   })
 
   it('opens the fence tab from the fence circle and shows its radius', async () => {
@@ -588,7 +588,7 @@ describe('location page shared view', () => {
     expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(false)
     expect(mounted?.host.querySelector('button[aria-label="Location"]')).toBeNull()
     const pixel = offsetFromCentre(fake.calls, [114.0668, 22.6305])
-    expect(pixel?.getY()).toBeCloseTo(-137)
+    expect(pixel?.getY()).toBeCloseTo(-169)
   })
 
   it('opens the matching shared point from a pin', async () => {
@@ -617,7 +617,7 @@ describe('location page shared view', () => {
     expect(pinAt(fake.calls, 114.07, 22.635)?.zIndexes).toEqual([120])
     expect(pinAt(fake.calls, 114.0668, 22.6305)?.zIndexes).toEqual([110])
     const pixel = offsetFromCentre(fake.calls, [114.07, 22.635])
-    expect(pixel?.getY()).toBeCloseTo(-137)
+    expect(pixel?.getY()).toBeCloseTo(-169)
   })
 
   it('shows the entry-supplied address name without a reverse-geocode skeleton', async () => {
@@ -670,7 +670,7 @@ describe('location page shared view', () => {
 
     const pixel = offsetFromCentre(fake.calls, [114.05, 22.66])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-137)
+    expect(pixel?.getY()).toBeCloseTo(-169)
     expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 
@@ -734,6 +734,6 @@ describe('location page shared view', () => {
 
     const pixel = offsetFromCentre(fake.calls, [114.061, 22.648])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-137)
+    expect(pixel?.getY()).toBeCloseTo(-169)
   })
 })
