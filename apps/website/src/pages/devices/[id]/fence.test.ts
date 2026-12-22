@@ -238,6 +238,7 @@ async function mountFence(
     fence?: DeviceFence | null
     geocoder?: Parameters<typeof createFakeAmap>[1]
     source?: RealtimeLocationSource
+    url?: string
   } = {},
 ) {
   const fake = createFakeAmap(true, options.geocoder ?? null)
@@ -256,7 +257,7 @@ async function mountFence(
   locationSource.current = options.source ?? createFakeLocationSource(FIX)
   mounted = await mountPage(FencePage, {
     path: '/devices/:id/fence',
-    url: '/devices/1848581/fence',
+    url: options.url ?? '/devices/1848581/fence',
     locale: options.locale,
   })
   await flush()
@@ -930,6 +931,18 @@ describe('fence location view and edit loop', () => {
     expect(drawerButton(tabpanel, 'Cancel')).toBeDefined()
     expect(drawerButton(tabpanel, 'Save')).toBeDefined()
     expect(mounted?.host.textContent).not.toContain('Electronic fence (old)')
+  })
+
+  it('leaves the SOS shared view in charge when the fence route carries markers', async () => {
+    await mountFence({
+      fence: STORED,
+      url: '/devices/1848581/fence?markers=114.0668,22.6305&time=1791954485000&coord=gcj02',
+    })
+    await flush()
+    await flush()
+
+    expect(drawerRegion()?.classList.contains('base-drawer-hidden')).toBe(true)
+    expect(subjectRegion()?.getAttribute('aria-label')).toBe('Marked location')
   })
 
   it('toggles edit and view on the same map instance', async () => {

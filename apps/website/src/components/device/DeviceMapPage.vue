@@ -377,6 +377,7 @@ if (props.fenceEntry) {
     (status) => {
       if (status !== 'success' || fenceEntryOpened) return
       fenceEntryOpened = true
+      if (sharedView.value) return
       openFenceDrawerView()
       editor.editing.value = editor.fence.value == null
     },
