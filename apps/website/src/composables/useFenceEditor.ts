@@ -1,0 +1,325 @@
+import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
+import { computed, shallowRef, watch, type Ref } from 'vue'
+import { deleteDeviceFence, getDeviceFence, setDeviceFence, type DeviceFence } from '~/api/device'
+import { useAMap, type AMapPoint } from '~/composables/useAMap'
+import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
+import { useFormValidation } from '~/composables/useFormValidation'
+import { usePageBack } from '~/composables/usePageBack'
+import { useToast } from '~/composables/useToast'
+import { MAX_NAME_LENGTH, nameSchema } from '~/utils/field-schema'
+import { object } from 'valibot'
+import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
+import { toMapPoint } from '~/utils/geo/track'
+
+export const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
+export const MIN_RADIUS = 200
+export const MAX_RADIUS = 1000
+export const RADIUS_STEP = 50
+
+export type FencePanelKey = 'fence' | 'old' | 'me'
+
+type Translate = (key: string, named?: Record<string, string | number>) => string
+
+export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
+  const queryCache = useQueryCache()
+  const { goBack } = usePageBack()
+  const { showToast } = useToast()
+  const { reverseGeocode } = useAMap()
+
+  const { state, refetch: reload } = useQuery({
+    key: () => ['device-management', 'device', 'fence', deviceId.value],
+    query: () => {
+      if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
+      return getDeviceFence(deviceId.value)
+    },
+  })
+
+  const fence = computed<DeviceFence | null>(() => state.value.data ?? null)
+
+  const deviceRealtime = useDeviceRealtimeLocation(deviceId, { poll: false })
+  const deviceFix = deviceRealtime.lastFix
+  const deviceMapPoint = computed(() => (deviceFix.value ? toMapPoint(deviceFix.value) : null))
+
+  const center = shallowRef<AMapPoint | null>(null)
+  const pending = shallowRef<AMapPoint | null>(null)
+  const editing = shallowRef(false)
+  const fitNonce = shallowRef(0)
+  const radius = shallowRef(300)
+  const picked = shallowRef(false)
+  const deleteConfirmation = shallowRef(false)
+  const removeError = shallowRef('')
+
+  const fenceSchema = computed(() =>
+    object({
+      name: nameSchema({
+        required: t('device.fenceNameRequired'),
+        tooLong: t('validation.nameTooLong', { max: MAX_NAME_LENGTH }),
+        singleLine: t('validation.nameSingleLine'),
+      }),
+    }),
+  )
+
+  const { data, errors, submitError, resetErrors, validate, validateField } = useFormValidation(
+    fenceSchema,
+    { name: '' },
+  )
+
+  const addresses = shallowRef(new Map<string, string>())
+  const pendingAddresses = new Set<string>()
+
+  let seededDeviceId: number | null = null
+
+  function seedFence(stored: DeviceFence): void {
+    const storedCenter = { lng: stored.lng, lat: stored.lat }
+    center.value = storedCenter
+    radius.value = stored.radius
+    data.value.name = stored.name
+    void showAddress(storedCenter)
+  }
+
+  function seedFix(fix: AMapPoint): void {
+    if (pending.value || picked.value) return
+    const point = { lng: fix.lng, lat: fix.lat }
+    center.value = point
+    void showAddress(point)
+  }
+
+  watch(
+    () => [state.value.data, deviceRealtime.state.value.status, deviceMapPoint.value] as const,
+    ([data, status, fix]) => {
+      if (deviceId.value == null || seededDeviceId === deviceId.value) return
+      if (data === undefined) return
+      if (data) {
+        seededDeviceId = deviceId.value
+        seedFence(data)
+        return
+      }
+      if (fix) {
+        seededDeviceId = deviceId.value
+        seedFix(fix)
+        return
+      }
+      if (status === 'error') seededDeviceId = deviceId.value
+    },
+    { immediate: true },
+  )
+
+  watch(
+    () => state.value.status,
+    (status) => {
+      if (status !== 'success') return
+      editing.value = fence.value == null
+    },
+    { immediate: true },
+  )
+
+  const mapCenter = computed(() => center.value ?? deviceMapPoint.value ?? DEFAULT_CENTER)
+
+  const shownPoint = computed(() => pending.value ?? center.value)
+
+  const fenceRows = computed(() => [
+    { label: t('device.fenceRadius'), value: t('device.fenceRadiusValue', { n: radius.value }) },
+  ])
+
+  const oldPoint = computed<AMapPoint | null>(() => {
+    const stored = fence.value
+    return stored ? { lng: stored.lng, lat: stored.lat } : null
+  })
+
+  const oldSubject = computed<MapSubject | null>(() => {
+    const stored = fence.value
+    const point = oldPoint.value
+    if (!stored || !point) return null
+    return {
+      key: 'fence',
+      label: t('device.fenceOldLocation'),
+      point,
+      name: stored.name,
+      radius: stored.radius,
+      coordType: 0,
+    }
+  })
+
+  const oldRows = computed(() => (oldSubject.value ? subjectRows(oldSubject.value, t) : []))
+
+  const oldAddress = computed(() => {
+    const point = oldPoint.value
+    if (!point) return ''
+    return addresses.value.get(pointKey(point)) || formatPoint(point)
+  })
+
+  const preview = computed<DeviceFence | null>(() => {
+    const point = shownPoint.value
+    if (!point) return null
+    return {
+      id: fence.value?.id ?? 0,
+      name: data.value.name,
+      lng: point.lng,
+      lat: point.lat,
+      radius: radius.value,
+    }
+  })
+
+  const fenceFrom = computed(() =>
+    pending.value && center.value ? { ...center.value, radius: fence.value?.radius } : null,
+  )
+
+  const address = computed(() => {
+    const point = shownPoint.value
+    return point ? (addresses.value.get(pointKey(point)) ?? '') : ''
+  })
+
+  function pointKey(point: AMapPoint): string {
+    return `${point.lng},${point.lat}`
+  }
+
+  function formatPoint(point: AMapPoint): string {
+    return `${point.lng.toFixed(5)}, ${point.lat.toFixed(5)}`
+  }
+
+  const centerText = computed(() => {
+    const point = shownPoint.value
+    if (!point) return ''
+    return address.value || formatPoint(point)
+  })
+
+  async function showAddress(point: AMapPoint): Promise<void> {
+    const key = pointKey(point)
+    if (addresses.value.has(key) || pendingAddresses.has(key)) return
+    pendingAddresses.add(key)
+    try {
+      const next = await reverseGeocode(point)
+      const cache = new Map(addresses.value)
+      cache.set(key, next)
+      addresses.value = cache
+    } catch {
+    } finally {
+      pendingAddresses.delete(key)
+    }
+  }
+
+  function pickCenter(point: AMapPoint): void {
+    pending.value = point
+    editing.value = true
+    fitNonce.value += 1
+    void showAddress(point)
+  }
+
+  function editFence(): void {
+    editing.value = true
+  }
+
+  function cancelEdit(): void {
+    pending.value = null
+    const stored = fence.value
+    if (stored) {
+      editing.value = false
+      radius.value = stored.radius
+      data.value.name = stored.name
+      resetErrors()
+      submitError.value = ''
+    }
+    fitNonce.value += 1
+  }
+
+  function stepRadius(delta: number): void {
+    radius.value = Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, radius.value + delta))
+  }
+
+  const saveMutation = useMutation({
+    mutation: async (input: { lat: number; lng: number; radius: number; name: string }) => {
+      if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
+      await setDeviceFence(deviceId.value, input)
+    },
+  })
+
+  const removeMutation = useMutation({
+    mutation: async (geofenceId: number) => {
+      if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
+      await deleteDeviceFence(deviceId.value, geofenceId)
+    },
+  })
+
+  async function save(): Promise<void> {
+    if (saveMutation.isLoading.value) return
+    if (pending.value) {
+      center.value = pending.value
+      pending.value = null
+      picked.value = true
+    }
+    if (!center.value) {
+      submitError.value = t('device.fencePickCenterRequired')
+      return
+    }
+    const isValid = await validate()
+    if (!isValid) return
+    try {
+      await saveMutation.mutateAsync({
+        lat: center.value.lat,
+        lng: center.value.lng,
+        radius: radius.value,
+        name: data.value.name.trim(),
+      })
+      resetErrors()
+      await queryCache.invalidateQueries({ key: ['device-management'] })
+      showToast(t('device.fenceSaved'))
+      await goBack()
+    } catch (error) {
+      submitError.value = error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  function askRemoveFence(): void {
+    removeError.value = ''
+    deleteConfirmation.value = true
+  }
+
+  async function removeFence(): Promise<void> {
+    const current = fence.value
+    if (!current || removeMutation.isLoading.value) return
+    try {
+      await removeMutation.mutateAsync(current.id)
+      deleteConfirmation.value = false
+      await queryCache.invalidateQueries({ key: ['device-management'] })
+      showToast(t('device.fenceDeleted'))
+      await goBack()
+    } catch (error) {
+      removeError.value = error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  return {
+    state,
+    reload,
+    fence,
+    pending,
+    editing,
+    fitNonce,
+    radius,
+    data,
+    errors,
+    submitError,
+    validateField,
+    mapCenter,
+    preview,
+    fenceFrom,
+    centerText,
+    oldAddress,
+    oldRows,
+    fenceRows,
+    showAddress,
+    pickCenter,
+    editFence,
+    cancelEdit,
+    stepRadius,
+    saveMutation,
+    removeMutation,
+    save,
+    removeFence,
+    askRemoveFence,
+    deleteConfirmation,
+    removeError,
+  }
+}
+
+export type FenceEditor = ReturnType<typeof useFenceEditor>
