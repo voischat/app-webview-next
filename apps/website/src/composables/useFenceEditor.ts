@@ -4,7 +4,6 @@ import { deleteDeviceFence, getDeviceFence, setDeviceFence, type DeviceFence } f
 import { useAMap, type AMapPoint } from '~/composables/useAMap'
 import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
 import { useFormValidation } from '~/composables/useFormValidation'
-import { usePageBack } from '~/composables/usePageBack'
 import { useToast } from '~/composables/useToast'
 import { MAX_NAME_LENGTH, nameSchema } from '~/utils/field-schema'
 import { object } from 'valibot'
@@ -22,7 +21,6 @@ type Translate = (key: string, named?: Record<string, string | number>) => strin
 
 export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
   const queryCache = useQueryCache()
-  const { goBack } = usePageBack()
   const { showToast } = useToast()
   const { reverseGeocode } = useAMap()
 
@@ -263,7 +261,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
       resetErrors()
       await queryCache.invalidateQueries({ key: ['device-management'] })
       showToast(t('device.fenceSaved'))
-      await goBack()
     } catch (error) {
       submitError.value = error instanceof Error ? error.message : String(error)
     }
@@ -282,7 +279,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
       deleteConfirmation.value = false
       await queryCache.invalidateQueries({ key: ['device-management'] })
       showToast(t('device.fenceDeleted'))
-      await goBack()
     } catch (error) {
       removeError.value = error instanceof Error ? error.message : String(error)
     }

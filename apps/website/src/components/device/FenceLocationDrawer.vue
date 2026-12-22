@@ -22,11 +22,16 @@ interface FenceDrawerMeTab {
   retry: () => void
 }
 
-const props = defineProps<{
-  editor: FenceEditor
-  active: FencePanelKey
-  meTab?: FenceDrawerMeTab | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    editor: FenceEditor
+    active: FencePanelKey
+    meTab?: FenceDrawerMeTab | null
+    hidden?: boolean
+    canEdit?: boolean
+  }>(),
+  { canEdit: true },
+)
 
 const emit = defineEmits<{
   select: [key: string]
@@ -86,6 +91,7 @@ const panelRows = computed(() => {
     v-model:collapsed="collapsed"
     :tabs="tabs"
     :active="active"
+    :hidden="hidden"
     :title="panelTitle"
     :address="panelAddress"
     :address-pending="false"
@@ -182,6 +188,7 @@ const panelRows = computed(() => {
     </template>
     <template v-if="active === 'fence' && !editor.editing.value" #actions>
       <button
+        v-if="canEdit"
         type="button"
         class="h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
         @click="emit('edit')"
