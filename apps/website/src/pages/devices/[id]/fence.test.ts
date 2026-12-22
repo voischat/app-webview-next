@@ -128,6 +128,15 @@ function meMarkers(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'My location')
 }
 
+function centreMarkers(calls: FakeAmapCalls): MarkerCall[] {
+  return calls.markers.filter((marker) => marker.title === 'Fence centre')
+}
+
+function markerText(marker: MarkerCall | undefined): string {
+  const content = marker?.content
+  return content instanceof HTMLElement ? (content.textContent?.trim() ?? '') : ''
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((done) => {
@@ -854,10 +863,12 @@ describe('fence location view and edit loop', () => {
     expect(input()?.value).toBe('Garden')
 
     const fitsBefore = fake.calls.fits.length
+    const zoomsBefore = fake.calls.zoomCenters.length
     drawerButton(tabpanel, 'Cancel')?.click()
     await flush()
 
     expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
+    expect(fake.calls.zoomCenters).toHaveLength(zoomsBefore)
     expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(300)
     expect(slider()).toBeNull()
     expect(input()).toBeNull()
@@ -992,6 +1003,62 @@ describe('fence location view and edit loop', () => {
     expect(apiMocks.deleteDeviceFence).toHaveBeenCalledWith(1848581, 7)
     expect(drawerButton(fenceTabpanel(), 'Delete fence')).toBeUndefined()
     expect(drawerButton(fenceTabpanel(), 'Save')).toBeDefined()
+  })
+})
+
+describe('fence view focus', () => {
+  const STORED: DeviceFence = { id: 7, name: 'weilan', lng: 114.07, lat: 22.65, radius: 250 }
+
+  function expectStoredFenceCentred(fake: ReturnType<typeof createFakeAmap>): void {
+    const pixel = mapPointPixel(fake, STORED)
+    expect(pixel.x).toBeCloseTo(0)
+    expect(pixel.y).toBeCloseTo(-169)
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
+  }
+
+  it('focuses the stored fence and labels its centre marker on entry', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+
+    expectStoredFenceCentred(fake)
+    const centre = centreMarkers(fake.calls).at(-1)
+    expect(centre?.position).toEqual([STORED.lng, STORED.lat])
+    expect(centre?.bubble).toBe(false)
+    expect(centre?.clickHandlers).toHaveLength(1)
+    expect(markerText(centre)).toBe('weilan')
+  })
+
+  it('refocuses the stored fence when its circle is tapped from the viewer', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    fake.calls.maps.at(-1)?.setCenter([114.061, 22.648])
+    fake.calls.zoomCenters.length = 0
+
+    fake.calls.circleCalls.at(-1)?.clickHandlers[0]?.()
+    await flush()
+
+    expectStoredFenceCentred(fake)
+  })
+
+  it('keeps the viewer focus out of the editor and frames the circle while editing', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    const zoomsBefore = fake.calls.zoomCenters.length
+    expect(zoomsBefore).toBeGreaterThan(0)
+
+    await enterEdit()
+
+    expect(fake.calls.zoomCenters).toHaveLength(zoomsBefore)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+  })
+
+  it('keeps the stored fence centre marker while editing', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+
+    const centre = centreMarkers(fake.calls).at(-1)
+    expect(centre?.position).toEqual([STORED.lng, STORED.lat])
+    expect(centre?.bubble).toBe(true)
+    expect(centre?.clickHandlers).toHaveLength(0)
+    expect(markerText(centre)).toBe('weilan')
   })
 })
 

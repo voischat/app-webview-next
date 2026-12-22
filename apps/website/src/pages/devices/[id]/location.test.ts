@@ -136,6 +136,15 @@ function deviceMarker(calls: FakeAmapCalls): MarkerCall | undefined {
   return calls.markers.filter((marker) => marker.title === 'Device location').at(-1)
 }
 
+function centreMarker(calls: FakeAmapCalls): MarkerCall | undefined {
+  return calls.markers.filter((marker) => marker.title === 'Fence centre').at(-1)
+}
+
+function markerText(marker: MarkerCall | undefined): string {
+  const content = marker?.content
+  return content instanceof HTMLElement ? (content.textContent?.trim() ?? '') : ''
+}
+
 function pinAt(calls: FakeAmapCalls, lng: number, lat: number): MarkerCall | undefined {
   return calls.markers
     .filter((marker) => marker.position[0] === lng && marker.position[1] === lat)
@@ -612,6 +621,114 @@ describe('location page unified drawer', () => {
   })
 })
 
+describe('location page fence view focus', () => {
+  const FENCE: DeviceFence = { id: 7, name: 'weilan', lng: 114.07, lat: 22.65, radius: 250 }
+
+  function expectFenceCentred(fake: ReturnType<typeof createFakeAmap>): void {
+    const pixel = offsetFromCentre(fake.calls, [FENCE.lng, FENCE.lat])
+    expect(pixel?.getX()).toBeCloseTo(0)
+    expect(pixel?.getY()).toBeCloseTo(-169)
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
+  }
+
+  it('draws the named centre marker in the viewer', async () => {
+    const fake = await mountLocation({ fence: FENCE })
+
+    const centre = centreMarker(fake.calls)
+    expect(centre?.position).toEqual([FENCE.lng, FENCE.lat])
+    expect(centre?.bubble).toBe(false)
+    expect(markerText(centre)).toBe('weilan')
+  })
+
+  it('focuses the stored fence from the fence rail tool', async () => {
+    const fake = await mountLocation({ fence: FENCE })
+    fake.calls.zoomCenters.length = 0
+
+    clickRail('Edit fence')
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Fence location')
+    expectFenceCentred(fake)
+  })
+
+  it('focuses the stored fence from the fence circle', async () => {
+    const fake = await mountLocation({ fence: FENCE })
+    fake.calls.zoomCenters.length = 0
+
+    fake.calls.circleCalls.at(-1)?.clickHandlers[0]?.()
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Fence location')
+    expectFenceCentred(fake)
+  })
+
+  it('opens and focuses the fence view from the centre marker', async () => {
+    const fake = await mountLocation({ fence: FENCE })
+    const centre = centreMarker(fake.calls)
+    expect(centre?.clickHandlers).toHaveLength(1)
+    fake.calls.zoomCenters.length = 0
+
+    centre?.clickHandlers[0]?.()
+    await flush()
+
+    const drawer = panelEl()
+    expect(drawer?.getAttribute('aria-label')).toBe('Fence location')
+    expect(drawer?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expectFenceCentred(fake)
+  })
+
+  it('focuses the stored fence when its tab is selected from another tab', async () => {
+    const fake = await mountLocation({ fence: FENCE })
+    clickRail('Location')
+    await flush()
+    await flush()
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Device location')
+
+    const fenceTab = [
+      ...(panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []),
+    ].find((tab) => tab.textContent?.trim() === 'Fence location')
+    fenceTab?.click()
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Fence location')
+    expectFenceCentred(fake)
+  })
+
+  it('focuses the stored fence when the drawer re-expands on its tab', async () => {
+    const fake = await mountLocation({ fence: FENCE })
+    clickRail('Edit fence')
+    await flush()
+    panelEl()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+    await flush()
+    expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(true)
+    fake.calls.zoomCenters.length = 0
+
+    panelEl()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+    await flush()
+
+    expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expectFenceCentred(fake)
+  })
+
+  it('clears the viewer focus and frames the circle while editing', async () => {
+    const fake = await mountLocation({ fence: FENCE })
+    fake.calls.zoomCenters.length = 0
+    clickRail('Edit fence')
+    await flush()
+    expect(fake.calls.zoomCenters.length).toBeGreaterThan(0)
+    const zoomsBefore = fake.calls.zoomCenters.length
+    const edit = [
+      ...(panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button') ?? []),
+    ].find((button) => button.textContent?.trim() === 'Edit')
+    edit?.click()
+    await flush()
+
+    expect(panelEl()?.querySelector('input[type="range"]')).not.toBeNull()
+    expect(fake.calls.zoomCenters).toHaveLength(zoomsBefore)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
+  })
+})
+
 describe('location page shared view', () => {
   it('opens the main shared point on entry and folds to the Location and Share rail', async () => {
     const fake = await mountLocation({ url: SHARED_URL })
@@ -743,6 +860,24 @@ describe('location page shared view', () => {
 
     expect(panelEl()?.getAttribute('aria-label')).toBe('Marked location')
     expect(panelEl()?.textContent).not.toContain('Fence radius')
+  })
+
+  it('focuses the stored fence from the SOS drawer fence tab', async () => {
+    const fence: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+    const fake = await mountLocation({ url: SHARED_URL, fence })
+    fake.calls.zoomCenters.length = 0
+
+    const fenceTab = [...panelEl()!.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+      (tab) => tab.textContent?.trim() === 'Fence location',
+    )
+    fenceTab?.click()
+    await flush()
+
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Fence location')
+    const pixel = offsetFromCentre(fake.calls, [fence.lng, fence.lat])
+    expect(pixel?.getX()).toBeCloseTo(0)
+    expect(pixel?.getY()).toBeCloseTo(-169)
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 
   it('steps the SOS points and keeps the pin and camera in sync', async () => {

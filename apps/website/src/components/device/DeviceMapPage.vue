@@ -272,16 +272,26 @@ function focusSubject(): void {
   focus.value = { lng: subject.point.lng, lat: subject.point.lat }
 }
 
+function focusFence(): void {
+  const stored = editor.fence.value
+  if (!stored || active.value?.key !== 'fence' || editor.editing.value) return
+  focusInsets.value = { top: 0, bottom: panelHeight() }
+  focus.value = { lng: stored.lng, lat: stored.lat }
+}
+
 watch(collapsed, (value, was) => {
   if (!was || value) return
-  void nextTick(focusSubject)
+  void nextTick(activeKey.value === 'fence' ? focusFence : focusSubject)
   const subject = activeSubject.value
   if (subject) loadSubjectAddress(subject)
 })
 
 function selectTab(key: string): void {
   if (key === 'fence') {
-    if (active.value?.key !== 'fence') selection.value = { key: 'fence' }
+    if (active.value?.key !== 'fence') {
+      selection.value = { key: 'fence' }
+      void nextTick(focusFence)
+    }
     return
   }
   if (key === 'old') {
@@ -400,9 +410,11 @@ const fenceEditing = computed(
 
 function openFenceView(): void {
   selection.value = { key: 'fence' }
+  const wasCollapsed = collapsed.value
   collapsed.value = false
   editor.editing.value = false
   focus.value = null
+  if (!wasCollapsed) void nextTick(focusFence)
 }
 
 function onFencePick(point: AMapPoint): void {
@@ -424,9 +436,11 @@ if (props.fenceEntry) {
       fenceEntryOpened = true
       if (sharedView.value) return
       selection.value = { key: 'fence' }
+      const wasCollapsed = collapsed.value
       collapsed.value = false
       editor.editing.value = editor.fence.value == null
       focus.value = null
+      if (!wasCollapsed && !editor.editing.value) void nextTick(focusFence)
     },
     { immediate: true },
   )
@@ -434,6 +448,7 @@ if (props.fenceEntry) {
 
 function openFenceEdit(): void {
   if (sharedView.value) return
+  focus.value = null
   editor.editFence()
 }
 
