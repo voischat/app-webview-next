@@ -6,6 +6,7 @@ import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { BridgeLocation } from '~/bridge/location-bridge'
+import { LOCATION_ERR_PERMISSION_DENIED } from '~/bridge/location-bridge'
 import { wgs84ToGcj02 } from '~/utils/geo/coords'
 import type { Device, DeviceFence, TrackFrequency, TrackPoint } from '~/api/device'
 import LocationPage from './location.vue'
@@ -429,6 +430,62 @@ describe('location page plain view', () => {
     await flush()
 
     expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
+  })
+
+  it('keeps the My location tab first without a realtime fix', async () => {
+    await mountLocation({ source: createEmptyLocationSource() })
+
+    expect(tabLabels(panelEl())).toEqual(['My location', 'Device location'])
+  })
+
+  it('opens the My location drawer from the map button without a fix', async () => {
+    await mountLocation({ source: createEmptyLocationSource() })
+
+    mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
+    await flush()
+    await flush()
+
+    const panel = panelEl()
+    expect(panel?.getAttribute('aria-label')).toBe('My location')
+    expect(panel?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(panel?.textContent).toContain('My live location')
+    expect(panel?.querySelectorAll('.modal-action')).toHaveLength(0)
+  })
+
+  it('offers retry in the My location drawer when permission is denied', async () => {
+    const starts: number[] = []
+    const deniedSource: RealtimeLocationSource = {
+      async permissions() {
+        return { granted: false }
+      },
+      async start() {
+        starts.push(0)
+        return { errcode: LOCATION_ERR_PERMISSION_DENIED, errmsg: 'denied' }
+      },
+      async get() {
+        return { errcode: LOCATION_ERR_PERMISSION_DENIED, errmsg: 'denied' }
+      },
+    }
+    await mountLocation({ source: deniedSource })
+    expect(starts).toHaveLength(1)
+
+    mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
+    await flush()
+    await flush()
+
+    const panel = panelEl()
+    expect(panel?.getAttribute('aria-label')).toBe('My location')
+    expect(panel?.textContent).toContain('Location permission is off')
+
+    const retry = [...(panel?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Try again',
+    )
+    expect(retry).toBeDefined()
+    retry?.click()
+    await flush()
+    await flush()
+
+    expect(starts).toHaveLength(2)
   })
 
   it('reports a failed device query instead of the map', async () => {

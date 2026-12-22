@@ -233,8 +233,7 @@ function subjectAt(selected: PanelSelection | null): MapSubject | null {
 const activeSubject = computed(() => subjectAt(active.value))
 
 const tabs = computed(() => {
-  const list: { key: PanelKey; label: string }[] = []
-  if (meSubject.value) list.push({ key: 'me', label: meSubject.value.label })
+  const list: { key: PanelKey; label: string }[] = [{ key: 'me', label: t('device.myLocation') }]
   if (deviceSubject.value) list.push({ key: 'device', label: deviceSubject.value.label })
   if (sosSubjects.value.length > 0) list.push({ key: 'sos', label: t('device.sosLocation') })
   if (fenceSubject.value) list.push({ key: 'fence', label: fenceSubject.value.label })
@@ -263,9 +262,10 @@ watch(deviceFix, (fix) => {
 
 function openSubject(next: PanelSelection): void {
   const subject = subjectAt(next)
-  if (!subject) return
+  if (!subject && next.key !== 'me') return
   selection.value = next
-  loadSubjectAddress(subject)
+  if (subject) loadSubjectAddress(subject)
+  else clearAddress()
   if (collapsed.value) {
     collapsed.value = false
     return
@@ -362,12 +362,29 @@ const myStatus = computed(() => {
       return t('device.realtimeDenied')
     case 'error':
       return t('device.myLocationError')
-    case 'unsupported':
-      return ''
     default:
       return t('device.myLocationIdle')
   }
 })
+
+const activeIsMe = computed(() => active.value?.key === 'me')
+
+const activeTitle = computed(() => {
+  if (!activeIsMe.value) return activeSubject.value?.time
+  if (realtime.status.value === 'tracking' && myTime.value) {
+    return `${myStatus.value} ${myTime.value}`
+  }
+  return myStatus.value
+})
+
+const activeAddress = computed(() => {
+  const subject = activeIsMe.value ? meSubject.value : activeSubject.value
+  return subject ? subject.addressName || address.value || formatTrackPoint(subject.point) : ''
+})
+
+const activeAddressPending = computed(() =>
+  activeIsMe.value && !meSubject.value ? false : addressPending.value,
+)
 
 const navigating = shallowRef(false)
 
@@ -435,33 +452,43 @@ function startFence(): void {
           @device-marker-click="openDevicePanel"
           @select-point="openSharedPanel"
           @me-marker-click="openMePanel"
+          @my-location-click="openMePanel"
           @fence-click="openFencePanel"
           @map-interaction="collapsed = true"
         />
 
         <Transition name="sheet">
           <MapPointPanel
-            v-if="activeSubject"
+            v-if="active"
             ref="panel"
             v-model:collapsed="collapsed"
             :tabs="tabs"
             :active="active?.key ?? ''"
-            :title="activeSubject.time"
-            :address="activeSubject.addressName || address || formatTrackPoint(activeSubject.point)"
-            :address-pending="addressPending"
+            :title="activeTitle"
+            :address="activeAddress"
+            :address-pending="activeAddressPending"
             :rows="activeRows"
-            :step="activeSubject.step ?? null"
+            :step="activeSubject?.step ?? null"
             @select="selectTab"
             @previous="stepSubject(-1)"
             @next="stepSubject(1)"
           >
-            <template v-if="activeSubject.key !== 'me'" #actions>
+            <template v-if="!activeIsMe" #actions>
               <button
                 type="button"
                 class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
                 @click="navigateToPoint"
               >
                 {{ t('device.navigateTo') }}
+              </button>
+            </template>
+            <template v-else-if="canRetryRealtime" #actions>
+              <button
+                type="button"
+                class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+                @click="retryRealtime"
+              >
+                {{ t('error.retry') }}
               </button>
             </template>
           </MapPointPanel>
@@ -501,25 +528,6 @@ function startFence(): void {
               :to="`/devices/${deviceId}/track-setting`"
             />
           </template>
-        </div>
-
-        <div class="left-4 right-4 top-4 z-2 pointer-events-none absolute flex justify-center">
-          <button
-            v-if="myStatus"
-            type="button"
-            class="max-w-[calc(100%-8rem)] min-h-9 flex items-center rounded-full bg-surface-elevated px-3 text-small text-text-secondary shadow-lg"
-            :class="canRetryRealtime ? 'pointer-events-auto' : 'pointer-events-none'"
-            :aria-label="myStatus"
-            @click="retryRealtime"
-          >
-            <span
-              v-if="realtime.status.value === 'tracking'"
-              class="mr-2 inline-block h-2 w-2 flex-none rounded-full bg-primary"
-              aria-hidden="true"
-            />
-            <span>{{ myStatus }}</span>
-            <span v-if="myTime" class="ml-2">{{ myTime }}</span>
-          </button>
         </div>
 
         <div class="bottom-36 left-4 right-4 z-2 absolute">
