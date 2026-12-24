@@ -5,7 +5,6 @@ let phase: 'idle' | 'readyWait' | 'answerWait' | 'loginWait' = 'idle'
 let bridgeUp: boolean = false
 
 let nativeFailed: boolean = false
-let joined: boolean = false
 
 let lastCredAtDecision: 'none' | 't1' | 't2' = 'none'
 let lastOutcome:
@@ -22,7 +21,7 @@ let lastOutcome:
 
 let lastNativeFailed: boolean = false
 
-let loginConfigured: boolean
+let loginConfigured!: boolean
 
 export const call = () => {
   if (cred !== 'none') {
@@ -30,13 +29,9 @@ export const call = () => {
     lastOutcome = 'cred'
     return
   }
-  if (phase !== 'idle') {
-    joined = true
-    return
-  }
+  if (phase !== 'idle') return
 
   nativeFailed = false
-  joined = false
   if (bridgeUp) {
     phase = 'answerWait'
   } else {
@@ -163,7 +158,6 @@ export const credentialClear = () => {
 function settle() {
   lastNativeFailed = nativeFailed
   phase = 'idle'
-  joined = false
 }
 
 export const CredWins = () => lastCredAtDecision === 'none' || lastOutcome === 'cred'

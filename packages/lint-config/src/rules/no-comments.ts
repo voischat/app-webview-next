@@ -3,13 +3,16 @@ import { defineRule } from "vite-plus/lint/plugins";
 const ALLOWED_COMMENT =
 	/^\s*(?:(?:eslint|oxlint)-(?:disable|enable)(?:-(?:next-)?line)?\b|@ts-(?:expect-error|ignore|nocheck|check)\b|@vitest-environment\b|vite-ignore\b|(?:c8|istanbul|v8)\s+ignore\b|prettier-ignore\b|@vue-ignore\b|@__PURE__\b|#__PURE__\b|#\s*sourceMappingURL=|SAFETY\s*:|\/\s*<reference\b)/u;
 
+const TLA_TS_DIRECTIVE =
+	/^\s*(?:\*\s*)?@(?:actionConstraint|always|alwaysEventually|constraint|eventually|eventuallyAlways|fair|leadsTo|refines|strongFair|symmetric|view)\s*$/u;
+
 export const noCommentsRule = defineRule({
 	meta: {
 		type: "problem",
 		fixable: "code",
 		docs: {
 			description:
-				"Disallow comments. Only lint, TypeScript, test-runner and bundler directives, and `SAFETY:` justifications, are allowed.",
+				"Disallow comments. Only lint, TypeScript, test-runner, bundler and tla-ts directives, and `SAFETY:` justifications, are allowed.",
 		},
 		messages: {
 			comment:
@@ -52,6 +55,7 @@ export const noCommentsRule = defineRule({
 						continue;
 					}
 					if (comment.type === "Shebang" || ALLOWED_COMMENT.test(comment.value)) continue;
+					if (TLA_TS_DIRECTIVE.test(comment.value)) continue;
 					context.report({
 						loc,
 						messageId: "comment",

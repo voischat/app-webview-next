@@ -13,15 +13,11 @@ let closePageCalls = 0
 const depthAt = (i: number) =>
   hist[i] !== undefined && hist[i].owned && hist[i].back ? Math.max(0, i - sessionStart) : 0
 
-const trueDepthAt = (i: number) =>
-  hist[i] !== undefined && hist[i].owned && hist[i].back ? Math.max(0, i - trueStart) : 0
-
 export const boot = () => {
   const entry = hist[pos]
   if (entry !== undefined && entry.owned) return
   hist = hist.map((entry, i) => (i === pos ? { owned: true, back: false } : entry))
-  const reusable = stored !== undefined && (storedUrl === 'none' || storedUrl === url)
-  sessionStart = reusable ? stored : pos
+  sessionStart = stored !== undefined && (storedUrl === 'none' || storedUrl === url) ? stored : pos
   stored = sessionStart
   storedUrl = url
   trueStart = pos
@@ -30,8 +26,7 @@ export const boot = () => {
 export const reload = () => {
   const entry = hist[pos]
   if (entry === undefined || !entry.owned) return
-  const reusable = stored !== undefined && (storedUrl === 'none' || storedUrl === url)
-  sessionStart = reusable ? stored : pos
+  sessionStart = stored !== undefined && (storedUrl === 'none' || storedUrl === url) ? stored : pos
   stored = sessionStart
   storedUrl = url
   lastReloadOk = sessionStart === trueStart

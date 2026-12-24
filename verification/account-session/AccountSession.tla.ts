@@ -10,7 +10,8 @@ let qCap = { tok: 0 as Tok, who: 'none' as Who, src: 'credentials' as Src }
 let qState: 'idle' | 'ok' | 'err' = 'idle'
 let qUid: 1 | 3 = 3
 
-let sessOfKey: { u1: Tok; u3: Tok; ca1: Tok } = { u1: 0, u3: 0, ca1: 0 }
+type SessionTokens = { u1: Tok; u3: Tok; ca1: Tok }
+let sessOfKey: SessionTokens = { u1: 0, u3: 0, ca1: 0 }
 let sessSrcU1: Src = 'credentials'
 
 let hasCredA1 = false
@@ -36,8 +37,8 @@ const NONE = { tok: 0 as Tok, who: 'none' as Who, src: 'credentials' as Src }
 
 const keyOfWho = (w: Who): '' | Key => (w === 'none' ? '' : w)
 const uidOfWho = (w: Who): 0 | 1 | 3 => (w === 'u1' ? 1 : w === 'u3' ? 3 : 0)
-const tokOfKey = (k: Key): Tok =>
-  k === 'u1' ? sessOfKey.u1 : k === 'u3' ? sessOfKey.u3 : sessOfKey.ca1
+const tokOfKey = (k: '' | Key): Tok =>
+  k === '' ? 0 : k === 'u1' ? sessOfKey.u1 : k === 'u3' ? sessOfKey.u3 : sessOfKey.ca1
 const setKeyTok = (k: Key, t: Tok) => {
   if (k === 'u1') sessOfKey.u1 = t
   else if (k === 'u3') sessOfKey.u3 = t

@@ -1,6 +1,6 @@
 let loaded = false
 let inFlight = false
-let envConfigured: boolean
+let envConfigured!: boolean
 let loaderCalls = 0
 let loaderSettled = 0
 let loaderSuccesses = 0

@@ -25,8 +25,20 @@ tester.run('no-comments', noCommentsRule, {
     '/// <reference types="node" />\nconst value = 1',
     '/* @__PURE__ */ const value = factory()',
     '#!/usr/bin/env node\nconst value = 1',
+    '/** @constraint */\nexport const bounded = () => true',
+    '/** @always */\nexport const step = () => true',
   ],
   invalid: [
+    {
+      code: '// @always narration\nconst value = 1',
+      errors: [{ messageId: 'comment' }],
+      output: 'const value = 1',
+    },
+    {
+      code: '/** @always because */\nconst value = 1',
+      errors: [{ messageId: 'comment' }],
+      output: 'const value = 1',
+    },
     {
       code: '// narration\nconst value = 1',
       errors: [{ messageId: 'comment' }],

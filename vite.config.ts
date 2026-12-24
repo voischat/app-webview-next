@@ -85,6 +85,13 @@ export default defineConfig({
     options: { typeAware: true, typeCheck: true },
     overrides: [
       {
+        files: ['verification/**/*.tla.ts'],
+        rules: {
+          'anti-slop/require-safety-comment-for-type-assertion': 'off',
+          'eslint/no-unassigned-vars': 'off',
+        },
+      },
+      {
         files: ['apps/website/src/composables/usePageBack.ts'],
         rules: { 'no-restricted-properties': 'off' },
       },
@@ -104,7 +111,6 @@ export default defineConfig({
       'packages/lint-config/src/rules/**',
       'packages/lint-config/src/shared/**',
       'apps/website/scripts/verify/audioworklet-wpt/vendor/**',
-      'verification/**/*.tla.ts',
     ],
   },
   run: {

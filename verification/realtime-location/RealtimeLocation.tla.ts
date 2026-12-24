@@ -5,7 +5,7 @@ type GetOutcome = 'ok0' | 'ok1' | 'miss' | 'denied' | 'invalid'
 type Freshness = 'fresh' | 'stale'
 type TimerKind = 'poll' | 'begin'
 
-let hasSource: boolean
+let hasSource!: boolean
 let status: Status = 'idle'
 let running = false
 let startRetries = 0
@@ -34,10 +34,6 @@ const clearTimers = (): void => {
   if (renewTimers > 0) renewTimers = renewTimers - 1
 }
 
-const release = (): void => {
-  clearTimers()
-}
-
 const beginBody = (): void => {
   if (!running || !hasSource) return
   clearTimers()
@@ -52,13 +48,13 @@ const beginBody = (): void => {
 const haltError = (): void => {
   status = 'error'
   running = false
-  release()
+  clearTimers()
 }
 
 const haltDenied = (): void => {
   status = 'denied'
   running = false
-  release()
+  clearTimers()
 }
 
 const startBody = (): void => {
@@ -81,7 +77,7 @@ const stopBody = (): void => {
   beginStarts = beginStarts.map((): Freshness => 'stale')
   getPendings = getPendings.map((): Freshness => 'stale')
   renewStartPendings = renewStartPendings.map((): Freshness => 'stale')
-  release()
+  clearTimers()
   status = 'idle'
 }
 

@@ -33,7 +33,7 @@ the code.
 
 ## What is verified
 
-**BridgeToken** (passes — 408 distinct states, exit 0):
+**BridgeToken** (passes — 255 distinct states, exit 0):
 
 - `CredWins` — a settle decision that sees a credential resolves with that
   credential, never with the native or login token. The code consults the
@@ -50,8 +50,8 @@ no invariant is written for them — an invariant that cannot fail proves
 nothing):
 
 - One pending read at a time; a caller arriving during a read joins it and
-  never starts a second native request (`pending ??=`, client.ts:111; joined
-  marks the shared read; client.test.ts:134-156, 352-366).
+  never starts a second native request (`pending ??=`, client.ts:111;
+  client.test.ts:134-156, 352-366).
 - After the timer fires, the read only settles or falls back to login: late
   ready and late native answers are no-ops (`active` guard client.ts:35 and
   the cleared timer client.ts:73-74; client.test.ts:257-305).
@@ -147,7 +147,7 @@ Results (tla-ts 0.0.24, `-noTE`):
 
 | Model                                             | Result                                           | Generated | Distinct | Queue | Exit |
 | ------------------------------------------------- | ------------------------------------------------ | --------- | -------- | ----- | ---- |
-| BridgeToken                                       | pass                                             | 2836      | 408      | 0     | 0    |
+| BridgeToken                                       | pass                                             | 1597      | 255      | 0     | 0    |
 | BridgeTokenFetch (2e8bdfa, before the fix)        | invariant violated (`Stale31SparesNewerSession`) | 102       | 43       | 21    | 12   |
 | BridgeTokenFetch (fixed code)                     | pass                                             | 7265      | 1142     | 0     | 0    |
 | BridgeTokenFetch mutation (clear removed)         | rejected by `Respond31MatchesToken`              | 58        | 32       | 18    | 12   |

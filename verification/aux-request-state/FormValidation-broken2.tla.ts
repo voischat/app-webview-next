@@ -1,6 +1,7 @@
 type Field = '' | 'ok'
 
-let data: { name: Field; content: Field } = { name: '', content: '' }
+type FieldData = { name: Field; content: Field }
+let data: FieldData = { name: '', content: '' }
 let nameErr = false
 let contentErr = false
 let submitError: '' | 'srv' = ''

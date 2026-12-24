@@ -20,7 +20,7 @@ let whenPending = false
 let libReady = false
 let bridge: 'none' | 'raw' | 'wrapped' = 'none'
 let bridgeSets = 0
-let debugMode: boolean
+let debugMode!: boolean
 
 const appendLog = (token: 'iA' | 'iB' | 'mA' | 'mB' | 'S') => {
   if (log.n === 0) log = { s0: token, s1: '', s2: '', s3: '', n: 1 }

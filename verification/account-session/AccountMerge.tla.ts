@@ -52,7 +52,7 @@ export const remember = (inc: { uid: 0 | 1; acct: 0 | 1; bridge: boolean }) => {
 }
 
 /** @always */
-export const mergedFirst = (before: { list: Entry[]; hasIncoming: boolean }) =>
+export const mergedFirst = (_before: { list: Entry[]; hasIncoming: boolean }) =>
   !hasIncoming || (list.length > 0 && list[0].key === lastKey)
 
 export const keysUnique = () => {

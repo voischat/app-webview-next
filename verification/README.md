@@ -16,12 +16,14 @@ pnpm exec tla "verification/<folder>/<Model>.tla.ts" -noTE
 `verification/verify.mjs` exits 0 only when every canonical model passes, every
 `*-broken*.tla.ts` variant is rejected with exit 12 by an invariant, and the
 renew-payment verifier accepts the spec while rejecting both broken guards.
-The `.tla.ts` models are formatted by `vp check` but excluded from lint: the
-tla-ts JSDoc directives (`@constraint`, `@always`) that tla-ts reads as model
-semantics are rejected by the no-comments rule, and finite-domain type
-narrowing uses `as` casts that the type-assertion guard rejects. Each folder
-README carries the action-to-code mapping; the models themselves stay comment
-free outside those directives.
+The `.tla.ts` models are formatted and linted by `vp check`, with two rules
+disabled for them: `anti-slop/require-safety-comment-for-type-assertion`, because
+tla-ts models narrow arithmetic into finite-domain unions with `as` casts, and
+`eslint/no-unassigned-vars`, because an uninitialized typed `let` is how a
+tla-ts model declares an environment constant that starts at every value of its
+type. The no-comments rule allows only tla-ts's own JSDoc directives
+(`@constraint`, `@always`); each folder README carries the action-to-code
+mapping and the models stay comment free outside those directives.
 
 ## Coverage
 
@@ -35,7 +37,7 @@ free outside those directives.
 | `page-params/PageBack.tla.ts`                            | `composables/usePageBack.ts` + `main.ts`                                                   |              57 | pass; stale session start found and fixed          |
 | `account-session/AccountSession.tla.ts`                  | `useAccounts`, `useAccountRegistry`, `useAccountProfile`, `auth/index.ts`, `api/client.ts` |          95,790 | pass; 2 defects found and fixed                    |
 | `account-session/AccountMerge.tla.ts`                    | `auth/accounts.ts` `mergeAccount`                                                          |              16 | pass; userId wipe found and fixed                  |
-| `bridge-token/BridgeToken.tla.ts`                        | `bridge/client.ts`, `bridge/index.ts`, `auth/index.ts`                                     |             408 | pass                                               |
+| `bridge-token/BridgeToken.tla.ts`                        | `bridge/client.ts`, `bridge/index.ts`, `auth/index.ts`                                     |             255 | pass                                               |
 | `bridge-token/BridgeTokenFetch.tla.ts`                   | `api/client.ts` errcode-31 invalidation                                                    |           1,142 | pass; stale 31 found and fixed                     |
 | `weila-session/WeilaSession.tla.ts`                      | `weila/core.ts`                                                                            |             810 | pass; 5 defects found and fixed                    |
 | `weila-session/FeatureProbe.tla.ts`                      | `bridge/feature-bridge.ts` + `useOpenSession.ts`                                           |             974 | pass                                               |
@@ -48,8 +50,8 @@ free outside those directives.
 
 `verify.mjs` runs tla-ts with its default single worker: `-workers auto` hits
 an internal `TlaError` on `AccountSession.tla.ts` at 0.0.24. A full run on
-Apple arm64 took about 7 minutes (399s and 451s on two runs): 17 tla-ts
-models passed, 7 broken variants were rejected, and 237,639 distinct states
+Apple arm64 took about 7 minutes (389s to 451s across runs): 17 tla-ts
+models passed, 7 broken variants were rejected, and 237,486 distinct states
 were explored.
 
 Each model folder has a README with its action-to-code mapping, properties,
