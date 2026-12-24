@@ -1,8 +1,7 @@
 # Chat（设备聊天页）
 
 Routes: `#/chat`（会话列表）, `#/chat/session?sessionId=…&sessionType=…`（聊天页）.
-Entry kind: **URL-only** — both routes render, but nothing in this app links them and
-no native entry points at them yet. Lane doc: `docs/engineering/device-chat-parts.md`.
+Entry kind: the list is an **in-app link** — the home nav's 消息 row opens `#/chat`; the session page is reached by clicking a row. No native entry points at either route yet. Lane doc: `docs/engineering/device-chat-parts.md`.
 
 Behavior comes from `@vois/weila-sdk-ui` `./parts`; visuals are local. The chat SDK
 logs in as the fixed debug account in dev/debug builds (env `VITE_DEBUG_CHAT_*` from
@@ -44,6 +43,11 @@ controlled 聊天不可用 screen with retry.
    `onError`.
 5. **Dark theme.** `?theme=dark` rides the debug page params; both pages render the
    dark token set with no light leakage.
+6. **Kicked seat.** When the SDK reports kickout (`WL_EXT_KICKOUT_IND` — the same
+   account logged in elsewhere, or the socket dropped), both pages swap to the
+   聊天不可用 screen with the reason line 聊天会话已结束（在其他端登录或连接断开） and a
+   working 重试 button that restarts the session; the singleton drops the dead core
+   and a stale in-flight start no longer overwrites the state.
 
 ## Gotchas
 
