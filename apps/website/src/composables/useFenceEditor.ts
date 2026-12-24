@@ -15,6 +15,12 @@ export const MIN_RADIUS = 200
 export const MAX_RADIUS = 1000
 export const RADIUS_STEP = 50
 
+const COORD_EPSILON = 1e-5
+
+function sameCoord(a: number, b: number): boolean {
+  return Math.abs(a - b) < COORD_EPSILON
+}
+
 type Translate = (key: string, named?: Record<string, string | number>) => string
 
 export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
@@ -121,8 +127,8 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     return (
       pending.value != null ||
       center.value == null ||
-      center.value.lng !== stored.lng ||
-      center.value.lat !== stored.lat ||
+      !sameCoord(center.value.lng, stored.lng) ||
+      !sameCoord(center.value.lat, stored.lat) ||
       radius.value !== stored.radius ||
       data.value.name.trim() !== stored.name
     )
