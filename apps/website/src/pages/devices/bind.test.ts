@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useQueryCache } from '@pinia/colada'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import { loginState, type DeviceBindAnswer } from '~/weila/core'
@@ -14,6 +15,12 @@ const mocks = vi.hoisted(() => {
     answerListeners: new Set<(answer: DeviceBindAnswer) => void>(),
   }
 })
+
+const navigation = vi.hoisted(() => ({ goBack: vi.fn() }))
+
+vi.mock('~/composables/usePageBack', () => ({
+  usePageBack: () => navigation,
+}))
 
 vi.mock('~/weila/core', async () => {
   const { shallowRef } = await import('vue')
@@ -52,6 +59,7 @@ beforeEach(() => {
   mocks.bindCalls.length = 0
   mocks.bindHandler = async () => 1
   mocks.answerListeners.clear()
+  navigation.goBack.mockReset()
   loginState.value = { kind: 'ready' }
 })
 
@@ -140,13 +148,15 @@ describe('device bind page', () => {
     expect(document.activeElement).toBe(boxes(host)[2])
   })
 
-  it('sends the code, waits for approval, and opens the device detail on accept', async () => {
+  it('sends the code, waits for approval, and returns to refresh the device list on accept', async () => {
     let resolveBind: ((value: number) => void) | undefined
     mocks.bindHandler = () =>
       new Promise<number>((resolve) => {
         resolveBind = resolve
       })
-    const { host, router } = await mountBind()
+    const { host, app } = await mountBind()
+    const cache = app.runWithContext(() => useQueryCache())
+    cache.setQueryData(['device-management', 'devices'], [{ userId: 1 }])
 
     await enterCode(host, '123456')
     await flush()
@@ -165,25 +175,8 @@ describe('device bind page', () => {
     resolveBind?.(1)
     await flush()
 
-    expect(router.currentRoute.value.path).toBe('/devices/77')
-  })
-
-  it('opens the group manager for a sub device', async () => {
-    const { host, router } = await mountBind()
-
-    await enterCode(host, '123456')
-    await flush()
-    submitButton(host)?.click()
-    await flush()
-
-    emitAnswer({
-      status: 'accepted',
-      verifyCode: '123456',
-      device: deviceInfo({ userId: 88, extensionType: 1 }),
-    })
-    await flush()
-
-    expect(router.currentRoute.value.path).toBe('/devices/88/groups')
+    expect(navigation.goBack).toHaveBeenCalledTimes(1)
+    expect(cache.getQueryData(['device-management', 'devices'])).toBeUndefined()
   })
 
   it('shows the rejected message and allows submitting again', async () => {
@@ -250,6 +243,7 @@ describe('device bind page', () => {
     await flush()
 
     expect(router.currentRoute.value.path).toBe('/devices/bind')
+    expect(navigation.goBack).not.toHaveBeenCalled()
     expect(host.querySelector('[role="status"]')?.textContent).toContain(
       'Waiting for device approval…',
     )

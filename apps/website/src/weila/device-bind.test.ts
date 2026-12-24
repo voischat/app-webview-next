@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { bindTargetPath, isValidPairingCode, parseBindFailure } from './device-bind'
+import { isValidPairingCode, parseBindFailure } from './device-bind'
 
 describe('isValidPairingCode', () => {
   it('accepts exactly six digits', () => {
@@ -29,19 +29,5 @@ describe('parseBindFailure', () => {
   it('keeps plain messages without a result code', () => {
     expect(parseBindFailure('消息超时')).toEqual({ code: null, message: '消息超时' })
     expect(parseBindFailure('')).toEqual({ code: null, message: '' })
-  })
-})
-
-describe('bindTargetPath', () => {
-  it('opens the device detail page for a slave device', () => {
-    expect(bindTargetPath({ userId: 77, extensionType: 0 })).toBe('/devices/77')
-  })
-
-  it('opens the group manager for a sub device', () => {
-    expect(bindTargetPath({ userId: 88, extensionType: 1 })).toBe('/devices/88/groups')
-  })
-
-  it('falls back to the device list without a valid user id', () => {
-    expect(bindTargetPath({ userId: 0, extensionType: 0 })).toBe('/devices')
   })
 })

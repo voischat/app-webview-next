@@ -166,17 +166,25 @@ function openUnbindConfirm(): void {
 }
 
 async function confirmUnbind(): Promise<void> {
-  if (deviceId.value == null || unbinding.value) return
+  const id = deviceId.value
+  if (id == null || unbinding.value) return
   try {
-    await unbind(deviceId.value)
+    await unbind(id)
   } catch (error) {
     unbindError.value = error instanceof Error ? error.message : String(error)
     return
   }
   unbindConfirm.value = false
+  const cachedDevices = queryCache.getQueryData<Device[]>(['device-management', 'devices'])
+  if (cachedDevices) {
+    queryCache.setQueryData<Device[]>(
+      ['device-management', 'devices'],
+      cachedDevices.filter((device) => device.userId !== id),
+    )
+  }
   showToast(t('device.unbindSuccess'))
   goBack()
-  queryCache.invalidateQueries({ key: ['device-management', 'devices'] })
+  void queryCache.invalidateQueries({ key: ['device-management'] }, false)
 }
 
 async function copyText(value: string): Promise<void> {

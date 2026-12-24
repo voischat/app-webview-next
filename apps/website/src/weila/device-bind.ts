@@ -41,10 +41,3 @@ export function parseBindFailure(message: string): BindFailure {
   }
   return { code: null, message: text }
 }
-
-export function bindTargetPath(device: DeviceBindDevice): string {
-  if (!device.userId || device.userId <= 0) return '/devices'
-  return device.extensionType === 1
-    ? `/devices/${device.userId}/groups`
-    : `/devices/${device.userId}`
-}

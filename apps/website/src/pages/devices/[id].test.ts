@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
+import { useQueryCache } from '@pinia/colada'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { Device } from '~/api/device'
 import DetailPage from './[id].vue'
+
+const navigation = vi.hoisted(() => ({ goBack: vi.fn() }))
+
+vi.mock('~/composables/usePageBack', () => ({
+  usePageBack: () => navigation,
+}))
 
 const featureFlag = vi.hoisted(() => {
   let openSession: boolean | 'unknown' = 'unknown'
@@ -80,7 +87,7 @@ function mainPaddingClasses(): string[] {
   return main ? [...main.classList] : []
 }
 
-async function mountDetail(): Promise<void> {
+async function mountDetail(): Promise<MountedPage> {
   apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
   apiMocks.getEmergencyContacts.mockResolvedValue({
     quota: { friendMax: 10, phoneMax: 10 },
@@ -93,6 +100,7 @@ async function mountDetail(): Promise<void> {
   })
   await flush()
   await flush()
+  return mounted
 }
 
 describe('device detail chat CTA visibility', () => {
@@ -118,5 +126,30 @@ describe('device detail chat CTA visibility', () => {
 
     expect(chatButton()).toBeNull()
     expect(mainPaddingClasses()).not.toContain('pb-28')
+  })
+})
+
+describe('device unbind', () => {
+  it('drops the unbound device from the cached list before leaving', async () => {
+    const page = await mountDetail()
+    const cache = page.app.runWithContext(() => useQueryCache())
+    cache.setQueryData(['device-management', 'devices'], [{ userId: DEVICE.userId }, { userId: 2 }])
+    apiMocks.unbindDevice.mockResolvedValue(undefined)
+
+    const unbindRow = Array.from(page.host.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Unbind device'),
+    )
+    unbindRow?.click()
+    await flush()
+    const confirm = Array.from(document.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'OK',
+    )
+    confirm?.click()
+    await flush()
+    await flush()
+
+    expect(apiMocks.unbindDevice).toHaveBeenCalledWith(DEVICE.userId)
+    expect(navigation.goBack).toHaveBeenCalledTimes(1)
+    expect(cache.getQueryData(['device-management', 'devices'])).toEqual([{ userId: 2 }])
   })
 })

@@ -2,21 +2,16 @@
 import { useQueryCache } from '@pinia/colada'
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
 import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import VerificationCodeInput from '~/components/device/VerificationCodeInput.vue'
 import { useDeviceBind } from '~/composables/useDeviceBind'
-import {
-  bindTargetPath,
-  isValidPairingCode,
-  VERIFICATION_CODE_ERROR,
-  type DeviceBindDevice,
-} from '~/weila/device-bind'
+import { usePageBack } from '~/composables/usePageBack'
+import { isValidPairingCode, VERIFICATION_CODE_ERROR } from '~/weila/device-bind'
 import { getCore, loginState, startWeilaSession } from '~/weila/core'
 
 const { t } = useI18n({ useScope: 'global' })
-const router = useRouter()
+const { goBack } = usePageBack()
 const queryCache = useQueryCache()
 
 void startWeilaSession()
@@ -54,7 +49,7 @@ watch(loginState, (state) => {
 
 watch(bindState, (state) => {
   if (state.kind === 'accepted') {
-    void finishBind(state.device)
+    finishBind()
     return
   }
   if (state.kind === 'rejected') {
@@ -73,9 +68,15 @@ watch(bindState, (state) => {
   }
 })
 
-async function finishBind(device: DeviceBindDevice): Promise<void> {
-  await queryCache.invalidateQueries({ key: ['device-management'] })
-  await router.replace(bindTargetPath(device))
+function finishBind(): void {
+  for (const entry of queryCache.getEntries({
+    key: ['device-management', 'devices'],
+    exact: true,
+  })) {
+    queryCache.remove(entry)
+  }
+  void queryCache.invalidateQueries({ key: ['device-management'] })
+  goBack()
 }
 
 function submit(): void {
