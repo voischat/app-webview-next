@@ -22,6 +22,20 @@ const t = (key: string): string => T[key as keyof typeof T] ?? key
 
 const FIX_TIME = new Date(2026, 11, 22, 11, 2, 3).getTime()
 
+function locationFix() {
+  return {
+    latitude: 22.63,
+    longitude: 114.06,
+    altitude: null,
+    accuracy: 20,
+    speed: null,
+    bearing: null,
+    time: FIX_TIME,
+    name: null,
+    address: null,
+  }
+}
+
 function makeSource(
   status: 'ok' | 'denied' | 'no-fix',
   counts?: { starts: number[]; stops: number[] },
@@ -45,33 +59,24 @@ function makeSource(
       return {
         errcode: 0,
         errmsg: 'ok',
-        data: {
-          coordType: 'gcj02' as const,
-          location: {
-            latitude: 22.63,
-            longitude: 114.06,
-            altitude: null,
-            accuracy: 20,
-            speed: null,
-            bearing: null,
-            time: FIX_TIME,
-            name: null,
-            address: null,
-          },
-        },
+        data: { coordType: 'gcj02' as const, location: locationFix() },
       }
     },
   }
 }
 
-function setup(status: 'ok' | 'denied' | 'no-fix') {
+function setupWithSource(source: RealtimeLocationSource) {
   const scope = new EffectScope()
   const inside = scope.run(() => {
-    const realtime = useRealtimeLocation({ source: makeSource(status), immediate: true })
+    const realtime = useRealtimeLocation({ source, immediate: true })
     return { realtime, self: useSelfLocationStatus(realtime, t) }
   })
   if (!inside) throw new Error('effect scope returned nothing')
   return inside
+}
+
+function setup(status: 'ok' | 'denied' | 'no-fix') {
+  return setupWithSource(makeSource(status))
 }
 
 afterEach(() => {
@@ -198,29 +203,13 @@ describe('useSelfLocationStatus', () => {
           errcode: 0,
           errmsg: 'ok',
           data: {
-            coordType: 'gcj02',
-            location: {
-              latitude: 22.63,
-              longitude: 114.06,
-              altitude: null,
-              accuracy: 20,
-              speed: null,
-              bearing: null,
-              time: FIX_TIME,
-              name: null,
-              address: null,
-            },
+            coordType: 'gcj02' as const,
+            location: locationFix(),
           },
         }
       },
     }
-    const scope = new EffectScope()
-    const inside = scope.run(() => {
-      const realtime = useRealtimeLocation({ source, immediate: true })
-      return { realtime, self: useSelfLocationStatus(realtime, t) }
-    })
-    if (!inside) throw new Error('effect scope returned nothing')
-    const { realtime, self } = inside
+    const { realtime, self } = setupWithSource(source)
     await vi.advanceTimersByTimeAsync(0)
     expect(realtime.status.value).toBe('tracking')
     expect(realtime.point.value).not.toBeNull()
@@ -249,29 +238,13 @@ describe('useSelfLocationStatus', () => {
           errcode: 0,
           errmsg: 'ok',
           data: {
-            coordType: 'gcj02',
-            location: {
-              latitude: 22.63,
-              longitude: 114.06,
-              altitude: null,
-              accuracy: 20,
-              speed: null,
-              bearing: null,
-              time: FIX_TIME,
-              name: null,
-              address: null,
-            },
+            coordType: 'gcj02' as const,
+            location: locationFix(),
           },
         }
       },
     }
-    const scope = new EffectScope()
-    const inside = scope.run(() => {
-      const realtime = useRealtimeLocation({ source, immediate: true })
-      return { realtime, self: useSelfLocationStatus(realtime, t) }
-    })
-    if (!inside) throw new Error('effect scope returned nothing')
-    const { realtime, self } = inside
+    const { realtime, self } = setupWithSource(source)
     await vi.advanceTimersByTimeAsync(0)
     expect(realtime.point.value).not.toBeNull()
 

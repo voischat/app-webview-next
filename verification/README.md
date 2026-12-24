@@ -16,9 +16,12 @@ pnpm exec tla "verification/<folder>/<Model>.tla.ts" -noTE
 `verification/verify.mjs` exits 0 only when every canonical model passes, every
 `*-broken*.tla.ts` variant is rejected with exit 12 by an invariant, and the
 renew-payment verifier accepts the spec while rejecting both broken guards.
-The `.tla.ts` models are excluded from `vp check` formatting and lint because
-their comments carry the action-to-code mapping and the tla-ts JSDoc
-directives (`@constraint`, `@always`) that tla-ts reads as model semantics.
+The `.tla.ts` models are formatted by `vp check` but excluded from lint: the
+tla-ts JSDoc directives (`@constraint`, `@always`) that tla-ts reads as model
+semantics are rejected by the no-comments rule, and finite-domain type
+narrowing uses `as` casts that the type-assertion guard rejects. Each folder
+README carries the action-to-code mapping; the models themselves stay comment
+free outside those directives.
 
 ## Coverage
 
@@ -45,8 +48,9 @@ directives (`@constraint`, `@always`) that tla-ts reads as model semantics.
 
 `verify.mjs` runs tla-ts with its default single worker: `-workers auto` hits
 an internal `TlaError` on `AccountSession.tla.ts` at 0.0.24. A full run on
-Apple arm64 took 399.3s: 17 tla-ts models passed, 7 broken variants were
-rejected, and 237,639 distinct states were explored.
+Apple arm64 took about 7 minutes (399s and 451s on two runs): 17 tla-ts
+models passed, 7 broken variants were rejected, and 237,639 distinct states
+were explored.
 
 Each model folder has a README with its action-to-code mapping, properties,
 bounds, assumptions, and what it leaves out. `aux-request-state` and

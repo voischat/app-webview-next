@@ -94,7 +94,7 @@ baseline models exited 12 on the traces above.
   (`useAccountProfile.ts:46-56` passes no signal into `weilaFetch`, which makes its own
   controller, `client.ts:71-87`), and calls outside colada are never cancelled at all.
 - **`resolveProfileQuery`'s outcome respects the server identity mapping** (a1's profile is
-  user 1, the device account's is user 3) — an environment fact, marked in comments, not a
+  user 1, the device account's is user 3) — an environment fact encoded in the action domains, not a
   code guard.
 - **`selectAccountCached`'s current-row guard** mirrors the only caller
   (`SavedLoginAccounts.vue:17`); the composable itself has no such guard.

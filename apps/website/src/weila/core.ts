@@ -167,8 +167,6 @@ export function startWeilaSession(): Promise<void> {
     if (activeAttempt === attempt) {
       activeAttempt = 0
       pending = null
-    } else if (pending === wrapped) {
-      pending = null
     }
   })
   pending = wrapped
