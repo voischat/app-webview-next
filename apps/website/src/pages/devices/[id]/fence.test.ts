@@ -1607,6 +1607,32 @@ describe('fence save gating and feedback', () => {
     expect(drawerButton(fenceTabpanel(), 'Save')?.disabled).toBe(false)
   })
 
+  it('treats backend-truncated coordinates as unchanged on re-entry', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    apiMocks.setDeviceFence.mockResolvedValue(undefined)
+    apiMocks.getDeviceFence.mockResolvedValue({
+      id: 7,
+      name: 'Home',
+      lng: 114.05872,
+      lat: 22.648846,
+      radius: 300,
+    })
+
+    longPressPick(fake, { lng: 114.058721, lat: 22.648846 })
+    await flush()
+
+    drawerButton(fenceTabpanel(), 'Save')?.click()
+    await flush()
+    await flush()
+    await flush()
+    await flush()
+    expect(apiMocks.setDeviceFence).toHaveBeenCalledTimes(1)
+
+    await enterEdit()
+    expect(drawerButton(fenceTabpanel(), 'Save')?.disabled).toBe(true)
+  })
+
   it('keeps Save enabled after a failed save and restores the stored centre on Cancel', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
     await enterEdit()
