@@ -2,7 +2,7 @@
 
 This directory is the maintained source for verifying the user-facing behavior of the VOIS WebView (`apps/website`). Read this index before driving, then use the matching feature file as the recipe.
 
-Thirteen features are mapped, covering every route under `src/pages` except `playground` (dev-only). The map is a seed, not a sentence-by-sentence audit of the app.
+Fourteen features are mapped, covering every route under `src/pages` except `playground` (dev-only). The map is a seed, not a sentence-by-sentence audit of the app.
 
 ## Baseline preconditions
 
@@ -56,6 +56,7 @@ Keep implementation details out of the map. Name only user paths, stable handles
 ## Features
 
 - [Device list](./device-list.md) — the manager's device rows, offline state, and entry into a device.
+- [Device pairing](./device-bind.md) — the pairing-code form, waiting for device approval, and the accept, reject, and error states.
 - [Device detail](./device-detail.md) — one device's identity fields, its sub-page entries, and the header back handshake.
 - [Device groups](./device-groups.md) — created and joined groups, group detail, members, and the add/search entries.
 - [Device contacts](./device-contacts.md) — the contact list, both add flows, and the emergency-contact (SOS) list.

@@ -1,8 +1,14 @@
 import type { WeilaCore, WL_ExtEventID, WL_IDbUserInfo } from '@vois/weila-sdk-core'
 import { shallowRef } from 'vue'
+import { safeParse } from 'valibot'
 import { weilaUpload } from '~/api/client'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { installAudioWorkletPolyfill } from '@vois/polyfill'
+import {
+  bindAnswerSchema,
+  type BindAnswerPayload,
+  type DeviceBindDevice,
+} from '~/weila/device-bind'
 
 export type WeilaFailureReason = 'no-credentials' | 'init-failed' | 'login-failed' | 'kicked'
 
@@ -27,6 +33,23 @@ export const audioReady = shallowRef(true)
 
 export const loginUserInfo = shallowRef<WL_IDbUserInfo | null>(null)
 
+export type DeviceBindAnswerStatus = 'accepted' | 'rejected' | 'ignored'
+
+export interface DeviceBindAnswer {
+  status: DeviceBindAnswerStatus
+  verifyCode: string
+  device: DeviceBindDevice
+}
+
+const deviceBindAnswerListeners = new Set<(answer: DeviceBindAnswer) => void>()
+
+export function onDeviceBindAnswer(listener: (answer: DeviceBindAnswer) => void): () => void {
+  deviceBindAnswerListeners.add(listener)
+  return () => {
+    deviceBindAnswerListeners.delete(listener)
+  }
+}
+
 function debugCredentials(): { account: string; password: string; countryCode: string } | null {
   const debugAllowed = import.meta.env.DEV || isWebviewDebug()
   if (!debugAllowed) return null
@@ -44,6 +67,7 @@ async function ensureCore(attempt: number): Promise<WeilaCore | null> {
     setConfigData,
     setLogLevel,
     WeilaCore,
+    WL_AnswerStatus,
     WL_ConfigID,
     WL_ExtEventID,
   } = await import('@vois/weila-sdk-core')
@@ -105,16 +129,33 @@ async function ensureCore(attempt: number): Promise<WeilaCore | null> {
 
   instance.weila_setFileUploader(async (file, fileName) => weilaUpload(file, fileName))
 
-  instance.weila_onEvent((eventId: WL_ExtEventID) => {
-    if (eventId !== WL_ExtEventID.WL_EXT_KICKOUT_IND) return
-    if (coreRef.value === null ? activeAttempt !== attempt : coreRef.value !== instance) return
-    if (activeAttempt !== 0) {
-      activeAttempt = 0
-      pending = null
+  instance.weila_onEvent((eventId: WL_ExtEventID, eventData: BindAnswerPayload) => {
+    if (eventId === WL_ExtEventID.WL_EXT_KICKOUT_IND) {
+      if (coreRef.value === null ? activeAttempt !== attempt : coreRef.value !== instance) return
+      if (activeAttempt !== 0) {
+        activeAttempt = 0
+        pending = null
+      }
+      coreRef.value = null
+      loginUserInfo.value = null
+      loginState.value = { kind: 'failed', reason: 'kicked' }
+      return
     }
-    coreRef.value = null
-    loginUserInfo.value = null
-    loginState.value = { kind: 'failed', reason: 'kicked' }
+    if (eventId !== WL_ExtEventID.WL_EXT_DEVICE_BINDING_ANSWER_IND) return
+    if (coreRef.value !== instance) return
+    const decoded = safeParse(bindAnswerSchema, eventData)
+    if (!decoded.success) return
+    const answer: DeviceBindAnswer = {
+      status:
+        decoded.output.status === WL_AnswerStatus.ANSWER_ACCEPT
+          ? 'accepted'
+          : decoded.output.status === WL_AnswerStatus.ANSWER_REJECT
+            ? 'rejected'
+            : 'ignored',
+      verifyCode: decoded.output.verifyCode,
+      device: decoded.output.deviceInfo,
+    }
+    for (const listener of deviceBindAnswerListeners) listener(answer)
   })
 
   coreRef.value = instance

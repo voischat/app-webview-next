@@ -37,6 +37,12 @@ export function createWeilaSdkCoreMock() {
       WL_EXT_KICKOUT_IND: 27,
       WL_EXT_MSG_AUDIO_READY_IND: 28,
     },
+    WL_AnswerStatus: {
+      ANSWER_NORMAL: 0,
+      ANSWER_ACCEPT: 1,
+      ANSWER_REJECT: 2,
+      ANSWER_IGNORE: 3,
+    },
     WL_IDbMsgDataStatus: {
       WL_DB_MSG_DATA_STATUS_NEW: 0,
       WL_DB_MSG_DATA_STATUS_SENT: 1,

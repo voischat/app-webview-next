@@ -1,9 +1,10 @@
 # Device list
 
-The device list shows every device the signed-in manager account owns under the 已连接设备 section title, one row per device, and opens one device's detail page. A row is the avatar, the device's nick, its 型号, and — when the server has a fresh reading — a battery level icon.
+The device list shows every device the signed-in manager account owns under the 已连接设备 section title, one row per device, and opens one device's detail page. Above it an 添加设备 section offers the 输入配对码 entry. A row is the avatar, the device's nick, its 型号, and — when the server has a fresh reading — a battery level icon.
 
 ## Sub-features
 
+- `list-bind-entry` renders the 添加设备 heading and its 输入配对码 row above 已连接设备; the row opens the pairing-code page (`device-bind.md`).
 - `list-load` renders one row per device the manager API returns, under the 已连接设备 heading.
 - `list-row` shows the avatar, the nick at the 18px title size with a 14px 在线 / 离线 presence label on the same line (deep green when online, deep gray when offline), and the 型号 (`product`) as a 14px subtitle. Every row uses the same elevated white card as the recharge and renewal lists, with no state fill or border. When the API's `battery` is 1 to 100, it adds a bordered battery icon with one bar per 20% band (1 to 5 bars) after the subtitle, in red below 20%, with no percentage text. When `battery` is above 100 the device is charging, and the row shows the battery icon with a bolt and 充电中. A `battery` of 0 shows nothing. There is no presence dot and no 微喇号/IMEI line. The list renders online devices first and keeps the server order inside each group.
 - `list-open` opens the device detail page for the row the user chose.
@@ -13,6 +14,7 @@ The device list shows every device the signed-in manager account owns under the 
 ## How to get to it (user POV)
 
 - Choose 设备管理 on the home screen (`#/`).
+- Choose 添加设备 → 输入配对码 to open the pairing-code page.
 - Header → 待续费设备 (top-right action).
 - Open `#/devices` directly; native opens this page by URL.
 - Use the header 返回 to leave the page.

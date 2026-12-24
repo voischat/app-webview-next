@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useQuery } from '@pinia/colada'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import DeviceListItem from '~/components/DeviceListItem.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
@@ -39,6 +39,14 @@ function openRechargeDevices(): void {
     </PageHeader>
 
     <main class="p-4">
+      <h2 class="mb-3 text-2nd-body font-semibold text-text-secondary">
+        {{ t('device.addDevice') }}
+      </h2>
+      <RouterLink to="/devices/bind" class="mb-6 min-h-12 nav-item">
+        <span class="flex-1">{{ t('device.bindEntry') }}</span>
+        <span class="row-chevron" aria-hidden="true" />
+      </RouterLink>
+
       <h2 class="mb-3 text-2nd-body font-semibold text-text-secondary">
         {{ t('device.connectedDevices') }}
       </h2>

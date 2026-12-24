@@ -18,6 +18,15 @@ interface FakeAudioHandlers {
   onDeferredInitError?: (error: Error) => void
 }
 
+interface FakeBindAnswerEvent {
+  status: number
+  verifyCode: string
+  deviceInfo: { userId: number; extensionType: number }
+  userInfo: { userId: number }
+}
+
+type FakeEventCallback = (eventId: number, eventData?: FakeBindAnswerEvent | null) => void
+
 const fakes = vi.hoisted(() => {
   let loginCalls = 0
   let initCalls = 0
@@ -26,7 +35,7 @@ const fakes = vi.hoisted(() => {
   let failLogin = false
   let failInit = false
   let audioHandlers: FakeAudioHandlers = {}
-  let eventCallback: ((eventId: number) => void) | null = null
+  let eventCallback: FakeEventCallback | null = null
   let loginGate: Promise<{ userId: number; nick: string }> | null = null
   let initGate: Promise<boolean> | null = null
   const loginResult = { userId: 10100464, nick: 'test-user' }
@@ -95,7 +104,7 @@ const fakes = vi.hoisted(() => {
     captureAudioHandlers(handlers: FakeAudioHandlers): void {
       audioHandlers = handlers
     },
-    captureEventCallback(callback: (eventId: number) => void): void {
+    captureEventCallback(callback: FakeEventCallback): void {
       eventCallback = callback
     },
     setFailLogin(value: boolean): void {
@@ -122,7 +131,16 @@ const fakes = vi.hoisted(() => {
 vi.mock('@vois/weila-sdk-core', () => ({
   setLogLevel: () => {},
   setConfigData: () => {},
-  WL_ExtEventID: { WL_EXT_KICKOUT_IND: 27 },
+  WL_ExtEventID: {
+    WL_EXT_DEVICE_BINDING_ANSWER_IND: 26,
+    WL_EXT_KICKOUT_IND: 27,
+  },
+  WL_AnswerStatus: {
+    ANSWER_NORMAL: 0,
+    ANSWER_ACCEPT: 1,
+    ANSWER_REJECT: 2,
+    ANSWER_IGNORE: 3,
+  },
   WL_ConfigID: {
     WL_RES_RING_START_PLAY_ID: 0,
     WL_RES_RING_STOP_PLAY_ID: 1,
@@ -152,7 +170,7 @@ vi.mock('@vois/weila-sdk-core', () => ({
       fakes.setUploader(next)
     }
 
-    weila_onEvent(callback: (eventId: number) => void) {
+    weila_onEvent(callback: FakeEventCallback) {
       fakes.captureEventCallback(callback)
     }
 
@@ -442,5 +460,41 @@ describe('weila core bootstrap', () => {
     firstLogin.resolve()
     await started
     expect(weila.loginState.value).toEqual({ kind: 'ready' })
+  })
+
+  it('forwards device bind answers to subscribed listeners', async () => {
+    const weila = await freshModule()
+    stubDebugCredentials()
+    await weila.startWeilaSession()
+    const listener = vi.fn()
+    const unsubscribe = weila.onDeviceBindAnswer(listener)
+    const deviceInfo = { userId: 42, extensionType: 0 }
+    const payload = { status: 1, verifyCode: '123456', deviceInfo, userInfo: { userId: 1 } }
+
+    fakes.eventCallback?.(26, payload)
+    fakes.eventCallback?.(26, { ...payload, status: 2 })
+    fakes.eventCallback?.(26, { ...payload, status: 3 })
+    fakes.eventCallback?.(26, null)
+
+    expect(listener).toHaveBeenNthCalledWith(1, {
+      status: 'accepted',
+      verifyCode: '123456',
+      device: deviceInfo,
+    })
+    expect(listener).toHaveBeenNthCalledWith(2, {
+      status: 'rejected',
+      verifyCode: '123456',
+      device: deviceInfo,
+    })
+    expect(listener).toHaveBeenNthCalledWith(3, {
+      status: 'ignored',
+      verifyCode: '123456',
+      device: deviceInfo,
+    })
+    expect(listener).toHaveBeenCalledTimes(3)
+
+    unsubscribe()
+    fakes.eventCallback?.(26, payload)
+    expect(listener).toHaveBeenCalledTimes(3)
   })
 })
