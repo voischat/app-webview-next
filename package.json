@@ -18,7 +18,8 @@
     "verify:formal": "node verification/renew-payment/verify.mjs",
     "release": "bumpp --recursive",
     "up": "vpx taze -Ir major",
-    "i18n:check": "x18n check"
+    "i18n:check": "x18n check",
+    "verify:tla": "node verification/verify.mjs"
   },
   "dependencies": {
     "vite-plugin-vois-webview-debug": "^0.1.0"
@@ -33,6 +34,7 @@
     "eslint-plugin-slop": "catalog:tooling",
     "lint-config": "workspace:*",
     "taze": "catalog:tooling",
+    "tla": "catalog:",
     "vite-plus": "catalog:tooling"
   },
   "devEngines": {

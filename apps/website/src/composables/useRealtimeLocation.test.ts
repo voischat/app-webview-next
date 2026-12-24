@@ -44,6 +44,14 @@ function fix(time: number): BridgeLocation {
   }
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((res) => {
+    resolve = res
+  })
+  return { promise, resolve }
+}
+
 function fakeSource() {
   return {
     permissions: vi.fn(async (): Promise<{ granted: boolean } | null> => ({ granted: true })),
@@ -337,6 +345,88 @@ describe('useRealtimeLocation', () => {
 
     expect(api.status.value).toBe('tracking')
     expect(source.start).toHaveBeenCalledTimes(5)
+    scope.stop()
+  })
+
+  it('drops a get answer from a stopped session after a restart', async () => {
+    const source = fakeSource()
+    const staleGet = deferred<GetLocationRes>()
+    source.get.mockImplementationOnce(() => staleGet.promise)
+    const { scope, api } = setup({ source })
+
+    api.start()
+    await flush()
+    expect(api.status.value).toBe('tracking')
+    api.stop()
+    api.start()
+    await flush()
+    expect(source.get).toHaveBeenCalledTimes(2)
+    expect(api.point.value).toEqual(fix(1000))
+
+    staleGet.resolve(ok({ location: fix(2000) }))
+    await flush()
+    expect(api.point.value).toEqual(fix(1000))
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(source.get).toHaveBeenCalledTimes(3)
+    scope.stop()
+  })
+
+  it('ignores a denied get answer from a stopped session after a restart', async () => {
+    const source = fakeSource()
+    const staleGet = deferred<GetLocationRes>()
+    source.get.mockImplementationOnce(() => staleGet.promise)
+    const { scope, api } = setup({ source })
+
+    api.start()
+    await flush()
+    api.stop()
+    api.start()
+    await flush()
+    expect(api.status.value).toBe('tracking')
+
+    staleGet.resolve({ errcode: LOCATION_ERR_PERMISSION_DENIED, errmsg: 'denied' })
+    await flush()
+
+    expect(api.status.value).toBe('tracking')
+    scope.stop()
+  })
+
+  it('clears the old renewal timer when get reports expiry', async () => {
+    const source = fakeSource()
+    source.get.mockResolvedValueOnce({ errcode: LOCATION_ERR_INVALID, errmsg: 'expired' })
+    const { scope, api } = setup({ source })
+
+    api.start()
+    await flush()
+    expect(source.start).toHaveBeenCalledTimes(2)
+
+    await vi.advanceTimersByTimeAsync(24_000)
+    expect(source.start).toHaveBeenCalledTimes(3)
+    scope.stop()
+  })
+
+  it('restores the retry budget on an explicit retry after error', async () => {
+    const source = fakeSource()
+    source.start.mockResolvedValue({ errcode: LOCATION_ERR_INVALID, errmsg: 'refused' })
+    const { scope, api } = setup({ source })
+
+    api.start()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(api.status.value).toBe('error')
+    expect(source.start).toHaveBeenCalledTimes(4)
+
+    source.start
+      .mockResolvedValueOnce({ errcode: LOCATION_ERR_INVALID, errmsg: 'refused' })
+      .mockResolvedValue(ok({ interval: 5000, time: 30000 }))
+    api.start()
+    await flush()
+    expect(api.status.value).toBe('starting')
+    expect(source.start).toHaveBeenCalledTimes(5)
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(api.status.value).toBe('tracking')
+    expect(source.start).toHaveBeenCalledTimes(6)
     scope.stop()
   })
 

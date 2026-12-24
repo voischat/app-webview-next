@@ -1,8 +1,8 @@
 # Renewal payment model
 
 `RenewPayment.tla` models `apps/website/src/composables/useWechatRenewPayment.ts` and its
-WeChat outcomes. TLC checks every interleaving of taps and async returns up to the stated
-bound.
+WeChat outcomes. tla-ts checks every interleaving of taps and async returns up to the stated
+bound, with no JVM.
 
 ## What is verified
 
@@ -34,11 +34,12 @@ why the model needs no "ignored" action.
 
 ## Bound and tool
 
-`Bounded` allows at most two creates and two prepays per run. TLC 1.7.4 enumerates every
-reachable state inside that bound: 116 distinct states. TLA+ is the right tool because the
-risk is the order of taps and async returns, not a single input value. The fast-check model
-test `useWechatRenewPayment.model.test.ts` covers sequential command sequences on the real
-code; this spec covers the interleavings.
+`Bounded` allows at most two creates and two prepays per run. tla-ts 0.0.24 enumerates every
+reachable state inside that bound: 341 generated, 116 distinct states. That matches the 116
+distinct states TLC 1.7.4 reported before the gate moved to tla-ts. TLA+ is the right tool
+because the risk is the order of taps and async returns, not a single input value. The
+fast-check model test `useWechatRenewPayment.model.test.ts` covers sequential command
+sequences on the real code; this spec covers the interleavings.
 
 ## Run
 
@@ -46,10 +47,9 @@ code; this spec covers the interleavings.
 vp run verify:formal
 ```
 
-The first run installs TLC 1.7.4 and Temurin 25 through mise, so it needs network access. The
-gate is not part of `vp run ready` because it needs Java. Run it when
-`useWechatRenewPayment.ts` or `classifyWechatPay` in `apps/website/src/bridge/payment-bridge.ts`
-changes.
+The root devDependency `tla` provides the checker, so the run needs no Java or network
+install. Run it when `useWechatRenewPayment.ts` or `classifyWechatPay` in
+`apps/website/src/bridge/payment-bridge.ts` changes.
 
 The script also proves the check can fail. It generates two broken variants by removing each
 busy guard and requires `NoDoublePay` and `NoDoubleCreate` to reject them.
@@ -64,5 +64,6 @@ inside a success, rendering, and frozen-JS cold starts are also out of scope.
 
 Covered files: `apps/website/src/composables/useWechatRenewPayment.ts`, and the outcome
 mapping in `apps/website/src/bridge/payment-bridge.ts`. Last confirmed against the
-production code at commit `a5a36f6`; this change touches tests and verification only. Move
-that commit forward only after confirming the model still describes the code.
+production code at commit `2e8bdfa`. The only change since `a5a36f6` is the import-path
+refactor `6316890`, which left this behavior unchanged. Move that commit forward only after
+confirming the model still describes the code.

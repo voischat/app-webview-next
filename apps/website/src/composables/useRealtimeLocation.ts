@@ -257,25 +257,28 @@ export function useRealtimeLocation(options: UseRealtimeLocationOptions = {}): U
   }
 
   function scheduleRenewal(): void {
+    clearTimeout(renewTimer)
     const delay = Math.max(session.interval, session.time - session.interval - 1_000)
     renewTimer = setTimeout(renew, delay)
   }
 
   async function renew(): Promise<void> {
     if (!running || status.value !== 'tracking') return
+    const current = generation
     const response = await withTimeout(
       source!.start(session.interval, session.time),
       START_TIMEOUT_MS,
       null,
     )
-    if (!running) return
+    if (!running || current !== generation) return
     if (response && response.errcode === 0) scheduleRenewal()
   }
 
   async function poll(): Promise<void> {
     if (!running || status.value !== 'tracking') return
+    const current = generation
     const response = await withTimeout(source!.get(), GET_TIMEOUT_MS, null)
-    if (!running) return
+    if (!running || current !== generation) return
     if (response === null) {
     } else if (response.errcode === LOCATION_ERR_PERMISSION_DENIED) {
       status.value = 'denied'
@@ -290,6 +293,7 @@ export function useRealtimeLocation(options: UseRealtimeLocationOptions = {}): U
       void begin()
       return
     }
+    clearTimeout(pollTimer)
     pollTimer = setTimeout(poll, session.interval)
   }
 
@@ -302,6 +306,7 @@ export function useRealtimeLocation(options: UseRealtimeLocationOptions = {}): U
 
   async function begin(): Promise<void> {
     if (!running || !source) return
+    clearTimers()
     status.value = 'starting'
     const current = ++generation
     void refreshPermission(current)
@@ -323,11 +328,13 @@ export function useRealtimeLocation(options: UseRealtimeLocationOptions = {}): U
       const dialogPending = response.errmsg.includes('permission request in progress')
       if (dialogPending && permissionWaitRetries < MAX_PERMISSION_WAIT_RETRIES) {
         permissionWaitRetries += 1
+        clearTimeout(pollTimer)
         pollTimer = setTimeout(begin, intervalMs * 2)
         return
       }
       if (!dialogPending && startRetries < MAX_START_RETRIES) {
         startRetries += 1
+        clearTimeout(pollTimer)
         pollTimer = setTimeout(begin, intervalMs)
         return
       }
@@ -353,6 +360,8 @@ export function useRealtimeLocation(options: UseRealtimeLocationOptions = {}): U
       return
     }
     if (running) return
+    startRetries = 0
+    permissionWaitRetries = 0
     running = true
     void begin()
   }

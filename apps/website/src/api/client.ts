@@ -49,14 +49,14 @@ function errorMessage(errcode: number, errmsg: string): string {
   return errmsg || i18n.global.t('error.description')
 }
 
-function invalidateRejectedSession(errcode: number): void {
+function invalidateRejectedSession(errcode: number, usedToken: string): void {
   if (errcode !== AUTH_EXPIRED_ERRCODE) return
   const { session } = useCredentialSession()
-  if (session.value) session.value = null
+  if (session.value?.token === usedToken) session.value = null
 }
 
-function serverFailure(errcode: number, errmsg: string): WeilaApiError {
-  invalidateRejectedSession(errcode)
+function serverFailure(errcode: number, errmsg: string, usedToken: string): WeilaApiError {
+  invalidateRejectedSession(errcode, usedToken)
   return new WeilaApiError(errcode, errmsg, errorMessage(errcode, errmsg))
 }
 
@@ -90,10 +90,10 @@ export async function weilaFetch<T>(
   url: string,
   options: RequestOptions = {},
 ): Promise<WeilaResponse<T>> {
-  const urlWithAuth = await buildAuthUrl(url)
+  const auth = await buildAuthUrl(url)
 
   const response = await fetchWithTimeout(options.timeoutMs ?? FETCH_TIMEOUT_MS, (signal) =>
-    fetch(urlWithAuth, {
+    fetch(auth.url, {
       method: options.method ?? 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: options.body ? JSON.stringify(options.body) : undefined,
@@ -105,7 +105,7 @@ export async function weilaFetch<T>(
 
   // SAFETY: the server contract guarantees the { errcode, errmsg, data } envelope; data shape is the per-endpoint T
   const data = (await response.json()) as WeilaResponse<T>
-  if (data.errcode !== 0) throw serverFailure(data.errcode, data.errmsg)
+  if (data.errcode !== 0) throw serverFailure(data.errcode, data.errmsg, auth.token)
 
   return data
 }
@@ -117,20 +117,20 @@ export async function weilaUpload(
 ): Promise<string> {
   const formData = new FormData()
   formData.append('file', file, fileName)
-  const url = await buildAuthUrl('/v2/common/upload-file')
+  const auth = await buildAuthUrl('/v2/common/upload-file')
 
   const response = await fetchWithTimeout(options.timeoutMs ?? UPLOAD_TIMEOUT_MS, (signal) =>
-    fetch(url, { method: 'POST', body: formData, signal }),
+    fetch(auth.url, { method: 'POST', body: formData, signal }),
   )
   if (!response.ok) throw httpFailure(response)
 
   // SAFETY: same envelope contract as weilaFetch
   const data = (await response.json()) as WeilaResponse<{ url: string }>
-  if (data.errcode !== 0) throw serverFailure(data.errcode, data.errmsg)
+  if (data.errcode !== 0) throw serverFailure(data.errcode, data.errmsg, auth.token)
   return data.data.url
 }
 
-async function buildAuthUrl(url: string): Promise<URL> {
+async function buildAuthUrl(url: string): Promise<{ url: URL; token: string }> {
   const token = await bridge.getAccessToken()
   const query = generateV2Query(APP_ID, APP_KEY)
   const urlWithAuth = new URL(url, window.location.origin)
@@ -138,7 +138,7 @@ async function buildAuthUrl(url: string): Promise<URL> {
   urlWithAuth.searchParams.set('et', query.et)
   urlWithAuth.searchParams.set('sign', query.sign)
   urlWithAuth.searchParams.set('token', token)
-  return urlWithAuth
+  return { url: urlWithAuth, token }
 }
 
 export function generateV2Query(appid: string, appkey: string) {

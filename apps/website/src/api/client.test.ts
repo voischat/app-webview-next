@@ -92,6 +92,34 @@ describe('weilaFetch', () => {
     expect(useCredentialSession().session.value).toBeNull()
   })
 
+  it('keeps a newer session when a stale errcode 31 arrives for the previous token', async () => {
+    let resolveResponse!: (response: Response) => void
+    let markStarted!: () => void
+    const fetchStarted = new Promise<void>((resolve) => {
+      markStarted = resolve
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => {
+        markStarted()
+        return new Promise<Response>((resolve) => {
+          resolveResponse = resolve
+        })
+      }),
+    )
+    selectSession('old-token')
+
+    const promise = weilaFetch('/v2/example')
+    await fetchStarted
+    selectSession('new-token')
+    resolveResponse(
+      new Response(JSON.stringify({ errcode: AUTH_EXPIRED_ERRCODE, errmsg: 'auth expired' })),
+    )
+
+    await expect(promise).rejects.toMatchObject({ errcode: AUTH_EXPIRED_ERRCODE })
+    expect(useCredentialSession().session.value?.token).toBe('new-token')
+  })
+
   it('keeps the selected session for a server error other than 31', async () => {
     vi.stubGlobal('fetch', jsonFetch(JSON.stringify({ errcode: 5, errmsg: 'boom' })))
     selectSession()

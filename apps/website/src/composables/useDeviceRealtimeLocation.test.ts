@@ -160,6 +160,34 @@ describe('useDeviceRealtimeLocation', () => {
     expect(api.lastFix.value).toBeNull()
   })
 
+  it('drops a refetch result that resolves after the device changed', async () => {
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValueOnce(FIX)
+    const { api, deviceId } = mountRealtime(7)
+    await settle()
+    await settle()
+    expect(api.lastFix.value).toEqual(FIX)
+
+    let resolveOld!: (value: TrackPoint | null) => void
+    apiMocks.getDeviceRealtimeLocation.mockImplementationOnce(
+      () =>
+        new Promise<TrackPoint | null>((resolve) => {
+          resolveOld = resolve
+        }),
+    )
+    const refreshing = api.refresh()
+    await settle()
+    apiMocks.getDeviceRealtimeLocation.mockResolvedValueOnce(null)
+    deviceId.value = 8
+    await settle()
+    await settle()
+    resolveOld(FIX)
+    await refreshing
+    await settle()
+
+    expect(apiMocks.getDeviceRealtimeLocation).toHaveBeenLastCalledWith(8)
+    expect(api.lastFix.value).toBeNull()
+  })
+
   it('falls back to the day last track point when the realtime route fails', async () => {
     apiMocks.getDeviceRealtimeLocation.mockRejectedValue(new Error('404 page not found'))
     apiMocks.getRecentTrackPoint.mockResolvedValue(FIX)

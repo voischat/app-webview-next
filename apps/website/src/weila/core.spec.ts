@@ -27,6 +27,8 @@ const fakes = vi.hoisted(() => {
   let failInit = false
   let audioHandlers: FakeAudioHandlers = {}
   let eventCallback: ((eventId: number) => void) | null = null
+  let loginGate: Promise<{ userId: number; nick: string }> | null = null
+  let initGate: Promise<boolean> | null = null
   const loginResult = { userId: 10100464, nick: 'test-user' }
   return {
     get loginCalls() {
@@ -50,10 +52,15 @@ const fakes = vi.hoisted(() => {
     get loginResult() {
       return loginResult
     },
-    coreInit(options: WL_InitOptions): boolean {
+    coreInit(options: WL_InitOptions): boolean | Promise<boolean> {
       initCalls += 1
       initOptions.push(options)
       if (failInit) throw new Error('init failed')
+      if (initGate) {
+        const gate = initGate
+        initGate = null
+        return gate
+      }
       return true
     },
     setUploader(next: WL_FileUploader): void {
@@ -61,8 +68,29 @@ const fakes = vi.hoisted(() => {
     },
     async coreLogin(): Promise<{ userId: number; nick: string }> {
       loginCalls += 1
+      if (loginGate) {
+        const gate = loginGate
+        loginGate = null
+        return gate
+      }
       if (failLogin) throw new Error('login failed')
       return loginResult
+    },
+    deferLogin() {
+      let resolve!: (value: { userId: number; nick: string }) => void
+      let reject!: (error: Error) => void
+      loginGate = new Promise((res, rej) => {
+        resolve = res
+        reject = rej
+      })
+      return { resolve: () => resolve(loginResult), reject }
+    },
+    deferInit() {
+      let resolve!: (value: boolean) => void
+      initGate = new Promise((res) => {
+        resolve = res
+      })
+      return { resolve: () => resolve(true) }
     },
     captureAudioHandlers(handlers: FakeAudioHandlers): void {
       audioHandlers = handlers
@@ -85,6 +113,8 @@ const fakes = vi.hoisted(() => {
       failInit = false
       audioHandlers = {}
       eventCallback = null
+      loginGate = null
+      initGate = null
     },
   }
 })
@@ -318,6 +348,99 @@ describe('weila core bootstrap', () => {
 
     expect(fakes.initCalls).toBe(1)
     expect(fakes.loginCalls).toBe(1)
+    expect(weila.loginState.value).toEqual({ kind: 'ready' })
+  })
+
+  it('retries after a no-credentials attempt once credentials appear', async () => {
+    const weila = await freshModule()
+    vi.stubEnv('VITE_DEBUG_CHAT_ACCOUNT', '')
+    vi.stubEnv('VITE_DEBUG_CHAT_PASSWORD', '')
+
+    await weila.startWeilaSession()
+    expect(weila.loginState.value).toEqual({ kind: 'failed', reason: 'no-credentials' })
+
+    stubDebugCredentials()
+    await weila.startWeilaSession()
+
+    expect(weila.loginState.value).toEqual({ kind: 'ready' })
+    expect(fakes.loginCalls).toBe(1)
+  })
+
+  it('keeps the kicked failure when a kickout lands during an in-flight login', async () => {
+    const weila = await freshModule()
+    stubDebugCredentials()
+    const login = fakes.deferLogin()
+
+    const started = weila.startWeilaSession()
+    await vi.waitFor(() => expect(fakes.loginCalls).toBe(1))
+    fakes.eventCallback?.(27)
+    login.resolve()
+    await started
+
+    expect(weila.loginState.value).toEqual({ kind: 'failed', reason: 'kicked' })
+    expect(weila.getCore()).toBeNull()
+    expect(weila.loginUserInfo.value).toBeNull()
+  })
+
+  it('keeps the kicked failure when an in-flight login rejects after a kickout', async () => {
+    const weila = await freshModule()
+    stubDebugCredentials()
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const login = fakes.deferLogin()
+
+    const started = weila.startWeilaSession()
+    await vi.waitFor(() => expect(fakes.loginCalls).toBe(1))
+    fakes.eventCallback?.(27)
+    login.reject(new Error('login rejected'))
+    await started
+    errorSpy.mockRestore()
+
+    expect(weila.loginState.value).toEqual({ kind: 'failed', reason: 'kicked' })
+    expect(weila.getCore()).toBeNull()
+  })
+
+  it('ignores a kick from the dropped core while a retry initializes', async () => {
+    const weila = await freshModule()
+    stubDebugCredentials()
+
+    await weila.startWeilaSession()
+    expect(weila.loginState.value).toEqual({ kind: 'ready' })
+    const kickedCallback = fakes.eventCallback
+    kickedCallback?.(27)
+    expect(weila.loginState.value).toEqual({ kind: 'failed', reason: 'kicked' })
+
+    const init = fakes.deferInit()
+    const retried = weila.startWeilaSession()
+    await vi.waitFor(() => expect(fakes.initCalls).toBe(2))
+    kickedCallback?.(27)
+    expect(weila.loginState.value).toEqual({ kind: 'initializing' })
+    init.resolve()
+    await retried
+
+    expect(weila.loginState.value).toEqual({ kind: 'ready' })
+    expect(weila.getCore()).not.toBeNull()
+    expect(fakes.loginCalls).toBe(2)
+  })
+
+  it('starts a fresh attempt on retry while the kicked login is still pending', async () => {
+    const weila = await freshModule()
+    stubDebugCredentials()
+    const firstLogin = fakes.deferLogin()
+
+    const started = weila.startWeilaSession()
+    await vi.waitFor(() => expect(fakes.loginCalls).toBe(1))
+    fakes.eventCallback?.(27)
+    expect(weila.loginState.value).toEqual({ kind: 'failed', reason: 'kicked' })
+    expect(weila.getCore()).toBeNull()
+
+    const retried = weila.startWeilaSession()
+    await vi.waitFor(() => expect(fakes.loginCalls).toBe(2))
+    await retried
+    expect(weila.loginState.value).toEqual({ kind: 'ready' })
+    expect(weila.getCore()).not.toBeNull()
+
+    firstLogin.resolve()
+    await started
     expect(weila.loginState.value).toEqual({ kind: 'ready' })
   })
 })

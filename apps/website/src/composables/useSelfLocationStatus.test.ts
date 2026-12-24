@@ -182,6 +182,110 @@ describe('useSelfLocationStatus', () => {
     expect(self.canRetry.value).toBe(false)
   })
 
+  it('offers retry for denied after a fix when permission is revoked mid-poll', async () => {
+    vi.useFakeTimers()
+    let denied = false
+    const source: RealtimeLocationSource = {
+      async permissions() {
+        return { granted: true }
+      },
+      async start() {
+        return { errcode: 0, errmsg: 'ok', data: { interval: 5_000, time: 30_000 } }
+      },
+      async get() {
+        if (denied) return { errcode: LOCATION_ERR_PERMISSION_DENIED, errmsg: 'denied' }
+        return {
+          errcode: 0,
+          errmsg: 'ok',
+          data: {
+            coordType: 'gcj02',
+            location: {
+              latitude: 22.63,
+              longitude: 114.06,
+              altitude: null,
+              accuracy: 20,
+              speed: null,
+              bearing: null,
+              time: FIX_TIME,
+              name: null,
+              address: null,
+            },
+          },
+        }
+      },
+    }
+    const scope = new EffectScope()
+    const inside = scope.run(() => {
+      const realtime = useRealtimeLocation({ source, immediate: true })
+      return { realtime, self: useSelfLocationStatus(realtime, t) }
+    })
+    if (!inside) throw new Error('effect scope returned nothing')
+    const { realtime, self } = inside
+    await vi.advanceTimersByTimeAsync(0)
+    expect(realtime.status.value).toBe('tracking')
+    expect(realtime.point.value).not.toBeNull()
+
+    denied = true
+    await vi.advanceTimersByTimeAsync(LOCATION_MIN_INTERVAL_MS)
+
+    expect(realtime.status.value).toBe('denied')
+    expect(realtime.point.value).not.toBeNull()
+    expect(self.canRetry.value).toBe(true)
+  })
+
+  it('offers retry for error after a fix when a restart fails', async () => {
+    vi.useFakeTimers()
+    let failStart = false
+    const source: RealtimeLocationSource = {
+      async permissions() {
+        return { granted: true }
+      },
+      async start() {
+        if (failStart) return { errcode: 500, errmsg: 'boom' }
+        return { errcode: 0, errmsg: 'ok', data: { interval: 5_000, time: 30_000 } }
+      },
+      async get() {
+        return {
+          errcode: 0,
+          errmsg: 'ok',
+          data: {
+            coordType: 'gcj02',
+            location: {
+              latitude: 22.63,
+              longitude: 114.06,
+              altitude: null,
+              accuracy: 20,
+              speed: null,
+              bearing: null,
+              time: FIX_TIME,
+              name: null,
+              address: null,
+            },
+          },
+        }
+      },
+    }
+    const scope = new EffectScope()
+    const inside = scope.run(() => {
+      const realtime = useRealtimeLocation({ source, immediate: true })
+      return { realtime, self: useSelfLocationStatus(realtime, t) }
+    })
+    if (!inside) throw new Error('effect scope returned nothing')
+    const { realtime, self } = inside
+    await vi.advanceTimersByTimeAsync(0)
+    expect(realtime.point.value).not.toBeNull()
+
+    failStart = true
+    self.restart()
+    for (let round = 0; round < 4; round++) {
+      await vi.advanceTimersByTimeAsync(LOCATION_MIN_INTERVAL_MS)
+    }
+
+    expect(realtime.status.value).toBe('error')
+    expect(realtime.point.value).not.toBeNull()
+    expect(self.canRetry.value).toBe(true)
+  })
+
   it('restarts a tracking loop through stop and a second start', async () => {
     const starts: number[] = []
     const stops: number[] = []

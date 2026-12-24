@@ -40,4 +40,11 @@ describe('mergeAccount', () => {
     const refreshed = { ...bridgeAccount, nick: 'New name', avatar: '' }
     expect(mergeAccount([existing], refreshed)).toEqual([{ ...refreshed, account: 'alice' }])
   })
+
+  it('keeps a known user ID when a later login for the same account lacks one', () => {
+    const known = { ...bridgeAccount, account: 'alice', bridge: false }
+    const unknown = { ...known, key: 'credentials:alice', userId: undefined }
+
+    expect(mergeAccount([known], unknown)).toEqual([{ ...unknown, userId: 1 }])
+  })
 })

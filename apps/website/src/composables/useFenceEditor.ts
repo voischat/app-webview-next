@@ -81,8 +81,8 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
   }
 
   watch(
-    () => [state.value.data, deviceRealtime.state.value.status, deviceMapPoint.value] as const,
-    ([data, status, fix]) => {
+    () => [state.value.data, deviceMapPoint.value] as const,
+    ([data, fix]) => {
       if (deviceId.value == null || seededDeviceId === deviceId.value) return
       if (data === undefined) return
       if (data) {
@@ -93,9 +93,7 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
       if (fix) {
         seededDeviceId = deviceId.value
         seedFix(fix)
-        return
       }
-      if (status === 'error') seededDeviceId = deviceId.value
     },
     { immediate: true },
   )
@@ -122,6 +120,9 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     if (!stored) return center.value != null || pending.value != null
     return (
       pending.value != null ||
+      center.value == null ||
+      center.value.lng !== stored.lng ||
+      center.value.lat !== stored.lat ||
       radius.value !== stored.radius ||
       data.value.name.trim() !== stored.name
     )
@@ -216,9 +217,11 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
   }
 
   function cancelEdit(): void {
+    if (saveMutation.isLoading.value || removeMutation.isLoading.value) return
     pending.value = null
     const stored = fence.value
     if (stored) {
+      center.value = { lng: stored.lng, lat: stored.lat }
       editing.value = false
       radius.value = stored.radius
       data.value.name = stored.name
@@ -247,7 +250,7 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
   })
 
   async function save(): Promise<void> {
-    if (saveMutation.isLoading.value) return
+    if (saveMutation.isLoading.value || removeMutation.isLoading.value) return
     if (pending.value) {
       center.value = pending.value
       pending.value = null
@@ -282,7 +285,7 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
 
   async function removeFence(): Promise<void> {
     const current = fence.value
-    if (!current || removeMutation.isLoading.value) return
+    if (!current || removeMutation.isLoading.value || saveMutation.isLoading.value) return
     try {
       await removeMutation.mutateAsync(current.id)
       deleteConfirmation.value = false

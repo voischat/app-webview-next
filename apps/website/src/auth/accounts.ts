@@ -10,6 +10,7 @@ export function mergeAccount(accounts: SavedAccount[], incoming: SavedAccount): 
     (account, saved) => ({
       ...saved,
       ...account,
+      userId: account.userId ?? saved.userId,
       account: account.account ?? saved.account,
       bridge: account.bridge || saved.bridge,
     }),

@@ -36,7 +36,7 @@ function debugCredentials(): { account: string; password: string; countryCode: s
   return { account, password, countryCode: import.meta.env.VITE_DEBUG_CHAT_COUNTRY_CODE || '0' }
 }
 
-async function ensureCore(): Promise<WeilaCore> {
+async function ensureCore(attempt: number): Promise<WeilaCore | null> {
   if (coreRef.value) return coreRef.value
 
   const {
@@ -101,11 +101,17 @@ async function ensureCore(): Promise<WeilaCore> {
     appKey: import.meta.env.VITE_APP_KEY,
     webSock,
   })
+  if (activeAttempt !== attempt) return null
 
   instance.weila_setFileUploader(async (file, fileName) => weilaUpload(file, fileName))
 
   instance.weila_onEvent((eventId: WL_ExtEventID) => {
     if (eventId !== WL_ExtEventID.WL_EXT_KICKOUT_IND) return
+    if (coreRef.value === null ? activeAttempt !== attempt : coreRef.value !== instance) return
+    if (activeAttempt !== 0) {
+      activeAttempt = 0
+      pending = null
+    }
     coreRef.value = null
     loginUserInfo.value = null
     loginState.value = { kind: 'failed', reason: 'kicked' }
@@ -117,6 +123,8 @@ async function ensureCore(): Promise<WeilaCore> {
 }
 
 let pending: Promise<void> | null = null
+let nextAttempt = 0
+let activeAttempt = 0
 
 function isBusy(state: WeilaLoginState): boolean {
   return state.kind === 'initializing' || state.kind === 'login-pending'
@@ -127,7 +135,9 @@ export function startWeilaSession(): Promise<void> {
   const current = loginState.value
   if (current.kind === 'ready' || isBusy(current)) return Promise.resolve()
 
-  pending = (async () => {
+  const attempt = ++nextAttempt
+  activeAttempt = attempt
+  const task = (async () => {
     const credentials = debugCredentials()
     if (!credentials) {
       loginState.value = { kind: 'failed', reason: 'no-credentials' }
@@ -135,7 +145,8 @@ export function startWeilaSession(): Promise<void> {
     }
     loginState.value = { kind: 'initializing' }
     try {
-      const instance = await ensureCore()
+      const instance = await ensureCore(attempt)
+      if (instance === null || activeAttempt !== attempt) return
       loginState.value = { kind: 'login-pending' }
       await instance.weila_login(
         credentials.account,
@@ -143,14 +154,23 @@ export function startWeilaSession(): Promise<void> {
         credentials.countryCode,
         { md5: true },
       )
+      if (activeAttempt !== attempt) return
       loginUserInfo.value = instance.getLoginUserInfo()
       loginState.value = { kind: 'ready' }
     } catch (error) {
+      if (activeAttempt !== attempt) return
       console.error('[weila] session start failed', error)
       loginState.value = { kind: 'failed', reason: coreRef.value ? 'login-failed' : 'init-failed' }
-    } finally {
-      pending = null
     }
   })()
+  const wrapped = task.finally(() => {
+    if (activeAttempt === attempt) {
+      activeAttempt = 0
+      pending = null
+    } else if (pending === wrapped) {
+      pending = null
+    }
+  })
+  pending = wrapped
   return pending
 }

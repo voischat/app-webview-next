@@ -10,7 +10,7 @@ import { i18n, SUPPORTED_LOCALES } from '~/i18n'
 import { needsIntlPolyfill } from '~/i18n/intl-polyfill-needed'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { installDebugSimulator, replaySimScript } from '~/bridge/debug-simulator'
-import { markSessionStart } from '~/composables/usePageBack'
+import { markSessionStart, rememberSessionLocation } from '~/composables/usePageBack'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
 import { deviceEntryTarget } from '~/utils/device-entry'
 import { installPopupStacking } from '~/utils/popup-stacking'
@@ -32,6 +32,7 @@ router.beforeEach((to) => {
 
 router.afterEach(() => {
   replaySimScript()
+  rememberSessionLocation()
 })
 
 const app = createApp(App)

@@ -5,6 +5,8 @@ import { useAccountRegistry } from '~/composables/useAccountRegistry'
 import { ACCOUNT_COUNTRY_CODE, PHONE_COUNTRY_CODE } from '~/auth/constants'
 import type { SavedAccount } from '~/auth/types'
 
+let selectionSeq = 0
+
 export function useAccounts() {
   const { savedCredentials, accounts, sessions, currentKey, rememberAccount } = useAccountRegistry()
   const { session, selectSession } = useCredentialSession()
@@ -12,7 +14,9 @@ export function useAccounts() {
 
   async function signIn(account: string, password: string): Promise<void> {
     const countryCode = /^1[3-9]\d{9}$/.test(account) ? PHONE_COUNTRY_CODE : ACCOUNT_COUNTRY_CODE
+    const seq = ++selectionSeq
     const login = await loginWithCredentials({ account, password, countryCode })
+    if (seq !== selectionSeq) return
     const selected = { ...login, account, source: 'credentials' as const }
     const existing = accounts.value.find(
       (saved) =>
@@ -51,6 +55,7 @@ export function useAccounts() {
     }
     const cached = sessions.value[account.key]
     if (!cached) throw new Error('登录信息已失效，请重新添加帐号。')
+    selectionSeq += 1
     selectSession(cached)
     clearQueries()
   }

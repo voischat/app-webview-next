@@ -139,4 +139,5 @@ catalog:
   '@x18n/core': ^0.2.0
   jsdom: ^31.3.0
   pinyin-pro: ^3.29.5
+  tla: 0.0.24
   wrangler: ^4.173.1

@@ -1,0 +1,88 @@
+# Formal verification coverage with tla-ts
+
+Models in this directory check the state machines of `apps/website/src` with
+[tla-ts](https://tla-ts.com) (`tla` 0.0.24, a root devDependency), which runs a
+TypeScript TLA+ interpreter and model checker with no JVM. `RenewPayment.tla`
+keeps the original TLA+ module and is checked by the same tool.
+
+## Run
+
+```sh
+vp run verify:tla      # every model, the -broken variants, and renew-payment
+vp run verify:formal   # renew-payment spec and its mutation proof only
+pnpm exec tla "verification/<folder>/<Model>.tla.ts" -noTE
+```
+
+`verification/verify.mjs` exits 0 only when every canonical model passes, every
+`*-broken*.tla.ts` variant is rejected with exit 12 by an invariant, and the
+renew-payment verifier accepts the spec while rejecting both broken guards.
+The `.tla.ts` models are excluded from `vp check` formatting and lint because
+their comments carry the action-to-code mapping and the tla-ts JSDoc
+directives (`@constraint`, `@always`) that tla-ts reads as model semantics.
+
+## Coverage
+
+| Model                                                    | Source under test                                                                          | Distinct states | Result                                             |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------: | -------------------------------------------------- |
+| `realtime-location/RealtimeLocation.tla.ts`              | `composables/useRealtimeLocation.ts`                                                       |          16,666 | pass; 5 defects found and fixed                    |
+| `device-realtime-location/DeviceRealtimeLocation.tla.ts` | `composables/useDeviceRealtimeLocation.ts`                                                 |          22,340 | pass; cross-device fix leak found and fixed        |
+| `device-realtime-location/SelfLocationStatus.tla.ts`     | `composables/useSelfLocationStatus.ts`                                                     |              19 | pass; hidden retry found and fixed                 |
+| `fence-editor/FenceEditor.tla.ts`                        | `composables/useFenceEditor.ts` + `FenceTabContent.vue`, `DeviceMapPage.vue`               |          22,696 | pass; 3 defects found and fixed                    |
+| `page-params/PageParams.tla.ts`                          | `composables/usePageParams.ts`                                                             |           2,357 | pass                                               |
+| `page-params/PageBack.tla.ts`                            | `composables/usePageBack.ts` + `main.ts`                                                   |              57 | pass; stale session start found and fixed          |
+| `account-session/AccountSession.tla.ts`                  | `useAccounts`, `useAccountRegistry`, `useAccountProfile`, `auth/index.ts`, `api/client.ts` |          95,790 | pass; 2 defects found and fixed                    |
+| `account-session/AccountMerge.tla.ts`                    | `auth/accounts.ts` `mergeAccount`                                                          |              16 | pass; userId wipe found and fixed                  |
+| `bridge-token/BridgeToken.tla.ts`                        | `bridge/client.ts`, `bridge/index.ts`, `auth/index.ts`                                     |             408 | pass                                               |
+| `bridge-token/BridgeTokenFetch.tla.ts`                   | `api/client.ts` errcode-31 invalidation                                                    |           1,142 | pass; stale 31 found and fixed                     |
+| `weila-session/WeilaSession.tla.ts`                      | `weila/core.ts`                                                                            |             810 | pass; 5 defects found and fixed                    |
+| `weila-session/FeatureProbe.tla.ts`                      | `bridge/feature-bridge.ts` + `useOpenSession.ts`                                           |             974 | pass                                               |
+| `webview-bridge/WebviewBridge.tla.ts`                    | `composables/useWebviewBridge.ts` `mirrored`                                               |          36,408 | pass                                               |
+| `aux-request-state/AuxRequestState.tla.ts`               | `composables/usePointAddress.ts`                                                           |              73 | pass                                               |
+| `aux-request-state/AmapLoad.tla.ts`                      | `composables/useAMap.ts` `loadAMap`                                                        |               8 | pass                                               |
+| `aux-request-state/GeocodeRetry.tla.ts`                  | `composables/useAMap.ts` `reverseGeocode`                                                  |              11 | pass                                               |
+| `aux-request-state/FormValidation.tla.ts`                | `composables/useFormValidation.ts`                                                         |          37,864 | pass                                               |
+| `renew-payment/RenewPayment.tla`                         | `composables/useWechatRenewPayment.ts` + `bridge/payment-bridge.ts`                        |             116 | pass; TLC replaced by tla-ts, 341 generated states |
+
+`verify.mjs` runs tla-ts with its default single worker: `-workers auto` hits
+an internal `TlaError` on `AccountSession.tla.ts` at 0.0.24. A full run on
+Apple arm64 took 399.3s: 17 tla-ts models passed, 7 broken variants were
+rejected, and 237,639 distinct states were explored.
+
+Each model folder has a README with its action-to-code mapping, properties,
+bounds, assumptions, and what it leaves out. `aux-request-state` and
+`renew-payment` also keep broken variants whose rejection proves the
+invariants are live.
+
+## Defects found and fixed
+
+All of these were found by a model failing against the `2e8bdfa` code, fixed
+in the app with a regression test, and confirmed by the model passing.
+
+| Defect                                                                                                                                                                                                  | Fix site                                                                                                       | Regression test                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| A stale errcode 31 cleared a session it did not belong to                                                                                                                                               | `api/client.ts` compares the session token with the request's used token                                       | `api/client.test.ts`                |
+| Concurrent sign-ins: an older login completing later overwrote the newer one                                                                                                                            | `useAccounts.ts` module-level selection ticket; cached selection bumps it                                      | `useAccounts.test.ts`               |
+| A userId-less re-login wiped the known `userId` of the merged account                                                                                                                                   | `auth/accounts.ts` keeps `account.userId ?? saved.userId`                                                      | `auth/accounts.test.ts`             |
+| `page-back-session-start` leaked into a second document loaded in the same tab                                                                                                                          | `usePageBack.ts` stores the route path without query params and `main.ts` refreshes it on navigation           | `usePageBack.session.test.ts`       |
+| Realtime location: stale `get` answers after stop→start duplicated polling or denied the fresh session; orphaned renewal timers doubled renewal; retry budget never reset                               | `useRealtimeLocation.ts`: generation guards, clear-before-rearm, begin clears old timers, start resets budgets | `useRealtimeLocation.test.ts`       |
+| Device location: `refresh()` applied the previous device's fix after a device switch                                                                                                                    | `useDeviceRealtimeLocation.ts` discards a result whose device changed                                          | `useDeviceRealtimeLocation.test.ts` |
+| Self location: `canRetry` was false for `denied`/`error` when an earlier fix remained                                                                                                                   | `useSelfLocationStatus.ts` keeps retry for failure states                                                      | `useSelfLocationStatus.test.ts`     |
+| Fence editor: `dirty` ignored the committed centre and Cancel did not restore it; realtime error consumed the one-shot seed; save and remove could race; Cancel could run during a mutation             | `useFenceEditor.ts`, `FenceTabContent.vue`                                                                     | `pages/devices/[id]/fence.test.ts`  |
+| Weila session: no-credentials start left the `pending` lock stuck; a kickout during login or init was overwritten, classified `init-failed`, leaked the core, or blocked retry while the old login hung | `weila/core.ts` detached `.finally` cleanup, attempt ids, live-core kick handler, lock release on kick         | `weila/core.spec.ts`                |
+
+## Known gaps and observations
+
+- `useFormValidation` has no staleness counter. Every schema today is
+  synchronous, so results resume in call order and the model passes; adding an
+  async validator would let an older call overwrite a newer one. Recorded in
+  `aux-request-state/README.md`.
+- Re-selecting a cached bridge account uses the token snapshot stored at the
+  last bridge profile apply. A rotated native token answers 31 once and the
+  fallback re-applies the profile; noted as minor.
+- `useRealtimeLocation` hardening notes: the start echo is trusted unclamped,
+  a fix without `time` would block later fixes, and no `stop-location`
+  protocol message exists (native keeps the session until its own expiry).
+- What the models leave out (Vue rendering, exact timer delays, concrete
+  browser source internals, liveness/fairness, native services) is listed in
+  each folder README. The four findings that remain unproven against the live
+  native SDK (kickout ordering) are documented in `.tmp/tla-ts-swarm/weila-session.md`.

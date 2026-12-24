@@ -75,7 +75,8 @@ const { t } = useI18n({ useScope: 'global' })
     <div v-if="editor.fence.value || editor.pending.value" class="mt-3 flex space-x-3">
       <button
         type="button"
-        class="h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
+        class="h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-60"
+        :disabled="editor.saveMutation.isLoading.value || editor.removeMutation.isLoading.value"
         @click="editor.cancelEdit"
       >
         {{ t('modal.cancel') }}
@@ -103,7 +104,7 @@ const { t } = useI18n({ useScope: 'global' })
       v-if="editor.fence.value"
       type="button"
       class="mt-3 btn-danger"
-      :disabled="editor.removeMutation.isLoading.value"
+      :disabled="editor.removeMutation.isLoading.value || editor.saveMutation.isLoading.value"
       @click="editor.askRemoveFence"
     >
       {{ t('device.fenceDelete') }}

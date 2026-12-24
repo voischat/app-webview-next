@@ -504,6 +504,28 @@ describe('fence editor location wiring', () => {
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
   })
 
+  it('seeds from a late fallback fix after the realtime error settles first', async () => {
+    let rejectRealtime!: (error: Error) => void
+    const realtime = new Promise<TrackPoint | null>((_resolve, reject) => {
+      rejectRealtime = reject
+    })
+    const fallback = deferred<TrackPoint | null>()
+    const fake = await mountFence({ answer: realtime })
+    apiMocks.getRecentTrackPoint.mockReset()
+    apiMocks.getRecentTrackPoint.mockReturnValue(fallback.promise)
+
+    rejectRealtime(new Error('404'))
+    await flush()
+    await flush()
+    expect(apiMocks.getRecentTrackPoint).toHaveBeenCalledWith(1848581)
+
+    fallback.resolve(DEVICE_FIX)
+    await flush()
+    await flush()
+
+    expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
+  })
+
   it('shows the long-press hint on a map tap without setting a pending centre', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX, locale: 'zh-CN' })
     await enterEdit()
@@ -1192,6 +1214,46 @@ describe('fence save gating and feedback', () => {
     fillFenceName('Front gate')
     await flush()
     expect(drawerButton(fenceTabpanel(), 'Save')?.disabled).toBe(false)
+  })
+
+  it('keeps Save enabled after a failed save and restores the stored centre on Cancel', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+    apiMocks.setDeviceFence.mockRejectedValueOnce(new Error('save failed'))
+
+    drawerButton(fenceTabpanel(), 'Save')?.click()
+    await flush()
+    await flush()
+
+    expect(apiMocks.setDeviceFence).toHaveBeenCalledTimes(1)
+    expect(drawerButton(fenceTabpanel(), 'Save')?.disabled).toBe(false)
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
+
+    drawerButton(fenceTabpanel(), 'Cancel')?.click()
+    await flush()
+
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
+    expect(drawerButton(fenceTabpanel(), 'Edit')).toBeDefined()
+  })
+
+  it('disables Delete fence while a save is in flight', async () => {
+    const save = deferred<undefined>()
+    apiMocks.setDeviceFence.mockReturnValue(save.promise)
+    await mountFence({ fence: STORED })
+    await enterEdit()
+    fenceTabpanel()?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
+    await flush()
+
+    drawerButton(fenceTabpanel(), 'Save')?.click()
+    await flush()
+
+    expect(drawerButton(fenceTabpanel(), 'Delete fence')?.disabled).toBe(true)
+    expect(drawerButton(fenceTabpanel(), 'Cancel')?.disabled).toBe(true)
+    save.resolve(undefined)
+    await flush()
+    await flush()
   })
 
   it('confirms the save with a toast and returns to the view state', async () => {

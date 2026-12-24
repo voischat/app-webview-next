@@ -48,9 +48,10 @@ export function useDeviceRealtimeLocation(
   )
 
   async function refresh(): Promise<TrackPoint | null> {
-    const result = await refetch()
-    if (result.data) lastFix.value = result.data
     const id = toValue(deviceId)
+    const result = await refetch()
+    if (toValue(deviceId) !== id) return null
+    if (result.data) lastFix.value = result.data
     if (result.status === 'error' && id != null) {
       try {
         const point = await getRecentTrackPoint(id)

@@ -25,20 +25,33 @@ export function historyDepth(state: HistoryStateValue, sessionStart: number): nu
 }
 
 const SESSION_START_KEY = 'page-back-session-start'
+const SESSION_URL_KEY = 'page-back-session-url'
 
 let sessionStart = 0
+
+function sessionLocationKey(): string {
+  return `${window.location.pathname}${window.location.hash.split('?')[0]}`
+}
 
 function storedSessionStart(): number | null {
   const stored = sessionStorage.getItem(SESSION_START_KEY)
   if (stored === null) return null
 
   const parsed = Number(stored)
-  return Number.isInteger(parsed) ? parsed : null
+  if (!Number.isInteger(parsed)) return null
+  const storedUrl = sessionStorage.getItem(SESSION_URL_KEY)
+  if (storedUrl !== null && storedUrl !== sessionLocationKey()) return null
+  return parsed
 }
 
 export function markSessionStart(): void {
   sessionStart = storedSessionStart() ?? historyPosition(window.history.state)
   sessionStorage.setItem(SESSION_START_KEY, String(sessionStart))
+  rememberSessionLocation()
+}
+
+export function rememberSessionLocation(): void {
+  sessionStorage.setItem(SESSION_URL_KEY, sessionLocationKey())
 }
 
 export function usePageBack() {

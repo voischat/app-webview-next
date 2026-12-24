@@ -42,9 +42,12 @@ export function useSelfLocationStatus(
     }
   })
 
-  const canRetry = computed(
-    () => realtime.status.value !== 'starting' && realtime.point.value == null,
-  )
+  const canRetry = computed(() => {
+    const status = realtime.status.value
+    if (status === 'starting') return false
+    if (status === 'denied' || status === 'error') return true
+    return realtime.point.value == null
+  })
 
   function restart(): void {
     realtime.stop()
