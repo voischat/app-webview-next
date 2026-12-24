@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
@@ -164,10 +164,9 @@ test('middleware mirrors POSTed JSONL to the store with session enrichment', () 
 })
 
 test('middleware ignores non-event requests, swallows an unwritable store, and warns once', () => {
-  const storeDir = join(mkdtempSync(join(tmpdir(), 'vois-mirror-')), 'readonly')
-  mkdirSync(storeDir)
-  chmodSync(storeDir, 0o555)
-  const storeFile = join(storeDir, 'events.jsonl')
+  const storeDir = mkdtempSync(join(tmpdir(), 'vois-mirror-'))
+  writeFileSync(join(storeDir, 'readonly'), '')
+  const storeFile = join(storeDir, 'readonly', 'events.jsonl')
   const middleware = mirrorMiddleware(storeFile, baseSession)
   const warns = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
@@ -184,7 +183,6 @@ test('middleware ignores non-event requests, swallows an unwritable store, and w
   expect(warns).toHaveBeenCalledTimes(1)
 
   warns.mockRestore()
-  chmodSync(storeDir, 0o755)
   rmSync(storeDir, { recursive: true })
 })
 
