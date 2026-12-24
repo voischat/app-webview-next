@@ -2,7 +2,7 @@
 
 This directory is the maintained source for verifying the user-facing behavior of the VOIS WebView (`apps/website`). Read this index before driving, then use the matching feature file as the recipe.
 
-Thirteen features are mapped, covering every route under `src/pages` except `playground` (dev-only). The map is a seed, not a sentence-by-sentence audit of the app.
+Fourteen features are mapped, covering the app's user-facing routes; dev-only routes (`playground`, and the debug-marker tools `test-tools` → `permission-test`) sit outside the map. The map is a seed, not a sentence-by-sentence audit of the app.
 
 ## Baseline preconditions
 
@@ -67,3 +67,5 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Help and feedback](./help-and-feedback.md) — the help index, the help guide, and the feedback/report forms.
 - [Report](./report.md) — reporting a user or a group from where native launches it.
 - [Bluetooth activation](./bluetooth-activation.md) — the QR sheet and the activation page a scanned code opens.
+- [Chat](./chat.md) — the weila chat session list and thread behind the debug-account login.
+- [Feature support](./feature-support.md) — the bridge feature-probe page and its simulated/debug states.
