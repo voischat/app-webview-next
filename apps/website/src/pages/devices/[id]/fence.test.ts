@@ -1218,6 +1218,39 @@ describe('fence location view and edit loop', () => {
     expect(drawerButton(fenceTabpanel(), 'Save')).toBeDefined()
   })
 
+  it('clears the circle and the draft at once when the delete confirms', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    apiMocks.deleteDeviceFence.mockResolvedValue(undefined)
+    await enterEdit()
+    fillFenceName('Garden')
+    await flush()
+    const greenCircles = () =>
+      fake.calls.circleCalls.filter((call) => call.options.strokeColor === '#00FF00')
+    const greenBefore = greenCircles().length
+
+    apiMocks.getDeviceFence.mockReturnValue(new Promise(() => {}))
+    drawerButton(fenceTabpanel(), 'Delete fence')?.click()
+    await flush()
+    const confirm = [...(document.body.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Confirm',
+    )
+    confirm?.click()
+    await flush()
+    await flush()
+
+    expect(apiMocks.deleteDeviceFence).toHaveBeenCalledWith(1848581, 7)
+    expect(greenCircles()).toHaveLength(greenBefore)
+    const tabpanel = fenceTabpanel()
+    const name = tabpanel?.querySelector<HTMLInputElement>('input[maxlength="16"]')
+    expect(name?.value).toBe('')
+    expect(drawerButton(tabpanel, 'Delete fence')).toBeUndefined()
+    expect(drawerButton(tabpanel, 'Cancel')).toBeUndefined()
+    const save = drawerButton(tabpanel, 'Save')
+    expect(save).toBeDefined()
+    expect(save?.disabled).toBe(true)
+    expect(tabpanel?.querySelector('input[type="range"]')).not.toBeNull()
+  })
+
   it('maps a generic removal failure to the network message in the confirmation modal', async () => {
     await mountFence({ fix: DEVICE_FIX, fence: STORED })
     apiMocks.deleteDeviceFence.mockRejectedValueOnce(new Error('delete failed'))
@@ -1650,5 +1683,45 @@ describe('unified fence tab state', () => {
 
     expect(drawerRegion()?.classList.contains('base-drawer-collapsed')).toBe(false)
     expect(fenceTabpanel()?.querySelector('input[type="range"]')).not.toBeNull()
+  })
+})
+
+describe('fence editor entry focus', () => {
+  const STORED: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+
+  function fenceInputs() {
+    const tabpanel = fenceTabpanel()
+    return {
+      name: tabpanel?.querySelector<HTMLInputElement>('input[maxlength="16"]') ?? null,
+      radius: tabpanel?.querySelector<HTMLInputElement>('input[type="range"]') ?? null,
+    }
+  }
+
+  function expectInputsUnfocused(): void {
+    const { name, radius } = fenceInputs()
+    expect(document.activeElement).not.toBe(name)
+    expect(document.activeElement).not.toBe(radius)
+  }
+
+  it('drops a WebView-restored name input focus after the edit tap swaps the drawer', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    const edit = drawerButton(fenceTabpanel(), 'Edit')
+    if (!edit) throw new Error('edit button is missing')
+    edit.focus()
+    edit.click()
+    queueMicrotask(() => fenceInputs().name?.focus())
+    await flush()
+    await flush()
+
+    expectInputsUnfocused()
+  })
+
+  it('keeps focus off the fence inputs when a device without a fence enters the editor', async () => {
+    await mountFence({ fix: DEVICE_FIX })
+    await flush()
+    await flush()
+
+    expect(fenceInputs().name).not.toBeNull()
+    expectInputsUnfocused()
   })
 })

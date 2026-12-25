@@ -290,6 +290,15 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     try {
       await removeMutation.mutateAsync(current.id)
       deleteConfirmation.value = false
+      queryCache.setQueryData(['device-management', 'device', 'fence', deviceId.value], null)
+      pending.value = null
+      center.value = null
+      picked.value = false
+      radius.value = 300
+      data.value.name = ''
+      resetErrors()
+      submitError.value = ''
+      editing.value = true
       await queryCache.invalidateQueries({ key: ['device-management'] })
       showToast(t('device.fenceDeleted'))
     } catch (error) {
