@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormFieldError from '~/components/FormFieldError.vue'
 import { MAX_RADIUS, MIN_RADIUS, RADIUS_STEP, type FenceEditor } from '~/composables/useFenceEditor'
 import { MAX_NAME_LENGTH } from '~/utils/field-schema'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     editor: FenceEditor
     canEdit?: boolean
@@ -18,6 +19,25 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
+
+const radiusInput = useTemplateRef<HTMLInputElement>('radiusInput')
+const nameInput = useTemplateRef<HTMLInputElement>('nameInput')
+
+watch(
+  () => props.editor.editing.value,
+  async (editing) => {
+    if (!editing) return
+    await nextTick()
+    const active = document.activeElement
+    if (
+      (active === nameInput.value || active === radiusInput.value) &&
+      active instanceof HTMLElement
+    ) {
+      active.blur()
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -35,6 +55,7 @@ const { t } = useI18n({ useScope: 'global' })
         {{ t('device.fenceRadiusValue', { n: MIN_RADIUS }) }}
       </span>
       <input
+        ref="radiusInput"
         v-model.number="editor.radius.value"
         type="range"
         :min="MIN_RADIUS"
@@ -60,6 +81,7 @@ const { t } = useI18n({ useScope: 'global' })
         {{ t('device.fenceName') }}
       </span>
       <input
+        ref="nameInput"
         v-model="editor.data.value.name"
         type="text"
         class="ml-3 min-w-0 flex-1 bg-transparent text-right text-body outline-none placeholder:text-text-secondary"
