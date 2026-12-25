@@ -61,7 +61,10 @@ function createTestI18n() {
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
 
+const originalInnerWidth = window.innerWidth
+
 beforeEach(() => {
+  window.innerWidth = 375
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 10, 16, 10, 0, 0))
 })
@@ -70,6 +73,7 @@ afterEach(() => {
   active?.app.unmount()
   active?.host.remove()
   active = null
+  window.innerWidth = originalInnerWidth
   vi.useRealTimers()
 })
 
@@ -115,6 +119,37 @@ function calendarDay(value: string): HTMLElement {
   const day = calendarDays().find((element) => element.getAttribute('data-value') === value)
   if (!day) throw new Error(`calendar day ${value} is missing`)
   return day
+}
+
+function hasCalendarDay(value: string): boolean {
+  return calendarDays().some((element) => element.getAttribute('data-value') === value)
+}
+
+function calendarHeadingText(): string {
+  const heading = drawer()?.querySelectorAll('h2')[1]
+  if (!heading) throw new Error('calendar heading is missing')
+  return heading.textContent?.trim() ?? ''
+}
+
+function calendarViewport(): HTMLElement {
+  const viewport = drawer()?.querySelector<HTMLElement>('.cal-viewport')
+  if (!viewport) throw new Error('calendar viewport is missing')
+  return viewport
+}
+
+function pointerEvent(type: string, options: PointerEventInit = {}): PointerEvent {
+  return new PointerEvent(type, { bubbles: true, ...options })
+}
+
+function swipeViewport(dx: number): void {
+  const viewport = calendarViewport()
+  viewport.dispatchEvent(
+    pointerEvent('pointerdown', { pointerId: 1, clientX: 180, clientY: 240, isPrimary: true }),
+  )
+  window.dispatchEvent(
+    pointerEvent('pointermove', { pointerId: 1, clientX: 180 + dx, clientY: 240 }),
+  )
+  window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1, clientX: 180 + dx, clientY: 240 }))
 }
 
 function sheetButton(label: string): HTMLButtonElement {
@@ -371,5 +406,169 @@ describe('TrackCalendarModal', () => {
     expect(compact).toContain(
       'margin: calc(-20.25 * var(--ui-unit)) 0 0 calc(-20.25 * var(--ui-unit));',
     )
+  })
+
+  it('shows bare day numbers without a 日 suffix', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    expect(calendarDay('2026-11-10').textContent?.trim()).toBe('10')
+    expect(calendarDay('2026-11-05').textContent?.trim()).toBe('5')
+    expect(calendarHeadingText()).toContain('November 2026')
+  })
+
+  it('disables the next month at the current month and slides back a month on prev', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    expect(navButton('i-ph-caret-right').hasAttribute('data-disabled')).toBe(true)
+    expect(navButton('i-ph-caret-left').hasAttribute('data-disabled')).toBe(false)
+
+    navButton('i-ph-caret-left').click()
+    await nextTick()
+
+    const viewport = calendarViewport()
+    expect(viewport.getAttribute('data-dir')).toBe('prev')
+    expect(viewport.querySelector('.cal-month-slide-enter-from')).not.toBeNull()
+    expect(viewport.querySelectorAll('.cal-panel')).toHaveLength(2)
+
+    await flush()
+    await flush()
+
+    expect(calendarHeadingText()).toContain('October 2026')
+    expect(hasCalendarDay('2026-10-05')).toBe(true)
+    expect(calendarDay('2026-11-05').hasAttribute('data-outside')).toBe(true)
+    expect(calendarViewport().querySelectorAll('.cal-panel')).toHaveLength(1)
+  })
+
+  it('slides forward into a past month from the next button and keeps future months shut', async () => {
+    mountCalendar({ open: true, value: null })
+    await flush()
+
+    navButton('i-ph-caret-left').click()
+    await flush()
+    await flush()
+    expect(calendarHeadingText()).toContain('October 2026')
+    expect(navButton('i-ph-caret-right').hasAttribute('data-disabled')).toBe(false)
+
+    navButton('i-ph-caret-right').click()
+    await flush()
+    await flush()
+    expect(calendarHeadingText()).toContain('November 2026')
+    expect(navButton('i-ph-caret-right').hasAttribute('data-disabled')).toBe(true)
+
+    navButton('i-ph-caret-right').click()
+    await flush()
+    await flush()
+    expect(calendarHeadingText()).toContain('November 2026')
+    expect(calendarViewport().getAttribute('data-dir')).toBe('next')
+    expect(calendarDay('2026-11-16').hasAttribute('data-selected')).toBe(true)
+  })
+
+  it('follows a horizontal swipe and commits it to the neighbouring month', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    const viewport = calendarViewport()
+    viewport.dispatchEvent(
+      pointerEvent('pointerdown', { pointerId: 1, clientX: 180, clientY: 240, isPrimary: true }),
+    )
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientX: 228, clientY: 240 }))
+    await nextTick()
+    expect(viewport.classList.contains('cal-dragging')).toBe(true)
+    expect(viewport.querySelector<HTMLElement>('.cal-panel')?.style.transform).toBe(
+      'translateX(16.8px)',
+    )
+
+    window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1, clientX: 228, clientY: 240 }))
+    await flush()
+    await flush()
+
+    expect(calendarHeadingText()).toContain('October 2026')
+    expect(hasCalendarDay('2026-10-05')).toBe(true)
+    expect(calendarViewport().classList.contains('cal-dragging')).toBe(false)
+  })
+
+  it('snaps a short swipe back without leaving the current month', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    swipeViewport(-30)
+    await flush()
+    await flush()
+
+    expect(calendarHeadingText()).toContain('November 2026')
+    expect(hasCalendarDay('2026-11-05')).toBe(true)
+    expect(calendarViewport().querySelectorAll('.cal-panel')).toHaveLength(1)
+    expect(calendarViewport().querySelector<HTMLElement>('.cal-panel')?.style.transform).toBe('')
+  })
+
+  it('caps a left swipe at the current month because future days are unavailable', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    swipeViewport(-48)
+    await flush()
+    await flush()
+
+    expect(calendarHeadingText()).toContain('November 2026')
+    expect(hasCalendarDay('2026-11-05')).toBe(true)
+    expect(calendarViewport().querySelectorAll('.cal-panel')).toHaveLength(1)
+  })
+
+  it('keeps plain day taps working after a swipe month change', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    swipeViewport(48)
+    await flush()
+    await flush()
+    expect(calendarHeadingText()).toContain('October 2026')
+
+    calendarDay('2026-10-20').click()
+    await nextTick()
+
+    expect(calendarDay('2026-10-20').hasAttribute('data-selected')).toBe(true)
+    const selectedDays = calendarDays().filter((day) => day.hasAttribute('data-selected'))
+    expect(selectedDays).toHaveLength(1)
+  })
+
+  it('keeps vertical drags out of the month swipe', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    const viewport = calendarViewport()
+    viewport.dispatchEvent(
+      pointerEvent('pointerdown', { pointerId: 1, clientX: 180, clientY: 240, isPrimary: true }),
+    )
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientX: 180, clientY: 200 }))
+    expect(viewport.classList.contains('cal-dragging')).toBe(false)
+
+    window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1, clientX: 180, clientY: 100 }))
+    await flush()
+    await flush()
+
+    expect(calendarHeadingText()).toContain('November 2026')
+    expect(calendarViewport().querySelectorAll('.cal-panel')).toHaveLength(1)
+  })
+
+  it('slides months with a directional transform and fades instead under reduced motion', () => {
+    const style = scopedStyle()
+    expect(style).toContain('touch-action: pan-y;')
+    expect(style).toContain('--cal-enter-from: 100%;')
+    expect(style).toContain('--cal-leave-to: -100%;')
+    expect(style).toContain("[data-dir='prev'] {")
+    expect(style).toContain('--cal-enter-from: -100%;')
+    expect(style).toContain('transition: transform 220ms var(--ease-out);')
+    expect(style).toContain('translateX(var(--cal-enter-from));')
+    expect(style).toContain('translateX(var(--cal-leave-to));')
+    expect(style).not.toContain('transition: transform 220ms var(--ease-out), opacity')
+
+    const reduced = mediaBlock('prefers-reduced-motion: reduce')
+    expect(reduced).toContain('transition: opacity 160ms;')
+    expect(reduced).toContain('transform: none;')
+    expect(reduced).toContain('opacity: 0;')
+    expect(reduced).toContain('.cal-month-slide-enter-from')
+    expect(reduced).not.toContain('220ms')
   })
 })

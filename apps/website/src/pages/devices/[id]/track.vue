@@ -116,7 +116,7 @@ const {
 const dateLabel = computed(() => {
   if (selectedDate.value == null) return t('device.selectDatePlaceholder')
   const date = parseDate(selectedDate.value)
-  return `${date.month}/${date.day}`
+  return t('device.trackDate', { y: date.year, m: date.month, d: date.day })
 })
 
 const entryTarget = shallowRef<AMapPoint | null>(null)

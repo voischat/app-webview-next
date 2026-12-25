@@ -339,6 +339,7 @@
     "trackRecords": "Track records",
     "selectDate": "Select date",
     "selectDatePlaceholder": "Select date",
+    "trackDate": "{m}/{d}/{y}",
     "noTrackForDate": "No track records",
     "trackSetting": "Track reporting settings",
     "frequencyOff": "Off",
