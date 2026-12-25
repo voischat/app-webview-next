@@ -40,7 +40,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
   const center = shallowRef<AMapPoint | null>(null)
   const pending = shallowRef<AMapPoint | null>(null)
   const editing = shallowRef(false)
-  const fitNonce = shallowRef(0)
   const radius = shallowRef(300)
   const picked = shallowRef(false)
   const deleteConfirmation = shallowRef(false)
@@ -209,7 +208,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
   function pickCenter(point: AMapPoint): void {
     pending.value = point
     editing.value = true
-    fitNonce.value += 1
     void showAddress(point)
   }
 
@@ -229,7 +227,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
       resetErrors()
       submitError.value = ''
     }
-    fitNonce.value += 1
   }
 
   function stepRadius(delta: number): void {
@@ -309,7 +306,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     fence,
     pending,
     editing,
-    fitNonce,
     radius,
     data,
     errors,

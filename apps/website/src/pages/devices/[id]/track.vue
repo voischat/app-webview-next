@@ -30,6 +30,7 @@ import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceTrack } from '~/api/device'
 import { openExternalUrl } from '~/utils/external-navigation'
+import type { MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { buildAmapNavigationUrl } from '~/utils/geo/shared-points'
 import { buildDayTrack, formatTrackPoint, formatTrackTime, toMapPoint } from '~/utils/geo/track'
@@ -86,9 +87,9 @@ const defaultSelection = computed(() => {
 const active = computed(() => selection.value ?? defaultSelection.value)
 const panelCollapsed = shallowRef(true)
 const listCollapsed = shallowRef(false)
-const focus = shallowRef<AMapPoint | null>(null)
+const focus = shallowRef<MapFocus | null>(null)
 const FALLBACK_PANEL_HEIGHT = 404
-const focusInsets = shallowRef({ top: 0, bottom: FALLBACK_PANEL_HEIGHT })
+const bottomInset = shallowRef(FALLBACK_PANEL_HEIGHT)
 const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
 
 function panelHeight(): number {
@@ -218,8 +219,8 @@ const sheetExpanded = computed(
 function focusSubject(): void {
   const subject = activeSubject.value
   if (!subject) return
-  focusInsets.value = { top: 0, bottom: panelHeight() }
-  focus.value = { lng: subject.point.lng, lat: subject.point.lat }
+  bottomInset.value = panelHeight()
+  focus.value = { kind: 'point', point: { lng: subject.point.lng, lat: subject.point.lat } }
 }
 
 watch(panelCollapsed, (value, was) => {
@@ -430,7 +431,7 @@ function confirmDate(date: string): void {
           :track="trackPoints"
           :selected-track-index="selectedTrackIndex"
           :focus="focus"
-          :focus-insets="focusInsets"
+          :bottom-inset="bottomInset"
           @select-track-point="selectPoint"
           @device-marker-click="openDevicePanel"
           @me-marker-click="openMePanel"

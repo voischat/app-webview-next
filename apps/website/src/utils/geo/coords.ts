@@ -19,6 +19,16 @@ export function boundsOf(points: AMapPoint[]): [number, number, number, number] 
   return [west!, south!, east!, north!]
 }
 
+export function circleBounds(circle: {
+  lng: number
+  lat: number
+  radius: number
+}): [number, number, number, number] {
+  const dLat = circle.radius / 111_320
+  const dLng = dLat / Math.max(Math.cos((circle.lat * Math.PI) / 180), 1e-6)
+  return [circle.lng - dLng, circle.lat - dLat, circle.lng + dLng, circle.lat + dLat]
+}
+
 function transformLat(x: number, y: number): number {
   let ret = -100 + 2 * x + 3 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x))
   ret += ((20 * Math.sin(6 * x * Math.PI) + 20 * Math.sin(2 * x * Math.PI)) * 2) / 3

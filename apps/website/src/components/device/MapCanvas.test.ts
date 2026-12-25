@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
-import type { AMapClickEvent, AMapMassData, AMapOverlay, AMapPoint } from '~/composables/useAMap'
+import type { AMapClickEvent, AMapMassData, AMapPoint } from '~/composables/useAMap'
 import type { DeviceFence } from '~/api/device'
+import { boundsOf, circleBounds } from '~/utils/geo/coords'
+import type { MapFocus } from '~/utils/geo/map-focus'
 import type { TrackMapPoint } from '~/utils/geo/track'
 import MapCanvas from './MapCanvas.vue'
 
@@ -67,6 +69,23 @@ const SHARED_POSITIONS = new Set(SHARED.map((point) => `${point.lng},${point.lat
 
 const FENCE: DeviceFence = { id: 7, name: 'Home', lng: 116.4, lat: 39.91, radius: 300 }
 
+function pointFocus(lng: number, lat: number): MapFocus {
+  return { kind: 'point', point: { lng, lat } }
+}
+
+function circleFocus(lng: number, lat: number, radius: number): MapFocus {
+  return { kind: 'circle', circle: { lng, lat, radius } }
+}
+
+function fenceCircleFocus(): MapFocus {
+  return circleFocus(FENCE.lng, FENCE.lat, FENCE.radius)
+}
+
+function circleBoundsCall(lng: number, lat: number, radius: number, avoid: number[]) {
+  const [west, south, east, north] = circleBounds({ lng, lat, radius })
+  return { southWest: [west, south], northEast: [east, north], avoid }
+}
+
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
 
 afterEach(() => {
@@ -90,22 +109,14 @@ function mountMapCanvas(initial: {
   selectedPointIndex?: number | null
   selectedTrackIndex?: number | null
   center?: AMapPoint
-  focus?: AMapPoint | AMapPoint[] | null
-  focusInsets?: { top: number; bottom: number }
-  focusCircle?: { lng: number; lat: number; radius: number } | null
-  focusCircleNonce?: number
+  focus?: MapFocus | null
   editing?: boolean
   bottomInset?: number
-  fitNonce?: number
 }) {
   const marker = shallowRef<AMapPoint | null>(initial.marker ?? null)
   const markerAvatar = shallowRef<string | null>(initial.markerAvatar ?? null)
   const markerName = shallowRef<string | undefined>(initial.markerName)
-  const focus = shallowRef<AMapPoint | AMapPoint[] | null>(initial.focus ?? null)
-  const focusCircle = shallowRef<{ lng: number; lat: number; radius: number } | null>(
-    initial.focusCircle ?? null,
-  )
-  const focusCircleNonce = shallowRef(initial.focusCircleNonce ?? 0)
+  const focus = shallowRef<MapFocus | null>(initial.focus ?? null)
   const me = shallowRef<AMapPoint | null>(initial.me ?? null)
   const trackPoints = shallowRef<TrackMapPoint[]>(initial.track ?? [])
   const points = shallowRef<TrackMapPoint[] | undefined>(initial.points)
@@ -114,7 +125,6 @@ function mountMapCanvas(initial: {
   const selectedPointIndex = shallowRef<number | null>(initial.selectedPointIndex ?? null)
   const selectedTrackIndex = shallowRef<number | null>(initial.selectedTrackIndex ?? null)
   const bottomInset = shallowRef(initial.bottomInset ?? 0)
-  const fitNonce = shallowRef(initial.fitNonce ?? 0)
   const editing = shallowRef(initial.editing ?? false)
   const selected: number[] = []
   const meClicks: number[] = []
@@ -143,12 +153,8 @@ function mountMapCanvas(initial: {
         selectedPointIndex: selectedPointIndex.value,
         selectedTrackIndex: selectedTrackIndex.value,
         focus: focus.value,
-        focusInsets: initial.focusInsets,
-        focusCircle: focusCircle.value,
-        focusCircleNonce: focusCircleNonce.value,
         editing: editing.value,
         bottomInset: bottomInset.value,
-        fitNonce: fitNonce.value,
         onSelectPoint: (index: number) => selected.push(index),
         onSelectTrackPoint: (index: number) => trackSelections.push(index),
         onMeMarkerClick: () => meClicks.push(0),
@@ -183,12 +189,9 @@ function mountMapCanvas(initial: {
     interactions,
     center,
     focus,
-    focusCircle,
-    focusCircleNonce,
     fence,
     fenceFrom,
     bottomInset,
-    fitNonce,
     editing,
   }
 }
@@ -678,13 +681,13 @@ describe('MapCanvas track layer', () => {
 })
 
 describe('MapCanvas focus', () => {
-  it('zooms a single point to street level and lifts it above the centre', async () => {
+  it('zooms a single point to street level and lifts it above the bottom inset', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { focus } = mountMapCanvas({ focus: null })
+    const { focus } = mountMapCanvas({ focus: null, bottomInset: 300 })
     await flush()
 
-    focus.value = { lng: 121.47, lat: 31.23 }
+    focus.value = pointFocus(121.47, 31.23)
     await flush()
     await nextTick()
 
@@ -697,13 +700,13 @@ describe('MapCanvas focus', () => {
   it('keeps a zoom that is already closer than street level', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { focus } = mountMapCanvas({ focus: null })
+    const { focus } = mountMapCanvas({ focus: null, bottomInset: 300 })
     await flush()
     const map = fake.calls.maps.at(-1)
     map?.setZoomAndCenter(18, [121.47, 31.23])
     fake.calls.zoomCenters.length = 0
 
-    focus.value = { lng: 121.47, lat: 31.23 }
+    focus.value = pointFocus(121.47, 31.23)
     await flush()
     await nextTick()
 
@@ -713,13 +716,13 @@ describe('MapCanvas focus', () => {
   it('lands the point at the lift after zooming in from a further view', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { focus } = mountMapCanvas({ focus: null })
+    const { focus } = mountMapCanvas({ focus: null, bottomInset: 300 })
     await flush()
     const map = fake.calls.maps.at(-1)
     map?.setZoomAndCenter(13, [121.47, 31.23])
     fake.calls.zoomCenters.length = 0
 
-    focus.value = { lng: 121.47, lat: 31.23 }
+    focus.value = pointFocus(121.47, 31.23)
     await flush()
     await nextTick()
 
@@ -728,36 +731,38 @@ describe('MapCanvas focus', () => {
     expect(pixel?.getY()).toBeCloseTo(-150)
   })
 
-  it('lands a focused point between the insets a page passes', async () => {
+  it('lands a focused point above the bottom inset', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { focus } = mountMapCanvas({ focus: null, focusInsets: { top: 64, bottom: 296 } })
+    const { focus } = mountMapCanvas({ focus: null, bottomInset: 240 })
     await flush()
 
-    focus.value = { lng: 121.47, lat: 31.23 }
+    focus.value = pointFocus(121.47, 31.23)
     await flush()
     await nextTick()
 
     const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([121.47, 31.23])
     expect(pixel?.getX()).toBeCloseTo(0)
-    expect(pixel?.getY()).toBeCloseTo(-116)
+    expect(pixel?.getY()).toBeCloseTo(-120)
   })
 
-  it('fits several points inside the band and lets AMap pick the zoom', async () => {
+  it('fits several points inside the band above the sheet and lets AMap pick the zoom', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { focus } = mountMapCanvas({ focus: null })
+    const { focus } = mountMapCanvas({ focus: null, bottomInset: 300 })
     await flush()
-
-    focus.value = [
+    const points = [
       { lng: 116.39, lat: 39.9 },
       { lng: 116.41, lat: 39.92 },
     ]
+    const [west, south, east, north] = boundsOf(points)
+
+    focus.value = { kind: 'points', points }
     await flush()
     await nextTick()
 
     expect(fake.calls.bounds).toEqual([
-      { southWest: [116.39, 39.9], northEast: [116.41, 39.92], avoid: [16, 316, 80, 104] },
+      { southWest: [west, south], northEast: [east, north], avoid: [40, 312, 40, 40] },
     ])
     expect(fake.calls.zoomCenters).toHaveLength(0)
   })
@@ -765,13 +770,16 @@ describe('MapCanvas focus', () => {
   it('treats a set on one spot as a single point', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { focus } = mountMapCanvas({ focus: null })
+    const { focus } = mountMapCanvas({ focus: null, bottomInset: 300 })
     await flush()
 
-    focus.value = [
-      { lng: 121.47, lat: 31.23 },
-      { lng: 121.47, lat: 31.23 },
-    ]
+    focus.value = {
+      kind: 'points',
+      points: [
+        { lng: 121.47, lat: 31.23 },
+        { lng: 121.47, lat: 31.23 },
+      ],
+    }
     await flush()
     await nextTick()
 
@@ -788,13 +796,66 @@ describe('MapCanvas focus', () => {
     await flush()
     const centres = fake.calls.setCenters.length
 
-    focus.value = []
+    focus.value = { kind: 'points', points: [] }
     await flush()
     await nextTick()
 
     expect(fake.calls.setCenters).toHaveLength(centres)
     expect(fake.calls.zoomCenters).toHaveLength(0)
     expect(fake.calls.bounds).toHaveLength(0)
+  })
+
+  it('fits a circle inside the band above the sheet', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focus } = mountMapCanvas({ focus: null, bottomInset: 300 })
+    await flush()
+
+    focus.value = fenceCircleFocus()
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.bounds.at(-1)).toEqual(
+      circleBoundsCall(FENCE.lng, FENCE.lat, FENCE.radius, [40, 312, 40, 40]),
+    )
+    expect(fake.calls.zoomCenters).toHaveLength(0)
+  })
+
+  it('refits the full circle after the map was zoomed in', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focus } = mountMapCanvas({ focus: null, bottomInset: 300 })
+    await flush()
+    focus.value = fenceCircleFocus()
+    await flush()
+    await nextTick()
+    const map = fake.calls.maps.at(-1)
+    map?.setZoomAndCenter(19, [FENCE.lng, FENCE.lat])
+
+    focus.value = fenceCircleFocus()
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.bounds).toHaveLength(2)
+    expect(fake.calls.bounds.at(-1)).toEqual(
+      circleBoundsCall(FENCE.lng, FENCE.lat, FENCE.radius, [40, 312, 40, 40]),
+    )
+  })
+
+  it('falls back to a point focus for a zero radius circle', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focus } = mountMapCanvas({ focus: null, bottomInset: 300 })
+    await flush()
+
+    focus.value = circleFocus(121.47, 31.23, 0)
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.bounds).toHaveLength(0)
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
+    const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([121.47, 31.23])
+    expect(pixel?.getY()).toBeCloseTo(-150)
   })
 })
 
@@ -975,38 +1036,46 @@ describe('MapCanvas viewer taps', () => {
 })
 
 describe('MapCanvas editor fit band', () => {
-  it('fits the fence circle into the editor band with a clear map top', async () => {
+  it('fits the focused circle into the editor band above the sheet', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
+    mountMapCanvas({ fence: FENCE, focus: fenceCircleFocus(), editing: true, bottomInset: 320 })
     await flush()
 
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.bounds.at(-1)).toEqual(
+      circleBoundsCall(FENCE.lng, FENCE.lat, FENCE.radius, [40, 332, 40, 40]),
+    )
   })
 
   it('never shrinks the bottom avoid below 40 on a short band', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 12 })
+    mountMapCanvas({ fence: FENCE, focus: fenceCircleFocus(), editing: true, bottomInset: 12 })
     await flush()
 
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
+    expect(fake.calls.bounds.at(-1)?.avoid).toEqual([40, 40, 40, 40])
   })
 
   it('refits with the new avoid when the inset changes after the entry fit', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { bottomInset } = mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
+    const { bottomInset } = mountMapCanvas({
+      fence: FENCE,
+      focus: fenceCircleFocus(),
+      editing: true,
+      bottomInset: 320,
+    })
     await flush()
-    const fits = fake.calls.fits.length
+    const bounds = fake.calls.bounds.length
+    expect(bounds).toBe(1)
 
     bottomInset.value = 200
     await nextTick()
 
-    expect(fake.calls.fits).toHaveLength(fits + 1)
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 200, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.bounds).toHaveLength(bounds + 1)
+    expect(fake.calls.bounds.at(-1)).toEqual(
+      circleBoundsCall(FENCE.lng, FENCE.lat, FENCE.radius, [40, 212, 40, 40]),
+    )
   })
 
   it('leaves the viewer fit alone when the inset changes', async () => {
@@ -1022,23 +1091,35 @@ describe('MapCanvas editor fit band', () => {
     expect(fake.calls.fits).toHaveLength(fits)
   })
 
-  it('fits with the current inset when a pick is confirmed', async () => {
+  it('refits when a new focus object arrives', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { fitNonce } = mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
+    const { focus } = mountMapCanvas({
+      fence: FENCE,
+      focus: fenceCircleFocus(),
+      editing: true,
+      bottomInset: 320,
+    })
     await flush()
 
-    fitNonce.value += 1
+    focus.value = circleFocus(116.42, 39.93, 200)
+    await flush()
     await nextTick()
 
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.bounds.at(-1)).toEqual(
+      circleBoundsCall(116.42, 39.93, 200, [40, 332, 40, 40]),
+    )
   })
 
   it('leaves the camera to the fit when the picked centre changes after entry', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { center } = mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
+    const { center } = mountMapCanvas({
+      fence: FENCE,
+      focus: fenceCircleFocus(),
+      editing: true,
+      bottomInset: 320,
+    })
     await flush()
     const centres = fake.calls.setCenters.length
 
@@ -1096,35 +1177,41 @@ describe('MapCanvas editing mode', () => {
     expect(interactions).toHaveLength(2)
   })
 
-  it('fits the fence circle into the editor band with the passed inset', async () => {
+  it('fits a focused circle into the editor band with the passed inset', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
+    mountMapCanvas({ fence: FENCE, focus: fenceCircleFocus(), editing: true, bottomInset: 320 })
     await flush()
 
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.bounds.at(-1)).toEqual(
+      circleBoundsCall(FENCE.lng, FENCE.lat, FENCE.radius, [40, 332, 40, 40]),
+    )
   })
 
   it('refits with the new avoid when the inset changes while editing', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { bottomInset } = mountMapCanvas({ fence: FENCE, editing: true, bottomInset: 320 })
+    const { bottomInset } = mountMapCanvas({
+      fence: FENCE,
+      focus: fenceCircleFocus(),
+      editing: true,
+      bottomInset: 320,
+    })
     await flush()
-    const fits = fake.calls.fits.length
+    const bounds = fake.calls.bounds.length
+    expect(bounds).toBe(1)
 
     bottomInset.value = 200
     await nextTick()
 
-    expect(fake.calls.fits).toHaveLength(fits + 1)
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 200, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.bounds).toHaveLength(bounds + 1)
+    expect(fake.calls.bounds.at(-1)?.avoid).toEqual([40, 212, 40, 40])
   })
 
   it('enters editing on the same map when editing turns on', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { editing, picks } = mountMapCanvas({
+    const { editing, focus, picks } = mountMapCanvas({
       marker: { lng: 116.4, lat: 39.91 },
       me: { lng: 116.405, lat: 39.915 },
       fence: FENCE,
@@ -1137,6 +1224,7 @@ describe('MapCanvas editing mode', () => {
     expect(container.classList.contains('map-picker-surface')).toBe(false)
 
     editing.value = true
+    focus.value = fenceCircleFocus()
     await flush()
     await nextTick()
 
@@ -1149,9 +1237,9 @@ describe('MapCanvas editing mode', () => {
     const circle = fake.calls.circleCalls.at(-1)
     expect(circle?.options.bubble).toBe(true)
     expect(circle?.clickHandlers).toHaveLength(0)
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
-    expect(fake.calls.fits.at(-1)).toHaveLength(1)
+    expect(fake.calls.bounds.at(-1)).toEqual(
+      circleBoundsCall(FENCE.lng, FENCE.lat, FENCE.radius, [40, 332, 40, 40]),
+    )
     const me = meMarkerCalls(fake.calls).at(-1)
     expect(me?.bubble).toBe(true)
     expect(me?.clickHandlers).toHaveLength(0)
@@ -1220,28 +1308,56 @@ describe('MapCanvas editing mode', () => {
     }
   })
 
+  it('does not run the viewer auto-fit when editing turns off with a focus still present', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { editing } = mountMapCanvas({
+      marker: { lng: 116.4, lat: 39.91 },
+      me: { lng: 116.405, lat: 39.915 },
+      fence: FENCE,
+      focus: fenceCircleFocus(),
+      editing: true,
+      bottomInset: 320,
+    })
+    await flush()
+    const fits = fake.calls.fits.length
+    const bounds = fake.calls.bounds.length
+    expect(bounds).toBe(1)
+
+    editing.value = false
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.fits).toHaveLength(fits)
+    expect(fake.calls.bounds).toHaveLength(bounds)
+  })
+
   it('refits the editor band each time editing turns on again', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { editing } = mountMapCanvas({ fence: FENCE, bottomInset: 320 })
+    const { editing, focus } = mountMapCanvas({ fence: FENCE, bottomInset: 320 })
     await flush()
 
     editing.value = true
+    focus.value = fenceCircleFocus()
     await flush()
     await nextTick()
-    const fitsAfterFirstEntry = fake.calls.fits.length
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
+    const boundsAfterFirstEntry = fake.calls.bounds.length
+    expect(boundsAfterFirstEntry).toBe(1)
+    expect(fake.calls.bounds.at(-1)?.avoid).toEqual([40, 332, 40, 40])
 
     editing.value = false
     await flush()
     await nextTick()
     editing.value = true
+    focus.value = fenceCircleFocus()
     await flush()
     await nextTick()
 
-    expect(fake.calls.fits).toHaveLength(fitsAfterFirstEntry + 2)
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.bounds).toHaveLength(boundsAfterFirstEntry + 1)
+    expect(fake.calls.bounds.at(-1)).toEqual(
+      circleBoundsCall(FENCE.lng, FENCE.lat, FENCE.radius, [40, 332, 40, 40]),
+    )
   })
 })
 
@@ -1344,10 +1460,10 @@ describe('MapCanvas old fence', () => {
     expect(oldFenceClicks).toHaveLength(2)
   })
 
-  it('fits the old fence circle when focusCircle targets it', async () => {
+  it('fits the old fence circle when focused', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { focusCircle, focusCircleNonce } = mountMapCanvas({
+    const { focus } = mountMapCanvas({
       fence: FENCE,
       fenceFrom: OLD,
       editing: true,
@@ -1355,21 +1471,19 @@ describe('MapCanvas old fence', () => {
     })
     await flush()
 
-    focusCircle.value = { ...OLD }
-    focusCircleNonce.value += 1
+    focus.value = circleFocus(OLD.lng, OLD.lat, OLD.radius)
+    await flush()
     await nextTick()
 
-    const fitted = fittedCircle(fake.calls)
-    expect(fitted?.call.options.center).toEqual([OLD.lng, OLD.lat])
-    expect(fitted?.call.options.radius).toBe(OLD.radius)
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.bounds.at(-1)).toEqual(
+      circleBoundsCall(OLD.lng, OLD.lat, OLD.radius, [40, 332, 40, 40]),
+    )
   })
 
-  it('fits the preview circle when focusCircle targets it', async () => {
+  it('fits the preview circle when focused', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { focusCircle, focusCircleNonce } = mountMapCanvas({
+    const { focus } = mountMapCanvas({
       fence: FENCE,
       fenceFrom: OLD,
       editing: true,
@@ -1377,14 +1491,13 @@ describe('MapCanvas old fence', () => {
     })
     await flush()
 
-    focusCircle.value = { lng: FENCE.lng, lat: FENCE.lat, radius: FENCE.radius }
-    focusCircleNonce.value += 1
+    focus.value = fenceCircleFocus()
+    await flush()
     await nextTick()
 
-    const fitted = fittedCircle(fake.calls)
-    expect(fitted?.call.options.center).toEqual([FENCE.lng, FENCE.lat])
-    expect(fitted?.call.options.radius).toBe(FENCE.radius)
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
+    expect(fake.calls.bounds.at(-1)).toEqual(
+      circleBoundsCall(FENCE.lng, FENCE.lat, FENCE.radius, [40, 332, 40, 40]),
+    )
   })
 
   it('ignores the old-fence tap that follows a long-press pick', async () => {
@@ -1416,17 +1529,6 @@ describe('MapCanvas old fence', () => {
     }
   })
 })
-
-interface FakeCircleOverlay extends AMapOverlay {
-  call: { options: { center?: [number, number]; radius?: number } }
-}
-
-function fittedCircle(calls: FakeAmapCalls): FakeCircleOverlay | null {
-  const overlay = calls.fits.at(-1)?.[0]
-  if (!overlay || !('call' in overlay)) return null
-  // SAFETY: the test fake's Circle instances keep their constructor options on `call`.
-  return overlay as FakeCircleOverlay
-}
 
 function markerElement(marker: MarkerCall | undefined): HTMLElement {
   const content = marker?.content

@@ -2,14 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick } from 'vue'
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
-import type { AMapOverlay } from '~/composables/useAMap'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { installJsdomStubs } from '~/test/jsdom'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { BridgeLocation } from '~/bridge/location-bridge'
 import { LOCATION_ERR_PERMISSION_DENIED } from '~/bridge/location-bridge'
-import { wgs84ToGcj02 } from '~/utils/geo/coords'
+import { circleBounds, wgs84ToGcj02 } from '~/utils/geo/coords'
 import { WeilaApiError } from '~/api/client'
 import type { DeviceFence, TrackPoint } from '~/api/device'
 import FencePage from './fence.vue'
@@ -139,15 +138,16 @@ function markerText(marker: MarkerCall | undefined): string {
   return content instanceof HTMLElement ? (content.textContent?.trim() ?? '') : ''
 }
 
-interface FakeCircleOverlay extends AMapOverlay {
-  call: { options: { center?: [number, number]; radius?: number } }
-}
-
-function fittedCircle(fake: ReturnType<typeof createFakeAmap>): FakeCircleOverlay | null {
-  const overlay = fake.calls.fits.at(-1)?.[0]
-  if (!overlay || !('call' in overlay)) return null
-  // SAFETY: the test fake's Circle instances keep their constructor options on `call`.
-  return overlay as FakeCircleOverlay
+function expectCircleFit(
+  fake: { calls: FakeAmapCalls },
+  circle: { lng: number; lat: number; radius: number },
+  avoid: number[] = [40, 350, 40, 40],
+): void {
+  const [west, south, east, north] = circleBounds(circle)
+  const fitted = fake.calls.bounds.at(-1)
+  expect(fitted?.southWest).toEqual([west, south])
+  expect(fitted?.northEast).toEqual([east, north])
+  expect(fitted?.avoid).toEqual(avoid)
 }
 
 function deferred<T>() {
@@ -511,7 +511,7 @@ describe('fence editor location wiring', () => {
     const fake = await mountFence({ fix: { ...DEVICE_FIX, coordType: 1 } })
     const converted = wgs84ToGcj02(DEVICE_FIX.lng, DEVICE_FIX.lat)
 
-    expect(fake.calls.setCenters.at(-1)).toEqual([converted.lng, converted.lat])
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([converted.lng, converted.lat])
   })
 
   it('seeds from the day last track point when the realtime route fails', async () => {
@@ -519,7 +519,7 @@ describe('fence editor location wiring', () => {
     await flush()
 
     expect(apiMocks.getRecentTrackPoint).toHaveBeenCalledWith(1848581)
-    expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
   })
 
   it('seeds from a late fallback fix after the realtime error settles first', async () => {
@@ -541,7 +541,7 @@ describe('fence editor location wiring', () => {
     await flush()
     await flush()
 
-    expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
   })
 
   it('shows the long-press hint while pressing the map without setting a pending centre', async () => {
@@ -576,7 +576,7 @@ describe('fence editor location wiring', () => {
       fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
     })
     await enterEdit()
-    const fitsBefore = fake.calls.fits.length
+    const boundsBefore = fake.calls.bounds.length
     const centresBefore = fake.calls.setCenters.length
 
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
@@ -585,8 +585,8 @@ describe('fence editor location wiring', () => {
     expect(document.body.textContent).not.toContain('Set the fence here?')
     expect(document.body.querySelector('.z-120')).toBeNull()
     expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
-    expect(fake.calls.fits).toHaveLength(fitsBefore + 1)
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.bounds).toHaveLength(boundsBefore + 1)
+    expectCircleFit(fake, { lng: 114.07, lat: 22.65, radius: 300 })
     expect(fake.calls.setCenters).toHaveLength(centresBefore)
 
     const tabpanel = fenceTabpanel()
@@ -607,14 +607,14 @@ describe('fence editor location wiring', () => {
     await flush()
     expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
 
-    const fitsBefore = fake.calls.fits.length
+    const boundsBefore = fake.calls.bounds.length
     const tabpanel = fenceTabpanel()
     drawerButton(tabpanel, 'Cancel')?.click()
     await flush()
 
     expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
-    expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.bounds).toHaveLength(boundsBefore + 1)
+    expectCircleFit(fake, { lng: 114.061, lat: 22.648, radius: 300 })
     expect(drawerButton(tabpanel, 'Cancel')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Save')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Edit')).toBeDefined()
@@ -727,8 +727,11 @@ describe('fence editor fit band', () => {
 
   it('fits the picker with the measured drawer height', async () => {
     await withMeasuredDrawer(433, ({ fake }) => {
-      expect(fake.fitAvoids.at(-1)).toEqual([40, 445, 40, 40])
-      expect(fake.fitImmediate.at(-1)).toBe(false)
+      expectCircleFit(
+        { calls: fake },
+        { lng: 114.061, lat: 22.648, radius: 300 },
+        [40, 445, 40, 40],
+      )
     })
   })
 
@@ -738,8 +741,7 @@ describe('fence editor fit band', () => {
       await flush()
       await flush()
 
-      expect(fake.fitAvoids.at(-1)).toEqual([40, 56, 40, 40])
-      expect(fake.fitImmediate.at(-1)).toBe(false)
+      expectCircleFit({ calls: fake }, { lng: 114.061, lat: 22.648, radius: 300 }, [40, 56, 40, 40])
     })
   })
 })
@@ -892,17 +894,13 @@ describe('fence editor old location tab', () => {
     await enterEdit()
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
-    const fitsBefore = fake.calls.fits.length
+    const boundsBefore = fake.calls.bounds.length
 
     selectTab('Fence location (old)')
     await flush()
 
-    expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
-    const fitted = fittedCircle(fake)
-    expect(fitted?.call.options.center).toEqual([STORED.lng, STORED.lat])
-    expect(fitted?.call.options.radius).toBe(STORED.radius)
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.bounds.length).toBeGreaterThan(boundsBefore)
+    expectCircleFit(fake, STORED)
   })
 
   it('keeps the preview circle and dashed line while the old tab is active', async () => {
@@ -931,13 +929,13 @@ describe('fence editor old location tab', () => {
     expect(circle?.clickHandlers).toHaveLength(1)
 
     tapMap()
+    const boundsBefore = fake.calls.bounds.length
     circle?.clickHandlers[0]?.()
     await flush()
 
     expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location (old)')
-    const fitted = fittedCircle(fake)
-    expect(fitted?.call.options.center).toEqual([STORED.lng, STORED.lat])
-    expect(fitted?.call.options.radius).toBe(STORED.radius)
+    expect(fake.calls.bounds.length).toBeGreaterThan(boundsBefore)
+    expectCircleFit(fake, STORED)
     expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
     expect(fake.calls.polylines).toBeGreaterThanOrEqual(1)
     expect(drawerButton(fenceTabpanel(), 'Save')).toBeUndefined()
@@ -954,7 +952,7 @@ describe('fence editor old location tab', () => {
     await flush()
 
     expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location (old)')
-    expect(fittedCircle(fake)?.call.options.center).toEqual([STORED.lng, STORED.lat])
+    expectCircleFit(fake, STORED)
   })
 
   it('makes the old fence circle and dimmed pin tappable without bubbling to the map', async () => {
@@ -997,14 +995,36 @@ describe('fence editor old location tab', () => {
     await flush()
     selectTab('Fence location (old)')
     await flush()
+    const boundsBefore = fake.calls.bounds.length
 
     selectTab('Fence location')
     await flush()
 
-    const fitted = fittedCircle(fake)
-    expect(fitted?.call.options.center).toEqual([114.07, 22.65])
-    expect(fitted?.call.options.radius).toBe(300)
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
+    expect(fake.calls.bounds.length).toBeGreaterThan(boundsBefore)
+    expectCircleFit(fake, { lng: 114.07, lat: 22.65, radius: 300 })
+  })
+
+  it('refits the old fence circle after zooming in and re-selecting the old tab', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+    selectTab('Fence location (old)')
+    await flush()
+
+    fake.calls.maps.at(-1)?.setZoomAndCenter(19, [STORED.lng, STORED.lat])
+    fake.calls.bounds.length = 0
+    fake.calls.zoomCenters.length = 0
+    selectTab('Fence location')
+    await flush()
+    fake.calls.bounds.length = 0
+    selectTab('Fence location (old)')
+    await flush()
+
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location (old)')
+    expect(fake.calls.bounds).toHaveLength(1)
+    expectCircleFit(fake, STORED)
+    expect(fake.calls.zoomCenters).toHaveLength(0)
   })
 
   it('fits the old fence again when the drawer re-expands on the old tab', async () => {
@@ -1017,16 +1037,14 @@ describe('fence editor old location tab', () => {
     drawerRegion()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
     await flush()
     expect(drawerRegion()?.classList.contains('base-drawer-collapsed')).toBe(true)
-    const fitsBefore = fake.calls.fits.length
+    const boundsBefore = fake.calls.bounds.length
 
     drawerRegion()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
     await flush()
 
     expect(drawerRegion()?.classList.contains('base-drawer-collapsed')).toBe(false)
-    expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
-    const fitted = fittedCircle(fake)
-    expect(fitted?.call.options.center).toEqual([STORED.lng, STORED.lat])
-    expect(fitted?.call.options.radius).toBe(STORED.radius)
+    expect(fake.calls.bounds.length).toBeGreaterThan(boundsBefore)
+    expectCircleFit(fake, STORED)
   })
 })
 
@@ -1056,12 +1074,13 @@ describe('fence location view and edit loop', () => {
     expect(tabpanel?.querySelector('dd')?.textContent?.trim()).toBe('350 m')
     expect(input()?.value).toBe('Garden')
 
-    const fitsBefore = fake.calls.fits.length
+    const boundsBefore = fake.calls.bounds.length
     const zoomsBefore = fake.calls.zoomCenters.length
     drawerButton(tabpanel, 'Cancel')?.click()
     await flush()
 
-    expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
+    expect(fake.calls.bounds.length).toBeGreaterThan(boundsBefore)
+    expectCircleFit(fake, STORED)
     expect(fake.calls.zoomCenters).toHaveLength(zoomsBefore)
     expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(300)
     expect(slider()).toBeNull()
@@ -1106,12 +1125,12 @@ describe('fence location view and edit loop', () => {
 
     selectTab('Fence location')
     await flush()
-    const fitsBefore = fake.calls.fits.length
+    const boundsBefore = fake.calls.bounds.length
     drawerButton(fenceTabpanel(), 'Cancel')?.click()
     await flush()
 
-    expect(fake.calls.fits).toHaveLength(fitsBefore + 1)
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.bounds).toHaveLength(boundsBefore + 1)
+    expectCircleFit(fake, STORED)
     expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
     expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location')
     expect(drawerButton(fenceTabpanel(), 'Edit')).toBeDefined()
@@ -1129,8 +1148,8 @@ describe('fence location view and edit loop', () => {
     expect(drawerButton(tabpanel, 'Delete fence')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Edit')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Cancel')).toBeUndefined()
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expectCircleFit(fake, { lng: 114.061, lat: 22.648, radius: 300 })
+    expect(fake.calls.zoomCenters).toHaveLength(0)
 
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
@@ -1240,17 +1259,15 @@ describe('fence location view and edit loop', () => {
 describe('fence view focus', () => {
   const STORED: DeviceFence = { id: 7, name: 'weilan', lng: 114.07, lat: 22.65, radius: 250 }
 
-  function expectStoredFenceCentred(fake: ReturnType<typeof createFakeAmap>): void {
-    const pixel = mapPointPixel(fake, STORED)
-    expect(pixel.x).toBeCloseTo(0)
-    expect(pixel.y).toBeCloseTo(-169)
-    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
+  function expectStoredFenceFitted(fake: ReturnType<typeof createFakeAmap>): void {
+    expectCircleFit(fake, STORED)
   }
 
   it('focuses the stored fence and labels its centre marker on entry', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
 
-    expectStoredFenceCentred(fake)
+    expectStoredFenceFitted(fake)
+    expect(fake.calls.zoomCenters).toHaveLength(0)
     const centre = centreMarkers(fake.calls).at(-1)
     expect(centre?.position).toEqual([STORED.lng, STORED.lat])
     expect(centre?.bubble).toBe(false)
@@ -1261,24 +1278,27 @@ describe('fence view focus', () => {
   it('refocuses the stored fence when its circle is tapped from the viewer', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
     fake.calls.maps.at(-1)?.setCenter([114.061, 22.648])
+    fake.calls.bounds.length = 0
     fake.calls.zoomCenters.length = 0
 
     fake.calls.circleCalls.at(-1)?.clickHandlers[0]?.()
     await flush()
 
-    expectStoredFenceCentred(fake)
+    expect(fake.calls.bounds).toHaveLength(1)
+    expectStoredFenceFitted(fake)
+    expect(fake.calls.zoomCenters).toHaveLength(0)
   })
 
   it('keeps the viewer focus out of the editor and frames the circle while editing', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
-    const zoomsBefore = fake.calls.zoomCenters.length
-    expect(zoomsBefore).toBeGreaterThan(0)
+    expectStoredFenceFitted(fake)
+    const boundsBefore = fake.calls.bounds.length
 
     await enterEdit()
 
-    expect(fake.calls.zoomCenters).toHaveLength(zoomsBefore)
-    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
-    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+    expect(fake.calls.zoomCenters).toHaveLength(0)
+    expect(fake.calls.bounds.length).toBeGreaterThan(boundsBefore)
+    expectStoredFenceFitted(fake)
   })
 
   it('keeps the stored fence centre marker while editing', async () => {
@@ -1575,6 +1595,25 @@ describe('fence save gating and feedback', () => {
     expect(showToast).toHaveBeenCalledWith('Fence saved.')
     expect(fenceTabpanel()?.querySelector('input[type="range"]')).toBeNull()
     expect(drawerButton(fenceTabpanel(), 'Edit')).toBeDefined()
+  })
+
+  it('refits the refreshed stored fence circle after saving', async () => {
+    const saved: DeviceFence = { id: 7, name: 'Home', lng: 114.07, lat: 22.65, radius: 400 }
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    apiMocks.setDeviceFence.mockResolvedValue(undefined)
+    apiMocks.getDeviceFence.mockResolvedValue(saved)
+    fenceTabpanel()?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
+    await flush()
+    const boundsBefore = fake.calls.bounds.length
+
+    drawerButton(fenceTabpanel(), 'Save')?.click()
+    await flush()
+    await flush()
+
+    expect(fake.calls.bounds.length).toBeGreaterThan(boundsBefore)
+    expectCircleFit(fake, saved)
+    expect(fake.calls.zoomCenters).toHaveLength(0)
   })
 })
 

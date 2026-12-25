@@ -25,7 +25,8 @@ import devicePinUrl from '~/assets/map/ic_location_marker.png'
 import compassUrl from '~/assets/map/ic_compass.png'
 import myLocationUrl from '~/assets/map/ic_my_location.png'
 import type { DeviceFence } from '~/api/device'
-import { boundsOf, distanceMeters } from '~/utils/geo/coords'
+import { boundsOf, circleBounds, distanceMeters } from '~/utils/geo/coords'
+import type { MapFocus } from '~/utils/geo/map-focus'
 import { NEAR_ME_RADIUS_METERS } from '~/utils/geo/map-subjects'
 import type { TrackMapPoint } from '~/utils/geo/track'
 
@@ -38,20 +39,15 @@ const props = withDefaults(
     me?: AMapPoint | null
     fence?: DeviceFence | null
     fenceFrom?: (AMapPoint & { radius?: number }) | null
-    fitNonce?: number
     track?: TrackMapPoint[]
     selectedTrackIndex?: number | null
     points?: TrackMapPoint[]
     selectedPointIndex?: number | null
-    focus?: AMapPoint | AMapPoint[] | null
-    focusInsets?: { top: number; bottom: number }
-    focusCircle?: { lng: number; lat: number; radius: number } | null
-    focusCircleNonce?: number
+    focus?: MapFocus | null
     editing?: boolean
     bottomInset?: number
   }>(),
   {
-    focusInsets: () => ({ top: 0, bottom: 300 }),
     bottomInset: 0,
   },
 )
@@ -93,7 +89,6 @@ let deviceMarkerName: string | undefined
 let lastSelectedPointIndex: number | null = null
 const error = shallowRef<string | null>(null)
 let fenceCircleForFit: AMapOverlay | null = null
-let oldFenceCircle: AMapOverlay | null = null
 let deviceMarkerForFit: AMapMarker | null = null
 let fittedSignature: string | null = null
 let meFitPending = false
@@ -101,10 +96,10 @@ let meFitIncluded = false
 const VIEWER_FIT_AVOID = [80, 120, 80, 80]
 const SHARED_FIT_AVOID = [80, 120, 80, 104]
 const FOCUS_ZOOM = 16
-const FOCUS_MARGIN = 16
-const FOCUS_FIT_SIDES = [80, 104]
+const FIT_AVOID_TOP = 40
+const FIT_AVOID_SIDES = 40
+const FIT_AVOID_MARGIN = 12
 type FitAvoid = [top: number, bottom: number, left: number, right: number]
-let lastFitted: { lng: number; lat: number; radius: number } | null = null
 let appliedMapStyle: string | null = null
 let themeObserver: MutationObserver | null = null
 
@@ -142,16 +137,9 @@ function stopObservingTheme(): void {
 const pressFeedback =
   'transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none'
 
-const EDITOR_FIT_AVOID_TOP = 40
 const LONG_PRESS_MS = 550
 const LONG_PRESS_SLOP_PX = 10
 const TOUCH_MOUSE_GUARD_MS = 800
-const editorAvoid = computed<FitAvoid>(() => [
-  EDITOR_FIT_AVOID_TOP,
-  Math.max(40, props.bottomInset),
-  40,
-  40,
-])
 
 interface PressPoint {
   lng: number
@@ -553,10 +541,9 @@ function drawOverlays(): void {
   const center = props.center
   if (!centeredPoint || centeredPoint.lng !== center.lng || centeredPoint.lat !== center.lat) {
     centeredPoint = { lng: center.lng, lat: center.lat }
-    if (!editorMode.value || !lastFitted) map.value.setCenter(pointValue(center))
+    if (!editorMode.value && !props.focus) map.value.setCenter(pointValue(center))
   }
   fenceCircleForFit = null
-  oldFenceCircle = null
   deviceMarkerForFit = null
 
   const nextOverlays: AMapOverlay[] = []
@@ -596,7 +583,6 @@ function drawOverlays(): void {
       })
       onOverlayTap(oldCircle, emitOldFenceClick)
       nextOverlays.push(oldCircle)
-      oldFenceCircle = oldCircle
     }
   }
   if (props.fence) {
@@ -709,25 +695,13 @@ function drawOverlays(): void {
   overlays.value = nextOverlays
   if (nextOverlays.length > 0) map.value.add(nextOverlays)
   syncMeMarker(props.me)
-
-  if (!editorMode.value) {
-    if (props.focus) return
-    if (viewerFitSignature() === fittedSignature) return
-    meFitIncluded = meIsNear(props.me)
-    meFitPending = !meFitIncluded
-    fittedSignature = viewerFitSignature()
-    fitViewer(meFitIncluded)
-    return
-  }
-  if (!props.fence || !fenceCircleForFit) return
-  const fitted = lastFitted
-  if (fitted && fitted.radius === props.fence.radius) return
-  lastFitted = {
-    lng: props.fence.lng,
-    lat: props.fence.lat,
-    radius: props.fence.radius,
-  }
-  map.value.setFitView([fenceCircleForFit], fitted != null, editorAvoid.value)
+  if (editorMode.value) return
+  if (props.focus) return
+  if (viewerFitSignature() === fittedSignature) return
+  meFitIncluded = meIsNear(props.me)
+  meFitPending = !meFitIncluded
+  fittedSignature = viewerFitSignature()
+  fitViewer(meFitIncluded)
 }
 
 onMounted(async () => {
@@ -752,67 +726,62 @@ onMounted(async () => {
     })
     map.value.on('dragstart', () => emit('map-interaction'))
     drawOverlays()
-    fitFocusCircle()
-    if (props.focus) focusOn(props.focus)
+    if (props.focus) applyFocus(props.focus)
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : String(reason)
   }
 })
 
-function focusOn(points: AMapPoint | AMapPoint[]): void {
+function fitAvoid(): FitAvoid {
+  return [
+    FIT_AVOID_TOP,
+    Math.max(FIT_AVOID_TOP, props.bottomInset + FIT_AVOID_MARGIN),
+    FIT_AVOID_SIDES,
+    FIT_AVOID_SIDES,
+  ]
+}
+
+function applyFocus(focus: MapFocus): void {
+  if (focus.kind === 'point') {
+    focusPoint(focus.point)
+    return
+  }
+  if (focus.kind === 'circle') {
+    if (focus.circle.radius <= 0) {
+      focusPoint(focus.circle)
+      return
+    }
+    focusBounds(circleBounds(focus.circle))
+    return
+  }
+  const first = focus.points[0]
+  if (!first) return
+  const bounds = boundsOf(focus.points)
+  if (bounds[0] === bounds[2] && bounds[1] === bounds[3]) {
+    focusPoint(first)
+    return
+  }
+  focusBounds(bounds)
+}
+
+function focusPoint(point: AMapPoint): void {
   const mapValue = map.value
   const amapValue = amap.value
   if (!mapValue || !amapValue) return
-  const list = Array.isArray(points) ? points : [points]
-  const first = list[0]
-  if (!first) return
-
-  const [west, south, east, north] = boundsOf(list)
-  const { top, bottom } = props.focusInsets
-
-  if (west === east && south === north) {
-    const zoom = Math.max(mapValue.getZoom(), FOCUS_ZOOM)
-    const pixel = mapValue.lngLatToContainer(pointValue(first))
-    const shift = ((bottom - top) / 2) * 2 ** (mapValue.getZoom() - zoom)
-    const target = mapValue.containerToLngLat(
-      new amapValue.Pixel(pixel.getX(), pixel.getY() + shift),
-    )
-    mapValue.setZoomAndCenter(zoom, [target.lng, target.lat])
-    return
-  }
-
-  mapValue.setBounds(new amapValue.Bounds([west, south], [east, north]), false, [
-    top + FOCUS_MARGIN,
-    bottom + FOCUS_MARGIN,
-    ...FOCUS_FIT_SIDES,
-  ])
+  const currentZoom = mapValue.getZoom()
+  const zoom = Math.max(currentZoom, FOCUS_ZOOM)
+  const pixel = mapValue.lngLatToContainer(pointValue(point))
+  const shift = (props.bottomInset / 2) * 2 ** (currentZoom - zoom)
+  const target = mapValue.containerToLngLat(new amapValue.Pixel(pixel.getX(), pixel.getY() + shift))
+  mapValue.setZoomAndCenter(zoom, [target.lng, target.lat])
 }
 
-function circleMatches(
-  point: { lng: number; lat: number; radius?: number } | null | undefined,
-  target: { lng: number; lat: number; radius: number },
-): boolean {
-  return (
-    point != null &&
-    point.lng === target.lng &&
-    point.lat === target.lat &&
-    point.radius === target.radius
-  )
-}
-
-function focusOverlay(): AMapOverlay | null {
-  const target = props.focusCircle
-  if (!target) return null
-  if (circleMatches(props.fence, target) && fenceCircleForFit) return fenceCircleForFit
-  if (circleMatches(props.fenceFrom, target) && oldFenceCircle) return oldFenceCircle
-  return null
-}
-
-function fitFocusCircle(): void {
+function focusBounds(bounds: [number, number, number, number]): void {
   const mapValue = map.value
-  const overlay = focusOverlay()
-  if (!mapValue || !overlay) return
-  mapValue.setFitView([overlay], false, editorAvoid.value)
+  const amapValue = amap.value
+  if (!mapValue || !amapValue) return
+  const [west, south, east, north] = bounds
+  mapValue.setBounds(new amapValue.Bounds([west, south], [east, north]), false, fitAvoid())
 }
 
 function centerOnMe(): void {
@@ -840,7 +809,6 @@ watch(
     if (now) {
       bindPickerGestures()
       removeMeMarker()
-      lastFitted = null
       drawOverlays()
       return
     }
@@ -871,28 +839,6 @@ watch(
 watch(
   () => props.me,
   (me) => syncMeMarker(me),
-)
-
-watch(
-  () => props.fitNonce,
-  () => {
-    if (!map.value || !editorMode.value || !fenceCircleForFit) return
-    map.value.setFitView([fenceCircleForFit], false, editorAvoid.value)
-  },
-)
-
-watch(
-  () => [props.focusCircle, props.focusCircleNonce],
-  () => fitFocusCircle(),
-)
-
-watch(
-  () => props.bottomInset,
-  () => {
-    if (!editorMode.value || !map.value) return
-    const overlay = focusOverlay() ?? (lastFitted ? fenceCircleForFit : null)
-    if (overlay) map.value.setFitView([overlay], false, editorAvoid.value)
-  },
 )
 
 function syncSelectedTrackMarker(next: number | null): void {
@@ -937,9 +883,13 @@ watch(
 )
 
 watch(
-  () => props.focus,
-  (focus) => {
-    if (focus) focusOn(focus)
+  () => [props.focus, props.bottomInset] as const,
+  ([focus, inset], [previousFocus, previousInset]) => {
+    if (focus !== previousFocus) {
+      if (focus) applyFocus(focus)
+      return
+    }
+    if (props.editing && inset !== previousInset && focus) applyFocus(focus)
   },
 )
 
