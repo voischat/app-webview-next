@@ -608,7 +608,7 @@ describe('track page date pill', () => {
     expect(calendarDrawer()).not.toBeNull()
   })
 
-  it('fetches only after a date is confirmed and then labels the pill with M/d', async () => {
+  it('fetches only after a date is confirmed and then labels the pill with the full date', async () => {
     const fake = await mountTrack({ track: () => Promise.resolve(TRACK) })
 
     expect(apiMocks.getDeviceTrack).not.toHaveBeenCalled()
@@ -620,7 +620,9 @@ describe('track page date pill', () => {
     await confirmCalendarDate(localDate(0))
     const now = new Date()
     expect(apiMocks.getDeviceTrack).toHaveBeenLastCalledWith(1848581, localDate(0))
-    expect(datePill()?.textContent?.trim()).toBe(`${now.getMonth() + 1}/${now.getDate()}`)
+    expect(datePill()?.textContent?.trim()).toBe(
+      `${now.getMonth() + 1}/${now.getDate()}/${now.getFullYear()}`,
+    )
     expect(
       mounted?.host
         .querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
@@ -652,8 +654,9 @@ describe('track page date pill', () => {
     await flush()
 
     expect(pillCueClass(datePill())).toBeNull()
+    const now = new Date()
     expect(datePill()?.textContent?.trim()).toBe(
-      `${new Date().getMonth() + 1}/${new Date().getDate()}`,
+      `${now.getMonth() + 1}/${now.getDate()}/${now.getFullYear()}`,
     )
   })
 })
