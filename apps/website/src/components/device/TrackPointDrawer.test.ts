@@ -214,13 +214,9 @@ describe('TrackPointDrawer', () => {
     expect(scroller).not.toBeNull()
     expect(rows).toHaveLength(2)
     Object.defineProperty(scroller!, 'clientHeight', { value: 100, configurable: true })
-    Object.defineProperty(rows[0]!, 'offsetTop', { value: 0, configurable: true })
-    Object.defineProperty(rows[0]!, 'offsetHeight', { value: 56, configurable: true })
-    Object.defineProperty(rows[1]!, 'offsetTop', { value: 220, configurable: true })
-    Object.defineProperty(rows[1]!, 'offsetHeight', { value: 56, configurable: true })
     await flush()
 
-    expect(scroller?.scrollTop).toBe(198)
+    expect(scroller?.scrollTop).toBe(ROW_HEIGHT - (100 - ROW_HEIGHT) / 2)
     expect(ancestorScrollIntoView).toBe(0)
   })
 
@@ -230,13 +226,10 @@ describe('TrackPointDrawer', () => {
     open.value = true
     await nextTick()
     const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')
-    const rows = trackRows()
     Object.defineProperty(scroller!, 'clientHeight', { value: 100, configurable: true })
-    Object.defineProperty(rows[1]!, 'offsetTop', { value: 300, configurable: true })
-    Object.defineProperty(rows[1]!, 'offsetHeight', { value: 56, configurable: true })
     await flush()
 
-    expect(scroller?.scrollTop).toBe(278)
+    expect(scroller?.scrollTop).toBe(ROW_HEIGHT - (100 - ROW_HEIGHT) / 2)
   })
 })
 
@@ -252,11 +245,6 @@ describe('TrackPointDrawer large lists', () => {
     expect(scroller).not.toBeNull()
     expect(selected).not.toBeNull()
     Object.defineProperty(scroller!, 'clientHeight', { value: 300, configurable: true })
-    Object.defineProperty(selected!, 'offsetTop', {
-      value: selectedIndex * ROW_HEIGHT,
-      configurable: true,
-    })
-    Object.defineProperty(selected!, 'offsetHeight', { value: ROW_HEIGHT, configurable: true })
     await flush()
 
     const rows = trackRows()
@@ -291,11 +279,6 @@ describe('TrackPointDrawer large lists', () => {
     expect(scroller).not.toBeNull()
     expect(selected).not.toBeNull()
     Object.defineProperty(scroller!, 'clientHeight', { value: 300, configurable: true })
-    Object.defineProperty(selected!, 'offsetTop', {
-      value: selectedIndex * row,
-      configurable: true,
-    })
-    Object.defineProperty(selected!, 'offsetHeight', { value: row, configurable: true })
     await flush()
 
     const spacerHeight = (position: string): number => {
@@ -319,13 +302,7 @@ describe('TrackPointDrawer large lists', () => {
     open.value = true
     await nextTick()
     const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')
-    const selected = sheet()?.querySelector<HTMLElement>('[data-track-index="250"]')
     Object.defineProperty(scroller!, 'clientHeight', { value: 300, configurable: true })
-    Object.defineProperty(selected!, 'offsetTop', {
-      value: 250 * ROW_HEIGHT,
-      configurable: true,
-    })
-    Object.defineProperty(selected!, 'offsetHeight', { value: ROW_HEIGHT, configurable: true })
     await flush()
 
     scroller!.scrollTop = 450 * ROW_HEIGHT

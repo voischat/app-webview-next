@@ -115,13 +115,14 @@ function isRowInWindow(index: number): boolean {
   return index >= start && index < end
 }
 
-function centerRow(box: HTMLElement, target: HTMLElement): void {
-  box.scrollTop = Math.max(0, target.offsetTop - (box.clientHeight - target.offsetHeight) / 2)
+function centerRow(box: HTMLElement, index: number): void {
+  const top = index * rowHeight.value
+  box.scrollTop = Math.max(0, top - (box.clientHeight - rowHeight.value) / 2)
 }
 
-function revealRow(box: HTMLElement, target: HTMLElement): void {
-  const top = target.offsetTop
-  const bottom = top + target.offsetHeight
+function revealRow(box: HTMLElement, index: number): void {
+  const top = index * rowHeight.value
+  const bottom = top + rowHeight.value
   if (top < box.scrollTop) box.scrollTop = top
   else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight
 }
@@ -131,10 +132,8 @@ async function focusRow(index: number, center: boolean): Promise<void> {
   await nextTick()
   const box = scroller.value
   if (!box) return
-  const target = box.querySelector<HTMLElement>(`[data-track-index="${index}"]`)
-  if (!target) return
-  if (center) centerRow(box, target)
-  else revealRow(box, target)
+  if (center) centerRow(box, index)
+  else revealRow(box, index)
   syncWindow(box)
 }
 
