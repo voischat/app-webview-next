@@ -35,9 +35,10 @@ interface AddContactsData {
 }
 
 async function load(): Promise<AddContactsData> {
-  if (deviceId.value == null) throw new Error(t('device.invalidId'))
-  const [friends, contacts] = await Promise.all([getFriends(), getDeviceFriends(deviceId.value)])
-  return { friends, contacts }
+  const id = deviceId.value
+  if (id == null) throw new Error(t('device.invalidId'))
+  const [friends, contacts] = await Promise.all([getFriends(), getDeviceFriends(id)])
+  return { friends: friends.filter((friend) => friend.userId !== id), contacts }
 }
 
 const { state, refetch: reload } = useQuery({
