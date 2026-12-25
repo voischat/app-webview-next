@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
-import SWIPE_ROW_SOURCE from './SwipeActionsRow.vue?raw'
 import SwipeActionsRow from './SwipeActionsRow.vue'
 
-const REVEAL = 72
 const REFERENCE_WIDTH = 375
 const originalInnerWidth = window.innerWidth
+// SAFETY: jsdom's window type omits matchMedia; the raw value is saved only to restore it after a stubbed test.
+const originalMatchMedia: unknown = (window as { matchMedia?: unknown }).matchMedia
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
 let clock = 1000
@@ -16,6 +16,7 @@ afterEach(() => {
   active?.host.remove()
   active = null
   window.innerWidth = originalInnerWidth
+  Reflect.set(window, 'matchMedia', originalMatchMedia)
   vi.restoreAllMocks()
 })
 
@@ -36,7 +37,7 @@ interface MountedRow {
   childClick: ReturnType<typeof vi.fn>
 }
 
-function mountRows(count = 1, viewportWidth = REFERENCE_WIDTH): MountedRow[] {
+function mountRows(count = 1, viewportWidth = REFERENCE_WIDTH, disabled = false): MountedRow[] {
   const rows = Array.from({ length: count }, () => ({
     onSelect: vi.fn(),
     childClick: vi.fn(),
@@ -55,6 +56,7 @@ function mountRows(count = 1, viewportWidth = REFERENCE_WIDTH): MountedRow[] {
                 icon: 'i-ph-trash-simple',
                 label: 'Delete',
                 tone: 'danger',
+                disabled,
                 onSelect: row.onSelect,
               },
             ],
@@ -76,6 +78,18 @@ function mountRows(count = 1, viewportWidth = REFERENCE_WIDTH): MountedRow[] {
 
 function isOpen(row: MountedRow): boolean {
   return row.content.parentElement?.classList.contains('swipe-row-open') ?? false
+}
+
+function actionsEl(row: MountedRow): HTMLElement {
+  const element = row.content.parentElement?.querySelector<HTMLElement>('.swipe-actions')
+  if (!element) throw new Error('swipe actions are missing')
+  return element
+}
+
+function actionButton(label = 'Delete'): HTMLButtonElement {
+  const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+  if (!button) throw new Error('swipe action button is missing')
+  return button
 }
 
 function pointerEvent(
@@ -110,90 +124,94 @@ async function drag(
   await flush()
 }
 
-function translateX(row: MountedRow): number {
-  const value = row.content.style.transform
-  const match = /^translateX\((-?[\d.]+)px\)$/.exec(value)
-  if (!match) throw new Error(`unexpected transform: ${value}`)
-  return Number(match[1])
-}
-
 describe('SwipeActionsRow', () => {
-  it('binds the reveal width as ui units and scales the drag fallback with them', () => {
-    expect(SWIPE_ROW_SOURCE).toContain(
-      'calc(${props.actions.length * ACTION_WIDTH} * var(--ui-unit))',
-    )
-    expect(SWIPE_ROW_SOURCE).toContain('ACTION_WIDTH * uiScale()')
-  })
-
-  it('hides the action layer until the row is dragged or open', async () => {
-    useClock()
-    const row = mountRows()[0]!
-    const root = row.content.parentElement!
-    expect(root.querySelector('.swipe-actions')).not.toBeNull()
-    expect(root.classList.contains('swipe-row-open')).toBe(false)
-    expect(root.classList.contains('swipe-row-dragging')).toBe(false)
-    expect(SWIPE_ROW_SOURCE).toContain(
-      '.swipe-row:not(.swipe-row-open):not(.swipe-row-dragging) .swipe-actions',
-    )
-
-    vi.spyOn(row.content, 'setPointerCapture').mockImplementation(() => {})
-    const pointerId = 1
-    row.content.dispatchEvent(
-      pointerEvent('pointerdown', { pointerId, clientX: 100, clientY: 100 }),
-    )
-    window.dispatchEvent(pointerEvent('pointermove', { pointerId, clientX: 70, clientY: 100 }))
-    await nextTick()
-    expect(root.classList.contains('swipe-row-dragging')).toBe(true)
-    window.dispatchEvent(pointerEvent('pointerup', { pointerId }))
-    await flush()
-    expect(root.classList.contains('swipe-row-dragging')).toBe(false)
-    expect(root.classList.contains('swipe-row-open')).toBe(true)
-  })
-
-  it('keeps the action buttons in the DOM and keyboard focusable with labels', () => {
+  it('renders circular fit-content overlay buttons that stay focusable with labels', () => {
     mountRows()
-    const button = document.querySelector<HTMLButtonElement>('button[aria-label="Delete"]')
-    expect(button).not.toBeNull()
-    expect(button?.tabIndex).toBe(0)
-    expect(button?.querySelector('.i-ph-trash-simple')).not.toBeNull()
+    const actions = document.querySelector<HTMLElement>('.swipe-actions')
+    const button = actionButton()
+    expect(actions?.classList.contains('pointer-events-none')).toBe(true)
+    expect(actions?.classList.contains('absolute')).toBe(true)
+    expect(actions?.classList.contains('items-center')).toBe(true)
+    expect(button.classList.contains('rounded-full')).toBe(true)
+    expect(button.classList.contains('shadow-sm')).toBe(true)
+    expect(button.classList.contains('p-2.5')).toBe(true)
+    expect(button.tabIndex).toBe(0)
+    expect(button.style.transform).toBe('')
+    expect(button.querySelector('.i-ph-trash-simple')).not.toBeNull()
   })
 
-  it('translates 1:1 during a horizontal drag and opens past the threshold', async () => {
+  it('keeps the overlay hidden and inert while closed', () => {
     useClock()
     const row = mountRows()[0]!
+    const actions = actionsEl(row)
+    expect(actions.style.opacity).toBe('0')
+    expect(actions.style.transform).toBe('scale(0.4)')
+    expect(actionButton().classList.contains('pointer-events-none')).toBe(true)
+  })
+
+  it('tracks drag progress in the overlay scale without moving the content', async () => {
+    useClock()
+    const row = mountRows()[0]!
+    const actions = actionsEl(row)
     const capture = vi.spyOn(row.content, 'setPointerCapture')
 
     row.content.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, clientY: 100 }))
     expect(capture).toHaveBeenCalledWith(1)
-    window.dispatchEvent(pointerEvent('pointermove', { clientX: 50, clientY: 100 }))
-    expect(row.content.style.transition).toBe('none')
-    expect(translateX(row)).toBe(-50)
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: 64, clientY: 100 }))
+    await nextTick()
+    expect(row.content.style.transform).toBe('')
+    expect(actions.style.opacity).toBe('0.5')
+    expect(actions.style.transform).toBe('scale(0.7)')
+    expect(row.content.parentElement?.classList.contains('swipe-row-dragging')).toBe(true)
 
     window.dispatchEvent(pointerEvent('pointerup'))
     await flush()
 
-    expect(row.content.style.transition).toBe('')
-    expect(row.content.style.transform).toBe('')
+    expect(row.content.parentElement?.classList.contains('swipe-row-dragging')).toBe(false)
+    expect(isOpen(row)).toBe(true)
+    expect(actions.style.opacity).toBe('1')
+    expect(actions.style.transform).toBe('scale(1)')
+    expect(actionButton().classList.contains('pointer-events-auto')).toBe(true)
+  })
+
+  it('caps the reveal progress at full scale during long drags', async () => {
+    useClock()
+    const row = mountRows()[0]!
+    const actions = actionsEl(row)
+
+    row.content.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: -40, clientY: 100 }))
+    await nextTick()
+    expect(actions.style.opacity).toBe('1')
+    expect(actions.style.transform).toBe('scale(1)')
+
+    window.dispatchEvent(pointerEvent('pointerup'))
+    await flush()
     expect(isOpen(row)).toBe(true)
   })
 
   it('closes again on a rightward drag past the close threshold', async () => {
     useClock()
     const row = mountRows()[0]!
+    const actions = actionsEl(row)
     await drag(row, [{ x: 50 }])
 
     await drag(row, [{ x: 140 }, { x: 145 }])
 
     expect(isOpen(row)).toBe(false)
+    expect(actions.style.opacity).toBe('0')
   })
 
-  it('snaps back to the closed state on a wobble below both thresholds', async () => {
+  it('snaps back to hidden on a wobble below both thresholds', async () => {
     useClock()
     const row = mountRows()[0]!
+    const actions = actionsEl(row)
 
     await drag(row, [{ x: 90 }])
 
     expect(isOpen(row)).toBe(false)
+    expect(actions.style.opacity).toBe('0')
+    expect(actions.style.transform).toBe('scale(0.4)')
     expect(row.content.style.transform).toBe('')
   })
 
@@ -223,69 +241,32 @@ describe('SwipeActionsRow', () => {
   it('keeps a half-open row open on a slow drag below the close threshold', async () => {
     useClock()
     const row = mountRows()[0]!
+    const actions = actionsEl(row)
     await drag(row, [{ x: 50 }])
 
     await drag(row, [{ x: 60 }, { x: 55 }])
 
     expect(isOpen(row)).toBe(true)
+    expect(actions.style.opacity).toBe('1')
   })
 
   it('locks to vertical gestures and lets the list scroll without opening', async () => {
     useClock()
     const row = mountRows()[0]!
+    const actions = actionsEl(row)
 
     row.content.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, clientY: 100 }))
     window.dispatchEvent(pointerEvent('pointermove', { clientX: 104, clientY: 160 }))
     window.dispatchEvent(pointerEvent('pointermove', { clientX: 40, clientY: 260 }))
+    await nextTick()
+    expect(actions.style.opacity).toBe('0')
+    expect(row.content.style.transform).toBe('')
     window.dispatchEvent(pointerEvent('pointerup'))
     await flush()
 
-    expect(row.content.style.transform).toBe('')
     expect(isOpen(row)).toBe(false)
     row.content.querySelector<HTMLButtonElement>('.row-content')?.click()
     expect(row.childClick).toHaveBeenCalled()
-  })
-
-  it('scales the rubber band with the viewport at 414px', async () => {
-    useClock()
-    const row = mountRows()[0]!
-    window.innerWidth = 414
-    const reveal = REVEAL * (414 / 375)
-
-    row.content.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, clientY: 100 }))
-    window.dispatchEvent(pointerEvent('pointermove', { clientX: -40, clientY: 100 }))
-    const overshoot = 140 - reveal
-    expect(translateX(row)).toBeCloseTo(
-      -reveal - (overshoot * reveal * 0.55) / (reveal + 0.55 * overshoot),
-      1,
-    )
-
-    window.dispatchEvent(pointerEvent('pointerup'))
-    await flush()
-    expect(isOpen(row)).toBe(true)
-    expect(row.content.style.transform).toBe('')
-  })
-
-  it('rubber-bands past the reveal width instead of exceeding it', async () => {
-    useClock()
-    const row = mountRows()[0]!
-
-    row.content.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, clientY: 100 }))
-    window.dispatchEvent(pointerEvent('pointermove', { clientX: -40, clientY: 100 }))
-    const overshoot = 140 - REVEAL
-    expect(translateX(row)).toBeCloseTo(
-      -REVEAL - (overshoot * REVEAL * 0.55) / (REVEAL + 0.55 * overshoot),
-      1,
-    )
-
-    window.dispatchEvent(pointerEvent('pointerup'))
-    await flush()
-    expect(row.content.style.transform).toBe('')
-    expect(isOpen(row)).toBe(true)
-
-    await drag(row, [{ x: 100 }], { startX: 0 })
-    expect(isOpen(row)).toBe(false)
-    expect(row.content.style.transform).toBe('')
   })
 
   it('closes on a content tap while open and suppresses the row click', async () => {
@@ -310,15 +291,28 @@ describe('SwipeActionsRow', () => {
   it('runs the action handler and closes the row from the revealed button', async () => {
     useClock()
     const row = mountRows()[0]!
+    const actions = actionsEl(row)
     await drag(row, [{ x: 50 }])
 
-    const button = document.querySelector<HTMLButtonElement>('button[aria-label="Delete"]')
-    if (!button) throw new Error('delete button is missing')
-    button.click()
+    actionButton().click()
     await flush()
 
     expect(row.onSelect).toHaveBeenCalledTimes(1)
     expect(isOpen(row)).toBe(false)
+    expect(actions.style.opacity).toBe('0')
+  })
+
+  it('ignores a disabled action button', async () => {
+    useClock()
+    const rows = mountRows(1, REFERENCE_WIDTH, true)
+    const button = actionButton()
+    expect(button.disabled).toBe(true)
+
+    button.click()
+    await flush()
+
+    expect(rows[0]!.onSelect).not.toHaveBeenCalled()
+    expect(isOpen(rows[0]!)).toBe(false)
   })
 
   it('keeps only one row open across instances', async () => {
@@ -337,6 +331,7 @@ describe('SwipeActionsRow', () => {
   it('ignores secondary pointers while a drag is active', async () => {
     useClock()
     const row = mountRows()[0]!
+    const actions = actionsEl(row)
 
     row.content.dispatchEvent(
       pointerEvent('pointerdown', { pointerId: 1, clientX: 100, clientY: 100 }),
@@ -344,15 +339,41 @@ describe('SwipeActionsRow', () => {
     row.content.dispatchEvent(
       pointerEvent('pointerdown', { pointerId: 2, isPrimary: false, clientX: 100, clientY: 100 }),
     )
-    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 2, clientX: 50, clientY: 100 }))
-    expect(row.content.style.transform).toBe('')
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 2, clientX: 64, clientY: 100 }))
+    await nextTick()
+    expect(actions.style.opacity).toBe('0')
     window.dispatchEvent(pointerEvent('pointercancel', { pointerId: 2 }))
-    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientX: 50, clientY: 100 }))
-    expect(translateX(row)).toBe(-50)
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientX: 64, clientY: 100 }))
+    await nextTick()
+    expect(actions.style.opacity).toBe('0.5')
     window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1 }))
     await flush()
 
     expect(isOpen(row)).toBe(true)
     expect(row.content.style.transform).toBe('')
+  })
+
+  it('keeps reveal visibility without scale movement under reduced motion', async () => {
+    useClock()
+    Reflect.set(
+      window,
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+      })),
+    )
+    const row = mountRows()[0]!
+    const actions = actionsEl(row)
+
+    await drag(row, [{ x: 64 }])
+
+    expect(isOpen(row)).toBe(true)
+    expect(actions.style.opacity).toBe('1')
+    expect(actions.style.transform).toBe('')
   })
 })
