@@ -46,7 +46,7 @@ function selectLanguage(code: string): void {
   <Drawer v-model:open="open">
     <span class="block text-2nd-body font-medium">{{ label }}</span>
     <DrawerTrigger
-      class="mt-2 min-h-14 w-full touch-manipulation flex items-center rounded-standard bg-surface-field px-4 text-left text-text-primary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      class="mt-2 min-h-14 w-full touch-manipulation flex items-center rounded-standard bg-surface-field px-4 text-left text-text-primary press focus-visible:ring-2 focus-visible:ring-primary/40"
       :aria-label="`${label}: ${selectedOption?.name ?? model}`"
       :disabled="disabled"
     >
@@ -89,7 +89,7 @@ function selectLanguage(code: string): void {
           {{ t('translation.chooseLanguageDescription') }}
         </DrawerDescription>
         <DrawerClose
-          class="ml-3 h-10 w-10 touch-manipulation flex flex-none items-center justify-center rounded-full bg-surface-muted text-text-secondary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="ml-3 h-10 w-10 touch-manipulation flex flex-none items-center justify-center rounded-full bg-surface-muted text-text-secondary press focus-visible:ring-2 focus-visible:ring-primary/40"
           :aria-label="t('modal.close')"
         >
           <span class="i-ph-x" aria-hidden="true" />
@@ -111,7 +111,7 @@ function selectLanguage(code: string): void {
           <li v-for="option in visibleOptions" :key="option.code">
             <button
               type="button"
-              class="min-h-14 w-full touch-manipulation flex items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+              class="min-h-14 w-full touch-manipulation flex items-center px-4 text-left press-tint focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
               :class="
                 option.code === model ? 'bg-surface-selected' : 'bg-surface active:bg-surface-muted'
               "

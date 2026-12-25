@@ -277,9 +277,18 @@ function animateColumn(key: ColumnKey, target: number): void {
     renderColumn(key)
     return
   }
-  const duration = Math.min(600, Math.max(160, 140 + Math.abs(to - from) * 50))
+  const duration = Math.min(320, Math.max(160, 140 + Math.abs(to - from) * 50))
   animations.set(key, { from, to, start: null, duration })
   scheduleAnimationFrame()
+}
+
+function snapColumn(key: ColumnKey, target: number): void {
+  const count = COLUMN_COUNTS[key]
+  const cyclic = COLUMN_CYCLIC[key]
+  animations.delete(key)
+  clearWheelTimer(key)
+  positions[key] = nearestWheelPosition(positions[key], target, count, cyclic)
+  renderColumn(key)
 }
 
 function capturePointer(target: EventTarget | null, pointerId: number): void {
@@ -395,7 +404,7 @@ function onColumnKeydown(key: ColumnKey, event: KeyboardEvent): void {
   }
   event.preventDefault()
   setSelectedIndex(key, target)
-  animateColumn(key, nearestWheelPosition(positions[key], target, count, cyclic))
+  snapColumn(key, target)
 }
 
 function onColumnWheel(key: ColumnKey, event: WheelEvent): void {

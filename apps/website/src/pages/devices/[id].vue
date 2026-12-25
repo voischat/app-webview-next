@@ -308,7 +308,7 @@ function onCropFailed(): void {
             <div class="relative">
               <button
                 type="button"
-                class="block rounded-full focus-visible:ring-2 focus-visible:ring-primary/40"
+                class="block rounded-full press focus-visible:ring-2 focus-visible:ring-primary/40"
                 :aria-label="t('device.changeDeviceAvatar')"
                 @click="pickAvatar"
               >
@@ -359,7 +359,7 @@ function onCropFailed(): void {
               <button
                 v-if="device.simCard?.iccid"
                 type="button"
-                class="ml-3 -my-1.5 inline-flex min-h-9 flex-none items-center text-title-compact font-medium text-promo focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
+                class="ml-3 -my-1.5 inline-flex min-h-9 flex-none items-center text-title-compact font-medium text-promo press focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
                 :disabled="creatingPayment"
                 @click="startRecharge"
               >
@@ -374,7 +374,7 @@ function onCropFailed(): void {
               <button
                 v-if="device.imei"
                 type="button"
-                class="ml-2 inline-flex min-h-11 flex-none items-center rounded-small text-small text-text-secondary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                class="ml-2 inline-flex min-h-11 flex-none items-center rounded-small text-small text-text-secondary press-tint active:bg-surface-field focus-visible:ring-2 focus-visible:ring-primary/40"
                 :aria-label="t('device.copyDeviceNumber')"
                 @click="copyText(device.imei)"
               >
@@ -392,7 +392,7 @@ function onCropFailed(): void {
               <button
                 v-if="device.userNum"
                 type="button"
-                class="ml-2 inline-flex min-h-11 flex-none items-center rounded-small text-small text-text-secondary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                class="ml-2 inline-flex min-h-11 flex-none items-center rounded-small text-small text-text-secondary press-tint active:bg-surface-field focus-visible:ring-2 focus-visible:ring-primary/40"
                 :aria-label="t('device.copyUserNumber')"
                 @click="copyText(device.userNum)"
               >
@@ -408,7 +408,7 @@ function onCropFailed(): void {
                 <button
                   v-if="device.simCard.iccid"
                   type="button"
-                  class="ml-2 inline-flex min-h-11 flex-none items-center rounded-small text-small text-text-secondary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  class="ml-2 inline-flex min-h-11 flex-none items-center rounded-small text-small text-text-secondary press-tint active:bg-surface-field focus-visible:ring-2 focus-visible:ring-primary/40"
                   :aria-label="t('device.copyIccid')"
                   @click="copyText(device.simCard.iccid)"
                 >
@@ -430,7 +430,7 @@ function onCropFailed(): void {
             </template>
             <RouterLink
               :to="`/devices/${deviceId}/recharge-records`"
-              class="min-h-14 w-full panel-row text-body"
+              class="min-h-14 w-full panel-row text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
             >
               <span>{{ t('device.rechargeRecords') }}</span>
               <span class="row-chevron" aria-hidden="true" />
@@ -440,14 +440,14 @@ function onCropFailed(): void {
           <div class="mt-3 overflow-hidden panel">
             <RouterLink
               :to="`/devices/${deviceId}/groups`"
-              class="min-h-14 w-full panel-row text-body"
+              class="min-h-14 w-full panel-row text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
             >
               <span>{{ t('device.groups') }}</span>
               <span class="row-chevron" aria-hidden="true" />
             </RouterLink>
             <RouterLink
               :to="`/devices/${deviceId}/contacts`"
-              class="min-h-14 w-full panel-row text-body"
+              class="min-h-14 w-full panel-row text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
             >
               <span>{{ t('device.contacts') }}</span>
               <span class="row-chevron" aria-hidden="true" />
@@ -455,7 +455,7 @@ function onCropFailed(): void {
             <RouterLink
               v-if="emergencyContactsVisible"
               :to="`/devices/${deviceId}/emergency-contacts`"
-              class="min-h-14 w-full panel-row text-body"
+              class="min-h-14 w-full panel-row text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
             >
               <span>{{ t('device.emergencyContactSettings') }}</span>
               <span class="row-chevron" aria-hidden="true" />
@@ -479,21 +479,21 @@ function onCropFailed(): void {
               <FormFieldError :message="shareError" />
               <RouterLink
                 :to="`/devices/${deviceId}/location`"
-                class="min-h-14 w-full panel-row text-body"
+                class="min-h-14 w-full panel-row text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
               >
                 <span>{{ t('device.locationAndFence') }}</span>
                 <span class="row-chevron" aria-hidden="true" />
               </RouterLink>
               <RouterLink
                 :to="`/devices/${deviceId}/track`"
-                class="min-h-14 w-full panel-row text-body"
+                class="min-h-14 w-full panel-row text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
               >
                 <span>{{ t('device.trackRecords') }}</span>
                 <span class="row-chevron" aria-hidden="true" />
               </RouterLink>
               <RouterLink
                 :to="`/devices/${deviceId}/track-setting`"
-                class="min-h-14 w-full panel-row text-body"
+                class="min-h-14 w-full panel-row text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
               >
                 <span>{{ t('device.trackSetting') }}</span>
                 <span class="row-chevron" aria-hidden="true" />
@@ -502,7 +502,7 @@ function onCropFailed(): void {
             <RouterLink
               v-if="device.reminderSupport"
               :to="`/devices/${deviceId}/reminders`"
-              class="min-h-14 w-full panel-row text-body"
+              class="min-h-14 w-full panel-row text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
             >
               <span>{{ t('device.reminders') }}</span>
               <span class="row-chevron" aria-hidden="true" />
@@ -512,7 +512,7 @@ function onCropFailed(): void {
           <div class="mt-3 overflow-hidden panel">
             <button
               type="button"
-              class="min-h-14 w-full panel-row text-body text-danger focus-visible:ring-2 focus-visible:ring-primary/40"
+              class="min-h-14 w-full panel-row text-body text-danger transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40"
               @click="openUnbindConfirm"
             >
               <span>{{ t('device.unbind') }}</span>

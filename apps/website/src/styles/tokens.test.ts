@@ -130,6 +130,15 @@ describe('motion tokens and press feedback', () => {
     expect(LIGHT_TOKENS['--ease-drawer']).toBe('cubic-bezier(0.32, 0.72, 0, 1)')
   })
 
+  it('defines press and press-tint shortcuts with reduced-motion neutralization', () => {
+    expect(shortcut('press')).toBe(
+      'transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
+    )
+    expect(shortcut('press-tint')).toBe(
+      'transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
+    )
+  })
+
   it('gives pressable shortcuts the shared ease, press scale and reduced-motion opt-out', () => {
     for (const name of [
       'btn-primary',
@@ -145,17 +154,23 @@ describe('motion tokens and press feedback', () => {
       expect(value).toContain('ease-[var(--ease-out)]')
       expect(value).toContain('active:scale-[0.97]')
       expect(value).toContain('motion-reduce:transition-none')
+      expect(value).toContain('motion-reduce:active:scale-100')
     }
 
-    for (const name of ['chip', 'nav-item']) {
-      const value = shortcut(name)
-      expect(value).toContain('transition-colors')
-      expect(value).toContain('duration-150')
-      expect(value).toContain('ease-[var(--ease-out)]')
-      expect(value).toContain('motion-reduce:transition-none')
-    }
-    expect(shortcut('chip')).toContain('active:scale-[0.97]')
-    expect(shortcut('nav-item')).toContain('active:bg-surface-field')
+    const chip = shortcut('chip')
+    expect(chip).toContain('transition-[transform,color,background-color]')
+    expect(chip).toContain('duration-150')
+    expect(chip).toContain('ease-[var(--ease-out)]')
+    expect(chip).toContain('active:scale-[0.97]')
+    expect(chip).toContain('motion-reduce:transition-none')
+    expect(chip).toContain('motion-reduce:active:scale-100')
+    expect(chip).not.toContain('transition-colors')
+
+    const navItem = shortcut('nav-item')
+    expect(navItem).toContain('transition-colors duration-150 ease-[var(--ease-out)]')
+    expect(navItem).toContain('active:bg-surface-field')
+    expect(navItem).toContain('motion-reduce:transition-none')
+    expect(navItem).not.toContain('active:scale')
 
     const inputField = shortcut('input-field')
     expect(inputField).toContain('transition-opacity duration-150 ease-[var(--ease-out)]')

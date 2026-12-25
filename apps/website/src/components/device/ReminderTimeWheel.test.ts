@@ -788,7 +788,12 @@ describe('ReminderTimeWheel keyboard', () => {
     expect(model.value).toBe('13:30')
     expectSelected(hour, 0)
     expect(selectedLabels(host)).toEqual(['PM', '1', '30'])
-    expect(frames.size).toBe(1)
+    expect(frames.size).toBe(0)
+    expectPaint(optionAt(hour, 0), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
     await nextTick()
 
     const second = pressKey(hour, 'ArrowDown')
@@ -797,11 +802,7 @@ describe('ReminderTimeWheel keyboard', () => {
     expect(updates).toEqual(['13:30', '14:30'])
     expect(model.value).toBe('14:30')
     expectSelected(hour, 1)
-
-    stepFrames(0)
-    stepFrames(1000)
-
-    expect(updates).toEqual(['13:30', '14:30'])
+    expect(frames.size).toBe(0)
     expectPaint(optionAt(hour, 1), {
       opacity: '1',
       filter: '',
@@ -821,10 +822,7 @@ describe('ReminderTimeWheel keyboard', () => {
     expect(model.value).toBe('12:30')
     expectSelected(hour, 11)
     expect(selectedLabels(host)).toEqual(['PM', '12', '30'])
-    expect(frames.size).toBe(1)
-
-    stepFrames(0)
-    stepFrames(1000)
+    expect(frames.size).toBe(0)
 
     expectPaint(optionAt(hour, 11), {
       opacity: '1',
@@ -1081,8 +1079,8 @@ describe('ReminderTimeWheel model changes', () => {
   it('cancels a running animation and snaps to the new external time', async () => {
     const { host, model } = mountWheel('08:00')
     const hour = listbox(host, 'Hour')
-    focusElement(hour)
-    pressKey(hour, 'ArrowDown')
+    stubRect(hour)
+    clickAt(hour, RECT_CENTER + ROW_HEIGHT)
     expect(frames.size).toBe(1)
 
     stepFrames(0)
@@ -1221,8 +1219,8 @@ describe('ReminderTimeWheel animation lifecycle', () => {
   it('animates over rAF frames to the exact target without intermediate emits', () => {
     const { host, updates } = mountWheel('17:32')
     const hour = listbox(host, 'Hour')
-    focusElement(hour)
-    pressKey(hour, 'ArrowDown')
+    stubRect(hour)
+    clickAt(hour, RECT_CENTER + ROW_HEIGHT)
 
     expect(updates).toEqual(['18:32'])
     expect(frames.size).toBe(1)
@@ -1261,8 +1259,8 @@ describe('ReminderTimeWheel animation lifecycle', () => {
   it('cancels a running animation when a pointer goes down and drags from there', () => {
     const { host, model, updates } = mountWheel('17:32')
     const hour = listbox(host, 'Hour')
-    focusElement(hour)
-    pressKey(hour, 'ArrowDown')
+    stubRect(hour)
+    clickAt(hour, RECT_CENTER + ROW_HEIGHT)
     stepFrames(1000)
     stepFrames(1095)
     expectPaint(optionAt(hour, 5), {
@@ -1330,8 +1328,8 @@ describe('ReminderTimeWheel animation lifecycle', () => {
 
     const animated = mountWheel('17:32')
     const hour = listbox(animated.host, 'Hour')
-    focusElement(hour)
-    pressKey(hour, 'ArrowDown')
+    stubRect(hour)
+    clickAt(hour, RECT_CENTER + ROW_HEIGHT)
     expect(frames.size).toBe(1)
 
     disposeWheel(animated)

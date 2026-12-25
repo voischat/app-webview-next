@@ -24,9 +24,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n({ useScope: 'global' })
 
-const pressFeedback =
-  'transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none'
-
 const activeLabel = computed(() => props.tabs.find((tab) => tab.key === props.active)?.label ?? '')
 const hasTabs = computed(() => props.tabs.length > 1)
 
@@ -143,8 +140,7 @@ watch(
         <div v-if="step && step.count > 1" class="mt-3 flex space-x-3">
           <button
             type="button"
-            class="h-12 flex-1 flex items-center justify-center rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-50"
-            :class="pressFeedback"
+            class="press h-12 flex-1 flex items-center justify-center rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-50"
             :disabled="step.index === 0"
             @click="emit('previous')"
           >
@@ -153,8 +149,7 @@ watch(
           </button>
           <button
             type="button"
-            class="h-12 flex-1 flex items-center justify-center rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-50"
-            :class="pressFeedback"
+            class="press h-12 flex-1 flex items-center justify-center rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-50"
             :disabled="step.index === step.count - 1"
             @click="emit('next')"
           >

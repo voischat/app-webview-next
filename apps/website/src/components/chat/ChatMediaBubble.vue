@@ -78,7 +78,7 @@ function handlePreview(): void {
   <button
     v-if="isImage || isVideo"
     type="button"
-    class="relative flex h-50 w-40 max-w-full items-center justify-center overflow-hidden rounded-2xl transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
+    class="press relative flex h-50 w-40 max-w-full items-center justify-center overflow-hidden rounded-2xl"
     :class="self ? 'bg-chat-accent' : 'bg-surface-field'"
     :aria-label="mediaLabel"
     @click="handlePreview"

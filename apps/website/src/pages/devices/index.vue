@@ -34,7 +34,7 @@ function openRechargeDevices(): void {
       <template #action>
         <button
           type="button"
-          class="h-11 flex min-w-0 items-center text-body font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="h-11 flex min-w-0 items-center text-body font-medium text-primary press focus-visible:ring-2 focus-visible:ring-primary/40"
           @click="openRechargeDevices"
         >
           <span class="truncate">{{ t('device.rechargeDevices') }}</span>

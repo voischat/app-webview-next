@@ -4,6 +4,7 @@ import type { WL_IDbMsgData } from '@vois/weila-sdk-core'
 import { createApp, h } from 'vue'
 import { createI18n } from 'vue-i18n'
 import ChatVoiceBubble from './ChatVoiceBubble.vue'
+import VOICE_SOURCE from './ChatVoiceBubble.vue?raw'
 
 vi.mock('@vois/weila-sdk-core', async () => {
   const { createWeilaSdkCoreMock } = await import('~/test/weila-sdk-core-mock')
@@ -155,9 +156,19 @@ describe('ChatVoiceBubble', () => {
   it('applies press feedback to the play button', () => {
     const host = mountVoice({ message: audioMessage() })
 
-    const classes = host.querySelector('button')?.className ?? ''
-    expect(classes).toContain('transition-transform')
-    expect(classes).toContain('active:scale-[0.97]')
-    expect(classes).toContain('motion-reduce:transition-none')
+    const button = host.querySelector('button')
+    expect(button?.classList.contains('press')).toBe(true)
+    expect(button?.className).not.toContain('active:scale-[0.97]')
+  })
+
+  it('disables the audio wave animation under reduced motion', () => {
+    const reducedMotion = VOICE_SOURCE.slice(
+      VOICE_SOURCE.indexOf('@media (prefers-reduced-motion: reduce)'),
+    )
+    expect(reducedMotion).toContain('.chat-audio-bar')
+    expect(reducedMotion).toContain('animation: none;')
+    const keyframes = VOICE_SOURCE.slice(VOICE_SOURCE.indexOf('@keyframes chat-audio-wave'))
+    expect(keyframes).toContain('transform: scaleY(1)')
+    expect(keyframes).toContain('transform: scaleY(0.4)')
   })
 })

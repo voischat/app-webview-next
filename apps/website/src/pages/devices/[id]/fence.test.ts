@@ -1320,8 +1320,7 @@ describe('fence tab press feedback', () => {
     await mountFence({ fix: DEVICE_FIX, fence: STORED })
     const tabpanel = fenceTabpanel()
     const edit = drawerButton(tabpanel, 'Edit')
-    expect(edit?.classList.contains('transition-transform')).toBe(true)
-    expect(edit?.classList.contains('active:scale-[0.97]')).toBe(true)
+    expect(edit?.classList.contains('press')).toBe(true)
 
     await enterEdit()
     const buttons = [
@@ -1332,11 +1331,9 @@ describe('fence tab press feedback', () => {
     ]
     for (const button of buttons) {
       expect(button).not.toBeNull()
-      expect(button?.classList.contains('transition-transform')).toBe(true)
-      expect(button?.classList.contains('duration-150')).toBe(true)
-      expect(button?.classList.contains('ease-[var(--ease-out)]')).toBe(true)
-      expect(button?.classList.contains('active:scale-[0.97]')).toBe(true)
-      expect(button?.classList.contains('motion-reduce:transition-none')).toBe(true)
+      expect(button?.classList.contains('press')).toBe(true)
+      expect(button?.classList.contains('transition-transform')).toBe(false)
+      expect(button?.classList.contains('motion-reduce:transition-none')).toBe(false)
     }
   })
 })

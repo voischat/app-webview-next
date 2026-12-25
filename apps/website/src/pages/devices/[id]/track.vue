@@ -386,7 +386,7 @@ function confirmDate(date: string): void {
       <template #action>
         <button
           type="button"
-          class="h-11 w-11 flex items-center justify-center rounded-small text-primary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none"
+          class="press h-11 w-11 flex items-center justify-center rounded-small text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
           :aria-label="t('device.selectDate')"
           @click="calendarOpen = true"
         >

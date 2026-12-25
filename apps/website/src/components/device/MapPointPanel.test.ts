@@ -321,11 +321,9 @@ describe('MapPointPanel stepping', () => {
     )
     expect(buttons).toHaveLength(2)
     for (const button of buttons) {
-      expect(button.classList.contains('transition-transform')).toBe(true)
-      expect(button.classList.contains('duration-150')).toBe(true)
-      expect(button.classList.contains('ease-[var(--ease-out)]')).toBe(true)
-      expect(button.classList.contains('active:scale-[0.97]')).toBe(true)
-      expect(button.classList.contains('motion-reduce:transition-none')).toBe(true)
+      expect(button.classList.contains('press')).toBe(true)
+      expect(button.classList.contains('transition-transform')).toBe(false)
+      expect(button.classList.contains('motion-reduce:transition-none')).toBe(false)
     }
   })
 })

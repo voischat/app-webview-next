@@ -402,6 +402,57 @@ describe('device detail share location toggle', () => {
   })
 })
 
+describe('device detail motion contracts', () => {
+  const SIM_DEVICE: Device = {
+    ...DEVICE,
+    imei: '860000000000000',
+    simCard: { iccid: '89860012345678901234', expiryDate: '2027-01-01 00:00:00', recharge: true },
+  }
+
+  it('gives the avatar and top-up buttons press feedback', async () => {
+    await mountDetail({ device: SIM_DEVICE })
+
+    const avatar = mounted?.host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Change device avatar"]',
+    )
+    expect(avatar?.classList.contains('press')).toBe(true)
+
+    const topUp = [
+      ...(mounted?.host.querySelectorAll<HTMLButtonElement>('main button') ?? []),
+    ].find((button) => button.textContent?.includes('Top up'))
+    expect(topUp?.classList.contains('press')).toBe(true)
+  })
+
+  it('gives the copy actions press-tint feedback with the active tint transitioned', async () => {
+    await mountDetail({ device: SIM_DEVICE })
+
+    const labels = ['Copy device number', 'Copy Weila number', 'Copy card ICCID']
+    for (const label of labels) {
+      const button = mounted?.host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+      expect(button?.classList.contains('press-tint')).toBe(true)
+      expect(button?.classList.contains('active:bg-surface-field')).toBe(true)
+      expect(button?.classList.contains('transition-colors')).toBe(false)
+    }
+  })
+
+  it('tints pressable rows with the house timing and reduced-motion opt-out', async () => {
+    await mountDetail({ device: SIM_DEVICE })
+
+    const rows = Array.from(
+      mounted?.host.querySelectorAll<HTMLElement>('main a.panel-row, main button.panel-row') ?? [],
+    )
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      expect(row.classList.contains('transition-colors')).toBe(true)
+      expect(row.classList.contains('duration-150')).toBe(true)
+      expect(row.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+      expect(row.classList.contains('active:bg-surface-field')).toBe(true)
+      expect(row.classList.contains('motion-reduce:transition-none')).toBe(true)
+      expect(row.classList.contains('active:scale-[0.97]')).toBe(false)
+    }
+  })
+})
+
 describe('device unbind', () => {
   it('drops the unbound device from the cached list before leaving', async () => {
     const page = await mountDetail()

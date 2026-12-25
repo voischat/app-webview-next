@@ -399,4 +399,27 @@ describe('TranslationMultiPage', () => {
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' })
     scrollTo.mockRestore()
   })
+
+  describe('motion contracts', () => {
+    it('gives every language button the shared tinted press instead of a color-only snap', async () => {
+      await mountMulti('friend-id=5')
+
+      const languageButtons = [
+        ...document.querySelectorAll<HTMLButtonElement>('main button[aria-pressed]'),
+      ]
+      expect(languageButtons).toHaveLength(6)
+      for (const button of languageButtons) {
+        expect(button.classList.contains('press-tint')).toBe(true)
+        expect(button.classList.contains('transition-colors')).toBe(false)
+        expect(button.classList.contains('active:scale-[0.97]')).toBe(false)
+      }
+
+      const swap = document.querySelector<HTMLButtonElement>(
+        'button[aria-label="Swap source and target languages"]',
+      )
+      expect(swap?.classList.contains('press')).toBe(true)
+      expect(swap?.classList.contains('transition-transform')).toBe(false)
+      expect(swap?.classList.contains('active:scale-[0.97]')).toBe(false)
+    })
+  })
 })

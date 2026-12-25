@@ -123,7 +123,7 @@ async function confirmDelete(): Promise<void> {
         </p>
         <button
           type="button"
-          class="mt-6 rounded-small bg-primary px-4 py-2 text-primary-text"
+          class="press mt-6 rounded-small bg-primary px-4 py-2 text-primary-text"
           @click="retry"
         >
           {{ t('translation.retry') }}

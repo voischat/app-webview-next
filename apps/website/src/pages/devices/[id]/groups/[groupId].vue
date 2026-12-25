@@ -223,7 +223,7 @@ function openExitConfirm(): void {
             <div class="relative">
               <button
                 type="button"
-                class="block rounded-full transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:cursor-default motion-reduce:transition-none"
+                class="block rounded-full press disabled:cursor-default"
                 :class="avatarUploading ? 'opacity-50' : ''"
                 :disabled="!isOwner || avatarUploading"
                 :aria-label="isOwner ? t('device.changeAvatar') : undefined"

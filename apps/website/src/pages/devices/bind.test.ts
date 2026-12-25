@@ -133,6 +133,15 @@ describe('device bind page', () => {
     expect(mocks.startCalls).toBe(2)
   })
 
+  it('gives the recovery action press feedback', async () => {
+    loginState.value = { kind: 'failed', reason: 'no-credentials' }
+    const { host } = await mountBind()
+
+    expect(host.querySelector<HTMLButtonElement>('main button')?.classList.contains('press')).toBe(
+      true,
+    )
+  })
+
   it('rejects an incomplete code before calling the sdk', async () => {
     const { host } = await mountBind()
 

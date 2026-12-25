@@ -154,7 +154,7 @@ async function submit(): Promise<void> {
                 </span>
                 <span
                   v-else
-                  class="radio ml-3"
+                  class="radio ml-3 transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none"
                   :class="selectedIds.includes(candidate.userId) ? 'radio-on' : 'radio-off'"
                   aria-hidden="true"
                 />
@@ -171,7 +171,7 @@ async function submit(): Promise<void> {
     >
       <button
         type="button"
-        class="flex w-full items-center py-2 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-50 motion-reduce:transition-none"
+        class="flex w-full items-center py-2 text-left press-tint active:bg-surface-field disabled:opacity-50"
         :disabled="selectableIds.length === 0"
         @click="toggleAll"
       >

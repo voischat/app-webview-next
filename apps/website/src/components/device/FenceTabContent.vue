@@ -18,9 +18,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
-
-const pressFeedback =
-  'transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none'
 </script>
 
 <template>
@@ -28,8 +25,7 @@ const pressFeedback =
     <div class="mt-2 flex items-center">
       <button
         type="button"
-        class="h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
-        :class="pressFeedback"
+        class="press h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
         aria-label="-50"
         @click="editor.stepRadius(-RADIUS_STEP)"
       >
@@ -52,8 +48,7 @@ const pressFeedback =
       </span>
       <button
         type="button"
-        class="h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
-        :class="pressFeedback"
+        class="press h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
         aria-label="+50"
         @click="editor.stepRadius(RADIUS_STEP)"
       >
@@ -79,8 +74,7 @@ const pressFeedback =
     <div v-if="editor.fence.value || editor.pending.value" class="mt-3 flex space-x-3">
       <button
         type="button"
-        class="h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-60"
-        :class="pressFeedback"
+        class="press h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-60"
         :disabled="editor.saveMutation.isLoading.value || editor.removeMutation.isLoading.value"
         @click="editor.cancelEdit"
       >
@@ -88,8 +82,7 @@ const pressFeedback =
       </button>
       <button
         type="button"
-        class="h-12 flex-1 rounded-button bg-primary text-primary-text text-header font-medium disabled:bg-primary-disabled disabled:text-primary-disabled-text"
-        :class="pressFeedback"
+        class="press h-12 flex-1 rounded-button bg-primary text-primary-text text-header font-medium disabled:bg-primary-disabled disabled:text-primary-disabled-text"
         :disabled="editor.saveMutation.isLoading.value || !editor.dirty.value"
         @click="editor.save"
       >
@@ -120,8 +113,7 @@ const pressFeedback =
     <button
       v-if="canEdit"
       type="button"
-      class="h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
-      :class="pressFeedback"
+      class="press h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
       @click="emit('edit')"
     >
       {{ t('device.edit') }}

@@ -69,6 +69,13 @@ describe('calendar sheet motion', () => {
     expect(hidden.body).toContain('transform: translate(-50%, 100%)')
   })
 
+  it('exits faster than it enters with ease-out on both properties', () => {
+    const exit = findRule(RULES, `${SHEET_HOST}[data-ending-style]`)
+    expect(exit.body).toContain(
+      'transition: transform 200ms var(--ease-out), opacity 150ms var(--ease-out)',
+    )
+  })
+
   it('places the sheet overrides after the generic dialog rules', () => {
     const dialog = findRule(RULES, "[data-slot='dialog-content']")
     const sheet = findRule(RULES, SHEET_HOST)
@@ -83,6 +90,9 @@ describe('calendar sheet motion', () => {
     expect(hidden.body).toContain('opacity: 0')
     expect(hidden.body).toContain('transform: translateX(-50%)')
     expect(hidden.body).not.toContain('none')
+    expect(findRule(REDUCED_MOTION, `${SHEET_HOST}[data-ending-style]`).body).toContain(
+      'transition: opacity 150ms var(--ease-out)',
+    )
   })
 })
 
@@ -102,8 +112,10 @@ describe('page route transition', () => {
     expect(APP_VUE).toContain('useRouteEnterAnimation(() => route.path)')
   })
 
-  it('disables the page animation under reduced motion', () => {
-    expect(findRule(REDUCED_MOTION, ROUTE_ENTER_PAGE).body).toBe('animation: none;')
+  it('keeps the opacity fade under reduced motion', () => {
+    expect(findRule(REDUCED_MOTION, ROUTE_ENTER_PAGE).body).toContain(
+      'animation: page-enter 180ms var(--ease-out)',
+    )
   })
 })
 
@@ -121,7 +133,15 @@ describe('list reveal', () => {
     expect(rule.body).toContain('animation-delay: var(--reveal-delay, 0ms)')
   })
 
-  it('skips the reveal animation under reduced motion', () => {
-    expect(findRule(REDUCED_MOTION, LIST_REVEAL_ITEM).body).toBe('animation: none;')
+  it('fades items without blur, movement or stagger under reduced motion', () => {
+    const frames = keyframeFrames('list-item-reveal-fade')
+    expect(frames.from).toContain('opacity: 0')
+    expect(frames.to).toContain('opacity: 1')
+    expect(`${frames.from} ${frames.to}`).not.toMatch(/transform|filter/)
+    const rule = findRule(REDUCED_MOTION, LIST_REVEAL_ITEM)
+    expect(rule.body).toContain('animation: list-item-reveal-fade 180ms var(--ease-out) both')
+    expect(rule.body).not.toContain('animation-delay')
+    expect(rule.body).not.toContain('blur')
+    expect(rule.body).not.toContain('translate')
   })
 })

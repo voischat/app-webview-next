@@ -82,7 +82,7 @@ onBeforeUnmount(cancelPress)
     >
       <span
         aria-hidden="true"
-        class="chat-session-hold pointer-events-none absolute inset-0 bg-danger opacity-10"
+        class="chat-session-hold pointer-events-none absolute inset-0 bg-danger"
         :class="pressing ? 'chat-session-hold-active' : undefined"
       />
       <Avatar :name="name" :src="avatar" size="list" />
@@ -117,11 +117,26 @@ onBeforeUnmount(cancelPress)
 .chat-session-hold {
   transform: scaleX(0);
   transform-origin: left center;
+  opacity: 0.1;
   transition: transform 200ms var(--ease-out);
 }
 
 .chat-session-hold-active {
   transform: scaleX(1);
   transition: transform 500ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-session-hold {
+    transform: none;
+    opacity: 0;
+    transition: opacity 150ms var(--ease-out);
+  }
+
+  .chat-session-hold-active {
+    transform: none;
+    opacity: 0.1;
+    transition: opacity 500ms linear;
+  }
 }
 </style>

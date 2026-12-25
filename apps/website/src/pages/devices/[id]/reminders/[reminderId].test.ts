@@ -323,6 +323,53 @@ describe('reminder custom repeat', () => {
   })
 })
 
+describe('reminder press and color motion', () => {
+  it('gives the save action the shared press feedback with reduced-motion neutralization', async () => {
+    const page = await mountReminder('/devices/1/reminders/7')
+    const save = buttonWith(page.host, '确定')
+
+    expect(save.classList.contains('press')).toBe(true)
+    expect(save.classList.contains('disabled:opacity-50')).toBe(true)
+    expect(save.classList.contains('transition-transform')).toBe(false)
+    expect(save.classList.contains('active:scale-[0.97]')).toBe(false)
+  })
+
+  it('gives every settings row tinted press feedback that keeps the row surface', async () => {
+    const page = await mountReminder('/devices/1/reminders')
+    for (const label of ['重复', '内容', '响铃时长', '重复响铃次数', '重复响铃间隔']) {
+      const row = rowButton(page.host, label)
+      expect(row.classList.contains('press-tint')).toBe(true)
+      expect(row.classList.contains('panel-row')).toBe(true)
+      expect(row.classList.contains('rounded-standard')).toBe(true)
+      expect(row.classList.contains('bg-surface-elevated')).toBe(true)
+      expect(row.classList.contains('text-body')).toBe(true)
+      expect(row.classList.contains('active:bg-surface-field')).toBe(true)
+      expect(row.classList.contains('nav-item')).toBe(false)
+      expect(row.classList.contains('transition-colors')).toBe(false)
+    }
+  })
+
+  it('fades the radio dot while option rows stay tint-only', async () => {
+    const page = await mountReminder('/devices/1/reminders')
+    rowButton(page.host, '重复').click()
+    await flush()
+
+    const option = dialogButton('每天')
+    expect(option.classList.contains('transition-colors')).toBe(true)
+    expect(option.classList.contains('duration-150')).toBe(true)
+    expect(option.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+    expect(option.classList.contains('active:bg-surface-muted')).toBe(true)
+    expect(option.classList.contains('motion-reduce:transition-none')).toBe(true)
+    expect(option.classList.contains('active:scale-[0.97]')).toBe(false)
+
+    const radio = option.querySelector<HTMLElement>('.radio')
+    expect(radio?.classList.contains('transition-colors')).toBe(true)
+    expect(radio?.classList.contains('duration-150')).toBe(true)
+    expect(radio?.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+    expect(radio?.classList.contains('motion-reduce:transition-none')).toBe(true)
+  })
+})
+
 describe('reminder monthly repeat', () => {
   it('creates a monthly reminder from the day picker with sorted days', async () => {
     apiMocks.createDeviceReminder.mockResolvedValue(undefined)

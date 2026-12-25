@@ -99,7 +99,7 @@ watch(
       v-for="letter in letters"
       :key="letter"
       type="button"
-      class="min-h-0 w-5 flex-1 flex items-center justify-center text-[10px] leading-none text-text-secondary transition-opacity"
+      class="min-h-0 w-5 flex-1 flex items-center justify-center text-[10px] leading-none text-text-secondary transition-opacity duration-150 ease-[var(--ease-out)]"
       :class="isAvailable(letter) ? '' : 'opacity-40'"
       :aria-disabled="!isAvailable(letter)"
       @click="select(letter)"

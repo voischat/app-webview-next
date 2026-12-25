@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test'
 import { createApp, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import ChatSessionRow from './ChatSessionRow.vue'
+import ROW_SOURCE from './ChatSessionRow.vue?raw'
 
 function createTestI18n() {
   return createI18n({
@@ -227,6 +228,25 @@ describe('ChatSessionRow', () => {
     button.dispatchEvent(new Event('pointerup'))
     await nextTick()
     expect(progress()?.classList.contains('chat-session-hold-active')).toBe(false)
+  })
+
+  it('keeps the hold-to-confirm progress linear and releases on the house ease-out', () => {
+    mountRow({ name: 'Watch', preview: '', time: '' })
+
+    expect(ROW_SOURCE).toMatch(
+      /\.chat-session-hold\s*\{[^}]*opacity:\s*0\.1;[^}]*transition:\s*transform 200ms var\(--ease-out\);/,
+    )
+    expect(ROW_SOURCE).toMatch(
+      /\.chat-session-hold-active\s*\{[^}]*transition:\s*transform 500ms linear;/,
+    )
+    expect(ROW_SOURCE).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.chat-session-hold\s*\{[^}]*transform:\s*none;[^}]*opacity:\s*0;[^}]*transition:\s*opacity 150ms var\(--ease-out\);/,
+    )
+    expect(ROW_SOURCE).toMatch(
+      /\.chat-session-hold-active\s*\{[^}]*transform:\s*none;[^}]*opacity:\s*0\.1;[^}]*transition:\s*opacity 500ms linear;/,
+    )
+    expect(ROW_SOURCE).not.toContain('opacity-10')
+    expect(rowButton().className).toContain('active:bg-surface-field')
   })
 
   it('keeps time and unread digits tabular and suppresses selection', () => {

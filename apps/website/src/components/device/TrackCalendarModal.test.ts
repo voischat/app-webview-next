@@ -151,6 +151,17 @@ function mediaBlock(query: string): string {
   const needle = `@media (${query})`
   const start = style.indexOf(needle)
   if (start === -1) throw new Error(`scoped style has no ${needle} block`)
+  return braceBlock(style, start)
+}
+
+function ruleBlock(selector: string): string {
+  const style = scopedStyle()
+  const start = style.indexOf(`${selector} {`)
+  if (start === -1) throw new Error(`scoped style has no ${selector} block`)
+  return braceBlock(style, start)
+}
+
+function braceBlock(style: string, start: number): string {
   const open = style.indexOf('{', start)
   let depth = 0
   for (let index = open; index < style.length; index += 1) {
@@ -161,7 +172,7 @@ function mediaBlock(query: string): string {
       if (depth === 0) return style.slice(open, index + 1)
     }
   }
-  throw new Error(`${needle} block is unbalanced`)
+  throw new Error('style block is unbalanced')
 }
 
 describe('TrackCalendarModal', () => {
@@ -279,20 +290,48 @@ describe('TrackCalendarModal', () => {
       const tokens = classTokens(navButton(iconClass))
       expect(tokens).toContain('@hover:bg-surface-muted')
       expect(tokens).toContain('active:bg-surface-muted')
+      expect(tokens).toContain('press-tint')
       expect(tokens).not.toContain('hover:bg-surface-muted')
     }
   })
 
-  it('grows the selected day disc from zero size and drops that motion when reduced motion is set', () => {
+  it('adds press feedback to the footer buttons', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    expect(classTokens(footerButton('Cancel'))).toContain('press')
+    expect(classTokens(footerButton('OK'))).toContain('press')
+  })
+
+  it('grows the selected day disc from a scaled circle and drops that motion when reduced motion is set', () => {
     const style = scopedStyle()
-    expect(style).toContain('background-size: 0 0;')
-    expect(style).toContain('background-size 150ms var(--ease-out)')
-    expect(style).toContain('background-size: 2.5rem 2.5rem;')
+    expect(style).not.toContain('background-size')
+
+    const day = ruleBlock('.track-calendar-day')
+    expect(day).toContain('position: relative;')
+    expect(day).toContain('isolation: isolate;')
+    expect(day).not.toContain('scale')
+
+    const disc = ruleBlock('.track-calendar-day::before')
+    expect(disc).toContain("content: '';")
+    expect(disc).toContain('width: 2.5rem;')
+    expect(disc).toContain('height: 2.5rem;')
+    expect(disc).toContain('border-radius: 50%;')
+    expect(disc).toContain('background-color: var(--color-primary);')
+    expect(disc).toContain('z-index: -1;')
+    expect(disc).toContain('opacity: 0;')
+    expect(disc).toContain('transform: scale(0.6);')
+    expect(disc).toContain('transform 150ms var(--ease-out)')
+    expect(disc).toContain('opacity 150ms var(--ease-out)')
+
+    const selected = ruleBlock('.track-calendar-day[data-selected]::before')
+    expect(selected).toContain('opacity: 1;')
+    expect(selected).toContain('transform: scale(1);')
 
     const reduced = mediaBlock('prefers-reduced-motion: reduce')
-    expect(reduced).toContain('color 150ms')
+    expect(reduced).toContain('transform: none;')
     expect(reduced).toContain('opacity 150ms')
-    expect(reduced).not.toContain('background-size')
+    expect(reduced).not.toContain('transform 150ms')
   })
 
   it('keeps day labels on one line so narrow viewports do not wrap them', () => {

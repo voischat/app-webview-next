@@ -41,7 +41,7 @@ const { t } = useI18n({ useScope: 'global' })
         <ComboboxTrigger
           v-if="accounts.length"
           type="button"
-          class="absolute right-0 top-0 h-full w-12 flex items-center justify-center text-text-secondary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+          class="press-tint active:bg-surface-field absolute right-0 top-0 h-full w-12 flex items-center justify-center text-text-secondary"
           :aria-label="t('login.chooseAccount')"
         >
           <span class="i-ph-caret-down" aria-hidden="true" />

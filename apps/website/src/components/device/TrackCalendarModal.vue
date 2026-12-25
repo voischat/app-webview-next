@@ -80,13 +80,13 @@ function confirm(): void {
         >
           <div class="flex items-center justify-between px-2">
             <CalendarPrevious
-              class="h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
+              class="press-tint h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
             >
               <span class="i-ph-caret-left" aria-hidden="true" />
             </CalendarPrevious>
             <CalendarHeading class="text-header font-medium" />
             <CalendarNext
-              class="h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
+              class="press-tint h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
             >
               <span class="i-ph-caret-right" aria-hidden="true" />
             </CalendarNext>
@@ -112,14 +112,14 @@ function confirm(): void {
       <footer class="track-calendar-footer mt-7 flex flex-none space-x-3">
         <button
           type="button"
-          class="h-12 flex-1 rounded-button bg-surface-muted text-header font-medium"
+          class="press h-12 flex-1 rounded-button bg-surface-muted text-header font-medium"
           @click="emit('cancel')"
         >
           {{ t('modal.cancel') }}
         </button>
         <button
           type="button"
-          class="h-12 flex-1 rounded-button bg-primary text-header font-medium text-primary-text"
+          class="press h-12 flex-1 rounded-button bg-primary text-header font-medium text-primary-text"
           @click="confirm"
         >
           {{ t('modal.ok') }}
@@ -131,26 +131,41 @@ function confirm(): void {
 
 <style scoped>
 .track-calendar-day {
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: 0 0;
+  position: relative;
+  isolation: isolate;
   font-size: 0.875rem;
   white-space: nowrap;
   vertical-align: middle;
   transition:
-    background-size 150ms var(--ease-out),
-    color 150ms,
-    opacity 150ms;
+    color 150ms var(--ease-out),
+    opacity 150ms var(--ease-out);
+}
+
+.track-calendar-day::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -1.25rem 0 0 -1.25rem;
+  border-radius: 50%;
+  background-color: var(--color-primary);
+  z-index: -1;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    transform 150ms var(--ease-out),
+    opacity 150ms var(--ease-out);
 }
 
 .track-calendar-day[data-selected] {
-  background-image: radial-gradient(
-    circle closest-side,
-    var(--color-primary) 98%,
-    transparent 100%
-  );
-  background-size: 2.5rem 2.5rem;
   color: var(--color-primary-text);
+}
+
+.track-calendar-day[data-selected]::before {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .track-calendar-day[data-outside],
@@ -172,10 +187,13 @@ function confirm(): void {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .track-calendar-day {
-    transition:
-      color 150ms,
-      opacity 150ms;
+  .track-calendar-day::before {
+    transform: none;
+    transition: opacity 150ms;
+  }
+
+  .track-calendar-day[data-selected]::before {
+    transform: none;
   }
 }
 </style>

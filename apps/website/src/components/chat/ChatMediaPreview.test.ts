@@ -5,6 +5,56 @@ import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import type { ChatPreviewState } from './chat-preview'
 import ChatMediaPreview from './ChatMediaPreview.vue'
+import PREVIEW_SOURCE from './ChatMediaPreview.vue?raw'
+
+const PREVIEW_STYLE = PREVIEW_SOURCE.slice(
+  PREVIEW_SOURCE.indexOf('<style>') + '<style>'.length,
+  PREVIEW_SOURCE.indexOf('</style>'),
+)
+
+interface CssRule {
+  selectors: string[]
+  body: string
+}
+
+function cssRules(source: string): CssRule[] {
+  return [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
+    selectors: match[1]
+      .split(',')
+      .map((selector) => selector.trim().replace(/\s+/g, ' '))
+      .filter(Boolean),
+    body: match[2].replace(/\s+/g, ' ').trim(),
+  }))
+}
+
+function blockAfter(source: string, marker: string): string {
+  const start = source.indexOf(marker)
+  if (start === -1) throw new Error(`ChatMediaPreview.vue is missing ${marker}`)
+  const open = source.indexOf('{', start)
+  let depth = 0
+  for (let index = open; index < source.length; index += 1) {
+    if (source[index] === '{') depth += 1
+    if (source[index] === '}') depth -= 1
+    if (depth === 0) return source.slice(open + 1, index)
+  }
+  throw new Error(`ChatMediaPreview.vue has an unclosed ${marker} block`)
+}
+
+function findRule(rules: CssRule[], ...selectors: string[]): CssRule {
+  const wanted = [...selectors].sort().join('|')
+  const found = rules.find((entry) => [...entry.selectors].sort().join('|') === wanted)
+  if (!found) throw new Error(`ChatMediaPreview.vue has no rule for ${selectors.join(', ')}`)
+  return found
+}
+
+const RULES = cssRules(PREVIEW_STYLE)
+const REDUCED_MOTION = cssRules(
+  blockAfter(PREVIEW_STYLE, '@media (prefers-reduced-motion: reduce)'),
+)
+const HIDDEN_PANEL = [
+  '.chat-preview-enter-from .chat-preview-panel',
+  '.chat-preview-leave-to .chat-preview-panel',
+]
 
 function createTestI18n() {
   return createI18n({
@@ -167,5 +217,53 @@ describe('ChatMediaPreview', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
 
     expect(closed).toBe(0)
+  })
+
+  it('gives the close button press feedback that neutralizes under reduced motion', () => {
+    mountPreview({ kind: 'image', url: 'http://uploads.test/photo.jpg' })
+
+    const close = dialog().querySelector<HTMLButtonElement>('button[aria-label="Close preview"]')
+    expect(close?.classList.contains('press')).toBe(true)
+  })
+
+  it('fades and scales the panel in over 200ms on the house ease-out', () => {
+    expect(findRule(RULES, '.chat-preview-enter-active').body).toContain(
+      'transition: opacity 200ms var(--ease-out)',
+    )
+    expect(findRule(RULES, '.chat-preview-enter-active .chat-preview-panel').body).toContain(
+      'transition: transform 200ms var(--ease-out)',
+    )
+    expect(findRule(RULES, ...HIDDEN_PANEL).body).toContain('transform: scale(0.97)')
+    expect(PREVIEW_SOURCE).not.toMatch(/transition:\s*all/)
+  })
+
+  it('settles the exit faster than the enter and stops intercepting pointers', () => {
+    const leave = findRule(RULES, '.chat-preview-leave-active').body
+    expect(leave).toContain('transition: opacity 160ms var(--ease-out)')
+    expect(leave).toContain('pointer-events: none')
+    expect(findRule(RULES, '.chat-preview-leave-active .chat-preview-panel').body).toContain(
+      'transition: transform 160ms var(--ease-out)',
+    )
+  })
+
+  it('keeps opacity-only fades with no panel scale under reduced motion', () => {
+    expect(findRule(REDUCED_MOTION, '.chat-preview-enter-active').body).toContain(
+      'transition: opacity 200ms var(--ease-out)',
+    )
+    expect(findRule(REDUCED_MOTION, '.chat-preview-leave-active').body).toContain(
+      'transition: opacity 160ms var(--ease-out)',
+    )
+    expect(
+      findRule(
+        REDUCED_MOTION,
+        '.chat-preview-panel',
+        '.chat-preview-enter-active .chat-preview-panel',
+        '.chat-preview-leave-active .chat-preview-panel',
+      ).body,
+    ).toBe('transition: none;')
+    expect(findRule(REDUCED_MOTION, ...HIDDEN_PANEL).body).toContain('transform: none')
+    expect(blockAfter(PREVIEW_STYLE, '@media (prefers-reduced-motion: reduce)')).not.toContain(
+      'scale(',
+    )
   })
 })

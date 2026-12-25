@@ -138,10 +138,13 @@ describe('LoginAccountInput', () => {
     expect(chooseTrigger()).toBeNull()
   })
 
-  it('gives the choose trigger press feedback', () => {
+  it('gives the choose trigger press feedback through the shared press-tint shortcut', () => {
     mountInput({ label: 'Account', accounts: ['alice'] })
 
-    expect(chooseTrigger()?.classList.contains('active:bg-surface-field')).toBe(true)
+    const trigger = chooseTrigger()
+    expect(trigger?.classList.contains('press-tint')).toBe(true)
+    expect(trigger?.classList.contains('active:bg-surface-field')).toBe(true)
+    expect(trigger?.classList.contains('transition-colors')).toBe(false)
   })
 
   it('labels the choose trigger and renders saved accounts', async () => {

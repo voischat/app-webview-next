@@ -18,7 +18,7 @@ const route = useRoute()
           v-for="item in ['friends', 'groups', 'devices']"
           :key="item"
           :to="`/settings/${item}`"
-          class="card min-h-16 w-full flex items-center justify-between text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+          class="card min-h-16 w-full flex items-center justify-between text-left press-tint active:bg-surface-field"
         >
           <span class="text-body font-medium">{{ t(`settings.${item}`) }}</span>
           <span class="row-chevron" aria-hidden="true" />

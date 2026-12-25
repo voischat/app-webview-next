@@ -159,7 +159,7 @@ const mutedText = computed(() =>
       <img
         v-if="qrcodeThumbnailUrl && !qrcodeLoadFailed"
         :src="qrcodeThumbnailUrl"
-        class="h-40 w-40 max-w-full cursor-pointer rounded-lg object-contain"
+        class="press h-40 w-40 max-w-full cursor-pointer rounded-lg object-contain"
         :alt="t('message.qrcode')"
         @error="qrcodeLoadFailed = true"
         @click="handleQrcodeClick"
@@ -167,7 +167,7 @@ const mutedText = computed(() =>
       <button
         v-else
         type="button"
-        class="flex h-40 w-40 max-w-full cursor-pointer flex-col items-center justify-center rounded-lg text-center"
+        class="press flex h-40 w-40 max-w-full cursor-pointer flex-col items-center justify-center rounded-lg text-center"
         :class="mutedText"
         :aria-label="t('message.qrcode')"
         @click="handleQrcodeClick"
@@ -200,7 +200,7 @@ const mutedText = computed(() =>
       <button
         v-if="alarmLocation"
         type="button"
-        class="mt-1 self-start text-small font-medium underline"
+        class="press mt-1 self-start text-small font-medium underline"
         :class="self ? 'text-chat-accent-text' : 'text-chat-accent'"
         @click="handleLocationClick"
       >

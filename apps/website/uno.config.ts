@@ -95,6 +95,10 @@ input[type='search']::-webkit-search-cancel-button {
     ['rounded-large', { 'border-radius': '16px' }],
   ],
   shortcuts: {
+    press:
+      'transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
+    'press-tint':
+      'transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
     page: 'min-h-[var(--app-height)] bg-surface text-text-primary',
     panel: 'rounded-standard bg-surface-elevated',
     'panel-row': 'flex items-center justify-between px-4',
@@ -107,20 +111,20 @@ input[type='search']::-webkit-search-cancel-button {
     'radio-off': 'bg-fill',
     'status-dot': 'absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-surface',
     'btn-primary':
-      'w-full h-12 rounded-button bg-primary text-primary-text text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
+      'w-full h-12 rounded-button bg-primary text-primary-text text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
     'btn-secondary':
-      'w-full rounded-button bg-surface-elevated px-4 py-3 text-body disabled:opacity-50 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
+      'w-full rounded-button bg-surface-elevated px-4 py-3 text-body disabled:opacity-50 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
     'btn-danger':
-      'w-full rounded-button bg-surface-elevated px-4 py-3 text-body text-danger disabled:opacity-50 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
+      'w-full rounded-button bg-surface-elevated px-4 py-3 text-body text-danger disabled:opacity-50 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
     'modal-action':
-      'h-12 flex-1 rounded-button text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
-    chip: 'h-10 px-4 rounded-standard text-2nd-body font-medium flex items-center justify-center transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
+      'h-12 flex-1 rounded-button text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
+    chip: 'h-10 px-4 rounded-standard text-2nd-body font-medium flex items-center justify-center transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
     'chip-selected': 'bg-primary text-primary-text',
     'chip-unselected': 'bg-surface-muted text-text-primary',
-    fab: 'h-14 w-14 rounded-full bg-surface-elevated flex items-center justify-center text-3xl leading-none text-primary shadow-lg transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
+    fab: 'h-14 w-14 rounded-full bg-surface-elevated flex items-center justify-center text-3xl leading-none text-primary shadow-lg transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
     'row-chevron': 'ml-2 flex-none text-xl text-text-secondary i-ph-caret-right',
     'icon-button':
-      'flex-none flex items-center justify-center rounded-small text-text-secondary disabled:opacity-50 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
+      'flex-none flex items-center justify-center rounded-small text-text-secondary disabled:opacity-50 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100',
     'page-title': 'text-title-compact font-semibold text-text-primary',
     'section-title': 'text-subtitle font-semibold text-text-primary',
     'input-field':

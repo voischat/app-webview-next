@@ -233,4 +233,26 @@ describe('LanguagePickerDrawer', () => {
     expect(optionSpans[0]?.getAttribute('title')).toBe(optionSpans[0]?.textContent?.trim())
     expect(optionSpans[1]?.getAttribute('title')).toBe(optionSpans[1]?.textContent?.trim())
   })
+
+  it('presses the trigger and close through the shared press and tints the option rows', async () => {
+    mountPicker({ label: 'Source', languages, title: 'Translate from' })
+    await openDrawer()
+
+    expect(triggerButton().classList.contains('press')).toBe(true)
+    expect(triggerButton().classList.contains('transition-transform')).toBe(false)
+    expect(triggerButton().classList.contains('active:scale-[0.97]')).toBe(false)
+
+    const close = document.querySelector('[data-slot="drawer-close"]')
+    expect(close?.classList.contains('press')).toBe(true)
+    expect(close?.classList.contains('transition-transform')).toBe(false)
+    expect(close?.classList.contains('active:scale-[0.97]')).toBe(false)
+
+    const options = optionButtons()
+    expect(options).toHaveLength(languages.length)
+    for (const option of options) {
+      expect(option.classList.contains('press-tint')).toBe(true)
+      expect(option.classList.contains('transition-colors')).toBe(false)
+      expect(option.classList.contains('active:scale-[0.97]')).toBe(false)
+    }
+  })
 })

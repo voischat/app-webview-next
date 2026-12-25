@@ -141,13 +141,21 @@ describe('SearchField', () => {
     expect(input.getAttribute('spellcheck')).toBe('false')
   })
 
-  it('gives the submit action press feedback', () => {
+  it('gives the submit action press feedback through the shared press shortcut', () => {
     const { submit } = mountField()
 
-    expect(submit.classList.contains('transition-transform')).toBe(true)
-    expect(submit.classList.contains('duration-150')).toBe(true)
-    expect(submit.classList.contains('ease-[var(--ease-out)]')).toBe(true)
-    expect(submit.classList.contains('active:scale-[0.97]')).toBe(true)
-    expect(submit.classList.contains('motion-reduce:transition-none')).toBe(true)
+    expect(submit.classList.contains('press')).toBe(true)
+    expect(submit.classList.contains('disabled:bg-primary-disabled')).toBe(true)
+    expect(submit.classList.contains('disabled:text-primary-disabled-text')).toBe(true)
+    expect(submit.classList.contains('transition-transform')).toBe(false)
+  })
+
+  it('times the focus opacity fade with the shared easing', () => {
+    const { input } = mountField()
+
+    expect(input.classList.contains('transition-opacity')).toBe(true)
+    expect(input.classList.contains('duration-150')).toBe(true)
+    expect(input.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+    expect(input.classList.contains('motion-reduce:transition-none')).toBe(true)
   })
 })

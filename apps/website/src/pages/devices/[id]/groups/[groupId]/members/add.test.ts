@@ -148,6 +148,41 @@ describe('add members form errors', () => {
   })
 })
 
+describe('add members motion contracts', () => {
+  it('keeps candidate rows tint-only and gives select all the shared tinted press', async () => {
+    const page = await mountAddMembers()
+
+    const row = candidateRows(page.host)[0]
+    expect(row?.classList.contains('transition-colors')).toBe(true)
+    expect(row?.classList.contains('duration-150')).toBe(true)
+    expect(row?.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+    expect(row?.classList.contains('active:bg-surface-field')).toBe(true)
+    expect(row?.classList.contains('motion-reduce:transition-none')).toBe(true)
+    expect(row?.classList.contains('active:scale-[0.97]')).toBe(false)
+
+    const selectAll = buttonWithText(page.host, '全选')
+    expect(selectAll.classList.contains('press-tint')).toBe(true)
+    expect(selectAll.classList.contains('active:bg-surface-field')).toBe(true)
+    expect(selectAll.classList.contains('disabled:opacity-50')).toBe(true)
+    expect(selectAll.classList.contains('transition-colors')).toBe(false)
+  })
+
+  it('fades the radio dot when a candidate is selected', async () => {
+    const page = await mountAddMembers()
+
+    const row = candidateRows(page.host)[0]
+    row?.click()
+    await flush()
+
+    const radio = row?.querySelector<HTMLElement>('.radio')
+    expect(radio?.classList.contains('radio-on')).toBe(true)
+    expect(radio?.classList.contains('transition-colors')).toBe(true)
+    expect(radio?.classList.contains('duration-150')).toBe(true)
+    expect(radio?.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+    expect(radio?.classList.contains('motion-reduce:transition-none')).toBe(true)
+  })
+})
+
 describe('add members long candidate list', () => {
   it('renders a bounded window with a bottom spacer instead of paginating', async () => {
     const friends = Array.from({ length: 120 }, (_, index) => makeFriend(index))

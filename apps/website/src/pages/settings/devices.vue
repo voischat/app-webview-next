@@ -76,7 +76,7 @@ function openDevice(device: SmartDevice): void {
           <li v-for="device in state.data" :key="device.userId" class="card flex items-center">
             <button
               type="button"
-              class="min-w-0 flex flex-1 items-center text-left transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
+              class="min-w-0 flex flex-1 items-center text-left press"
               @click="openDevice(device)"
             >
               <Avatar :name="deviceName(device)" :src="device.avatar" />

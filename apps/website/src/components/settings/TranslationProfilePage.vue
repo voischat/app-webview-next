@@ -202,7 +202,7 @@ function swapLanguages(): void {
                 <RouterLink
                   v-if="mode.id === 'multi'"
                   :to="multiTranslationLink"
-                  class="min-h-11 w-full flex items-center justify-between rounded-standard px-4 text-2nd-body bg-surface-muted text-text-secondary transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
+                  class="min-h-11 w-full flex items-center justify-between rounded-standard px-4 text-2nd-body bg-surface-muted text-text-secondary press-tint"
                   :class="{ 'bg-surface-selected text-text-primary': isSelected(mode) }"
                 >
                   {{ mode.label }}
@@ -211,7 +211,7 @@ function swapLanguages(): void {
                 <button
                   v-else
                   type="button"
-                  class="min-h-11 w-full rounded-standard px-4 text-left text-2nd-body transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
+                  class="min-h-11 w-full rounded-standard px-4 text-left text-2nd-body press-tint"
                   :class="
                     isSelected(mode)
                       ? 'bg-surface-selected text-text-primary'
@@ -238,7 +238,7 @@ function swapLanguages(): void {
               <div class="my-2 flex justify-center">
                 <button
                   type="button"
-                  class="h-11 w-11 touch-manipulation flex items-center justify-center rounded-full bg-surface-muted text-text-secondary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
+                  class="h-11 w-11 touch-manipulation flex items-center justify-center rounded-full bg-surface-muted text-text-secondary press focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
                   :aria-label="t('translation.swapLanguages')"
                   :disabled="saving"
                   @click="swapLanguages"

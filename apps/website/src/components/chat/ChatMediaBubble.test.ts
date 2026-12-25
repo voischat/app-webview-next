@@ -84,10 +84,9 @@ describe('ChatMediaBubble', () => {
       }),
     )
 
-    const classes = host.querySelector('button')?.className ?? ''
-    expect(classes).toContain('transition-transform')
-    expect(classes).toContain('active:scale-[0.97]')
-    expect(classes).toContain('motion-reduce:transition-none')
+    const button = host.querySelector('button')
+    expect(button?.classList.contains('press')).toBe(true)
+    expect(button?.className).not.toContain('active:scale-[0.97]')
   })
 
   it('joins the thumbnail process onto an existing query string', () => {

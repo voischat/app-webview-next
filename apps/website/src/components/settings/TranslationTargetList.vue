@@ -53,7 +53,7 @@ function statusLabel(item: TranslationTarget): string {
         <button
           v-if="!memberOnly"
           type="button"
-          class="min-w-0 flex flex-1 items-center text-left transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
+          class="min-w-0 flex flex-1 items-center text-left press"
           @click="emit('open', item)"
         >
           <Avatar :name="targetName(item)" :src="item.avatar" />
@@ -96,7 +96,7 @@ function statusLabel(item: TranslationTarget): string {
 
           <button
             type="button"
-            class="ml-3 min-h-11 max-w-[40%] flex-none rounded-small bg-surface-muted px-3 text-small text-text-secondary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
+            class="ml-3 min-h-11 max-w-[40%] flex-none rounded-small bg-surface-muted px-3 text-small text-text-secondary press"
             :aria-label="t('translation.editSetting', { name: targetName(item) })"
             :title="statusLabel(item)"
             @click="emit('edit', item)"

@@ -46,7 +46,7 @@ onUnmounted(() => {
       >
         <button
           type="button"
-          class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white"
+          class="press absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white"
           :aria-label="t('chat.closePreview')"
           @click.stop="emit('close')"
         >
@@ -101,9 +101,13 @@ onUnmounted(() => {
 </template>
 
 <style>
-.chat-preview-enter-active,
-.chat-preview-leave-active {
+.chat-preview-enter-active {
   transition: opacity 200ms var(--ease-out);
+}
+
+.chat-preview-leave-active {
+  transition: opacity 160ms var(--ease-out);
+  pointer-events: none;
 }
 
 .chat-preview-enter-from,
@@ -111,12 +115,12 @@ onUnmounted(() => {
   opacity: 0;
 }
 
-.chat-preview-leave-active {
-  pointer-events: none;
+.chat-preview-enter-active .chat-preview-panel {
+  transition: transform 200ms var(--ease-out);
 }
 
-.chat-preview-panel {
-  transition: transform 200ms var(--ease-out);
+.chat-preview-leave-active .chat-preview-panel {
+  transition: transform 160ms var(--ease-out);
 }
 
 .chat-preview-enter-from .chat-preview-panel,
@@ -125,12 +129,17 @@ onUnmounted(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-preview-enter-active,
-  .chat-preview-leave-active {
-    transition: opacity 200ms ease;
+  .chat-preview-enter-active {
+    transition: opacity 200ms var(--ease-out);
   }
 
-  .chat-preview-panel {
+  .chat-preview-leave-active {
+    transition: opacity 160ms var(--ease-out);
+  }
+
+  .chat-preview-panel,
+  .chat-preview-enter-active .chat-preview-panel,
+  .chat-preview-leave-active .chat-preview-panel {
     transition: none;
   }
 

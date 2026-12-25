@@ -4,6 +4,7 @@ import { createApp, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import SessionPage from './session.vue'
+import SESSION_SOURCE from './session.vue?raw'
 import type { WL_IDbMsgData, WL_IDbUserInfo, WL_PttPlayInd } from '@vois/weila-sdk-core'
 
 Element.prototype.scrollTo = () => {}
@@ -80,6 +81,7 @@ const state = vi.hoisted(() => {
     textMessage('m1', 1, 'hello', 2),
     textMessage('m2', 2, 'hi back', 1),
   ]
+  const olderMessages: WL_IDbMsgData[] = []
 
   const realtimePttMessage: WL_IDbMsgData = {
     combo_id: 'ptt1',
@@ -121,7 +123,7 @@ const state = vi.hoisted(() => {
       count: number,
     ) => {
       logs.getMsgDatasCalls.push({ count, fromMsgId })
-      if (fromMsgId > 0) return []
+      if (fromMsgId > 0) return olderMessages
       return messages.filter((message) => !pendingRealtime.has(message.combo_id))
     },
     weila_getUserInfo: async (userId: number): Promise<WL_IDbUserInfo> => ({
@@ -191,6 +193,7 @@ const state = vi.hoisted(() => {
     logs.pauseSingle = 0
     logs.resumeSingle = 0
     pendingRealtime.clear()
+    olderMessages.length = 0
     messages.length = 2
     messages[0] = textMessage('m1', 1, 'hello', 2)
     messages[1] = textMessage('m2', 2, 'hi back', 1)
@@ -212,6 +215,7 @@ const state = vi.hoisted(() => {
     core,
     session,
     messages,
+    olderMessages,
     textMessage,
     emitPttEvent,
     finishRealtime,
@@ -372,6 +376,9 @@ describe('chat session page', () => {
     expect(bubbles(host).length).toBe(2)
     expect(host.textContent).toContain('hello')
     expect(host.textContent).toContain('hi back')
+    expect(bubbles(host).some((bubble) => bubble.classList.contains('chat-message-enter'))).toBe(
+      false,
+    )
     expect(state.logs.setActiveSession).toBeGreaterThanOrEqual(1)
   })
 
@@ -481,6 +488,12 @@ describe('chat session page', () => {
     await settle()
 
     expect(bubbles(host).length).toBe(3)
+    expect(bubbles(host)[2]?.classList.contains('chat-message-enter')).toBe(true)
+    expect(
+      bubbles(host)
+        .slice(0, 2)
+        .some((bubble) => bubble.classList.contains('chat-message-enter')),
+    ).toBe(false)
     expect(host.textContent).not.toContain('Playing live voice')
     const reloadCalls = state.logs.getMsgDatasCalls.filter((call) => call.fromMsgId === 0)
     expect(reloadCalls.length).toBeGreaterThanOrEqual(2)
@@ -609,6 +622,7 @@ describe('chat session page', () => {
 
     const closeButton = dialog?.querySelector<HTMLButtonElement>('button')
     expect(closeButton?.getAttribute('aria-label')).toBe('Close preview')
+    expect(closeButton?.classList.contains('press')).toBe(true)
     closeButton?.click()
     await settle()
     expect(previewDialog()).toBeNull()
@@ -626,6 +640,37 @@ describe('chat session page', () => {
     const list = host.querySelector<HTMLElement>('div.overflow-y-auto')
     expect(list).not.toBeNull()
     expect(list?.className).toContain('overscroll-contain')
+  })
+
+  it('animates only messages that arrive after the history render', async () => {
+    state.messages[0] = { ...state.messages[0], msgId: 100 }
+    state.messages[1] = { ...state.messages[1], msgId: 101 }
+    for (let msgId = 102; msgId < 120; msgId += 1) {
+      state.messages.push(state.textMessage(`h${msgId}`, msgId, `history ${msgId}`, 2))
+    }
+    state.olderMessages.push(state.textMessage('older', 99, 'older page', 2))
+
+    const host = await mountSession()
+
+    expect(bubbles(host).length).toBe(21)
+    expect(bubbles(host)[0]?.textContent).toContain('older page')
+    expect(bubbles(host).some((bubble) => bubble.classList.contains('chat-message-enter'))).toBe(
+      false,
+    )
+  })
+
+  it('pins the new-message entrance to transform and opacity with a reduced-motion fade', () => {
+    expect(SESSION_SOURCE).toContain('animation: chat-message-enter 200ms var(--ease-out);')
+    const keyframes = SESSION_SOURCE.slice(SESSION_SOURCE.indexOf('@keyframes chat-message-enter '))
+    expect(keyframes).toContain('opacity: 0;')
+    expect(keyframes).toContain('transform: translateY(4px);')
+    expect(keyframes).toContain('opacity: 1;')
+    expect(keyframes).toContain('transform: translateY(0);')
+    const reducedMotion = SESSION_SOURCE.slice(
+      SESSION_SOURCE.indexOf('@media (prefers-reduced-motion: reduce)'),
+    )
+    expect(reducedMotion).toContain('animation: chat-message-enter-fade 200ms var(--ease-out);')
+    expect(reducedMotion).not.toContain('transform')
   })
 
   it('leaves back-button clearance to the header instead of the title slot', async () => {

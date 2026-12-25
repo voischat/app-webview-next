@@ -353,7 +353,7 @@ async function done(): Promise<void> {
               <template v-for="(side, index) in sides" :key="side.key">
                 <button
                   type="button"
-                  class="min-w-0 flex-1 rounded-standard px-3 py-2 text-left transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  class="min-w-0 flex-1 rounded-standard px-3 py-2 text-left press-tint focus-visible:ring-2 focus-visible:ring-primary/40"
                   :class="
                     step === side.key
                       ? 'bg-primary text-primary-text disabled:bg-primary-disabled disabled:text-primary-disabled-text'
@@ -385,7 +385,7 @@ async function done(): Promise<void> {
                 <button
                   v-if="index === 0"
                   type="button"
-                  class="h-10 w-10 flex flex-none items-center justify-center rounded-full bg-surface-muted text-text-secondary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
+                  class="h-10 w-10 flex flex-none items-center justify-center rounded-full bg-surface-muted text-text-secondary press focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
                   :aria-label="t('translation.swapLanguages')"
                   :disabled="saving || !enabled"
                   @click="swapLanguages"
@@ -417,7 +417,7 @@ async function done(): Promise<void> {
               <li v-for="option in visibleOptions" :key="option.code">
                 <button
                   type="button"
-                  class="min-h-14 w-full flex items-center rounded-standard px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+                  class="min-h-14 w-full flex items-center rounded-standard px-4 text-left press-tint focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
                   :class="
                     option.code === selectedCode ? 'bg-surface-selected' : 'active:bg-surface-muted'
                   "

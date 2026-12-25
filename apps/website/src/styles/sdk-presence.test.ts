@@ -12,6 +12,7 @@ const TOAST_API_SOURCE = readFileSync(join(SDK_ROOT, 'dist/components/toast/toas
 interface CssRule {
   selectors: string[]
   body: string
+  start: number
 }
 
 function cssRules(source: string): CssRule[] {
@@ -21,6 +22,7 @@ function cssRules(source: string): CssRule[] {
       .map((selector) => selector.trim().replace(/\s+/g, ' '))
       .filter(Boolean),
     body: match[2].replace(/\s+/g, ' ').trim(),
+    start: match.index ?? 0,
   }))
 }
 
@@ -66,7 +68,7 @@ describe('BaseDrawer sheet transitions', () => {
 })
 
 describe('SDK presence motion', () => {
-  it('fades dialog and drawer backdrops in and out', () => {
+  it('fades dialog and drawer backdrops in and out with a faster exit', () => {
     const backdrop = findRule(
       RULES,
       "[data-slot='dialog-backdrop']",
@@ -81,9 +83,15 @@ describe('SDK presence motion', () => {
       "[data-slot='drawer-backdrop'][data-ending-style]",
     )
     expect(hidden.body).toContain('opacity: 0')
+    const exit = findRule(
+      RULES,
+      "[data-slot='dialog-backdrop'][data-ending-style]",
+      "[data-slot='drawer-backdrop'][data-ending-style]",
+    )
+    expect(exit.body).toContain('transition-duration: 150ms')
   })
 
-  it('scales dialog content on enter and exit', () => {
+  it('scales dialog content on enter and exits faster', () => {
     expect(findRule(RULES, "[data-slot='dialog-content']").body).toContain(
       'transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out)',
     )
@@ -94,6 +102,9 @@ describe('SDK presence motion', () => {
     )
     expect(hidden.body).toContain('opacity: 0')
     expect(hidden.body).toContain('transform: scale(0.96)')
+    expect(findRule(RULES, "[data-slot='dialog-content'][data-ending-style]").body).toContain(
+      'transition-duration: 150ms',
+    )
   })
 
   it('slides drawer content and stops its transition while swiping', () => {
@@ -110,6 +121,12 @@ describe('SDK presence motion', () => {
     )
     expect(hidden.body).toContain('opacity: 0')
     expect(hidden.body).toContain('transform: translateY(100%)')
+    const exit = findRule(RULES, "[data-slot='drawer-content'][data-ending-style]")
+    expect(exit.body).toContain(
+      'transition: transform 200ms var(--ease-out), opacity 150ms var(--ease-out)',
+    )
+    const swiping = findRule(RULES, "[data-slot='drawer-content'][data-swiping]")
+    expect(swiping.start).toBeGreaterThan(exit.start)
   })
 
   it('tracks toast swipe offsets and transitions toasts in and out', () => {
@@ -169,6 +186,22 @@ describe('prefers-reduced-motion', () => {
       findRule(REDUCED_MOTION, '.toast-pill[data-starting-style]', '.toast-pill[data-ending-style]')
         .body,
     ).toContain('transform: none')
+  })
+
+  it('exits every surface on opacity only with the faster exit duration', () => {
+    const backdropExit = findRule(
+      REDUCED_MOTION,
+      "[data-slot='dialog-backdrop'][data-ending-style]",
+      "[data-slot='drawer-backdrop'][data-ending-style]",
+    )
+    expect(backdropExit.body).toContain('transition: opacity 150ms var(--ease-out)')
+    expect(backdropExit.body).not.toContain('transform')
+    expect(findRule(REDUCED_MOTION, "[data-slot='dialog-content'][data-ending-style]").body).toBe(
+      'transition: opacity 150ms var(--ease-out);',
+    )
+    expect(findRule(REDUCED_MOTION, "[data-slot='drawer-content'][data-ending-style]").body).toBe(
+      'transition: opacity 150ms var(--ease-out);',
+    )
   })
 })
 

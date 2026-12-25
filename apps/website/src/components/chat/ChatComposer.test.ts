@@ -227,8 +227,19 @@ describe('ChatComposer', () => {
     const classes = sendButton(host).className
     expect(classes).toContain('disabled:opacity-50')
     expect(classes).toContain('disabled:pointer-events-none')
-    expect(classes).toContain('transition-transform')
-    expect(classes).toContain('active:scale-[0.97]')
+    expect(classes).toContain('press')
+    expect(classes).not.toContain('active:scale-[0.97]')
+  })
+
+  it('gives the attachment icon buttons reduced-motion-safe press feedback', () => {
+    const draft = ref('')
+    const host = mountComposer(draft)
+
+    for (const label of ['Send image', 'Send file']) {
+      const button = host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+      expect(button?.classList.contains('icon-button')).toBe(true)
+      expect(button?.classList.contains('motion-reduce:active:scale-100')).toBe(true)
+    }
   })
 
   it('keeps the hold-to-talk button in press feedback state without a pulse loop', () => {
@@ -243,9 +254,19 @@ describe('ChatComposer', () => {
     expect(classes).toContain('touch-none')
     expect(classes).toContain('select-none')
     expect(classes).toContain('[-webkit-touch-callout:none]')
-    expect(classes).toContain('active:scale-[0.97]')
+    expect(recordingButton.classList.contains('press-tint')).toBe(true)
+    expect(classes).not.toContain('active:scale-[0.97]')
     expect(classes).toContain('bg-danger')
     expect(classes).not.toContain('animate-pulse')
+  })
+
+  it('uses the tint press shortcut on the idle hold-to-talk button', () => {
+    const draft = ref('')
+    const host = mountComposer(draft)
+
+    const button = pttButton(host)
+    expect(button.classList.contains('press-tint')).toBe(true)
+    expect(button.className).toContain('bg-chat-accent')
   })
 
   it('prevents the context menu on the hold-to-talk button', () => {

@@ -133,8 +133,9 @@ function stopObservingTheme(): void {
   themeObserver = null
 }
 
-const pressFeedback =
-  'transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none'
+function prefersReducedMotion(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false
+}
 
 const LONG_PRESS_MS = 550
 const LONG_PRESS_SLOP_PX = 10
@@ -365,7 +366,7 @@ function deviceMarkerContent(): HTMLElement {
     const image = document.createElement('img')
     image.alt = ''
     image.style.cssText =
-      'position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;object-fit:cover;opacity:0;transition:opacity 150ms'
+      'position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;object-fit:cover;opacity:0;transition:opacity 200ms var(--ease-out)'
     image.addEventListener('load', () => {
       image.style.opacity = '1'
     })
@@ -749,7 +750,7 @@ function applyFocus(focus: MapFocus): void {
     else if (focus.points[0]) focusPoint(focus.points[0])
     return
   }
-  mapValue.setBounds(new amapValue.Bounds([west, south], [east, north]), false, [
+  mapValue.setBounds(new amapValue.Bounds([west, south], [east, north]), prefersReducedMotion(), [
     FIT_AVOID_TOP,
     Math.max(FIT_AVOID_TOP, props.bottomInset + FIT_AVOID_MARGIN),
     FIT_AVOID_SIDES,
@@ -766,11 +767,11 @@ function focusPoint(point: AMapPoint): void {
   const pixel = mapValue.lngLatToContainer(pointValue(point))
   const shift = (props.bottomInset / 2) * 2 ** (currentZoom - zoom)
   const target = mapValue.containerToLngLat(new amapValue.Pixel(pixel.getX(), pixel.getY() + shift))
-  mapValue.setZoomAndCenter(zoom, [target.lng, target.lat])
+  mapValue.setZoomAndCenter(zoom, [target.lng, target.lat], prefersReducedMotion())
 }
 
 function centerOnMe(): void {
-  if (map.value && props.me) map.value.setCenter(pointValue(props.me))
+  if (map.value && props.me) map.value.setCenter(pointValue(props.me), prefersReducedMotion())
 }
 
 function onMyLocationClick(): void {
@@ -916,8 +917,7 @@ onUnmounted(() => {
     />
     <button
       type="button"
-      class="bottom-20 left-4 h-12 w-12 absolute flex items-center justify-center rounded-xl bg-surface-elevated shadow-lg"
-      :class="pressFeedback"
+      class="press bottom-20 left-4 h-12 w-12 absolute flex items-center justify-center rounded-xl bg-surface-elevated shadow-lg"
       :aria-label="t('device.myLocation')"
       @click="onMyLocationClick"
     >
@@ -926,8 +926,7 @@ onUnmounted(() => {
     <div class="right-4 bottom-16 absolute flex flex-col space-y-1.5">
       <button
         type="button"
-        class="h-11 w-11 flex items-center justify-center rounded-lg border border-fill bg-surface-elevated text-header text-text-primary shadow-sm"
-        :class="pressFeedback"
+        class="press h-11 w-11 flex items-center justify-center rounded-lg border border-fill bg-surface-elevated text-header text-text-primary shadow-sm"
         aria-label="+"
         @click="zoomIn"
       >
@@ -935,8 +934,7 @@ onUnmounted(() => {
       </button>
       <button
         type="button"
-        class="h-11 w-11 flex items-center justify-center rounded-lg border border-fill bg-surface-elevated text-header text-text-primary shadow-sm"
-        :class="pressFeedback"
+        class="press h-11 w-11 flex items-center justify-center rounded-lg border border-fill bg-surface-elevated text-header text-text-primary shadow-sm"
         aria-label="-"
         @click="zoomOut"
       >

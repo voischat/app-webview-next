@@ -64,6 +64,10 @@ const selectedSessionInvalid = computed(
   () => selectedSession.value != null && invalidSessionKeys.has(sessionKey(selectedSession.value)),
 )
 
+const sessionThreadKey = computed(() =>
+  selectedSession.value ? sessionKey(selectedSession.value) : '',
+)
+
 const ready = computed(() => loginState.value.kind === 'ready')
 const booting = computed(
   () => loginState.value.kind === 'initializing' || loginState.value.kind === 'login-pending',
@@ -196,6 +200,65 @@ const threadItems = computed<ThreadItem[]>(() => {
   return items
 })
 
+const messageEntrances = shallowRef<ReadonlySet<string>>(new Set())
+let trackedThreadKey = ''
+let historyLoaded = false
+let loadStarted = false
+let seenKeys: string[] = []
+let seenMaxMsgId = 0
+
+function rememberMessages(list: readonly WL_IDbMsgData[]): void {
+  seenKeys = list.map((message) => message.combo_id)
+  for (const message of list) {
+    if (message.msgId > seenMaxMsgId) seenMaxMsgId = message.msgId
+  }
+}
+
+watch(
+  [sessionThreadKey, historyLoading, messages, historyError],
+  ([threadKey, loading, list, error]) => {
+    if (threadKey !== trackedThreadKey) {
+      trackedThreadKey = threadKey
+      historyLoaded = false
+      loadStarted = false
+      seenKeys = []
+      seenMaxMsgId = 0
+      if (messageEntrances.value.size > 0) messageEntrances.value = new Set()
+    }
+    if (loading) {
+      loadStarted = true
+      return
+    }
+    if (!historyLoaded) {
+      if (!loadStarted && !error) return
+      historyLoaded = true
+      rememberMessages(list)
+      return
+    }
+    const previous = new Set(seenKeys)
+    let anchorIndex = -1
+    for (let index = list.length - 1; index >= 0; index -= 1) {
+      if (previous.has(list[index].combo_id)) {
+        anchorIndex = index
+        break
+      }
+    }
+    const arrivals: string[] = []
+    for (const [index, message] of list.entries()) {
+      if (previous.has(message.combo_id)) continue
+      if (anchorIndex >= 0 ? index > anchorIndex : message.msgId > seenMaxMsgId) {
+        arrivals.push(message.combo_id)
+      }
+    }
+    rememberMessages(list)
+    if (arrivals.length === 0) return
+    const next = new Set(messageEntrances.value)
+    for (const comboId of arrivals) next.add(comboId)
+    messageEntrances.value = next
+  },
+  { immediate: true },
+)
+
 watch(
   loginState,
   (state) => {
@@ -300,7 +363,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
         </p>
         <button
           type="button"
-          class="mt-6 rounded-small bg-primary px-4 py-2 text-primary-text"
+          class="press mt-6 rounded-small bg-primary px-4 py-2 text-primary-text"
           @click="retry"
         >
           {{ t('translation.retry') }}
@@ -333,6 +396,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
               </div>
               <ChatMessageBubble
                 v-else
+                :class="{ 'chat-message-enter': messageEntrances.has(item.message.combo_id) }"
                 :message="item.message"
                 :data-msg-id="item.message.combo_id"
                 :self="isSelf(item.message)"
@@ -363,7 +427,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
         <button
           v-if="scroll.showScrollButton.value"
           type="button"
-          class="icon-button absolute left-4 bottom-3 h-10 w-10 rounded-full bg-surface-elevated text-text-primary shadow-lg focus-visible:ring-2 focus-visible:ring-chat-accent/40"
+          class="icon-button absolute left-4 bottom-3 h-10 w-10 rounded-full bg-surface-elevated text-text-primary shadow-lg focus-visible:ring-2 focus-visible:ring-chat-accent/40 motion-reduce:active:scale-100"
           :aria-label="t('nav.backToTop')"
           @click="scroll.scrollToBottom()"
         >
@@ -385,3 +449,37 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
     <ChatMediaPreview :state="preview" @close="closePreview" />
   </div>
 </template>
+
+<style>
+.chat-message-enter {
+  animation: chat-message-enter 200ms var(--ease-out);
+}
+
+@keyframes chat-message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes chat-message-enter-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-message-enter {
+    animation: chat-message-enter-fade 200ms var(--ease-out);
+  }
+}
+</style>

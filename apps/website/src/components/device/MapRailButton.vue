@@ -12,7 +12,7 @@ defineProps<{
 const emit = defineEmits<{ click: [] }>()
 
 const railButtonClass =
-  'h-14 min-w-14 max-w-24 px-2 flex flex-col items-center justify-center rounded-xl bg-surface-elevated shadow-lg disabled:opacity-60 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none'
+  'press h-14 min-w-14 max-w-24 px-2 flex flex-col items-center justify-center rounded-xl bg-surface-elevated shadow-lg disabled:opacity-60'
 const railLabelClass =
   'mt-0.5 min-w-0 max-w-full truncate text-center text-small leading-none text-text-primary'
 </script>

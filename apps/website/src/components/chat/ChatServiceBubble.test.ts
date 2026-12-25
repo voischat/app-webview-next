@@ -77,6 +77,7 @@ describe('ChatServiceBubble', () => {
     const image = host.querySelector('img')
     expect(image?.getAttribute('src')).toBe('https://uploads.test/qr.png?x-oss-process=style/hw320')
     expect(image?.getAttribute('alt')).toBe('QR code')
+    expect(image?.classList.contains('press')).toBe(true)
     expect(image?.className).toContain('h-40')
     expect(image?.className).toContain('w-40')
     expect(image?.className).toContain('max-w-full')
@@ -104,6 +105,7 @@ describe('ChatServiceBubble', () => {
     expect(host.textContent).toContain('Image failed to load')
 
     const fallback = host.querySelector('button')
+    expect(fallback?.classList.contains('press')).toBe(true)
     expect(fallback?.className).toContain('h-40')
     expect(fallback?.className).toContain('w-40')
     expect(fallback?.className).toContain('max-w-full')
@@ -187,6 +189,7 @@ describe('ChatServiceBubble', () => {
 
     const button = host.querySelector('button')
     expect(button?.textContent?.trim()).toBe('View location')
+    expect(button?.classList.contains('press')).toBe(true)
     button?.click()
     expect(previewed).toEqual({
       latitude: 30.274085,

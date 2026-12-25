@@ -166,6 +166,9 @@ defineExpose({ focus })
   padding-bottom: 100%;
   background: var(--color-surface-input);
   box-shadow: inset 0 0 0 1.5px var(--color-fill);
+  transition:
+    background-color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
 }
 
 .code-box-frame-focused {

@@ -58,7 +58,7 @@ const initial = computed(() => {
       v-if="src"
       :src="src"
       :alt="alt"
-      class="absolute inset-0 h-full w-full object-cover transition-opacity duration-200"
+      class="absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ease-[var(--ease-out)]"
     />
     <AvatarFallback v-slot="{ state }">
       <span

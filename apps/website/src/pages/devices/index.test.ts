@@ -74,6 +74,20 @@ describe('devices list page', () => {
     expect(host.querySelector('main')?.textContent).toContain('No connected devices.')
   })
 
+  it('gives the header recharge action press feedback and keeps the bind row tint-only', async () => {
+    vi.stubEnv('DEV', true)
+    const { host } = await mountDevicesPage()
+
+    const action = [...host.querySelectorAll<HTMLButtonElement>('header button')].find((button) =>
+      button.textContent?.includes('Devices to recharge'),
+    )
+    expect(action?.classList.contains('press')).toBe(true)
+
+    const bindLink = host.querySelector<HTMLAnchorElement>('a[href="/devices/bind"]')
+    expect(bindLink?.classList.contains('nav-item')).toBe(true)
+    expect(bindLink?.classList.contains('press')).toBe(false)
+  })
+
   it('reveals the connected devices from the top when they load', async () => {
     vi.stubEnv('DEV', false)
     vi.mocked(getConnectedDevices).mockResolvedValueOnce([device(1, 'Alice'), device(2, 'Bob')])

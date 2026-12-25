@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
-import type { AMapClickEvent, AMapMassData, AMapPoint } from '~/composables/useAMap'
+import type { AMapApi, AMapClickEvent, AMapMassData, AMapPoint } from '~/composables/useAMap'
 import type { DeviceFence } from '~/api/device'
 import { boundsOf, circleBounds } from '~/utils/geo/coords'
 import type { MapFocus } from '~/utils/geo/map-focus'
@@ -93,7 +93,25 @@ afterEach(() => {
   active?.host.remove()
   active = null
   loadAMapMock.mockReset()
+  vi.restoreAllMocks()
 })
+
+function stubReducedMotion(matches: boolean): void {
+  // SAFETY: the component reads only matches from the media query list.
+  vi.spyOn(window, 'matchMedia').mockReturnValue({
+    media: '(prefers-reduced-motion: reduce)',
+    matches,
+  } as MediaQueryList)
+}
+
+function spyMapCamera(amap: AMapApi) {
+  const mapProto = amap.Map.prototype
+  return {
+    setZoomAndCenter: vi.spyOn(mapProto, 'setZoomAndCenter'),
+    setBounds: vi.spyOn(mapProto, 'setBounds'),
+    setCenter: vi.spyOn(mapProto, 'setCenter'),
+  }
+}
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
@@ -339,12 +357,73 @@ describe('MapCanvas my-location button', () => {
     )
     for (const control of controls) {
       expect(control).not.toBeNull()
-      expect(control?.classList.contains('transition-transform')).toBe(true)
-      expect(control?.classList.contains('duration-150')).toBe(true)
-      expect(control?.classList.contains('ease-[var(--ease-out)]')).toBe(true)
-      expect(control?.classList.contains('active:scale-[0.97]')).toBe(true)
-      expect(control?.classList.contains('motion-reduce:transition-none')).toBe(true)
+      const tokens = (control?.getAttribute('class') ?? '').split(/\s+/).filter(Boolean)
+      expect(tokens).toContain('press')
+      expect(tokens).not.toContain('transition-transform')
+      expect(tokens).not.toContain('motion-reduce:transition-none')
     }
+  })
+})
+
+describe('MapCanvas reduced-motion camera', () => {
+  const TWO_POINTS = [
+    { lng: 116.39, lat: 39.9 },
+    { lng: 116.41, lat: 39.92 },
+  ]
+
+  it('moves the camera instantly when reduced motion is preferred', async () => {
+    stubReducedMotion(true)
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const camera = spyMapCamera(fake.amap)
+    const { focus } = mountMapCanvas({ me: { lng: 116.4, lat: 39.91 } })
+    await flush()
+
+    focus.value = pointFocus(121.47, 31.23)
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
+    expect(camera.setZoomAndCenter.mock.calls.at(-1)?.[2]).toBe(true)
+
+    focus.value = { kind: 'points', points: TWO_POINTS }
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.bounds).toHaveLength(1)
+    expect(camera.setBounds.mock.calls.at(-1)?.[1]).toBe(true)
+
+    active!.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
+
+    expect(fake.calls.setCenters.at(-1)).toEqual([116.4, 39.91])
+    expect(camera.setCenter.mock.calls.at(-1)?.[1]).toBe(true)
+  })
+
+  it('keeps the animated camera when reduced motion is not preferred', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const camera = spyMapCamera(fake.amap)
+    const { focus } = mountMapCanvas({ me: { lng: 116.4, lat: 39.91 } })
+    await flush()
+
+    focus.value = pointFocus(121.47, 31.23)
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
+    expect(camera.setZoomAndCenter.mock.calls.at(-1)?.[2]).toBe(false)
+
+    focus.value = { kind: 'points', points: TWO_POINTS }
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.bounds).toHaveLength(1)
+    expect(camera.setBounds.mock.calls.at(-1)?.[1]).toBe(false)
+
+    active!.host.querySelector<HTMLButtonElement>('button[aria-label="My location"]')?.click()
+
+    expect(fake.calls.setCenters.at(-1)).toEqual([116.4, 39.91])
+    expect(camera.setCenter.mock.calls.at(-1)?.[1]).toBe(false)
   })
 })
 

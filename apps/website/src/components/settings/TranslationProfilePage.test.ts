@@ -194,3 +194,32 @@ describe('TranslationProfilePage save errors', () => {
     expect(alertText()).toContain('save failed')
   })
 })
+
+describe('TranslationProfilePage motion contracts', () => {
+  it('presses mode rows through the shared tinted press instead of a color-only snap', async () => {
+    await mountProfile(ITEM, 'friend-type=2')
+
+    const modeControls = [
+      ...document.querySelectorAll<HTMLElement>(
+        'main button[aria-pressed], main a[href*="multi-translation"]',
+      ),
+    ]
+    expect(modeControls).toHaveLength(4)
+    for (const control of modeControls) {
+      expect(control.classList.contains('press-tint')).toBe(true)
+      expect(control.classList.contains('transition-colors')).toBe(false)
+      expect(control.classList.contains('active:scale-[0.97]')).toBe(false)
+    }
+  })
+
+  it('presses the swap control through the shared press shortcut', async () => {
+    await mountProfile({ ...ITEM, skill: 2 }, 'friend-type=2')
+
+    const swap = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Swap source and target languages"]',
+    )
+    expect(swap?.classList.contains('press')).toBe(true)
+    expect(swap?.classList.contains('transition-transform')).toBe(false)
+    expect(swap?.classList.contains('active:scale-[0.97]')).toBe(false)
+  })
+})

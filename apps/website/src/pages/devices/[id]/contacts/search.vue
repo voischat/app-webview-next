@@ -153,7 +153,7 @@ async function confirmApply(): Promise<void> {
               <button
                 v-else
                 type="button"
-                class="ml-2 h-9 flex-none rounded-button bg-primary px-3 text-small text-primary-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
+                class="ml-2 h-9 flex-none rounded-button bg-primary px-3 text-small text-primary-text press"
                 @click="choose(user)"
               >
                 {{ t('device.applyAdd') }}

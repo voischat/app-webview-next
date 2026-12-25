@@ -53,7 +53,7 @@ function handlePreview(): void {
 <template>
   <button
     type="button"
-    class="block max-w-[240px] select-none cursor-pointer overflow-hidden rounded-2xl text-left transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none [-webkit-touch-callout:none]"
+    class="press block max-w-[240px] select-none cursor-pointer overflow-hidden rounded-2xl text-left [-webkit-touch-callout:none]"
     :class="self ? 'bg-chat-accent' : 'bg-surface-field'"
     @click="handlePreview"
   >

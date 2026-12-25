@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, shallowRef } from 'vue'
+import BASE_DRAWER_SOURCE from './BaseDrawer.vue?raw'
 import BaseDrawer from './BaseDrawer.vue'
 
 const SHEET_HEIGHT = 300
@@ -107,6 +108,21 @@ function translateY(): number {
 }
 
 describe('BaseDrawer', () => {
+  it('leaves sheet enter and leave timing to base.css and shortens collapse', () => {
+    expect(BASE_DRAWER_SOURCE).not.toMatch(/\.base-drawer\s*\{\s*transition:/)
+    expect(BASE_DRAWER_SOURCE).toContain(
+      '.base-drawer:not(.sheet-enter-active):not(.sheet-leave-active)',
+    )
+    expect(BASE_DRAWER_SOURCE).toContain('transition: transform 320ms var(--ease-drawer);')
+    expect(BASE_DRAWER_SOURCE).toContain(
+      '.base-drawer-collapsed:not(.sheet-enter-active):not(.sheet-leave-active)',
+    )
+    expect(BASE_DRAWER_SOURCE).toContain('transition: transform 180ms var(--ease-out);')
+    expect(BASE_DRAWER_SOURCE).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.base-drawer:not\(\.sheet-enter-active\):not\(\.sheet-leave-active\)\s*\{\s*transition: none;/,
+    )
+  })
+
   it('names the sheet, renders its content and discloses itself from the grabber', async () => {
     mountDrawer()
     await flush()

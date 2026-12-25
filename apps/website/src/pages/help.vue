@@ -19,7 +19,7 @@ function openBackgroundHelp() {
       <h2 class="section-title mb-4">{{ t('help.backgroundHelp') }}</h2>
       <button
         type="button"
-        class="card w-full flex items-center justify-between text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+        class="card w-full flex items-center justify-between text-left press-tint active:bg-surface-field"
         @click="openBackgroundHelp()"
       >
         <span class="min-w-0 pr-4 text-body break-words">{{ t('help.backgroundHelp') }}</span>
@@ -30,7 +30,7 @@ function openBackgroundHelp() {
       <div class="space-y-3">
         <button
           type="button"
-          class="card w-full flex items-center justify-between text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+          class="card w-full flex items-center justify-between text-left press-tint active:bg-surface-field"
           @click="router.push('/feedback')"
         >
           <span class="min-w-0 pr-4 text-body break-words">{{ t('help.feedback') }}</span>
@@ -38,7 +38,7 @@ function openBackgroundHelp() {
         </button>
         <button
           type="button"
-          class="card w-full flex items-center justify-between text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+          class="card w-full flex items-center justify-between text-left press-tint active:bg-surface-field"
           @click="router.push('/report')"
         >
           <span class="min-w-0 pr-4 text-body break-words">{{ t('help.report') }}</span>

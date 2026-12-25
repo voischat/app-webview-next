@@ -150,8 +150,11 @@ onUnmounted(removeDragListeners)
 </template>
 
 <style scoped>
-.base-drawer {
+.base-drawer:not(.sheet-enter-active):not(.sheet-leave-active) {
   transition: transform 320ms var(--ease-drawer);
+}
+.base-drawer-collapsed:not(.sheet-enter-active):not(.sheet-leave-active) {
+  transition: transform 180ms var(--ease-out);
 }
 .base-drawer-collapsed {
   transform: translateY(calc(100% - 44px));
@@ -160,7 +163,7 @@ onUnmounted(removeDragListeners)
   transform: translateY(100%);
 }
 @media (prefers-reduced-motion: reduce) {
-  .base-drawer {
+  .base-drawer:not(.sheet-enter-active):not(.sheet-leave-active) {
     transition: none;
   }
 }

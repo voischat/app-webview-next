@@ -80,7 +80,7 @@ function onEnter(event: KeyboardEvent): void {
       />
       <button
         type="button"
-        class="flex h-10 w-14 flex-none items-center justify-center rounded-full bg-chat-accent text-chat-accent-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40 motion-reduce:transition-none"
+        class="press flex h-10 w-14 flex-none items-center justify-center rounded-full bg-chat-accent text-chat-accent-text disabled:pointer-events-none disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40"
         :aria-label="t('chat.send')"
         :disabled="sendDisabled"
         @click="onSubmit"
@@ -91,7 +91,7 @@ function onEnter(event: KeyboardEvent): void {
     <div class="flex items-center pt-2">
       <button
         type="button"
-        class="icon-button h-9 w-9 focus-visible:ring-2 focus-visible:ring-chat-accent/40"
+        class="icon-button h-9 w-9 focus-visible:ring-2 focus-visible:ring-chat-accent/40 motion-reduce:active:scale-100"
         :aria-label="t('chat.sendImage')"
         @click="pick('image')"
       >
@@ -99,7 +99,7 @@ function onEnter(event: KeyboardEvent): void {
       </button>
       <button
         type="button"
-        class="icon-button ml-2 h-9 w-9 focus-visible:ring-2 focus-visible:ring-chat-accent/40"
+        class="icon-button ml-2 h-9 w-9 focus-visible:ring-2 focus-visible:ring-chat-accent/40 motion-reduce:active:scale-100"
         :aria-label="t('chat.sendFile')"
         @click="pick('file')"
       >
@@ -108,7 +108,7 @@ function onEnter(event: KeyboardEvent): void {
     </div>
     <button
       type="button"
-      class="absolute bottom-full right-4 mb-3 flex h-14 w-14 flex-none touch-none select-none items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40 motion-reduce:transition-none [-webkit-touch-callout:none]"
+      class="press-tint absolute bottom-full right-4 mb-3 flex h-14 w-14 flex-none touch-none select-none items-center justify-center rounded-full disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40 [-webkit-touch-callout:none]"
       :class="
         pttStatus === 'recording'
           ? 'bg-danger text-danger-text'

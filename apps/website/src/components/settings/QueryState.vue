@@ -37,7 +37,7 @@ const sessionExpired = computed(() => isSessionExpiredError(props.error))
       <p class="break-words text-body text-danger">{{ errorMessage }}</p>
       <button
         type="button"
-        class="mt-4 rounded-small bg-primary px-4 py-2 text-primary-text"
+        class="mt-4 rounded-small bg-primary px-4 py-2 text-primary-text press"
         @click="canClosePage ? closePage() : $emit('retry')"
       >
         {{ canClosePage ? t('modal.close') : t('translation.retry') }}
@@ -52,7 +52,7 @@ const sessionExpired = computed(() => isSessionExpiredError(props.error))
         <p class="break-words text-center text-body text-danger">{{ errorMessage }}</p>
         <button
           type="button"
-          class="mt-6 rounded-small bg-primary px-4 py-2 text-primary-text"
+          class="mt-6 rounded-small bg-primary px-4 py-2 text-primary-text press"
           @click="closePage()"
         >
           {{ t('modal.close') }}

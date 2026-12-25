@@ -55,7 +55,7 @@ const animating = computed(() => props.playing && !props.paused)
 <template>
   <button
     type="button"
-    class="flex h-9 w-9 flex-none items-center justify-center rounded-full border-2 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40 motion-reduce:transition-none"
+    class="press flex h-9 w-9 flex-none items-center justify-center rounded-full border-2 disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40"
     :class="
       self
         ? 'border-chat-accent-text text-chat-accent-text'

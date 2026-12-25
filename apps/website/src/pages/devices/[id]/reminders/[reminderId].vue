@@ -346,7 +346,7 @@ const headerTitle = computed(() =>
       <template #action>
         <button
           type="button"
-          class="min-w-[4.5rem] whitespace-nowrap text-right text-header font-medium text-primary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-50 motion-reduce:transition-none"
+          class="min-w-[4.5rem] whitespace-nowrap text-right text-header font-medium text-primary press disabled:opacity-50"
           :disabled="saveMutation.isLoading.value"
           @click="save"
         >
@@ -386,7 +386,11 @@ const headerTitle = computed(() =>
 
         <div class="mt-4 space-y-3">
           <template v-for="row in formRows" :key="row.key">
-            <button type="button" class="min-h-14 w-full nav-item" @click="openRow(row)">
+            <button
+              type="button"
+              class="min-h-14 w-full panel-row rounded-standard bg-surface-elevated text-body press-tint active:bg-surface-field"
+              @click="openRow(row)"
+            >
               <span>{{ row.label }}</span>
               <span class="ml-3 min-w-0 flex items-center text-text-secondary">
                 <span class="truncate">{{ rowText(row) }}</span>
@@ -438,7 +442,7 @@ const headerTitle = computed(() =>
         >
           <span class="text-body">{{ option.text }}</span>
           <span
-            class="radio"
+            class="radio transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none"
             :class="option.value === activeRow?.current() ? 'radio-on' : 'radio-off'"
             aria-hidden="true"
           />

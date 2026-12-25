@@ -41,7 +41,7 @@ function onSearchKeydown(event: KeyboardEvent): void {
         ref="input"
         v-model="model"
         type="search"
-        class="h-10 w-full text-ellipsis rounded-standard bg-surface-field pl-11 text-body text-text-primary outline-none opacity-75 transition-opacity placeholder:text-text-secondary focus:opacity-100 motion-reduce:transition-none"
+        class="h-10 w-full text-ellipsis rounded-standard bg-surface-field pl-11 text-body text-text-primary outline-none opacity-75 transition-opacity duration-150 ease-[var(--ease-out)] placeholder:text-text-secondary focus:opacity-100 motion-reduce:transition-none"
         :class="clearable ? 'pr-11' : 'pr-4'"
         :placeholder="placeholder"
         :aria-label="placeholder"
@@ -67,7 +67,7 @@ function onSearchKeydown(event: KeyboardEvent): void {
     </div>
     <button
       type="submit"
-      class="ml-3 h-10 flex-none rounded-standard bg-primary px-4 text-header font-medium text-primary-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none disabled:bg-primary-disabled disabled:text-primary-disabled-text"
+      class="press ml-3 h-10 flex-none rounded-standard bg-primary px-4 text-header font-medium text-primary-text disabled:bg-primary-disabled disabled:text-primary-disabled-text"
       :disabled="disabled"
     >
       {{ t('device.search') }}

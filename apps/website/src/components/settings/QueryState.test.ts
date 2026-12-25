@@ -208,4 +208,25 @@ describe('QueryState state table', () => {
       [...host.querySelectorAll('button')].map((button) => button.textContent?.trim()),
     ).toContain('Try again')
   })
+
+  it('presses the inline failure action through the shared press shortcut', () => {
+    const host = mountState({ status: 'error', optional: false, empty: false })
+    const buttons = [...host.querySelectorAll('button')]
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]?.classList.contains('press')).toBe(true)
+    expect(buttons[0]?.classList.contains('transition-transform')).toBe(false)
+    expect(buttons[0]?.classList.contains('active:scale-[0.97]')).toBe(false)
+  })
+
+  it('presses the close-only overlay action through the shared press shortcut', () => {
+    mountState(
+      { status: 'error', optional: false, empty: false },
+      () => {},
+      new WeilaApiError(31, '', 'Your session has expired. Please reopen the page.'),
+    )
+    const button = document.body.querySelector('.fixed.inset-0 button')
+    expect(button?.classList.contains('press')).toBe(true)
+    expect(button?.classList.contains('transition-transform')).toBe(false)
+    expect(button?.classList.contains('active:scale-[0.97]')).toBe(false)
+  })
 })

@@ -192,3 +192,35 @@ describe('translation setting modal messages', () => {
     expect(alerts[0]?.textContent).toContain('save failed')
   })
 })
+
+describe('translation setting modal motion contracts', () => {
+  it('presses mode rows through the shared tinted press and the swap control through press', async () => {
+    mounted = await mountPage(
+      {
+        render: () => h(TranslationSettingModal, { item: MEMBER, languages: ['zh-CN', 'en-US'] }),
+      },
+      { path: '/modal', url: '/modal' },
+    )
+    await flush()
+    await flush()
+
+    const modeButtons = [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        '[data-slot="dialog-content"] button[aria-pressed]',
+      ),
+    ]
+    expect(modeButtons).toHaveLength(4)
+    for (const button of modeButtons) {
+      expect(button.classList.contains('press-tint')).toBe(true)
+      expect(button.classList.contains('transition-colors')).toBe(false)
+      expect(button.classList.contains('active:scale-[0.97]')).toBe(false)
+    }
+
+    const swap = document.querySelector<HTMLButtonElement>(
+      '[data-slot="dialog-content"] button[aria-label="Swap source and target languages"]',
+    )
+    expect(swap?.classList.contains('press')).toBe(true)
+    expect(swap?.classList.contains('transition-transform')).toBe(false)
+    expect(swap?.classList.contains('active:scale-[0.97]')).toBe(false)
+  })
+})

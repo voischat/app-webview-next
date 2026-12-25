@@ -51,7 +51,7 @@ function confirmUrl(): void {
         <button
           v-if="back !== false"
           type="button"
-          class="h-11 w-11 flex items-center justify-center"
+          class="press h-11 w-11 flex items-center justify-center"
           :aria-label="t('nav.back')"
           @click="goBack()"
         >
@@ -62,7 +62,7 @@ function confirmUrl(): void {
       <button
         v-else-if="debugPreview"
         type="button"
-        class="page-title min-w-0 flex-1 truncate px-2 text-center"
+        class="press page-title min-w-0 flex-1 truncate px-2 text-center"
         :title="title"
         aria-haspopup="dialog"
         @click="openUrlDialog"
