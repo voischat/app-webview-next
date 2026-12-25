@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
-import type { AMapClickEvent, AMapMassData, AMapPoint } from '~/composables/useAMap'
+import type { AMapClickEvent, AMapMassData, AMapOverlay, AMapPoint } from '~/composables/useAMap'
 import type { DeviceFence } from '~/api/device'
 import type { TrackMapPoint } from '~/utils/geo/track'
 import MapCanvas from './MapCanvas.vue'
@@ -92,6 +92,8 @@ function mountMapCanvas(initial: {
   center?: AMapPoint
   focus?: AMapPoint | AMapPoint[] | null
   focusInsets?: { top: number; bottom: number }
+  focusCircle?: { lng: number; lat: number; radius: number } | null
+  focusCircleNonce?: number
   editing?: boolean
   bottomInset?: number
   fitNonce?: number
@@ -100,6 +102,10 @@ function mountMapCanvas(initial: {
   const markerAvatar = shallowRef<string | null>(initial.markerAvatar ?? null)
   const markerName = shallowRef<string | undefined>(initial.markerName)
   const focus = shallowRef<AMapPoint | AMapPoint[] | null>(initial.focus ?? null)
+  const focusCircle = shallowRef<{ lng: number; lat: number; radius: number } | null>(
+    initial.focusCircle ?? null,
+  )
+  const focusCircleNonce = shallowRef(initial.focusCircleNonce ?? 0)
   const me = shallowRef<AMapPoint | null>(initial.me ?? null)
   const trackPoints = shallowRef<TrackMapPoint[]>(initial.track ?? [])
   const points = shallowRef<TrackMapPoint[] | undefined>(initial.points)
@@ -114,6 +120,7 @@ function mountMapCanvas(initial: {
   const meClicks: number[] = []
   const myLocationClicks: number[] = []
   const fenceClicks: number[] = []
+  const oldFenceClicks: number[] = []
   const deviceClicks: number[] = []
   const trackSelections: number[] = []
   const picks: AMapPoint[] = []
@@ -137,6 +144,8 @@ function mountMapCanvas(initial: {
         selectedTrackIndex: selectedTrackIndex.value,
         focus: focus.value,
         focusInsets: initial.focusInsets,
+        focusCircle: focusCircle.value,
+        focusCircleNonce: focusCircleNonce.value,
         editing: editing.value,
         bottomInset: bottomInset.value,
         fitNonce: fitNonce.value,
@@ -146,6 +155,7 @@ function mountMapCanvas(initial: {
         onMyLocationClick: () => myLocationClicks.push(0),
         onDeviceMarkerClick: () => deviceClicks.push(0),
         onFenceClick: () => fenceClicks.push(0),
+        onOldFenceClick: () => oldFenceClicks.push(0),
         onPick: (point: AMapPoint) => picks.push(point),
         onMapInteraction: () => interactions.push(0),
       }),
@@ -166,12 +176,15 @@ function mountMapCanvas(initial: {
     meClicks,
     myLocationClicks,
     fenceClicks,
+    oldFenceClicks,
     deviceClicks,
     trackSelections,
     picks,
     interactions,
     center,
     focus,
+    focusCircle,
+    focusCircleNonce,
     fence,
     fenceFrom,
     bottomInset,
@@ -1293,6 +1306,127 @@ describe('MapCanvas fence editor', () => {
     expect(head()?.textContent).toBe('Front gate')
   })
 })
+
+describe('MapCanvas old fence', () => {
+  const OLD = { lng: 116.39, lat: 39.9, radius: 500 }
+
+  function oldCircleCall(fake: FakeAmapCalls) {
+    return fake.circleCalls.find((call) => call.options.strokeColor === '#6b6b6c')
+  }
+
+  function oldPinCall(fake: FakeAmapCalls): MarkerCall | undefined {
+    return fake.markers.find(
+      (marker) =>
+        marker.title === '' && marker.position[0] === OLD.lng && marker.position[1] === OLD.lat,
+    )
+  }
+
+  it('emits old-fence-click from the old circle and the dimmed old pin without bubbling', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { oldFenceClicks } = mountMapCanvas({
+      fence: FENCE,
+      fenceFrom: OLD,
+      editing: true,
+    })
+    await flush()
+
+    const circle = oldCircleCall(fake.calls)
+    expect(circle?.options.bubble).toBe(false)
+    expect(circle?.clickHandlers).toHaveLength(1)
+    circle?.clickHandlers[0]?.()
+    expect(oldFenceClicks).toHaveLength(1)
+
+    const pin = oldPinCall(fake.calls)
+    expect(pin?.bubble).toBe(false)
+    expect(pin?.clickHandlers).toHaveLength(1)
+    pin?.clickHandlers[0]?.()
+    expect(oldFenceClicks).toHaveLength(2)
+  })
+
+  it('fits the old fence circle when focusCircle targets it', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focusCircle, focusCircleNonce } = mountMapCanvas({
+      fence: FENCE,
+      fenceFrom: OLD,
+      editing: true,
+      bottomInset: 320,
+    })
+    await flush()
+
+    focusCircle.value = { ...OLD }
+    focusCircleNonce.value += 1
+    await nextTick()
+
+    const fitted = fittedCircle(fake.calls)
+    expect(fitted?.call.options.center).toEqual([OLD.lng, OLD.lat])
+    expect(fitted?.call.options.radius).toBe(OLD.radius)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+  })
+
+  it('fits the preview circle when focusCircle targets it', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { focusCircle, focusCircleNonce } = mountMapCanvas({
+      fence: FENCE,
+      fenceFrom: OLD,
+      editing: true,
+      bottomInset: 320,
+    })
+    await flush()
+
+    focusCircle.value = { lng: FENCE.lng, lat: FENCE.lat, radius: FENCE.radius }
+    focusCircleNonce.value += 1
+    await nextTick()
+
+    const fitted = fittedCircle(fake.calls)
+    expect(fitted?.call.options.center).toEqual([FENCE.lng, FENCE.lat])
+    expect(fitted?.call.options.radius).toBe(FENCE.radius)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 320, 40, 40])
+  })
+
+  it('ignores the old-fence tap that follows a long-press pick', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { oldFenceClicks, picks } = mountMapCanvas({
+      fence: FENCE,
+      fenceFrom: OLD,
+      editing: true,
+    })
+    await flush()
+    const container = mapContainer()
+
+    vi.useFakeTimers()
+    try {
+      clickMap(container, 'mousedown', 100, 100)
+      vi.advanceTimersByTime(550)
+      expect(picks).toHaveLength(1)
+      oldCircleCall(fake.calls)?.clickHandlers[0]?.()
+      expect(oldFenceClicks).toHaveLength(0)
+
+      clickMap(window, 'mouseup', 100, 100)
+      clickMap(container, 'mousedown', 100, 100)
+      clickMap(window, 'mouseup', 100, 100)
+      oldCircleCall(fake.calls)?.clickHandlers[0]?.()
+      expect(oldFenceClicks).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+interface FakeCircleOverlay extends AMapOverlay {
+  call: { options: { center?: [number, number]; radius?: number } }
+}
+
+function fittedCircle(calls: FakeAmapCalls): FakeCircleOverlay | null {
+  const overlay = calls.fits.at(-1)?.[0]
+  if (!overlay || !('call' in overlay)) return null
+  // SAFETY: the test fake's Circle instances keep their constructor options on `call`.
+  return overlay as FakeCircleOverlay
+}
 
 function markerElement(marker: MarkerCall | undefined): HTMLElement {
   const content = marker?.content

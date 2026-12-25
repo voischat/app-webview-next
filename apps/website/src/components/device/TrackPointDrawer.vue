@@ -2,6 +2,7 @@
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDrawer from '~/components/BaseDrawer.vue'
+import { useListReveal } from '~/composables/useListReveal'
 import { formatTrackPoint, formatTrackTime, type TrackMapPoint } from '~/utils/geo/track'
 
 const props = defineProps<{
@@ -38,6 +39,8 @@ const rows = computed<PointRow[]>(() =>
     coordinates: formatTrackPoint(point),
   })),
 )
+
+const { revealing, revealStyle } = useListReveal(() => (open.value ? rows.value : []))
 
 const countLabel = computed(() => {
   const count = rows.value.length
@@ -137,14 +140,18 @@ watch(open, async (isOpen) => {
         @scroll.passive="onScrollerScroll"
       >
         <div>
-          <ul v-if="rows.length">
+          <ul v-if="rows.length" :class="{ 'list-reveal': revealing }">
             <li
               v-if="renderedWindow.start > 0"
               data-track-spacer="top"
               :style="{ height: `${topSpacerHeight}px` }"
               aria-hidden="true"
             />
-            <li v-for="row in renderedRows" :key="row.index">
+            <li
+              v-for="row in renderedRows"
+              :key="row.index"
+              :style="revealStyle(row.index - renderedWindow.start)"
+            >
               <button
                 type="button"
                 data-track-row

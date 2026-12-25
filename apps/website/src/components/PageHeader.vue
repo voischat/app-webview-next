@@ -47,7 +47,7 @@ function confirmUrl(): void {
     class="sticky top-0 z-10 min-h-14 flex items-center bg-surface pt-[env(safe-area-inset-top,0px)]"
   >
     <div class="flex h-14 min-w-0 flex-1 items-center">
-      <div class="flex w-18 flex-none items-center pl-7">
+      <div class="flex w-24 flex-none items-center pl-7">
         <button
           v-if="back !== false"
           type="button"
@@ -74,11 +74,11 @@ function confirmUrl(): void {
       </h1>
       <div
         v-if="$slots.action"
-        class="flex min-w-0 max-w-[45%] flex-none items-center justify-end overflow-hidden pl-2 pr-4"
+        class="flex min-w-[6rem] max-w-[45%] flex-none items-center justify-end overflow-hidden pl-2 pr-4"
       >
         <slot name="action" />
       </div>
-      <div v-else-if="!$slots.default" class="w-18 flex-none" />
+      <div v-else-if="!$slots.default" class="w-24 flex-none" />
     </div>
 
     <BaseModal

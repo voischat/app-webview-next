@@ -315,6 +315,35 @@ describe('TrackPointDrawer large lists', () => {
     expect(scroller?.scrollTop).toBe(lastIndex * ROW_HEIGHT - (300 - ROW_HEIGHT) / 2)
     expect(sheet()?.querySelector('[data-track-index="250"]')).toBeNull()
   })
+
+  it('staggers the reveal from the top of the visible window when opened', async () => {
+    const { open } = mountDrawer({ points: manyPoints(LARGE_COUNT), selectedIndex: 250 })
+    open.value = true
+    await nextTick()
+    const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')
+    const selected = sheet()?.querySelector<HTMLElement>('[data-track-index="250"]')
+    Object.defineProperty(scroller!, 'clientHeight', { value: 300, configurable: true })
+    Object.defineProperty(selected!, 'offsetTop', {
+      value: 250 * ROW_HEIGHT,
+      configurable: true,
+    })
+    Object.defineProperty(selected!, 'offsetHeight', { value: ROW_HEIGHT, configurable: true })
+    await flush()
+
+    const list = sheet()?.querySelector<HTMLElement>('ul')
+    expect(list?.classList.contains('list-reveal')).toBe(true)
+    const items = Array.from(list?.children ?? []).filter(
+      (child): child is HTMLElement =>
+        child instanceof HTMLElement && child.getAttribute('aria-hidden') !== 'true',
+    )
+    expect(items).toHaveLength(80)
+    expect(items[0]?.querySelector('[data-track-index]')?.getAttribute('data-track-index')).toBe(
+      '228',
+    )
+    expect(items[0]?.style.getPropertyValue('--reveal-delay')).toBe('0ms')
+    expect(items[1]?.style.getPropertyValue('--reveal-delay')).toBe('24ms')
+    expect(items[79]?.style.getPropertyValue('--reveal-delay')).toBe('240ms')
+  })
 })
 
 describe('TrackPointDrawer count label', () => {

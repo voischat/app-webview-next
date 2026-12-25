@@ -378,26 +378,23 @@ const headerTitle = computed(() =>
             </div>
           </div>
         </template>
-        <FormFieldError :message="contentError || submitError" />
+        <FormFieldError :message="submitError" />
 
         <section class="card reminder-time-card flex items-center justify-center">
           <ReminderTimeWheel v-model="time" />
         </section>
 
         <div class="mt-4 space-y-3">
-          <button
-            v-for="row in formRows"
-            :key="row.key"
-            type="button"
-            class="min-h-14 w-full nav-item"
-            @click="openRow(row)"
-          >
-            <span>{{ row.label }}</span>
-            <span class="ml-3 min-w-0 flex items-center text-text-secondary">
-              <span class="truncate">{{ rowText(row) }}</span>
-              <span class="row-chevron" aria-hidden="true" />
-            </span>
-          </button>
+          <template v-for="row in formRows" :key="row.key">
+            <button type="button" class="min-h-14 w-full nav-item" @click="openRow(row)">
+              <span>{{ row.label }}</span>
+              <span class="ml-3 min-w-0 flex items-center text-text-secondary">
+                <span class="truncate">{{ rowText(row) }}</span>
+                <span class="row-chevron" aria-hidden="true" />
+              </span>
+            </button>
+            <FormFieldError v-if="row.key === 'content'" :message="contentError" />
+          </template>
         </div>
 
         <button

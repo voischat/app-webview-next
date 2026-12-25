@@ -1,11 +1,33 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { getConnectedDevices, type Device } from '~/api/device'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import DevicesPage from './index.vue'
 
 vi.mock('~/api/device', () => ({
   getConnectedDevices: vi.fn(async () => []),
 }))
+
+function device(userId: number, nick: string): Device {
+  return {
+    userId,
+    userNum: String(userId),
+    nick,
+    avatar: '',
+    product: 'VOIS',
+    imei: '860000000000000',
+    version: '1.0.0',
+    sdkVersion: '1.0.0',
+    activatedAt: '2026-01-01 00:00:00',
+    online: true,
+    battery: 80,
+    shareLocation: true,
+    locationSupport: true,
+    reminderSupport: true,
+    emergencySupport: true,
+    simCard: null,
+  }
+}
 
 let mounted: MountedPage | null = null
 
@@ -50,5 +72,20 @@ describe('devices list page', () => {
     expect(host.querySelector('a[href="/devices/bind"]')).toBeNull()
     expect(host.querySelector('main')?.textContent).not.toContain('Add device')
     expect(host.querySelector('main')?.textContent).toContain('No connected devices.')
+  })
+
+  it('reveals the connected devices from the top when they load', async () => {
+    vi.stubEnv('DEV', false)
+    vi.mocked(getConnectedDevices).mockResolvedValueOnce([device(1, 'Alice'), device(2, 'Bob')])
+
+    const { host } = await mountDevicesPage()
+
+    const list = host.querySelector('main ul')
+    expect(list?.classList.contains('list-reveal')).toBe(true)
+    const items = Array.from(host.querySelectorAll<HTMLElement>('main ul > li'))
+    expect(items).toHaveLength(2)
+    expect(items[0]?.textContent).toContain('Alice')
+    expect(items[0]?.style.getPropertyValue('--reveal-delay')).toBe('0ms')
+    expect(items[1]?.style.getPropertyValue('--reveal-delay')).toBe('24ms')
   })
 })

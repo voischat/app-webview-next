@@ -342,10 +342,10 @@ function onCropFailed(): void {
                 </button>
               </div>
             </div>
+            <FormFieldError :message="avatarError" />
             <p class="mt-1 text-small text-text-secondary">
               {{ t('device.activatedAt') }}: {{ device.activatedAt || t('device.notAvailable') }}
             </p>
-            <FormFieldError :message="avatarError" />
           </section>
 
           <section class="mt-2 overflow-hidden panel">

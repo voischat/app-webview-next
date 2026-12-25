@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
@@ -9,6 +8,7 @@ import BaseModal from '~/components/BaseModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import VirtualList from '~/components/VirtualList.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
 import {
@@ -20,9 +20,6 @@ import {
 } from '~/api/device'
 import { userErrorMessage } from '~/utils/user-error'
 
-const PAGE_SIZE = 50
-const SCROLL_THRESHOLD = 240
-
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n({ useScope: 'global' })
@@ -31,7 +28,6 @@ const { showToast } = useToast()
 const selectedIds = shallowRef<number[]>([])
 const confirmationOpen = shallowRef(false)
 const submitError = shallowRef('')
-const visibleCount = shallowRef(PAGE_SIZE)
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 const groupId = computed(() => parseRouteParamId(route.params.groupId))
@@ -58,30 +54,10 @@ const existingIds = computed(
   () => new Set((state.value.data?.members ?? []).map((member) => member.userId)),
 )
 const candidates = computed<Friend[]>(() => state.value.data?.friends ?? [])
-const visibleCandidates = computed(() => candidates.value.slice(0, visibleCount.value))
-watch(candidates, () => {
-  visibleCount.value = PAGE_SIZE
-})
 
 function candidateName(candidate: Friend): string {
   return candidate.nick.trim() || candidate.userNum.trim() || '-'
 }
-
-function nearBottom(): boolean {
-  const scrollHeight = Math.max(
-    document.documentElement.scrollHeight,
-    document.body?.scrollHeight ?? 0,
-  )
-  return window.innerHeight + window.scrollY >= scrollHeight - SCROLL_THRESHOLD
-}
-
-function onScroll(): void {
-  if (visibleCount.value >= candidates.value.length) return
-  if (!nearBottom()) return
-  visibleCount.value += PAGE_SIZE
-}
-
-useEventListener(window, 'scroll', onScroll, { passive: true })
 
 const selectableIds = computed(() =>
   candidates.value
@@ -150,33 +126,41 @@ async function submit(): Promise<void> {
           <p v-if="candidates.length === 0" class="py-12 text-center text-body text-text-secondary">
             {{ t('device.noCandidates') }}
           </p>
-          <div v-else class="panel">
-            <button
-              v-for="candidate in visibleCandidates"
-              :key="candidate.userId"
-              type="button"
-              class="min-h-16 w-full flex items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-50 motion-reduce:transition-none"
-              :disabled="isDisabled(candidate)"
-              @click="toggleCandidate(candidate)"
-            >
-              <Avatar :name="candidateName(candidate)" :src="candidate.avatar" />
-              <span class="min-w-0 ml-3 flex-1">
-                <span class="block truncate text-body">{{ candidateName(candidate) }}</span>
-                <span class="mt-0.5 block truncate text-small text-text-secondary">{{
-                  candidate.userNum
-                }}</span>
-              </span>
-              <span v-if="isDisabled(candidate)" class="ml-2 text-small text-text-secondary">
-                {{ t('device.alreadyMember') }}
-              </span>
-              <span
-                v-else
-                class="radio ml-3"
-                :class="selectedIds.includes(candidate.userId) ? 'radio-on' : 'radio-off'"
-                aria-hidden="true"
-              />
-            </button>
-          </div>
+          <VirtualList
+            v-else
+            :items="candidates"
+            :item-height="72"
+            as="div"
+            item-as="div"
+            class="panel"
+            :item-key="(candidate) => candidate.userId"
+          >
+            <template #default="{ item: candidate }">
+              <button
+                type="button"
+                class="min-h-16 h-full w-full flex items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-50 motion-reduce:transition-none"
+                :disabled="isDisabled(candidate)"
+                @click="toggleCandidate(candidate)"
+              >
+                <Avatar :name="candidateName(candidate)" :src="candidate.avatar" />
+                <span class="min-w-0 ml-3 flex-1">
+                  <span class="block truncate text-body">{{ candidateName(candidate) }}</span>
+                  <span class="mt-0.5 block truncate text-small text-text-secondary">{{
+                    candidate.userNum
+                  }}</span>
+                </span>
+                <span v-if="isDisabled(candidate)" class="ml-2 text-small text-text-secondary">
+                  {{ t('device.alreadyMember') }}
+                </span>
+                <span
+                  v-else
+                  class="radio ml-3"
+                  :class="selectedIds.includes(candidate.userId) ? 'radio-on' : 'radio-off'"
+                  aria-hidden="true"
+                />
+              </button>
+            </template>
+          </VirtualList>
         </template>
       </QueryState>
     </main>

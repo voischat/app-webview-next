@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
-import { useEventListener } from '@vueuse/core'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
@@ -9,6 +8,7 @@ import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import SearchField from '~/components/SearchField.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import VirtualList from '~/components/VirtualList.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { usePageBack } from '~/composables/usePageBack'
 import { useToast } from '~/composables/useToast'
@@ -39,9 +39,6 @@ const { state, refetch: reload } = useQuery({
 })
 
 const keyword = shallowRef('')
-const PAGE_SIZE = 50
-const SCROLL_THRESHOLD = 200
-const visibleCount = shallowRef(PAGE_SIZE)
 
 function byName(left: EmergencyContact, right: EmergencyContact): number {
   return left.name.localeCompare(right.name, 'zh-Hans-CN')
@@ -56,28 +53,10 @@ const visibleContacts = computed(() => {
       contact.name.toLowerCase().includes(query) || contact.number.toLowerCase().includes(query),
   )
 })
-const shownContacts = computed(() => visibleContacts.value.slice(0, visibleCount.value))
 
 function applySearch(): void {
   keyword.value = keyword.value.trim()
 }
-
-function loadMore(): void {
-  if (visibleCount.value >= visibleContacts.value.length) return
-  visibleCount.value += PAGE_SIZE
-}
-
-function onScroll(): void {
-  const root = document.documentElement
-  if (window.innerHeight + window.scrollY < root.scrollHeight - SCROLL_THRESHOLD) return
-  loadMore()
-}
-
-watch(keyword, () => {
-  visibleCount.value = PAGE_SIZE
-})
-
-useEventListener(window, 'scroll', onScroll, { passive: true })
 
 const addMutation = useMutation({
   mutation: (friendId: number) => {
@@ -125,11 +104,19 @@ async function addFriend(friendId: number): Promise<void> {
               {{ t('device.emergencyNeedsDeviceFriend') }}
             </p>
           </template>
-          <ul v-else class="mt-4 overflow-hidden panel">
-            <li v-for="contact in shownContacts" :key="contact.userId">
+          <VirtualList
+            v-else
+            :items="visibleContacts"
+            :item-height="72"
+            as="ul"
+            item-as="li"
+            class="mt-4 overflow-hidden panel"
+            :item-key="(c) => c.userId"
+          >
+            <template #default="{ item: contact }">
               <button
                 type="button"
-                class="min-h-16 w-full flex items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-50 motion-reduce:transition-none"
+                class="min-h-16 h-full w-full flex items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-50 motion-reduce:transition-none"
                 :disabled="addMutation.isLoading.value"
                 @click="addFriend(contact.userId)"
               >
@@ -145,8 +132,8 @@ async function addFriend(friendId: number): Promise<void> {
                   </span>
                 </span>
               </button>
-            </li>
-          </ul>
+            </template>
+          </VirtualList>
         </template>
       </QueryState>
     </main>

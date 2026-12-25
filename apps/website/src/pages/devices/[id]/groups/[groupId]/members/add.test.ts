@@ -74,7 +74,9 @@ async function mountAddMembers(
 }
 
 function candidateRows(host: HTMLElement): HTMLButtonElement[] {
-  return [...host.querySelectorAll<HTMLButtonElement>('.panel > button')]
+  return [
+    ...host.querySelectorAll<HTMLButtonElement>('.panel > :not([aria-hidden="true"]) > button'),
+  ]
 }
 
 function buttonWithText(host: HTMLElement, text: string): HTMLButtonElement {
@@ -147,29 +149,32 @@ describe('add members form errors', () => {
 })
 
 describe('add members long candidate list', () => {
-  it('renders 50 candidates first and extends the window near the page bottom', async () => {
+  it('renders a bounded window with a bottom spacer instead of paginating', async () => {
     const friends = Array.from({ length: 120 }, (_, index) => makeFriend(index))
     const page = await mountAddMembers(friends)
 
-    expect(candidateRows(page.host)).toHaveLength(50)
-    expect(candidateRows(page.host)[49]?.textContent).toContain('好友49')
+    const rows = candidateRows(page.host)
+    const expectedVisible = Math.min(friends.length, Math.ceil(window.innerHeight / 72) + 4)
+    expect(rows).toHaveLength(expectedVisible)
+    expect(rows[expectedVisible - 1]?.textContent).toContain(`好友${expectedVisible - 1}`)
+
+    const bottomSpacer = page.host.querySelector<HTMLElement>(
+      '.panel > [aria-hidden="true"]:last-child',
+    )
+    expect(bottomSpacer?.style.height).toBe(`${(friends.length - expectedVisible) * 72}px`)
 
     window.dispatchEvent(new Event('scroll'))
     await flush()
-    expect(candidateRows(page.host)).toHaveLength(100)
-    expect(candidateRows(page.host)[99]?.textContent).toContain('好友99')
-
-    window.dispatchEvent(new Event('scroll'))
-    await flush()
-    expect(candidateRows(page.host)).toHaveLength(120)
+    expect(candidateRows(page.host)).toHaveLength(expectedVisible)
   })
 
   it('selects every selectable candidate across the full unwindowed list', async () => {
-    const friends = Array.from({ length: 60 }, (_, index) => makeFriend(index))
+    const friends = Array.from({ length: 120 }, (_, index) => makeFriend(index))
     const page = await mountAddMembers(friends, [makeExistingMember(1000)])
     apiMocks.addGroupMembers.mockResolvedValue(undefined)
 
-    expect(candidateRows(page.host)).toHaveLength(50)
+    const rows = candidateRows(page.host)
+    expect(rows).toHaveLength(Math.min(friends.length, Math.ceil(window.innerHeight / 72) + 4))
 
     buttonWithText(page.host, '全选').click()
     await flush()
@@ -181,9 +186,9 @@ describe('add members long candidate list', () => {
 
     expect(apiMocks.addGroupMembers).toHaveBeenCalledTimes(1)
     const memberIds = apiMocks.addGroupMembers.mock.calls[0]?.[2] ?? []
-    expect(memberIds).toHaveLength(59)
+    expect(memberIds).toHaveLength(119)
     expect(memberIds).not.toContain(1000)
-    expect(memberIds).toContain(1059)
+    expect(memberIds).toContain(1119)
   })
 
   it('renders a fallback name for a candidate with a blank nick', async () => {

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick } from 'vue'
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
+import type { AMapOverlay } from '~/composables/useAMap'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { installJsdomStubs } from '~/test/jsdom'
@@ -138,6 +139,17 @@ function markerText(marker: MarkerCall | undefined): string {
   return content instanceof HTMLElement ? (content.textContent?.trim() ?? '') : ''
 }
 
+interface FakeCircleOverlay extends AMapOverlay {
+  call: { options: { center?: [number, number]; radius?: number } }
+}
+
+function fittedCircle(fake: ReturnType<typeof createFakeAmap>): FakeCircleOverlay | null {
+  const overlay = fake.calls.fits.at(-1)?.[0]
+  if (!overlay || !('call' in overlay)) return null
+  // SAFETY: the test fake's Circle instances keep their constructor options on `call`.
+  return overlay as FakeCircleOverlay
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((done) => {
@@ -204,6 +216,11 @@ function longPressPick(
   } finally {
     vi.useRealTimers()
   }
+}
+
+function tapMap(): void {
+  clickMap(mapContainer(), 'mousedown', 0, 0)
+  clickMap(window, 'mouseup', 0, 0)
 }
 
 function tabLabels(): string[] {
@@ -813,14 +830,14 @@ describe('fence editor old location tab', () => {
       'My location',
       'Device location',
       'Fence location',
-      'Electronic fence (old)',
+      'Fence location (old)',
     ])
 
-    selectTab('Electronic fence (old)')
+    selectTab('Fence location (old)')
     await flush()
 
     const panel = drawerRegion()
-    expect(panel?.getAttribute('aria-label')).toBe('Electronic fence (old)')
+    expect(panel?.getAttribute('aria-label')).toBe('Fence location (old)')
     expect(tabAddress()).toBe('广东省深圳市龙岗区坂田街道神舟天运大厦')
     expect(
       [...(tabpanel?.querySelectorAll('dt') ?? [])].map((dt) => dt.textContent?.trim()),
@@ -842,7 +859,7 @@ describe('fence editor old location tab', () => {
     await flush()
 
     expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
-    expect(mounted?.host.textContent).not.toContain('Electronic fence (old)')
+    expect(mounted?.host.textContent).not.toContain('Fence location (old)')
   })
 
   it('falls back to five-decimal coordinates on the old tab while the address lookup fails', async () => {
@@ -850,11 +867,166 @@ describe('fence editor old location tab', () => {
     await enterEdit()
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
-    selectTab('Electronic fence (old)')
+    selectTab('Fence location (old)')
     await flush()
     await flush()
 
     expect(tabAddress()).toBe('114.06100, 22.64800')
+  })
+
+  function oldCircle(fake: ReturnType<typeof createFakeAmap>) {
+    return fake.calls.circleCalls.filter((call) => call.options.strokeColor === '#6b6b6c').at(-1)
+  }
+
+  function oldPin(fake: ReturnType<typeof createFakeAmap>): MarkerCall | undefined {
+    return fake.calls.markers.find(
+      (marker) =>
+        marker.title === '' &&
+        marker.position[0] === STORED.lng &&
+        marker.position[1] === STORED.lat,
+    )
+  }
+
+  it('fits the old fence circle when the old tab is selected', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+    const fitsBefore = fake.calls.fits.length
+
+    selectTab('Fence location (old)')
+    await flush()
+
+    expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
+    const fitted = fittedCircle(fake)
+    expect(fitted?.call.options.center).toEqual([STORED.lng, STORED.lat])
+    expect(fitted?.call.options.radius).toBe(STORED.radius)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
+    expect(fake.calls.fitImmediate.at(-1)).toBe(false)
+  })
+
+  it('keeps the preview circle and dashed line while the old tab is active', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+
+    selectTab('Fence location (old)')
+    await flush()
+
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location (old)')
+    expect(fake.calls.polylines).toBeGreaterThanOrEqual(1)
+    const lastCircle = fake.calls.circleCalls.at(-1)
+    expect(lastCircle?.options.center).toEqual([114.07, 22.65])
+    expect(lastCircle?.options.strokeColor).toBe('#00FF00')
+    expect(oldCircle(fake)?.options.center).toEqual([STORED.lng, STORED.lat])
+  })
+
+  it('opens the old tab and fits the old fence when the old circle is tapped without touching the pending pick', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+    const circle = oldCircle(fake)
+    expect(circle?.clickHandlers).toHaveLength(1)
+
+    tapMap()
+    circle?.clickHandlers[0]?.()
+    await flush()
+
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location (old)')
+    const fitted = fittedCircle(fake)
+    expect(fitted?.call.options.center).toEqual([STORED.lng, STORED.lat])
+    expect(fitted?.call.options.radius).toBe(STORED.radius)
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
+    expect(fake.calls.polylines).toBeGreaterThanOrEqual(1)
+    expect(drawerButton(fenceTabpanel(), 'Save')).toBeUndefined()
+  })
+
+  it('opens the old tab from the dimmed old pin as well', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+
+    tapMap()
+    oldPin(fake)?.clickHandlers[0]?.()
+    await flush()
+
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location (old)')
+    expect(fittedCircle(fake)?.call.options.center).toEqual([STORED.lng, STORED.lat])
+  })
+
+  it('makes the old fence circle and dimmed pin tappable without bubbling to the map', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+
+    const circle = oldCircle(fake)
+    expect(circle?.options.bubble).toBe(false)
+    expect(circle?.clickHandlers).toHaveLength(1)
+    const pin = oldPin(fake)
+    expect(pin?.bubble).toBe(false)
+    expect(pin?.clickHandlers).toHaveLength(1)
+  })
+
+  it('keeps a long press inside the old circle as a pick and ignores the follow-up old-fence tap', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+
+    oldCircle(fake)?.clickHandlers[0]?.()
+    await flush()
+
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location')
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
+
+    tapMap()
+    oldCircle(fake)?.clickHandlers[0]?.()
+    await flush()
+
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location (old)')
+  })
+
+  it('fits the preview circle when the fence tab is selected while editing', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+    selectTab('Fence location (old)')
+    await flush()
+
+    selectTab('Fence location')
+    await flush()
+
+    const fitted = fittedCircle(fake)
+    expect(fitted?.call.options.center).toEqual([114.07, 22.65])
+    expect(fitted?.call.options.radius).toBe(300)
+    expect(fake.calls.fitAvoids.at(-1)).toEqual([40, 40, 40, 40])
+  })
+
+  it('fits the old fence again when the drawer re-expands on the old tab', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+    selectTab('Fence location (old)')
+    await flush()
+    drawerRegion()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+    await flush()
+    expect(drawerRegion()?.classList.contains('base-drawer-collapsed')).toBe(true)
+    const fitsBefore = fake.calls.fits.length
+
+    drawerRegion()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+    await flush()
+
+    expect(drawerRegion()?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
+    const fitted = fittedCircle(fake)
+    expect(fitted?.call.options.center).toEqual([STORED.lng, STORED.lat])
+    expect(fitted?.call.options.radius).toBe(STORED.radius)
   })
 })
 
@@ -922,14 +1094,14 @@ describe('fence location view and edit loop', () => {
       'My location',
       'Device location',
       'Fence location',
-      'Electronic fence (old)',
+      'Fence location (old)',
     ])
     expect(drawerButton(tabpanel, 'Cancel')).toBeDefined()
     expect(drawerButton(tabpanel, 'Save')).toBeDefined()
 
-    selectTab('Electronic fence (old)')
+    selectTab('Fence location (old)')
     await flush()
-    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Electronic fence (old)')
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location (old)')
     expect(tabAddress()).toBe('114.06100, 22.64800')
 
     selectTab('Fence location')
@@ -965,7 +1137,7 @@ describe('fence location view and edit loop', () => {
     expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
     expect(drawerButton(tabpanel, 'Cancel')).toBeDefined()
     expect(drawerButton(tabpanel, 'Save')).toBeDefined()
-    expect(mounted?.host.textContent).not.toContain('Electronic fence (old)')
+    expect(mounted?.host.textContent).not.toContain('Fence location (old)')
   })
 
   it('leaves the SOS shared view in charge when the fence route carries markers', async () => {

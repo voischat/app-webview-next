@@ -190,7 +190,7 @@ describe('reminder edit time wheel', () => {
 })
 
 describe('reminder form errors', () => {
-  it('renders the empty-content alert inline and opens no modal and toasts nothing', async () => {
+  it('renders the empty-content alert inline under the content row, opens no modal and toasts nothing', async () => {
     const page = await mountReminder('/devices/1/reminders')
 
     buttonWith(page.host, '确定').click()
@@ -198,6 +198,17 @@ describe('reminder form errors', () => {
 
     const alert = page.host.querySelector('[role="alert"]')
     expect(alert?.textContent).toContain('此项不能为空。')
+    const timeCard = page.host.querySelector<HTMLElement>('.reminder-time-card')
+    const contentRow = rowButton(page.host, '内容')
+    if (!alert || !timeCard) throw new Error('alert and time card are missing')
+    expect(page.host.querySelectorAll('[role="alert"]')).toHaveLength(1)
+    expect(
+      timeCard.compareDocumentPosition(contentRow) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      contentRow.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(contentRow.nextElementSibling).toBe(alert.parentElement)
     expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
     expect(showToast).not.toHaveBeenCalled()
     expect(apiMocks.createDeviceReminder).not.toHaveBeenCalled()
@@ -263,16 +274,52 @@ describe('reminder form errors', () => {
     )
   })
 
-  it('shows the network fallback when saving fails with a plain error', async () => {
+  it('shows the network fallback above the time card when saving fails with a plain error', async () => {
     apiMocks.updateDeviceReminder.mockRejectedValue(new Error('Failed to fetch'))
     const page = await mountReminder('/devices/1/reminders/7')
 
     buttonWith(page.host, '确定').click()
     await flush()
 
-    expect(page.host.querySelector('[role="alert"]')?.textContent).toContain(
-      '无法连接服务器，请检查网络后重试。',
-    )
+    const alert = page.host.querySelector('[role="alert"]')
+    const timeCard = page.host.querySelector<HTMLElement>('.reminder-time-card')
+    expect(alert?.textContent).toContain('无法连接服务器，请检查网络后重试。')
+    if (!alert || !timeCard) throw new Error('alert and time card are missing')
+    expect(alert.compareDocumentPosition(timeCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('reminder custom repeat', () => {
+  it('renders the required-days alert under the day chips and clears it on selection', async () => {
+    const page = await mountReminder('/devices/1/reminders')
+
+    rowButton(page.host, '重复').click()
+    await flush()
+    dialogButton('自定义').click()
+    await flush()
+
+    const picker = document.querySelector('[data-slot="dialog-content"]')
+    expect(picker?.querySelectorAll('[aria-pressed]')).toHaveLength(7)
+
+    dialogButton('确认').click()
+    await flush()
+
+    const openPicker = document.querySelector('[data-slot="dialog-content"]')
+    const alert = openPicker?.querySelector('[role="alert"]')
+    const chips = [...(openPicker?.querySelectorAll<HTMLElement>('[aria-pressed]') ?? [])]
+    if (!alert || chips.length === 0) throw new Error('custom day alert or chips are missing')
+    expect(alert.textContent).toContain('请至少选择一天')
+    const lastChip = chips[chips.length - 1]
+    expect(lastChip.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    dialogButton('周一').click()
+    await nextTick()
+    expect(openPicker?.querySelector('[role="alert"]')).toBeNull()
+    dialogButton('确认').click()
+    await flush()
+
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+    expect(rowButton(page.host, '重复').textContent).toContain('周一')
   })
 })
 
