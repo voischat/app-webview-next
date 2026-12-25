@@ -1,6 +1,8 @@
+<script lang="ts">
+let wheelInstanceCount = 0
+</script>
+
 <script setup lang="ts">
-import { bindScrollPicker } from '@ui-sdk/core'
-import { Listbox, ListboxItem } from '@ui-sdk/vue/listbox'
 import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -13,26 +15,24 @@ import {
 } from '~/utils/reminder-time'
 import type { ReminderTimeParts } from '~/utils/reminder-time'
 import {
-  WHEEL_COPY_COUNT,
   WHEEL_ROW_HEIGHT,
-  WHEEL_SINGLE_COPY_COUNT,
-  baseIndexFromRendered,
-  decodeRenderedValue,
-  encodeRenderedValue,
-  middleCopyFor,
-  middleRenderedIndex,
-  renderedWheelOptions,
+  createVelocityTracker,
+  nearestWheelPosition,
+  projectWheelTarget,
+  wheelOffset,
   wheelRowStyle,
+  wrapWheelIndex,
 } from '~/utils/reminder-wheel'
-import type { RenderedWheelOption } from '~/utils/reminder-wheel'
 
 const WHEEL_HEIGHT = 220
 const WHEEL_INSET = (WHEEL_HEIGHT - WHEEL_ROW_HEIGHT) / 2
-const RECENTER_DELAY_MS = 200
-const VISIBLE_MARGIN = 3
+const WHEEL_SETTLE_DELAY_MS = 120
+const VISIBLE_OFFSET_LIMIT = 3.4
 const PERSPECTIVE_PX = 700
 const BLUR_VISIBLE_THRESHOLD = 0.05
 const ROTATION_VISIBLE_THRESHOLD = 0.03
+const DRAG_MOVE_THRESHOLD = 4
+const PAGE_STEP = Math.round(WHEEL_HEIGHT / WHEEL_ROW_HEIGHT) - 1
 
 type ColumnKey = 'period' | 'hour' | 'minute'
 type TemplateRef = Element | ComponentPublicInstance | null
@@ -43,14 +43,25 @@ interface ColumnText {
   optionLabels: string[]
 }
 
-interface WheelOptionView extends RenderedWheelOption {
-  label: string
-}
-
 interface WheelColumnView {
   key: ColumnKey
   label: string
-  options: WheelOptionView[]
+  options: string[]
+}
+
+interface WheelAnimation {
+  from: number
+  to: number
+  start: number | null
+  duration: number
+}
+
+interface DragState {
+  key: ColumnKey
+  pointerId: number
+  startY: number
+  startPosition: number
+  moved: boolean
 }
 
 const COLUMN_KEYS: ColumnKey[] = ['period', 'hour', 'minute']
@@ -61,17 +72,11 @@ const COLUMN_COUNTS = {
   minute: REMINDER_MINUTES.length,
 } satisfies Record<ColumnKey, number>
 
-const COLUMN_COPIES = {
-  period: WHEEL_SINGLE_COPY_COUNT,
-  hour: WHEEL_COPY_COUNT,
-  minute: WHEEL_COPY_COUNT,
-} satisfies Record<ColumnKey, number>
-
-const COLUMN_MIDDLE_COPIES = {
-  period: middleCopyFor(COLUMN_COPIES.period),
-  hour: middleCopyFor(COLUMN_COPIES.hour),
-  minute: middleCopyFor(COLUMN_COPIES.minute),
-} satisfies Record<ColumnKey, number>
+const COLUMN_CYCLIC = {
+  period: false,
+  hour: true,
+  minute: true,
+} satisfies Record<ColumnKey, boolean>
 
 const COLUMN_WIDTH_CLASS = {
   period: 'reminder-time-frame-period',
@@ -81,6 +86,7 @@ const COLUMN_WIDTH_CLASS = {
 
 const model = defineModel<string>({ required: true })
 const { t } = useI18n({ useScope: 'global' })
+const instanceId = (wheelInstanceCount += 1)
 
 const wheelStyle = {
   '--wheel-row-height': `${WHEEL_ROW_HEIGHT}px`,
@@ -108,14 +114,7 @@ const columnText = computed<Record<ColumnKey, ColumnText>>(() => ({
 const columns = computed<WheelColumnView[]>(() =>
   COLUMN_KEYS.map((key) => {
     const text = columnText.value[key]
-    return {
-      key,
-      label: text.label,
-      options: renderedWheelOptions(text.optionLabels.length, COLUMN_COPIES[key]).map((option) => ({
-        ...option,
-        label: text.optionLabels[option.baseIndex] ?? '',
-      })),
-    }
+    return { key, label: text.label, options: text.optionLabels }
   }),
 )
 
@@ -125,42 +124,294 @@ function baseIndexFor(key: ColumnKey, parts: ReminderTimeParts): number {
   return parts.minute
 }
 
-function middleRenderedValue(key: ColumnKey, baseIndex: number): string {
-  return encodeRenderedValue(COLUMN_MIDDLE_COPIES[key], baseIndex)
+function clampValue(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
 }
 
-function initialSelectedValues(value: string) {
-  const parts = parseReminderTime(value)
-  return {
-    period: middleRenderedValue('period', baseIndexFor('period', parts)),
-    hour: middleRenderedValue('hour', baseIndexFor('hour', parts)),
-    minute: middleRenderedValue('minute', baseIndexFor('minute', parts)),
-  } satisfies Record<ColumnKey, string>
+function round2(value: number): number {
+  return Math.round(value * 100) / 100
 }
 
-const selectedValues = shallowRef<Record<ColumnKey, string>>(initialSelectedValues(model.value))
+const initialParts = parseReminderTime(model.value)
+const positions = {
+  period: baseIndexFor('period', initialParts),
+  hour: baseIndexFor('hour', initialParts),
+  minute: baseIndexFor('minute', initialParts),
+} satisfies Record<ColumnKey, number>
+const selectedIndexes = { ...positions }
+
 const keyboardFocus = shallowRef(false)
 let keyboardInput = false
-const columnHolders = new Map<ColumnKey, HTMLElement>()
+const tracker = createVelocityTracker()
 const listboxEls = new Map<ColumnKey, HTMLElement>()
-const pickerCleanups: Array<() => void> = []
-const columnCleanups: Array<() => void> = []
-const recenterTimers = new Map<ColumnKey, Timer>()
-const pendingFrames = new Map<ColumnKey, number>()
+const optionEls = new Map<ColumnKey, HTMLElement[]>()
+const animations = new Map<ColumnKey, WheelAnimation>()
+const wheelTimers = new Map<ColumnKey, Timer>()
+let drag: DragState | null = null
+let suppressClick = false
+let animationFrame = 0
 
-function setColumnHolder(key: ColumnKey, el: TemplateRef): void {
-  if (el instanceof HTMLElement) columnHolders.set(key, el)
-  else columnHolders.delete(key)
+function prefersReducedMotion(): boolean {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 }
 
-const columnRefSetters = {
-  period: (el: TemplateRef) => setColumnHolder('period', el),
-  hour: (el: TemplateRef) => setColumnHolder('hour', el),
-  minute: (el: TemplateRef) => setColumnHolder('minute', el),
-} satisfies Record<ColumnKey, (el: TemplateRef) => void>
+function optionId(key: ColumnKey, index: number): string {
+  return `${instanceId}-${key}-${index}`
+}
 
-function clampIndex(value: number, max: number): number {
-  return Math.min(max, Math.max(0, value))
+function logicalIndexAt(key: ColumnKey, position: number): number {
+  const count = COLUMN_COUNTS[key]
+  if (COLUMN_CYCLIC[key]) return wrapWheelIndex(Math.round(position), count)
+  return clampValue(Math.round(position), 0, count - 1)
+}
+
+function columnTargetAt(key: ColumnKey, position: number): number {
+  const count = COLUMN_COUNTS[key]
+  if (COLUMN_CYCLIC[key]) return Math.round(position)
+  return clampValue(Math.round(position), 0, count - 1)
+}
+
+function renderColumn(key: ColumnKey): void {
+  const options = optionEls.get(key)
+  if (!options) return
+  const count = COLUMN_COUNTS[key]
+  const cyclic = COLUMN_CYCLIC[key]
+  const position = positions[key]
+  for (let index = 0; index < options.length; index += 1) {
+    const option = options[index]
+    if (!option) continue
+    const offset = wheelOffset(index, position, count, cyclic)
+    if (Math.abs(offset) > VISIBLE_OFFSET_LIMIT) {
+      if (option.style.opacity !== '0') option.style.opacity = '0'
+      continue
+    }
+    const style = wheelRowStyle(offset)
+    option.style.opacity = String(style.opacity)
+    option.style.filter = style.blur < BLUR_VISIBLE_THRESHOLD ? '' : `blur(${style.blur}px)`
+    const translate = `translate3d(0, ${round2(WHEEL_INSET + offset * WHEEL_ROW_HEIGHT)}px, 0)`
+    option.style.transform =
+      Math.abs(offset) < ROTATION_VISIBLE_THRESHOLD
+        ? translate
+        : `${translate} perspective(${PERSPECTIVE_PX}px) rotateX(${style.rotation}deg)`
+  }
+}
+
+function syncAccessibility(key: ColumnKey): void {
+  const options = optionEls.get(key)
+  if (!options) return
+  const selected = selectedIndexes[key]
+  for (let index = 0; index < options.length; index += 1) {
+    const option = options[index]
+    if (option) option.setAttribute('aria-selected', index === selected ? 'true' : 'false')
+  }
+  const listbox = listboxEls.get(key)
+  const selectedOption = options[selected]
+  if (listbox && selectedOption) listbox.setAttribute('aria-activedescendant', selectedOption.id)
+}
+
+function emitLogicalChange(key: ColumnKey, baseIndex: number): void {
+  const parts = parseReminderTime(model.value)
+  if (baseIndexFor(key, parts) === baseIndex) return
+  if (key === 'period') {
+    const period = REMINDER_PERIODS[baseIndex]
+    if (period === undefined) return
+    model.value = formatReminderTime({ ...parts, period })
+    return
+  }
+  if (key === 'hour') {
+    const hour = REMINDER_HOURS[baseIndex]
+    if (hour === undefined) return
+    model.value = formatReminderTime({ ...parts, hour })
+    return
+  }
+  const minute = REMINDER_MINUTES[baseIndex]
+  if (minute === undefined) return
+  model.value = formatReminderTime({ ...parts, minute })
+}
+
+function setSelectedIndex(key: ColumnKey, index: number): void {
+  if (selectedIndexes[key] === index) return
+  selectedIndexes[key] = index
+  syncAccessibility(key)
+  emitLogicalChange(key, index)
+}
+
+function clearWheelTimer(key: ColumnKey): void {
+  const timer = wheelTimers.get(key)
+  if (timer === undefined) return
+  clearTimeout(timer)
+  wheelTimers.delete(key)
+}
+
+function scheduleAnimationFrame(): void {
+  if (animationFrame !== 0) return
+  animationFrame = requestAnimationFrame(stepAnimations)
+}
+
+function stepAnimations(now: number): void {
+  animationFrame = 0
+  for (const [key, animation] of animations) {
+    if (animation.start === null) animation.start = now
+    const t = clampValue((now - animation.start) / animation.duration, 0, 1)
+    if (t >= 1) {
+      positions[key] = animation.to
+      animations.delete(key)
+    } else {
+      const eased = 1 - (1 - t) ** 3
+      positions[key] = animation.from + (animation.to - animation.from) * eased
+    }
+    renderColumn(key)
+  }
+  if (animations.size > 0) scheduleAnimationFrame()
+}
+
+function animateColumn(key: ColumnKey, target: number): void {
+  const count = COLUMN_COUNTS[key]
+  const to = COLUMN_CYCLIC[key] ? target : clampValue(target, 0, count - 1)
+  const from = positions[key]
+  animations.delete(key)
+  clearWheelTimer(key)
+  if (Math.abs(to - from) < 0.001 || prefersReducedMotion()) {
+    positions[key] = to
+    renderColumn(key)
+    return
+  }
+  const duration = Math.min(600, Math.max(160, 140 + Math.abs(to - from) * 50))
+  animations.set(key, { from, to, start: null, duration })
+  scheduleAnimationFrame()
+}
+
+function capturePointer(target: EventTarget | null, pointerId: number): void {
+  if (!(target instanceof Element)) return
+  try {
+    target.setPointerCapture(pointerId)
+  } catch {
+    return
+  }
+}
+
+function releasePointer(target: EventTarget | null, pointerId: number): void {
+  if (!(target instanceof Element)) return
+  if (!target.hasPointerCapture(pointerId)) return
+  target.releasePointerCapture(pointerId)
+}
+
+function onPointerDown(key: ColumnKey, event: PointerEvent): void {
+  if (event.button !== 0 || drag) return
+  animations.delete(key)
+  clearWheelTimer(key)
+  suppressClick = false
+  drag = {
+    key,
+    pointerId: event.pointerId,
+    startY: event.clientY,
+    startPosition: positions[key],
+    moved: false,
+  }
+  tracker.reset()
+  tracker.add(event.timeStamp, event.clientY)
+  capturePointer(event.currentTarget, event.pointerId)
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (!drag || drag.pointerId !== event.pointerId) return
+  const { key } = drag
+  const count = COLUMN_COUNTS[key]
+  const dy = event.clientY - drag.startY
+  if (Math.abs(dy) > DRAG_MOVE_THRESHOLD) drag.moved = true
+  const next = drag.startPosition - dy / WHEEL_ROW_HEIGHT
+  positions[key] = COLUMN_CYCLIC[key] ? next : clampValue(next, 0, count - 1)
+  tracker.add(event.timeStamp, event.clientY)
+  renderColumn(key)
+  setSelectedIndex(key, logicalIndexAt(key, positions[key]))
+}
+
+function onPointerEnd(event: PointerEvent): void {
+  if (!drag || drag.pointerId !== event.pointerId) return
+  const { key, moved } = drag
+  const count = COLUMN_COUNTS[key]
+  const cyclic = COLUMN_CYCLIC[key]
+  const velocityPx = event.type === 'pointercancel' ? 0 : tracker.velocity(event.timeStamp)
+  const target = projectWheelTarget(positions[key], velocityPx, WHEEL_ROW_HEIGHT, count, cyclic)
+  releasePointer(event.currentTarget, event.pointerId)
+  drag = null
+  suppressClick = moved
+  setSelectedIndex(key, logicalIndexAt(key, target))
+  animateColumn(key, target)
+}
+
+function onColumnClick(key: ColumnKey, event: MouseEvent): void {
+  if (suppressClick) {
+    suppressClick = false
+    return
+  }
+  const element = event.currentTarget
+  if (!(element instanceof HTMLElement)) return
+  const count = COLUMN_COUNTS[key]
+  const cyclic = COLUMN_CYCLIC[key]
+  const options = optionEls.get(key)
+  const target = event.target
+  const directIndex = target instanceof HTMLElement && options ? options.indexOf(target) : -1
+  let logical: number
+  if (directIndex >= 0) {
+    logical = directIndex
+  } else {
+    const rect = element.getBoundingClientRect()
+    const dy = event.clientY - (rect.top + rect.height / 2)
+    const rowOffset = Math.round(dy / WHEEL_ROW_HEIGHT)
+    const base = logicalIndexAt(key, positions[key])
+    logical = cyclic
+      ? wrapWheelIndex(base + rowOffset, count)
+      : clampValue(base + rowOffset, 0, count - 1)
+  }
+  setSelectedIndex(key, logical)
+  animateColumn(key, nearestWheelPosition(positions[key], logical, count, cyclic))
+}
+
+function onColumnKeydown(key: ColumnKey, event: KeyboardEvent): void {
+  const count = COLUMN_COUNTS[key]
+  const cyclic = COLUMN_CYCLIC[key]
+  const current = selectedIndexes[key]
+  let target: number
+  if (event.key === 'ArrowUp') {
+    target = cyclic ? wrapWheelIndex(current - 1, count) : clampValue(current - 1, 0, count - 1)
+  } else if (event.key === 'ArrowDown') {
+    target = cyclic ? wrapWheelIndex(current + 1, count) : clampValue(current + 1, 0, count - 1)
+  } else if (event.key === 'PageUp') {
+    target = cyclic
+      ? wrapWheelIndex(current - PAGE_STEP, count)
+      : clampValue(current - PAGE_STEP, 0, count - 1)
+  } else if (event.key === 'PageDown') {
+    target = cyclic
+      ? wrapWheelIndex(current + PAGE_STEP, count)
+      : clampValue(current + PAGE_STEP, 0, count - 1)
+  } else if (event.key === 'Home') {
+    target = 0
+  } else if (event.key === 'End') {
+    target = count - 1
+  } else {
+    return
+  }
+  event.preventDefault()
+  setSelectedIndex(key, target)
+  animateColumn(key, nearestWheelPosition(positions[key], target, count, cyclic))
+}
+
+function onColumnWheel(key: ColumnKey, event: WheelEvent): void {
+  event.preventDefault()
+  const count = COLUMN_COUNTS[key]
+  const cyclic = COLUMN_CYCLIC[key]
+  animations.delete(key)
+  clearWheelTimer(key)
+  const next = positions[key] + event.deltaY / WHEEL_ROW_HEIGHT
+  positions[key] = cyclic ? next : clampValue(next, 0, count - 1)
+  renderColumn(key)
+  setSelectedIndex(key, logicalIndexAt(key, positions[key]))
+  const timer = setTimeout(() => {
+    wheelTimers.delete(key)
+    animateColumn(key, columnTargetAt(key, positions[key]))
+  }, WHEEL_SETTLE_DELAY_MS)
+  wheelTimers.set(key, timer)
 }
 
 function onWindowKeydown(): void {
@@ -188,179 +439,36 @@ function onWheelFocusOut(event: FocusEvent): void {
   keyboardFocus.value = false
 }
 
-function keyForListbox(list: HTMLElement): ColumnKey | undefined {
-  for (const key of COLUMN_KEYS) {
-    if (listboxEls.get(key) === list) return key
-  }
-  return undefined
-}
-
-function onWheelKeydown(event: KeyboardEvent): void {
+function onWheelKeydown(): void {
   keyboardInput = true
   keyboardFocus.value = true
-  if (event.key !== 'Home' && event.key !== 'End') return
-  const target = event.target
-  if (!(target instanceof Element)) return
-  const list = target.closest('[role="listbox"]')
-  if (!(list instanceof HTMLElement)) return
-  const key = keyForListbox(list)
-  if (key === undefined) return
-  event.preventDefault()
-  event.stopPropagation()
-  const baseIndex = event.key === 'Home' ? 0 : COLUMN_COUNTS[key] - 1
-  applySelection(key, COLUMN_MIDDLE_COPIES[key], baseIndex)
 }
 
-function setSelectedValue(key: ColumnKey, value: string): void {
-  if (selectedValues.value[key] === value) return
-  selectedValues.value = { ...selectedValues.value, [key]: value }
+function setListbox(key: ColumnKey, element: TemplateRef): void {
+  if (element instanceof HTMLElement) listboxEls.set(key, element)
+  else listboxEls.delete(key)
 }
 
-function clearRecenterTimer(key: ColumnKey): void {
-  const timer = recenterTimers.get(key)
-  if (timer === undefined) return
-  clearTimeout(timer)
-  recenterTimers.delete(key)
-}
-
-function scheduleRecenter(key: ColumnKey): void {
-  clearRecenterTimer(key)
-  const timer = setTimeout(() => {
-    recenterTimers.delete(key)
-    recenterColumn(key)
-  }, RECENTER_DELAY_MS)
-  recenterTimers.set(key, timer)
-}
-
-function updateColumnVisuals(el: HTMLElement): void {
-  const items = el.querySelectorAll<HTMLElement>('.reminder-time-option')
-  if (items.length === 0) return
-  const center = el.scrollTop / WHEEL_ROW_HEIGHT
-  const first = Math.max(0, Math.floor(center) - VISIBLE_MARGIN)
-  const last = Math.min(items.length - 1, Math.ceil(center) + VISIBLE_MARGIN)
-  for (let index = first; index <= last; index += 1) {
-    const item = items[index]
-    if (!item) continue
-    const offset = index - center
-    const style = wheelRowStyle(offset)
-    item.style.opacity = String(style.opacity)
-    item.style.filter = style.blur < BLUR_VISIBLE_THRESHOLD ? '' : `blur(${style.blur}px)`
-    item.style.transform =
-      Math.abs(offset) < ROTATION_VISIBLE_THRESHOLD
-        ? ''
-        : `perspective(${PERSPECTIVE_PX}px) rotateX(${style.rotation}deg)`
-  }
-}
-
-function normalizeScrolledColumn(key: ColumnKey, el: HTMLElement): boolean {
-  const count = COLUMN_COUNTS[key]
-  const copies = COLUMN_COPIES[key]
-  if (copies <= 1) return false
-  const middleCopy = COLUMN_MIDDLE_COPIES[key]
-  const raw = clampIndex(Math.round(el.scrollTop / WHEEL_ROW_HEIGHT), count * copies - 1)
-  const copy = Math.floor(raw / count)
-  if (copy === middleCopy) return false
-  const baseIndex = baseIndexFromRendered(count, raw)
-  el.scrollTop += (middleCopy - copy) * count * WHEEL_ROW_HEIGHT
-  setSelectedValue(key, middleRenderedValue(key, baseIndex))
-  updateColumnVisuals(el)
-  return true
-}
-
-function recenterColumn(key: ColumnKey): void {
-  const el = listboxEls.get(key)
-  if (!el) return
-  const count = COLUMN_COUNTS[key]
-  const copies = COLUMN_COPIES[key]
-  const raw = clampIndex(Math.round(el.scrollTop / WHEEL_ROW_HEIGHT), count * copies - 1)
-  const selected = decodeRenderedValue(selectedValues.value[key], count, copies)
-  const baseIndex = selected?.baseIndex ?? baseIndexFromRendered(count, raw)
-  const middle = middleRenderedIndex(count, baseIndex, copies)
-  if (raw !== middle) {
-    el.scrollTop = middle * WHEEL_ROW_HEIGHT
-    updateColumnVisuals(el)
-  }
-  const value = middleRenderedValue(key, baseIndex)
-  if (selectedValues.value[key] !== value) {
-    selectedValues.value = { ...selectedValues.value, [key]: value }
-  }
-}
-
-function emitLogicalChange(key: ColumnKey, baseIndex: number): void {
-  const parts = parseReminderTime(model.value)
-  if (baseIndexFor(key, parts) === baseIndex) return
-  if (key === 'period') {
-    const period = REMINDER_PERIODS[baseIndex]
-    if (period === undefined) return
-    model.value = formatReminderTime({ ...parts, period })
-    return
-  }
-  if (key === 'hour') {
-    const hour = REMINDER_HOURS[baseIndex]
-    if (hour === undefined) return
-    model.value = formatReminderTime({ ...parts, hour })
-    return
-  }
-  const minute = REMINDER_MINUTES[baseIndex]
-  if (minute === undefined) return
-  model.value = formatReminderTime({ ...parts, minute })
-}
-
-function applySelection(key: ColumnKey, copy: number, baseIndex: number): void {
-  setSelectedValue(key, encodeRenderedValue(copy, baseIndex))
-  if (copy !== COLUMN_MIDDLE_COPIES[key]) scheduleRecenter(key)
-  emitLogicalChange(key, baseIndex)
-}
-
-function onListboxChange(key: ColumnKey, value: string | null | undefined): void {
-  if (value === null || value === undefined) return
-  const decoded = decodeRenderedValue(value, COLUMN_COUNTS[key], COLUMN_COPIES[key])
-  if (decoded === null) return
-  applySelection(key, decoded.copy, decoded.baseIndex)
-}
-
-function onPickerSelect(key: ColumnKey, renderedIndex: number): void {
-  const count = COLUMN_COUNTS[key]
-  const copies = COLUMN_COPIES[key]
-  if (!Number.isInteger(renderedIndex) || renderedIndex < 0 || renderedIndex >= count * copies) {
-    return
-  }
-  const copy = Math.floor(renderedIndex / count)
-  const baseIndex = baseIndexFromRendered(count, renderedIndex)
-  applySelection(key, copy, baseIndex)
-}
-
-function onColumnScroll(key: ColumnKey): void {
-  if (pendingFrames.has(key)) return
-  const frame = requestAnimationFrame(() => {
-    pendingFrames.delete(key)
-    const el = listboxEls.get(key)
-    if (!el) return
-    if (!normalizeScrolledColumn(key, el)) updateColumnVisuals(el)
-  })
-  pendingFrames.set(key, frame)
-}
-
-function attachColumnListeners(key: ColumnKey, list: HTMLElement): void {
-  const handler = () => onColumnScroll(key)
-  list.addEventListener('scroll', handler, { passive: true })
-  columnCleanups.push(() => list.removeEventListener('scroll', handler))
-}
+const columnRefSetters = {
+  period: (element: TemplateRef) => setListbox('period', element),
+  hour: (element: TemplateRef) => setListbox('hour', element),
+  minute: (element: TemplateRef) => setListbox('minute', element),
+} satisfies Record<ColumnKey, (element: TemplateRef) => void>
 
 watch(
   () => model.value,
   (value) => {
     const parts = parseReminderTime(value)
-    const next = { ...selectedValues.value }
-    let changed = false
     for (const key of COLUMN_KEYS) {
       const baseIndex = baseIndexFor(key, parts)
-      const current = decodeRenderedValue(next[key], COLUMN_COUNTS[key], COLUMN_COPIES[key])
-      if (current !== null && current.baseIndex === baseIndex) continue
-      next[key] = middleRenderedValue(key, baseIndex)
-      changed = true
+      if (selectedIndexes[key] === baseIndex) continue
+      animations.delete(key)
+      clearWheelTimer(key)
+      selectedIndexes[key] = baseIndex
+      positions[key] = baseIndex
+      renderColumn(key)
+      syncAccessibility(key)
     }
-    if (changed) selectedValues.value = next
   },
 )
 
@@ -368,23 +476,12 @@ onMounted(() => {
   window.addEventListener('keydown', onWindowKeydown, true)
   window.addEventListener('pointerdown', onWindowPointer, true)
   window.addEventListener('touchstart', onWindowPointer, { capture: true, passive: true })
-  const parts = parseReminderTime(model.value)
   for (const key of COLUMN_KEYS) {
-    const holder = columnHolders.get(key)
-    if (!holder) continue
-    const list = holder.querySelector<HTMLElement>('[role="listbox"]')
+    const list = listboxEls.get(key)
     if (!list) continue
-    listboxEls.set(key, list)
-    const baseIndex = baseIndexFor(key, parts)
-    const middle = middleRenderedIndex(COLUMN_COUNTS[key], baseIndex, COLUMN_COPIES[key])
-    list.scrollTop = middle * WHEEL_ROW_HEIGHT
-    attachColumnListeners(key, list)
-    pickerCleanups.push(
-      bindScrollPicker(list, {
-        onSelect: (renderedIndex) => onPickerSelect(key, renderedIndex),
-      }),
-    )
-    updateColumnVisuals(list)
+    optionEls.set(key, [...list.querySelectorAll<HTMLElement>('[role="option"]')])
+    renderColumn(key)
+    syncAccessibility(key)
   }
 })
 
@@ -392,16 +489,17 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onWindowKeydown, true)
   window.removeEventListener('pointerdown', onWindowPointer, true)
   window.removeEventListener('touchstart', onWindowPointer, true)
-  for (const cleanup of pickerCleanups) cleanup()
-  pickerCleanups.length = 0
-  for (const cleanup of columnCleanups) cleanup()
-  columnCleanups.length = 0
-  for (const timer of recenterTimers.values()) clearTimeout(timer)
-  recenterTimers.clear()
-  for (const frame of pendingFrames.values()) cancelAnimationFrame(frame)
-  pendingFrames.clear()
+  if (animationFrame !== 0) {
+    cancelAnimationFrame(animationFrame)
+    animationFrame = 0
+  }
+  for (const timer of wheelTimers.values()) clearTimeout(timer)
+  wheelTimers.clear()
+  animations.clear()
+  optionEls.clear()
   listboxEls.clear()
-  columnHolders.clear()
+  drag = null
+  suppressClick = false
 })
 </script>
 
@@ -419,27 +517,33 @@ onUnmounted(() => {
     <div
       v-for="column in columns"
       :key="column.key"
-      :ref="columnRefSetters[column.key]"
       class="reminder-time-frame"
       :class="COLUMN_WIDTH_CLASS[column.key]"
     >
-      <Listbox
+      <div
+        :ref="columnRefSetters[column.key]"
         class="reminder-time-column"
-        :keep-in-view="false"
+        role="listbox"
+        tabindex="0"
         :aria-label="column.label"
-        :model-value="selectedValues[column.key]"
-        @update:model-value="onListboxChange(column.key, $event)"
+        @pointerdown="onPointerDown(column.key, $event)"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerEnd"
+        @pointercancel="onPointerEnd"
+        @click="onColumnClick(column.key, $event)"
+        @keydown="onColumnKeydown(column.key, $event)"
+        @wheel="onColumnWheel(column.key, $event)"
       >
-        <ListboxItem
-          v-for="option in column.options"
-          :key="option.value"
+        <div
+          v-for="(optionLabel, index) in column.options"
+          :id="optionId(column.key, index)"
+          :key="index"
           class="reminder-time-option"
-          :value="option.value"
-          :aria-hidden="option.isMiddle ? undefined : 'true'"
+          role="option"
         >
-          {{ option.label }}
-        </ListboxItem>
-      </Listbox>
+          {{ optionLabel }}
+        </div>
+      </div>
     </div>
     <div class="reminder-time-band" aria-hidden="true" />
   </div>
@@ -507,30 +611,25 @@ onUnmounted(() => {
   width: 72px;
 }
 
-:deep(.reminder-time-column) {
+.reminder-time-column {
   position: relative;
-  box-sizing: border-box;
   width: 100%;
   height: var(--wheel-height);
-  padding-top: var(--wheel-inset);
-  padding-bottom: var(--wheel-inset);
-  overflow-y: auto;
-  scroll-snap-type: y mandatory;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  overflow: hidden;
+  touch-action: none;
   outline: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-:deep(.reminder-time-column::-webkit-scrollbar) {
-  display: none;
-}
-
-:deep(.reminder-time-option) {
+.reminder-time-option {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
   height: var(--wheel-row-height);
   line-height: var(--wheel-row-height);
-  scroll-snap-align: center;
   text-align: center;
   white-space: nowrap;
   font-size: 1.25rem;
@@ -539,7 +638,7 @@ onUnmounted(() => {
   color: var(--color-text-primary);
   user-select: none;
   -webkit-user-select: none;
-  outline: none;
-  cursor: pointer;
+  pointer-events: none;
+  transform-origin: 50% 50%;
 }
 </style>

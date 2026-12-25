@@ -3,33 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import type { App, ShallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
-import type { ScrollPickerOptions } from '@ui-sdk/core'
 import { installJsdomStubs } from '~/test/jsdom'
 import ReminderTimeWheel from './ReminderTimeWheel.vue'
-
-const pickerMock = vi.hoisted(() => ({
-  bindScrollPicker: vi.fn(),
-}))
-
-vi.mock('@ui-sdk/core', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@ui-sdk/core')>()),
-  bindScrollPicker: pickerMock.bindScrollPicker,
-}))
 
 installJsdomStubs()
 
 const ROW_HEIGHT = 44
-const RECENTER_WAIT_MS = 260
-const FLUSH_MS = 30
+const WHEEL_HEIGHT = 220
+const RECT_TOP = 100
+const RECT_CENTER = RECT_TOP + WHEEL_HEIGHT / 2
+const SETTLE_WAIT_MS = 150
 
 const originalRequestAnimationFrame = globalThis.requestAnimationFrame
 const originalCancelAnimationFrame = globalThis.cancelAnimationFrame
-
-interface PickerBinding {
-  element: HTMLElement
-  options: ScrollPickerOptions
-  cleanup: ReturnType<typeof vi.fn>
-}
 
 interface MountedWheel {
   app: App
@@ -38,10 +24,15 @@ interface MountedWheel {
   updates: string[]
 }
 
+interface Paint {
+  opacity: string
+  filter: string
+  transform: string
+}
+
 const frames = new Map<number, FrameRequestCallback>()
 let nextFrameId = 0
-let bindings: PickerBinding[] = []
-let active: MountedWheel | null = null
+let mounted: MountedWheel[] = []
 
 function createTestI18n() {
   return createI18n({
@@ -62,18 +53,14 @@ function createTestI18n() {
   })
 }
 
-function flush(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, FLUSH_MS))
-}
-
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-function flushFrames(): void {
+function stepFrames(timestamp: number): void {
   const pending = [...frames.values()]
   frames.clear()
-  for (const callback of pending) callback(0)
+  for (const callback of pending) callback(timestamp)
 }
 
 function mountWheel(initial: string): MountedWheel {
@@ -94,28 +81,21 @@ function mountWheel(initial: string): MountedWheel {
   app.use(createTestI18n())
   app.mount(host)
   const wheel = { app, host, model, updates }
-  active = wheel
+  mounted.push(wheel)
   return wheel
 }
 
 function disposeWheel(wheel: MountedWheel): void {
-  if (active === wheel) active = null
+  const index = mounted.indexOf(wheel)
+  if (index >= 0) mounted.splice(index, 1)
   wheel.app.unmount()
   wheel.host.remove()
 }
 
 beforeEach(() => {
-  bindings = []
-  pickerMock.bindScrollPicker.mockReset()
-  pickerMock.bindScrollPicker.mockImplementation(
-    (element: HTMLElement, options?: ScrollPickerOptions) => {
-      const cleanup = vi.fn()
-      bindings.push({ element, options: options ?? {}, cleanup })
-      return cleanup
-    },
-  )
   frames.clear()
   nextFrameId = 0
+  mounted = []
   globalThis.requestAnimationFrame = (callback: FrameRequestCallback): number => {
     nextFrameId += 1
     frames.set(nextFrameId, callback)
@@ -127,10 +107,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  if (active) disposeWheel(active)
-  active = null
+  for (const wheel of mounted.slice()) disposeWheel(wheel)
+  mounted = []
   frames.clear()
-  bindings = []
+  vi.restoreAllMocks()
   globalThis.requestAnimationFrame = originalRequestAnimationFrame
   globalThis.cancelAnimationFrame = originalCancelAnimationFrame
 })
@@ -145,17 +125,13 @@ function listbox(host: HTMLElement, label: string): HTMLElement {
   return box
 }
 
-function renderedOptions(box: HTMLElement): HTMLElement[] {
+function options(box: HTMLElement): HTMLElement[] {
   return [...box.querySelectorAll<HTMLElement>('[role="option"]')]
 }
 
-function exposedOptions(box: HTMLElement): HTMLElement[] {
-  return renderedOptions(box).filter((option) => option.getAttribute('aria-hidden') !== 'true')
-}
-
-function optionAt(options: HTMLElement[], index: number): HTMLElement {
-  const option = options[index]
-  if (!option) throw new Error(`rendered option ${index} is missing`)
+function optionAt(box: HTMLElement, index: number): HTMLElement {
+  const option = options(box)[index]
+  if (!option) throw new Error(`option ${index} is missing`)
   return option
 }
 
@@ -163,31 +139,69 @@ function labelOf(option: Element): string {
   return option.textContent?.trim() ?? ''
 }
 
-function selectedRenderedOption(box: HTMLElement): HTMLElement {
-  const option = renderedOptions(box).find((item) => item.getAttribute('aria-selected') === 'true')
+function selectedOption(box: HTMLElement): HTMLElement {
+  const option = options(box).find((item) => item.getAttribute('aria-selected') === 'true')
   if (!option) throw new Error('selected option is missing')
   return option
 }
 
 function selectedLabels(host: HTMLElement): string[] {
-  return [
-    ...host.querySelectorAll<HTMLElement>(
-      '[role="option"][aria-selected="true"]:not([aria-hidden="true"])',
-    ),
-  ].map(labelOf)
+  return [...host.querySelectorAll<HTMLElement>('[role="option"][aria-selected="true"]')].map(
+    labelOf,
+  )
 }
 
-function exposedOption(box: HTMLElement, label: string): HTMLElement {
-  const option = exposedOptions(box).find((item) => labelOf(item) === label)
-  if (!option) throw new Error(`${label} option is missing`)
-  return option
+function expectSelected(box: HTMLElement, index: number): void {
+  const all = options(box)
+  const selected = selectedOption(box)
+  expect(selected).toBe(optionAt(box, index))
+  expect(box.getAttribute('aria-activedescendant')).toBe(selected.id)
+  expect(all.filter((item) => item.getAttribute('aria-selected') === 'true')).toHaveLength(1)
+  expect(all.filter((item) => item.getAttribute('aria-selected') === 'false')).toHaveLength(
+    all.length - 1,
+  )
 }
 
-function focusSelected(box: HTMLElement): HTMLElement {
-  const option = selectedRenderedOption(box)
-  option.focus()
-  expect(document.activeElement).toBe(option)
-  return option
+function expectPaint(option: HTMLElement, paint: Paint): void {
+  expect(option.style.opacity).toBe(paint.opacity)
+  expect(option.style.filter).toBe(paint.filter)
+  expect(option.style.transform).toBe(paint.transform)
+}
+
+function stubRect(element: HTMLElement): void {
+  // SAFETY: the tap handler reads only top and height from the rect.
+  vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({
+    top: RECT_TOP,
+    height: WHEEL_HEIGHT,
+  } as DOMRect)
+}
+
+function clickAt(element: HTMLElement, clientY: number): void {
+  element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientY }))
+}
+
+interface PointerInit {
+  clientY: number
+  timeStamp: number
+  pointerId?: number
+  button?: number
+}
+
+function pointerEvent(type: string, init: PointerInit): PointerEvent {
+  const event = new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    button: init.button ?? 0,
+    clientY: init.clientY,
+    pointerId: init.pointerId ?? 1,
+  })
+  Object.defineProperty(event, 'timeStamp', { value: init.timeStamp })
+  return event
+}
+
+function focusElement(element: HTMLElement): void {
+  element.focus()
+  expect(document.activeElement).toBe(element)
 }
 
 function pressKey(target: Element, key: string): KeyboardEvent {
@@ -196,35 +210,23 @@ function pressKey(target: Element, key: string): KeyboardEvent {
   return event
 }
 
-function pickerBinding(host: HTMLElement, label: string): PickerBinding {
-  const element = listbox(host, label)
-  const binding = bindings.find((item) => item.element === element)
-  if (!binding) throw new Error(`${label} picker is not bound`)
-  return binding
-}
-
-function pickWith(host: HTMLElement, label: string, renderedIndex: number): void {
-  const binding = pickerBinding(host, label)
-  const onSelect = binding.options.onSelect
-  if (!onSelect) throw new Error(`${label} picker has no onSelect`)
-  onSelect(renderedIndex, { element: binding.element, event: new Event('scroll') })
-}
-
-function simulateScroll(box: HTMLElement, renderedIndex: number): void {
-  box.scrollTop = renderedIndex * ROW_HEIGHT
-  box.dispatchEvent(new Event('scroll'))
+function wheelEvent(deltaY: number): WheelEvent {
+  return new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true })
 }
 
 describe('ReminderTimeWheel structure', () => {
-  it('renders three labelled listboxes with 2, 12 and 60 exposed options and hidden outer copies', () => {
+  it('renders three labelled listboxes with each logical option once', () => {
     const { host } = mountWheel('17:32')
     const boxes = listboxes(host)
 
     expect(boxes.map((box) => box.getAttribute('aria-label'))).toEqual(['Period', 'Hour', 'Minute'])
-    expect(boxes.map((box) => renderedOptions(box).length)).toEqual([2, 36, 180])
-    expect(boxes.map((box) => exposedOptions(box).length)).toEqual([2, 12, 60])
-    expect(exposedOptions(listbox(host, 'Period')).map(labelOf)).toEqual(['AM', 'PM'])
-    expect(exposedOptions(listbox(host, 'Hour')).map(labelOf)).toEqual([
+    expect(boxes.map((box) => options(box).length)).toEqual([2, 12, 60])
+    expect(boxes.map((box) => box.getAttribute('tabindex'))).toEqual(['0', '0', '0'])
+    expect(boxes.every((box) => box.classList.contains('reminder-time-column'))).toBe(true)
+    expect(host.querySelector('.reminder-time-band')?.getAttribute('aria-hidden')).toBe('true')
+
+    expect(options(listbox(host, 'Period')).map(labelOf)).toEqual(['AM', 'PM'])
+    expect(options(listbox(host, 'Hour')).map(labelOf)).toEqual([
       '1',
       '2',
       '3',
@@ -238,489 +240,1114 @@ describe('ReminderTimeWheel structure', () => {
       '11',
       '12',
     ])
-    const minuteLabels = exposedOptions(listbox(host, 'Minute')).map(labelOf)
+    const minuteLabels = options(listbox(host, 'Minute')).map(labelOf)
     expect(minuteLabels).toHaveLength(60)
     expect(minuteLabels[0]).toBe('00')
     expect(minuteLabels[59]).toBe('59')
 
-    const copyCounts = [1, 3, 3]
-    boxes.forEach((box, position) => {
-      expect(box.classList.contains('reminder-time-column')).toBe(true)
-      const copyCount = copyCounts[position]
-      if (copyCount === undefined) throw new Error(`copy count ${position} is missing`)
-      const count = exposedOptions(box).length
-      const middleCopy = Math.floor(copyCount / 2)
-      renderedOptions(box).forEach((option, index) => {
-        const copy = Math.floor(index / count)
+    for (const box of boxes) {
+      for (const option of options(box)) {
         expect(option.classList.contains('reminder-time-option')).toBe(true)
-        expect(option.getAttribute('aria-hidden')).toBe(copy === middleCopy ? null : 'true')
-      })
-    })
+        expect(option.getAttribute('aria-hidden')).toBeNull()
+      }
+    }
   })
 
   it.each([
-    { value: '17:32', labels: ['PM', '5', '32'], middleIndexes: [1, 16, 92] },
-    { value: '00:05', labels: ['AM', '12', '05'], middleIndexes: [0, 23, 65] },
-  ])('selects the middle-copy options for $value', ({ value, labels, middleIndexes }) => {
-    const { host } = mountWheel(value)
-    const boxes = listboxes(host)
+    { value: '17:32', labels: ['PM', '5', '32'], indexes: [1, 4, 32] },
+    { value: '00:05', labels: ['AM', '12', '05'], indexes: [0, 11, 5] },
+  ])(
+    'exposes $value through aria-selected and aria-activedescendant',
+    ({ value, labels, indexes }) => {
+      const { host } = mountWheel(value)
 
-    expect(selectedLabels(host)).toEqual(labels)
-    boxes.forEach((box, position) => {
-      const index = middleIndexes[position]
-      if (index === undefined) throw new Error(`middle index ${position} is missing`)
-      const selected = selectedRenderedOption(box)
-      expect(selected).toBe(optionAt(renderedOptions(box), index))
-      expect(selected.getAttribute('aria-hidden')).toBeNull()
-      expect(selected.tabIndex).toBe(0)
-      expect(box.scrollTop).toBe(index * ROW_HEIGHT)
+      expect(selectedLabels(host)).toEqual(labels)
+      const boxes = listboxes(host)
+      boxes.forEach((box, position) => {
+        const index = indexes[position]
+        if (index === undefined) throw new Error(`index ${position} is missing`)
+        expectSelected(box, index)
+      })
+    },
+  )
+
+  it('keeps option ids unique per wheel instance and stable across renders', async () => {
+    const first = mountWheel('08:00')
+    const second = mountWheel('09:00')
+    const idsOf = (host: HTMLElement): string[] =>
+      [...host.querySelectorAll<HTMLElement>('[role="option"]')].map((option) => option.id)
+    const firstIds = idsOf(first.host)
+    const secondIds = idsOf(second.host)
+
+    expect(firstIds.filter((id) => id.length === 0)).toEqual([])
+    expect(firstIds.filter((id) => secondIds.includes(id))).toEqual([])
+
+    const hour = listbox(first.host, 'Hour')
+    const before = options(hour).map((option) => option.id)
+    focusElement(hour)
+    pressKey(hour, 'ArrowDown')
+    await nextTick()
+
+    expect(options(hour).map((option) => option.id)).toEqual(before)
+  })
+})
+
+describe('ReminderTimeWheel visual paint', () => {
+  const CENTER: Paint = {
+    opacity: '1',
+    filter: '',
+    transform: 'translate3d(0px, 88px, 0px)',
+  }
+  const ABOVE_ONE: Paint = {
+    opacity: '0.7',
+    filter: 'blur(0.94px)',
+    transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+  }
+  const BELOW_ONE: Paint = {
+    opacity: '0.7',
+    filter: 'blur(0.94px)',
+    transform: 'translate3d(0px, 132px, 0px) perspective(700px) rotateX(-13deg)',
+  }
+  const ABOVE_TWO: Paint = {
+    opacity: '0.4',
+    filter: 'blur(2.04px)',
+    transform: 'translate3d(0px, 0px, 0px) perspective(700px) rotateX(26deg)',
+  }
+  const BELOW_TWO: Paint = {
+    opacity: '0.4',
+    filter: 'blur(2.04px)',
+    transform: 'translate3d(0px, 176px, 0px) perspective(700px) rotateX(-26deg)',
+  }
+
+  it('paints the starting selection with centered, adjacent and fading rows', () => {
+    const { host } = mountWheel('17:32')
+    const period = listbox(host, 'Period')
+    const hour = listbox(host, 'Hour')
+
+    expectPaint(optionAt(period, 1), CENTER)
+    expectPaint(optionAt(period, 0), ABOVE_ONE)
+    expectPaint(optionAt(hour, 4), CENTER)
+    expectPaint(optionAt(hour, 3), ABOVE_ONE)
+    expectPaint(optionAt(hour, 5), BELOW_ONE)
+    expectPaint(optionAt(hour, 2), ABOVE_TWO)
+    expectPaint(optionAt(hour, 6), BELOW_TWO)
+    expect(optionAt(hour, 0).style.opacity).toBe('0')
+    expect(optionAt(hour, 8).style.opacity).toBe('0')
+  })
+
+  it('paints opacity, blur and rotation for offsets 0, ±1, ±2 and ±3', () => {
+    const { host } = mountWheel('17:32')
+    const minute = listbox(host, 'Minute')
+    const cases: Array<{ index: number; paint: Paint }> = [
+      {
+        index: 29,
+        paint: {
+          opacity: '0.1',
+          filter: 'blur(2.4px)',
+          transform: 'translate3d(0px, -44px, 0px) perspective(700px) rotateX(26deg)',
+        },
+      },
+      { index: 30, paint: ABOVE_TWO },
+      { index: 31, paint: ABOVE_ONE },
+      { index: 32, paint: CENTER },
+      { index: 33, paint: BELOW_ONE },
+      { index: 34, paint: BELOW_TWO },
+      {
+        index: 35,
+        paint: {
+          opacity: '0.1',
+          filter: 'blur(2.4px)',
+          transform: 'translate3d(0px, 220px, 0px) perspective(700px) rotateX(-26deg)',
+        },
+      },
+    ]
+
+    for (const row of cases) expectPaint(optionAt(minute, row.index), row.paint)
+    expect(optionAt(minute, 28).style.opacity).toBe('0')
+    expect(optionAt(minute, 36).style.opacity).toBe('0')
+  })
+})
+
+describe('ReminderTimeWheel pointer drag', () => {
+  it('follows the finger by dy / row height and emits as rows cross the center', () => {
+    const { host, model, updates } = mountWheel('17:32')
+    const hour = listbox(host, 'Hour')
+
+    hour.dispatchEvent(pointerEvent('pointerdown', { clientY: 200, timeStamp: 0 }))
+    hour.dispatchEvent(pointerEvent('pointermove', { clientY: 178, timeStamp: 16 }))
+
+    expect(updates).toEqual(['18:32'])
+    expect(model.value).toBe('18:32')
+    expectPaint(optionAt(hour, 4), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 66px, 0px) perspective(700px) rotateX(6.5deg)',
+    })
+    expectPaint(optionAt(hour, 5), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 110px, 0px) perspective(700px) rotateX(-6.5deg)',
+    })
+
+    hour.dispatchEvent(pointerEvent('pointermove', { clientY: 156, timeStamp: 32 }))
+
+    expect(updates).toEqual(['18:32'])
+    expectPaint(optionAt(hour, 5), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+
+    hour.dispatchEvent(pointerEvent('pointermove', { clientY: 112, timeStamp: 48 }))
+
+    expect(updates).toEqual(['18:32', '19:32'])
+    expect(model.value).toBe('19:32')
+    expectSelected(hour, 6)
+    expect(selectedLabels(host)).toEqual(['PM', '7', '32'])
+    expectPaint(optionAt(hour, 6), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+
+    hour.dispatchEvent(pointerEvent('pointerup', { clientY: 112, timeStamp: 200 }))
+    expect(updates).toEqual(['18:32', '19:32'])
+  })
+
+  it('wraps the hour continuously across 12 to 1 without resetting position', () => {
+    const { host, model, updates } = mountWheel('12:30')
+    const hour = listbox(host, 'Hour')
+    expect(selectedLabels(host)).toEqual(['PM', '12', '30'])
+
+    hour.dispatchEvent(pointerEvent('pointerdown', { clientY: 200, timeStamp: 0 }))
+    hour.dispatchEvent(pointerEvent('pointermove', { clientY: 156, timeStamp: 16 }))
+
+    expect(updates).toEqual(['13:30'])
+    expect(model.value).toBe('13:30')
+    expectSelected(hour, 0)
+    expectPaint(optionAt(hour, 11), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expectPaint(optionAt(hour, 0), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+
+    hour.dispatchEvent(pointerEvent('pointermove', { clientY: 134, timeStamp: 32 }))
+
+    expect(updates).toEqual(['13:30', '14:30'])
+    expectPaint(optionAt(hour, 0), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 66px, 0px) perspective(700px) rotateX(6.5deg)',
+    })
+    expectPaint(optionAt(hour, 1), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 110px, 0px) perspective(700px) rotateX(-6.5deg)',
+    })
+
+    hour.dispatchEvent(pointerEvent('pointerup', { clientY: 134, timeStamp: 200 }))
+    stepFrames(0)
+    stepFrames(1000)
+
+    expect(updates).toEqual(['13:30', '14:30'])
+    expectPaint(optionAt(hour, 1), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(hour, 0), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
     })
   })
 
-  it('binds one scroll picker per column and cleans all three up on unmount', () => {
-    const wheel = mountWheel('08:00')
-    const boxes = listboxes(wheel.host)
-
-    expect(bindings).toHaveLength(3)
-    expect(bindings.map((binding) => binding.element)).toEqual(boxes)
-    for (const binding of bindings) {
-      expect(binding.options.onSelect).toEqual(expect.any(Function))
-      expect(binding.cleanup).not.toHaveBeenCalled()
-    }
-
-    disposeWheel(wheel)
-
-    for (const binding of bindings) {
-      expect(binding.cleanup).toHaveBeenCalledTimes(1)
-    }
-  })
-})
-
-describe('ReminderTimeWheel scroll picker selection', () => {
-  it('emits the merged time when the picker selects a middle-copy option', async () => {
-    const { host, model, updates } = mountWheel('17:32')
-    const hour = listbox(host, 'Hour')
-
-    pickWith(host, 'Hour', 17)
-    await flush()
-
-    expect(updates).toEqual(['18:32'])
-    expect(model.value).toBe('18:32')
-    expect(selectedRenderedOption(hour)).toBe(optionAt(renderedOptions(hour), 17))
-    expect(selectedLabels(host)).toEqual(['PM', '6', '32'])
-  })
-
-  it('does not emit again when the picker repeats the same logical option', async () => {
-    const { host, updates } = mountWheel('17:32')
-
-    pickWith(host, 'Hour', 17)
-    await flush()
-    expect(updates).toEqual(['18:32'])
-
-    pickWith(host, 'Hour', 17)
-    await flush()
-
-    expect(updates).toEqual(['18:32'])
-  })
-
-  it('selects either of the two period options through the picker without copies', async () => {
-    const { host, model, updates } = mountWheel('08:00')
-    const period = listbox(host, 'Period')
-
-    pickWith(host, 'Period', 1)
-    await flush()
-
-    expect(updates).toEqual(['20:00'])
-    expect(model.value).toBe('20:00')
-    expect(selectedRenderedOption(period)).toBe(optionAt(renderedOptions(period), 1))
-    expect(selectedLabels(host)).toEqual(['PM', '8', '00'])
-  })
-
-  it('recenters an outer-copy picker selection into the middle copy without extra emits', async () => {
-    const { host, model, updates } = mountWheel('17:32')
-    const hour = listbox(host, 'Hour')
-
-    simulateScroll(hour, 24)
-    pickWith(host, 'Hour', 24)
-    await flush()
-
-    expect(updates).toEqual(['13:32'])
-    expect(model.value).toBe('13:32')
-    const outerOption = optionAt(renderedOptions(hour), 24)
-    expect(selectedRenderedOption(hour)).toBe(outerOption)
-    expect(outerOption.getAttribute('aria-hidden')).toBe('true')
-
-    await wait(RECENTER_WAIT_MS)
-
-    expect(updates).toEqual(['13:32'])
-    expect(hour.scrollTop).toBe(12 * ROW_HEIGHT)
-    expect(selectedRenderedOption(hour)).toBe(optionAt(renderedOptions(hour), 12))
-    expect(selectedRenderedOption(hour).getAttribute('aria-hidden')).toBeNull()
-    expect(selectedLabels(host)).toEqual(['PM', '1', '32'])
-  })
-})
-
-describe('ReminderTimeWheel listbox clicks', () => {
-  it('emits 17:45 when clicking the exposed minute 45 option', async () => {
-    const { host, model, updates } = mountWheel('17:32')
+  it('wraps the minute continuously across 59 to 00 without resetting position', () => {
+    const { host, model, updates } = mountWheel('17:59')
     const minute = listbox(host, 'Minute')
-    const option = exposedOption(minute, '45')
+    expect(selectedLabels(host)).toEqual(['PM', '5', '59'])
 
-    option.click()
-    await flush()
+    minute.dispatchEvent(pointerEvent('pointerdown', { clientY: 200, timeStamp: 0 }))
+    minute.dispatchEvent(pointerEvent('pointermove', { clientY: 178, timeStamp: 16 }))
 
-    expect(updates).toEqual(['17:45'])
-    expect(model.value).toBe('17:45')
-    expect(renderedOptions(minute).indexOf(option)).toBe(105)
-    expect(selectedRenderedOption(minute)).toBe(option)
-    expect(selectedLabels(host)).toEqual(['PM', '5', '45'])
+    expect(updates).toEqual(['17:00'])
+    expect(model.value).toBe('17:00')
+    expectSelected(minute, 0)
+    expectPaint(optionAt(minute, 59), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 66px, 0px) perspective(700px) rotateX(6.5deg)',
+    })
+    expectPaint(optionAt(minute, 0), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 110px, 0px) perspective(700px) rotateX(-6.5deg)',
+    })
+
+    minute.dispatchEvent(pointerEvent('pointermove', { clientY: 156, timeStamp: 32 }))
+
+    expect(updates).toEqual(['17:00'])
+    expectPaint(optionAt(minute, 59), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expectPaint(optionAt(minute, 0), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+
+    minute.dispatchEvent(pointerEvent('pointermove', { clientY: 134, timeStamp: 48 }))
+
+    expect(updates).toEqual(['17:00', '17:01'])
+    expect(model.value).toBe('17:01')
+    expectPaint(optionAt(minute, 0), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 66px, 0px) perspective(700px) rotateX(6.5deg)',
+    })
+    expectPaint(optionAt(minute, 1), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 110px, 0px) perspective(700px) rotateX(-6.5deg)',
+    })
+
+    minute.dispatchEvent(pointerEvent('pointerup', { clientY: 134, timeStamp: 200 }))
   })
 
-  it('keeps the time and emits nothing when clicking the already selected option', async () => {
-    const { host, updates } = mountWheel('08:00')
-    const period = listbox(host, 'Period')
-
-    selectedRenderedOption(period).click()
-    await flush()
-
-    expect(updates).toEqual([])
-    expect(selectedLabels(host)).toEqual(['AM', '8', '00'])
-  })
-
-  it('selects an outer-copy hour option and recenters it to the middle copy', async () => {
-    const { host, model, updates } = mountWheel('17:32')
-    const hour = listbox(host, 'Hour')
-    const outerHourOne = optionAt(renderedOptions(hour), 0)
-
-    outerHourOne.click()
-    await flush()
-
-    expect(updates).toEqual(['13:32'])
-    expect(model.value).toBe('13:32')
-    expect(selectedRenderedOption(hour)).toBe(outerHourOne)
-    expect(outerHourOne.getAttribute('aria-hidden')).toBe('true')
-
-    simulateScroll(hour, 0)
-    await wait(RECENTER_WAIT_MS)
-
-    expect(updates).toEqual(['13:32'])
-    expect(hour.scrollTop).toBe(12 * ROW_HEIGHT)
-    expect(selectedRenderedOption(hour)).toBe(optionAt(renderedOptions(hour), 12))
-    expect(selectedLabels(host)).toEqual(['PM', '1', '32'])
-  })
-})
-
-describe('ReminderTimeWheel listbox keyboard', () => {
-  it('moves the hour forward with ArrowDown on the focused selected option', async () => {
-    const { host, model, updates } = mountWheel('17:32')
-    const hour = listbox(host, 'Hour')
-    const selected = focusSelected(hour)
-
-    const event = pressKey(selected, 'ArrowDown')
-    await flush()
-
-    expect(event.defaultPrevented).toBe(true)
-    expect(updates).toEqual(['18:32'])
-    expect(model.value).toBe('18:32')
-    expect(selectedLabels(host)).toEqual(['PM', '6', '32'])
-    expect(renderedOptions(hour).indexOf(selectedRenderedOption(hour))).toBe(17)
-  })
-
-  it('wraps the hour upward through the adjacent rendered copy and recenters', async () => {
-    const { host, model, updates } = mountWheel('01:30')
-    const hour = listbox(host, 'Hour')
-    const selected = focusSelected(hour)
-
-    expect(renderedOptions(hour).indexOf(selected)).toBe(12)
-
-    pressKey(selected, 'ArrowUp')
-    await flush()
-
-    expect(updates).toEqual(['00:30'])
-    expect(model.value).toBe('00:30')
-    const wrapped = optionAt(renderedOptions(hour), 11)
-    expect(selectedRenderedOption(hour)).toBe(wrapped)
-    expect(labelOf(wrapped)).toBe('12')
-    expect(wrapped.getAttribute('aria-hidden')).toBe('true')
-    expect(document.activeElement).toBe(wrapped)
-
-    simulateScroll(hour, 11)
-    await wait(RECENTER_WAIT_MS)
-
-    expect(updates).toEqual(['00:30'])
-    expect(hour.scrollTop).toBe(23 * ROW_HEIGHT)
-    expect(selectedRenderedOption(hour)).toBe(optionAt(renderedOptions(hour), 23))
-    expect(selectedLabels(host)).toEqual(['AM', '12', '30'])
-  })
-
-  it('moves the two-row period column from PM to AM without hidden copies', async () => {
+  it('clamps the period column at both ends', async () => {
     const { host, model, updates } = mountWheel('13:00')
     const period = listbox(host, 'Period')
-    const selected = focusSelected(period)
 
-    expect(renderedOptions(period)).toHaveLength(2)
-    expect(renderedOptions(period).indexOf(selected)).toBe(1)
-
-    pressKey(selected, 'ArrowDown')
-    await flush()
+    period.dispatchEvent(pointerEvent('pointerdown', { clientY: 200, timeStamp: 0 }))
+    period.dispatchEvent(pointerEvent('pointermove', { clientY: 244, timeStamp: 16 }))
 
     expect(updates).toEqual(['01:00'])
     expect(model.value).toBe('01:00')
-    const wrapped = optionAt(renderedOptions(period), 0)
-    expect(selectedRenderedOption(period)).toBe(wrapped)
-    expect(labelOf(wrapped)).toBe('AM')
-    expect(wrapped.getAttribute('aria-hidden')).toBeNull()
-    expect(document.activeElement).toBe(wrapped)
+    expectSelected(period, 0)
+    expectPaint(optionAt(period, 0), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(period, 1), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 132px, 0px) perspective(700px) rotateX(-13deg)',
+    })
 
-    await wait(RECENTER_WAIT_MS)
+    period.dispatchEvent(pointerEvent('pointermove', { clientY: 288, timeStamp: 32 }))
 
     expect(updates).toEqual(['01:00'])
-    expect(selectedRenderedOption(period)).toBe(wrapped)
-    expect(selectedLabels(host)).toEqual(['AM', '1', '00'])
+    expectPaint(optionAt(period, 0), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+
+    await nextTick()
+
+    period.dispatchEvent(pointerEvent('pointermove', { clientY: 156, timeStamp: 48 }))
+
+    expect(updates).toEqual(['01:00', '13:00'])
+    expect(model.value).toBe('13:00')
+    expectSelected(period, 1)
+    expectPaint(optionAt(period, 0), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expectPaint(optionAt(period, 1), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+
+    period.dispatchEvent(pointerEvent('pointermove', { clientY: 112, timeStamp: 64 }))
+
+    expect(updates).toEqual(['01:00', '13:00'])
+    period.dispatchEvent(pointerEvent('pointerup', { clientY: 112, timeStamp: 200 }))
   })
 
-  it('jumps the minute wheel to the middle-copy first and last logical option with Home and End', async () => {
-    const { host, model, updates } = mountWheel('08:30')
-    const minute = listbox(host, 'Minute')
+  it('snaps to the nearest row on pointerup without a fling', () => {
+    const { host, model, updates } = mountWheel('17:32')
+    const hour = listbox(host, 'Hour')
 
-    const initial = focusSelected(minute)
-    expect(renderedOptions(minute).indexOf(initial)).toBe(90)
+    hour.dispatchEvent(pointerEvent('pointerdown', { clientY: 200, timeStamp: 0 }))
+    hour.dispatchEvent(pointerEvent('pointermove', { clientY: 90, timeStamp: 16 }))
 
-    const endEvent = pressKey(initial, 'End')
-    await flush()
+    expect(model.value).toBe('20:32')
+    expect(updates).toEqual(['20:32'])
+    expectPaint(optionAt(hour, 6), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 66px, 0px) perspective(700px) rotateX(6.5deg)',
+    })
+    expectPaint(optionAt(hour, 7), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 110px, 0px) perspective(700px) rotateX(-6.5deg)',
+    })
 
-    expect(endEvent.defaultPrevented).toBe(true)
-    expect(updates).toEqual(['08:59'])
-    expect(model.value).toBe('08:59')
-    const last = optionAt(renderedOptions(minute), 119)
-    expect(selectedRenderedOption(minute)).toBe(last)
-    expect(labelOf(last)).toBe('59')
-    expect(last.getAttribute('aria-hidden')).toBeNull()
-    expect(selectedLabels(host)).toEqual(['AM', '8', '59'])
+    hour.dispatchEvent(pointerEvent('pointerup', { clientY: 90, timeStamp: 200 }))
+    expect(updates).toEqual(['20:32'])
+    expect(frames.size).toBe(1)
 
-    const next = focusSelected(minute)
-    const homeEvent = pressKey(next, 'Home')
-    await flush()
+    stepFrames(0)
+    expectPaint(optionAt(hour, 7), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 110px, 0px) perspective(700px) rotateX(-6.5deg)',
+    })
 
-    expect(homeEvent.defaultPrevented).toBe(true)
-    expect(updates).toEqual(['08:59', '08:00'])
-    expect(model.value).toBe('08:00')
-    const first = optionAt(renderedOptions(minute), 60)
-    expect(selectedRenderedOption(minute)).toBe(first)
-    expect(labelOf(first)).toBe('00')
-    expect(first.getAttribute('aria-hidden')).toBeNull()
-    expect(selectedLabels(host)).toEqual(['AM', '8', '00'])
+    stepFrames(1000)
+    expect(frames.size).toBe(0)
+    expectPaint(optionAt(hour, 7), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(hour, 6), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expect(updates).toEqual(['20:32'])
+  })
+
+  it('projects a flick forward across the cyclic wrap on pointerup', () => {
+    const { host, model, updates } = mountWheel('17:32')
+    const hour = listbox(host, 'Hour')
+
+    hour.dispatchEvent(pointerEvent('pointerdown', { clientY: 200, timeStamp: 0 }))
+    hour.dispatchEvent(pointerEvent('pointermove', { clientY: 156, timeStamp: 16 }))
+    expect(updates).toEqual(['18:32'])
+
+    hour.dispatchEvent(pointerEvent('pointerup', { clientY: 156, timeStamp: 20 }))
+
+    expect(model.value).toBe('13:32')
+    expect(updates).toEqual(['18:32', '13:32'])
+    expectSelected(hour, 0)
+    expect(frames.size).toBe(1)
+
+    stepFrames(0)
+    stepFrames(1000)
+
+    expect(frames.size).toBe(0)
+    expectPaint(optionAt(hour, 0), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(hour, 11), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expect(updates).toEqual(['18:32', '13:32'])
   })
 })
 
-describe('ReminderTimeWheel model changes', () => {
-  it('moves every column to the middle-copy option when the model changes from outside', async () => {
-    const { host, model } = mountWheel('08:00')
+describe('ReminderTimeWheel taps', () => {
+  it('selects the tapped row and animates it to the center', () => {
+    const { host, model, updates } = mountWheel('17:32')
+    const hour = listbox(host, 'Hour')
+    stubRect(hour)
 
-    expect(selectedLabels(host)).toEqual(['AM', '8', '00'])
+    clickAt(hour, RECT_CENTER + ROW_HEIGHT)
 
-    model.value = '23:45'
-    await flush()
+    expect(updates).toEqual(['18:32'])
+    expect(model.value).toBe('18:32')
+    expectSelected(hour, 5)
+    expect(selectedLabels(host)).toEqual(['PM', '6', '32'])
+    expect(frames.size).toBe(1)
+    expectPaint(optionAt(hour, 5), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 132px, 0px) perspective(700px) rotateX(-13deg)',
+    })
 
-    expect(selectedLabels(host)).toEqual(['PM', '11', '45'])
-    const expected = [
-      { label: 'Period', index: 1, text: 'PM' },
-      { label: 'Hour', index: 22, text: '11' },
-      { label: 'Minute', index: 105, text: '45' },
-    ]
-    for (const column of expected) {
-      const box = listbox(host, column.label)
-      const selected = selectedRenderedOption(box)
-      expect(selected).toBe(optionAt(renderedOptions(box), column.index))
-      expect(labelOf(selected)).toBe(column.text)
-      expect(selected.getAttribute('aria-hidden')).toBeNull()
-    }
+    stepFrames(0)
+    stepFrames(1000)
+
+    expect(frames.size).toBe(0)
+    expectPaint(optionAt(hour, 5), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(hour, 4), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expect(updates).toEqual(['18:32'])
   })
 
-  it('keeps the exact copy selected when our own emit echoes back through the model', async () => {
+  it('animates a tap across the cyclic wrap boundary forward', () => {
+    const { host, updates } = mountWheel('00:30')
+    const hour = listbox(host, 'Hour')
+    expect(selectedLabels(host)).toEqual(['AM', '12', '30'])
+    stubRect(hour)
+
+    clickAt(hour, RECT_CENTER + ROW_HEIGHT)
+
+    expect(updates).toEqual(['01:30'])
+    expectSelected(hour, 0)
+    expect(frames.size).toBe(1)
+
+    stepFrames(0)
+    stepFrames(95)
+    expectPaint(optionAt(hour, 0), {
+      opacity: '0.96',
+      filter: '',
+      transform: 'translate3d(0px, 93.5px, 0px) perspective(700px) rotateX(-1.62deg)',
+    })
+
+    stepFrames(1000)
+    expectPaint(optionAt(hour, 0), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(hour, 11), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expect(updates).toEqual(['01:30'])
+  })
+
+  it('emits nothing when tapping the already selected row', () => {
+    const { host, updates } = mountWheel('08:00')
+    const hour = listbox(host, 'Hour')
+    const minute = listbox(host, 'Minute')
+    stubRect(hour)
+    stubRect(minute)
+
+    clickAt(hour, RECT_CENTER)
+    clickAt(minute, RECT_CENTER)
+
+    expect(updates).toEqual([])
+    expect(frames.size).toBe(0)
+    expect(selectedLabels(host)).toEqual(['AM', '8', '00'])
+    expectSelected(hour, 7)
+    expectSelected(minute, 0)
+  })
+
+  it('suppresses the click that follows a drag and resets for the next tap', () => {
     const { host, updates } = mountWheel('17:32')
     const hour = listbox(host, 'Hour')
-    const outerHourOne = optionAt(renderedOptions(hour), 0)
+    stubRect(hour)
 
-    outerHourOne.click()
-    await flush()
+    hour.dispatchEvent(pointerEvent('pointerdown', { clientY: 200, timeStamp: 0 }))
+    hour.dispatchEvent(pointerEvent('pointermove', { clientY: 112, timeStamp: 16 }))
+    expect(updates).toEqual(['19:32'])
+    hour.dispatchEvent(pointerEvent('pointerup', { clientY: 112, timeStamp: 200 }))
+    expect(updates).toEqual(['19:32'])
 
-    expect(updates).toEqual(['13:32'])
-    expect(selectedRenderedOption(hour)).toBe(outerHourOne)
+    clickAt(hour, RECT_CENTER + ROW_HEIGHT)
+    expect(updates).toEqual(['19:32'])
+    expect(frames.size).toBe(0)
+    expect(selectedLabels(host)).toEqual(['PM', '7', '32'])
+
+    clickAt(hour, RECT_CENTER + ROW_HEIGHT)
+    expect(updates).toEqual(['19:32', '20:32'])
+    expect(frames.size).toBe(1)
+  })
+
+  it('selects a row targeted directly by a synthetic option click', () => {
+    const { host, updates } = mountWheel('17:32')
+    const hour = listbox(host, 'Hour')
+
+    optionAt(hour, 2).click()
+
+    expect(updates).toEqual(['15:32'])
+    expectSelected(hour, 2)
+    expect(frames.size).toBe(1)
+  })
+})
+
+describe('ReminderTimeWheel keyboard', () => {
+  it('moves the hour forward and wraps 12 to 1 with ArrowDown, emitting once per key', async () => {
+    const { host, model, updates } = mountWheel('12:30')
+    const hour = listbox(host, 'Hour')
+    focusElement(hour)
+    expect(selectedLabels(host)).toEqual(['PM', '12', '30'])
+
+    const first = pressKey(hour, 'ArrowDown')
+
+    expect(first.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['13:30'])
+    expect(model.value).toBe('13:30')
+    expectSelected(hour, 0)
+    expect(selectedLabels(host)).toEqual(['PM', '1', '30'])
+    expect(frames.size).toBe(1)
+    await nextTick()
+
+    const second = pressKey(hour, 'ArrowDown')
+
+    expect(second.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['13:30', '14:30'])
+    expect(model.value).toBe('14:30')
+    expectSelected(hour, 1)
+
+    stepFrames(0)
+    stepFrames(1000)
+
+    expect(updates).toEqual(['13:30', '14:30'])
+    expectPaint(optionAt(hour, 1), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+  })
+
+  it('moves the hour backward and wraps 1 to 12 with ArrowUp', () => {
+    const { host, model, updates } = mountWheel('13:30')
+    const hour = listbox(host, 'Hour')
+    focusElement(hour)
+
+    const event = pressKey(hour, 'ArrowUp')
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['12:30'])
+    expect(model.value).toBe('12:30')
+    expectSelected(hour, 11)
+    expect(selectedLabels(host)).toEqual(['PM', '12', '30'])
+    expect(frames.size).toBe(1)
+
+    stepFrames(0)
+    stepFrames(1000)
+
+    expectPaint(optionAt(hour, 11), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(hour, 0), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 132px, 0px) perspective(700px) rotateX(-13deg)',
+    })
+  })
+
+  it('wraps the minute column in both directions with ArrowUp and ArrowDown', async () => {
+    const { host, model, updates } = mountWheel('17:00')
+    const minute = listbox(host, 'Minute')
+    focusElement(minute)
+
+    const up = pressKey(minute, 'ArrowUp')
+
+    expect(up.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['17:59'])
+    expect(model.value).toBe('17:59')
+    expectSelected(minute, 59)
+    await nextTick()
+
+    const down = pressKey(minute, 'ArrowDown')
+
+    expect(down.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['17:59', '17:00'])
+    expect(model.value).toBe('17:00')
+    expectSelected(minute, 0)
+    expect(selectedLabels(host)).toEqual(['PM', '5', '00'])
+  })
+
+  it('moves one screenful of four rows with PageDown and PageUp', async () => {
+    const { host, model, updates } = mountWheel('17:32')
+    const hour = listbox(host, 'Hour')
+    const minute = listbox(host, 'Minute')
+    focusElement(hour)
+
+    const pageDown = pressKey(hour, 'PageDown')
+
+    expect(pageDown.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['21:32'])
+    expect(model.value).toBe('21:32')
+    expectSelected(hour, 8)
+    await nextTick()
+
+    const pageUp = pressKey(hour, 'PageUp')
+
+    expect(pageUp.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['21:32', '17:32'])
+    expectSelected(hour, 4)
+    await nextTick()
+
+    pressKey(minute, 'PageDown')
+    expect(updates).toEqual(['21:32', '17:32', '17:36'])
+    expectSelected(minute, 36)
+    await nextTick()
+
+    pressKey(minute, 'PageUp')
+    expect(updates).toEqual(['21:32', '17:32', '17:36', '17:32'])
+    expectSelected(minute, 32)
+    expect(model.value).toBe('17:32')
+  })
+
+  it('wraps PageDown and PageUp on cyclic columns', async () => {
+    const { host, updates } = mountWheel('17:59')
+    const minute = listbox(host, 'Minute')
+    focusElement(minute)
+
+    pressKey(minute, 'PageDown')
+    expect(updates).toEqual(['17:03'])
+    await nextTick()
+
+    pressKey(minute, 'PageUp')
+    expect(updates).toEqual(['17:03', '17:59'])
+  })
+
+  it('jumps to the first and last logical option with Home and End', async () => {
+    const { host, model, updates } = mountWheel('08:30')
+    const minute = listbox(host, 'Minute')
+    const hour = listbox(host, 'Hour')
+    focusElement(minute)
+
+    const end = pressKey(minute, 'End')
+
+    expect(end.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['08:59'])
+    expect(model.value).toBe('08:59')
+    expectSelected(minute, 59)
+    expect(selectedLabels(host)).toEqual(['AM', '8', '59'])
+    await nextTick()
+
+    const home = pressKey(minute, 'Home')
+
+    expect(home.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['08:59', '08:00'])
+    expectSelected(minute, 0)
+    await nextTick()
+
+    focusElement(hour)
+    const hourEnd = pressKey(hour, 'End')
+
+    expect(hourEnd.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['08:59', '08:00', '00:00'])
+    expect(model.value).toBe('00:00')
+    expectSelected(hour, 11)
+    expect(selectedLabels(host)).toEqual(['AM', '12', '00'])
+    await nextTick()
+
+    pressKey(hour, 'Home')
+    expect(updates).toEqual(['08:59', '08:00', '00:00', '01:00'])
+    expect(model.value).toBe('01:00')
+    expectSelected(hour, 0)
+    expect(selectedLabels(host)).toEqual(['AM', '1', '00'])
+  })
+
+  it('clamps the period column at both ends instead of wrapping', async () => {
+    const { host, model, updates } = mountWheel('13:00')
+    const period = listbox(host, 'Period')
+    focusElement(period)
+
+    const down = pressKey(period, 'ArrowDown')
+
+    expect(down.defaultPrevented).toBe(true)
+    expect(updates).toEqual([])
+    expect(model.value).toBe('13:00')
+    expectSelected(period, 1)
+
+    const up = pressKey(period, 'ArrowUp')
+
+    expect(up.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['01:00'])
+    expect(model.value).toBe('01:00')
+    expectSelected(period, 0)
+    await nextTick()
+
+    const upAgain = pressKey(period, 'ArrowUp')
+
+    expect(upAgain.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['01:00'])
+    expectSelected(period, 0)
+
+    const home = pressKey(period, 'Home')
+
+    expect(home.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['01:00'])
+
+    const end = pressKey(period, 'End')
+
+    expect(end.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['01:00', '13:00'])
+    expect(model.value).toBe('13:00')
+    expectSelected(period, 1)
   })
 })
 
 describe('ReminderTimeWheel keyboard focus ring', () => {
   it('shows the ring only when focus arrives from keyboard input', async () => {
     const { host } = mountWheel('08:00')
-    const wheel = host.querySelector<HTMLElement>('.reminder-time-wheel')
-    if (!wheel) throw new Error('wheel root is missing')
+    const root = host.querySelector<HTMLElement>('.reminder-time-wheel')
+    if (!root) throw new Error('wheel root is missing')
     const hour = listbox(host, 'Hour')
 
     window.dispatchEvent(new Event('pointerdown'))
-    focusSelected(hour)
+    focusElement(hour)
     await nextTick()
-    expect(wheel.classList.contains('reminder-time-keyboard-focus')).toBe(false)
+    expect(root.classList.contains('reminder-time-keyboard-focus')).toBe(false)
 
     window.dispatchEvent(new Event('pointerdown'))
-    focusSelected(hour)
-    pressKey(focusSelected(hour), 'ArrowDown')
-    await flush()
-    expect(wheel.classList.contains('reminder-time-keyboard-focus')).toBe(true)
-
-    focusSelected(hour).blur()
+    focusElement(hour)
+    pressKey(hour, 'ArrowDown')
     await nextTick()
-    expect(wheel.classList.contains('reminder-time-keyboard-focus')).toBe(false)
+    expect(root.classList.contains('reminder-time-keyboard-focus')).toBe(true)
+
+    window.dispatchEvent(new Event('touchstart'))
+    await nextTick()
+    expect(root.classList.contains('reminder-time-keyboard-focus')).toBe(false)
+
+    pressKey(hour, 'ArrowDown')
+    await nextTick()
+    expect(root.classList.contains('reminder-time-keyboard-focus')).toBe(true)
+
+    hour.blur()
+    await nextTick()
+    expect(root.classList.contains('reminder-time-keyboard-focus')).toBe(false)
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
-    focusSelected(hour)
+    focusElement(hour)
     await nextTick()
-    expect(wheel.classList.contains('reminder-time-keyboard-focus')).toBe(true)
+    expect(root.classList.contains('reminder-time-keyboard-focus')).toBe(true)
   })
 })
 
-describe('ReminderTimeWheel visual paint', () => {
-  it('paints opacity, blur and rotation around the scroll center', () => {
-    const { host } = mountWheel('17:32')
-    const hour = listbox(host, 'Hour')
+describe('ReminderTimeWheel model changes', () => {
+  it('moves selections and paint when the model changes from outside', async () => {
+    const { host, model } = mountWheel('08:00')
+    expect(selectedLabels(host)).toEqual(['AM', '8', '00'])
 
-    simulateScroll(hour, 17)
-    flushFrames()
-
-    const options = renderedOptions(hour)
-    const center = optionAt(options, 17)
-    expect(center.style.opacity).toBe('1')
-    expect(center.style.filter).toBe('')
-    expect(center.style.transform).toBe('')
-
-    const aboveOne = optionAt(options, 16)
-    expect(aboveOne.style.opacity).toBe('0.7')
-    expect(aboveOne.style.filter).toBe('blur(0.94px)')
-    expect(aboveOne.style.transform).toBe('perspective(700px) rotateX(13deg)')
-
-    const belowOne = optionAt(options, 18)
-    expect(belowOne.style.opacity).toBe('0.7')
-    expect(belowOne.style.filter).toBe('blur(0.94px)')
-    expect(belowOne.style.transform).toBe('perspective(700px) rotateX(-13deg)')
-
-    const aboveTwo = optionAt(options, 15)
-    expect(aboveTwo.style.opacity).toBe('0.4')
-    expect(aboveTwo.style.filter).toBe('blur(2.04px)')
-    expect(aboveTwo.style.transform).toBe('perspective(700px) rotateX(26deg)')
-
-    const belowTwo = optionAt(options, 19)
-    expect(belowTwo.style.opacity).toBe('0.4')
-    expect(belowTwo.style.filter).toBe('blur(2.04px)')
-    expect(belowTwo.style.transform).toBe('perspective(700px) rotateX(-26deg)')
-  })
-
-  it('repaints the column after a recenter jump', async () => {
-    const { host } = mountWheel('17:32')
-    const hour = listbox(host, 'Hour')
-
-    simulateScroll(hour, 24)
-    pickWith(host, 'Hour', 24)
-    await wait(RECENTER_WAIT_MS)
-
-    expect(hour.scrollTop).toBe(12 * ROW_HEIGHT)
-    const center = optionAt(renderedOptions(hour), 12)
-    expect(center.style.opacity).toBe('1')
-    expect(center.style.filter).toBe('')
-    expect(center.style.transform).toBe('')
-    const below = optionAt(renderedOptions(hour), 13)
-    expect(below.style.opacity).toBe('0.7')
-    expect(below.style.filter).toBe('blur(0.94px)')
-    expect(below.style.transform).toBe('perspective(700px) rotateX(-13deg)')
-  })
-})
-
-describe('ReminderTimeWheel continuous wrap normalization', () => {
-  it('normalizes an outer copy during the scroll frame while the finger is still down', async () => {
-    const { host, updates } = mountWheel('17:32')
-    const hour = listbox(host, 'Hour')
-
-    hour.dispatchEvent(new Event('touchstart', { bubbles: true }))
-    simulateScroll(hour, 24)
-    pickWith(host, 'Hour', 24)
-    await flush()
-
-    expect(updates).toEqual(['13:32'])
-    expect(selectedRenderedOption(hour)).toBe(optionAt(renderedOptions(hour), 24))
-
-    flushFrames()
+    model.value = '23:45'
     await nextTick()
 
-    expect(hour.scrollTop).toBe(12 * ROW_HEIGHT)
-    expect(selectedRenderedOption(hour)).toBe(optionAt(renderedOptions(hour), 12))
-    const center = optionAt(renderedOptions(hour), 12)
-    expect(center.style.opacity).toBe('1')
-    expect(center.style.filter).toBe('')
-    expect(center.style.transform).toBe('')
-    expect(optionAt(renderedOptions(hour), 13).style.opacity).toBe('0.7')
-    expect(updates).toEqual(['13:32'])
+    expect(selectedLabels(host)).toEqual(['PM', '11', '45'])
+    const period = listbox(host, 'Period')
+    const hour = listbox(host, 'Hour')
+    const minute = listbox(host, 'Minute')
+    expectSelected(period, 1)
+    expectSelected(hour, 10)
+    expectSelected(minute, 45)
+    expectPaint(optionAt(period, 1), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(period, 0), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expectPaint(optionAt(hour, 10), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(hour, 9), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expectPaint(optionAt(hour, 11), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 132px, 0px) perspective(700px) rotateX(-13deg)',
+    })
+    expectPaint(optionAt(minute, 45), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(minute, 44), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expectPaint(optionAt(minute, 46), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 132px, 0px) perspective(700px) rotateX(-13deg)',
+    })
   })
 
-  it('keeps wrapping across both copy boundaries while a drag continues', async () => {
+  it('cancels a running animation and snaps to the new external time', async () => {
+    const { host, model } = mountWheel('08:00')
+    const hour = listbox(host, 'Hour')
+    focusElement(hour)
+    pressKey(hour, 'ArrowDown')
+    expect(frames.size).toBe(1)
+
+    stepFrames(0)
+    stepFrames(95)
+    expectPaint(optionAt(hour, 8), {
+      opacity: '0.96',
+      filter: '',
+      transform: 'translate3d(0px, 93.5px, 0px) perspective(700px) rotateX(-1.62deg)',
+    })
+
+    model.value = '23:45'
+    await nextTick()
+
+    expectSelected(hour, 10)
+    expectPaint(optionAt(hour, 10), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(hour, 8), {
+      opacity: '0.4',
+      filter: 'blur(2.04px)',
+      transform: 'translate3d(0px, 0px, 0px) perspective(700px) rotateX(26deg)',
+    })
+
+    stepFrames(1000)
+    expect(frames.size).toBe(0)
+    expectPaint(optionAt(hour, 10), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(hour, 8), {
+      opacity: '0.4',
+      filter: 'blur(2.04px)',
+      transform: 'translate3d(0px, 0px, 0px) perspective(700px) rotateX(26deg)',
+    })
+  })
+
+  it('leaves the drag position untouched when its own emit echoes through the model', async () => {
     const { host, model, updates } = mountWheel('17:32')
     const hour = listbox(host, 'Hour')
 
-    hour.dispatchEvent(new Event('touchstart', { bubbles: true }))
-    const forward = [
-      { rendered: 24, value: '13:32' },
-      { rendered: 25, value: '14:32' },
-      { rendered: 30, value: '19:32' },
-      { rendered: 35, value: '12:32' },
-    ]
-    for (const step of forward) {
-      simulateScroll(hour, step.rendered)
-      pickWith(host, 'Hour', step.rendered)
-      flushFrames()
-      await nextTick()
+    hour.dispatchEvent(pointerEvent('pointerdown', { clientY: 200, timeStamp: 0 }))
+    hour.dispatchEvent(pointerEvent('pointermove', { clientY: 94.4, timeStamp: 16 }))
 
-      const base = step.rendered % 12
-      expect(hour.scrollTop).toBe((12 + base) * ROW_HEIGHT)
-      expect(selectedRenderedOption(hour)).toBe(optionAt(renderedOptions(hour), 12 + base))
-      expect(model.value).toBe(step.value)
-    }
+    expect(updates).toEqual(['19:32'])
+    expect(model.value).toBe('19:32')
+    expectSelected(hour, 6)
 
-    simulateScroll(hour, 10)
-    pickWith(host, 'Hour', 10)
-    flushFrames()
     await nextTick()
 
-    expect(hour.scrollTop).toBe(22 * ROW_HEIGHT)
-    expect(selectedRenderedOption(hour)).toBe(optionAt(renderedOptions(hour), 22))
-    expect(model.value).toBe('23:32')
-    expect(updates).toEqual(['13:32', '14:32', '19:32', '12:32', '23:32'])
+    expect(updates).toEqual(['19:32'])
+    expectPaint(optionAt(hour, 6), {
+      opacity: '0.88',
+      filter: 'blur(0.28px)',
+      transform: 'translate3d(0px, 70.4px, 0px) perspective(700px) rotateX(5.2deg)',
+    })
+    expectPaint(optionAt(hour, 7), {
+      opacity: '0.82',
+      filter: 'blur(0.49px)',
+      transform: 'translate3d(0px, 114.4px, 0px) perspective(700px) rotateX(-7.8deg)',
+    })
+
+    hour.dispatchEvent(pointerEvent('pointerup', { clientY: 94.4, timeStamp: 200 }))
+  })
+})
+
+describe('ReminderTimeWheel wheel scrolling', () => {
+  it('moves rows with the wheel and snaps after the idle timer', async () => {
+    const { host, model, updates } = mountWheel('17:32')
+    const hour = listbox(host, 'Hour')
+    const event = wheelEvent(110)
+
+    hour.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(updates).toEqual(['20:32'])
+    expect(model.value).toBe('20:32')
+    expectSelected(hour, 7)
+    expectPaint(optionAt(hour, 6), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 66px, 0px) perspective(700px) rotateX(6.5deg)',
+    })
+    expectPaint(optionAt(hour, 7), {
+      opacity: '0.85',
+      filter: 'blur(0.39px)',
+      transform: 'translate3d(0px, 110px, 0px) perspective(700px) rotateX(-6.5deg)',
+    })
+    expect(frames.size).toBe(0)
+
+    await wait(SETTLE_WAIT_MS)
+    expect(frames.size).toBe(1)
+
+    stepFrames(0)
+    stepFrames(1000)
+
+    expect(frames.size).toBe(0)
+    expectPaint(optionAt(hour, 7), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(hour, 6), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expect(updates).toEqual(['20:32'])
   })
 
-  it('clears pending recenter timers on unmount', async () => {
-    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
-    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
-    try {
-      const wheel = mountWheel('17:32')
-      const hour = listbox(wheel.host, 'Hour')
-      const callCountBeforeClick = setTimeoutSpy.mock.calls.length
+  it('clamps wheel movement on the period column', async () => {
+    const { host, updates } = mountWheel('13:00')
+    const period = listbox(host, 'Period')
 
-      optionAt(renderedOptions(hour), 0).click()
-      await nextTick()
+    period.dispatchEvent(wheelEvent(-44))
+    expect(updates).toEqual(['01:00'])
+    period.dispatchEvent(wheelEvent(-88))
+    expect(updates).toEqual(['01:00'])
+    await nextTick()
+    period.dispatchEvent(wheelEvent(44))
+    expect(updates).toEqual(['01:00', '13:00'])
+    period.dispatchEvent(wheelEvent(88))
+    expect(updates).toEqual(['01:00', '13:00'])
+    expectSelected(period, 1)
+    expectPaint(optionAt(period, 1), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+  })
+})
 
-      expect(wheel.updates).toEqual(['13:32'])
-      const recenterIndex = setTimeoutSpy.mock.calls.findIndex(
-        (call, index) => index >= callCountBeforeClick && call[1] === 200,
-      )
-      expect(recenterIndex).toBeGreaterThanOrEqual(0)
-      const recenterTimer = setTimeoutSpy.mock.results[recenterIndex]?.value
-      expect(recenterTimer).toBeDefined()
+describe('ReminderTimeWheel animation lifecycle', () => {
+  it('animates over rAF frames to the exact target without intermediate emits', () => {
+    const { host, updates } = mountWheel('17:32')
+    const hour = listbox(host, 'Hour')
+    focusElement(hour)
+    pressKey(hour, 'ArrowDown')
 
-      disposeWheel(wheel)
+    expect(updates).toEqual(['18:32'])
+    expect(frames.size).toBe(1)
 
-      expect(clearTimeoutSpy.mock.calls.some((call) => call[0] === recenterTimer)).toBe(true)
-      await wait(RECENTER_WAIT_MS)
-      expect(wheel.updates).toEqual(['13:32'])
-    } finally {
-      setTimeoutSpy.mockRestore()
-      clearTimeoutSpy.mockRestore()
-    }
+    stepFrames(1000)
+    expect(frames.size).toBe(1)
+    expectPaint(optionAt(hour, 5), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 132px, 0px) perspective(700px) rotateX(-13deg)',
+    })
+
+    stepFrames(1095)
+    expect(frames.size).toBe(1)
+    expectPaint(optionAt(hour, 5), {
+      opacity: '0.96',
+      filter: '',
+      transform: 'translate3d(0px, 93.5px, 0px) perspective(700px) rotateX(-1.62deg)',
+    })
+
+    stepFrames(2000)
+    expect(frames.size).toBe(0)
+    expectPaint(optionAt(hour, 5), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expectPaint(optionAt(hour, 4), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: 'translate3d(0px, 44px, 0px) perspective(700px) rotateX(13deg)',
+    })
+    expect(updates).toEqual(['18:32'])
+  })
+
+  it('cancels a running animation when a pointer goes down and drags from there', () => {
+    const { host, model, updates } = mountWheel('17:32')
+    const hour = listbox(host, 'Hour')
+    focusElement(hour)
+    pressKey(hour, 'ArrowDown')
+    stepFrames(1000)
+    stepFrames(1095)
+    expectPaint(optionAt(hour, 5), {
+      opacity: '0.96',
+      filter: '',
+      transform: 'translate3d(0px, 93.5px, 0px) perspective(700px) rotateX(-1.62deg)',
+    })
+
+    hour.dispatchEvent(pointerEvent('pointerdown', { clientY: 200, timeStamp: 2000 }))
+    stepFrames(3000)
+
+    expect(frames.size).toBe(0)
+    expectPaint(optionAt(hour, 5), {
+      opacity: '0.96',
+      filter: '',
+      transform: 'translate3d(0px, 93.5px, 0px) perspective(700px) rotateX(-1.62deg)',
+    })
+
+    hour.dispatchEvent(pointerEvent('pointermove', { clientY: 156, timeStamp: 2016 }))
+
+    expect(model.value).toBe('19:32')
+    expect(updates).toEqual(['18:32', '19:32'])
+    expectPaint(optionAt(hour, 6), {
+      opacity: '0.96',
+      filter: '',
+      transform: 'translate3d(0px, 93.5px, 0px) perspective(700px) rotateX(-1.62deg)',
+    })
+
+    hour.dispatchEvent(pointerEvent('pointerup', { clientY: 156, timeStamp: 2200 }))
+    expect(frames.size).toBe(1)
+    stepFrames(0)
+    stepFrames(1000)
+
+    expect(frames.size).toBe(0)
+    expectPaint(optionAt(hour, 6), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+    expect(updates).toEqual(['18:32', '19:32'])
+  })
+
+  it('snaps to the target immediately when reduced motion is requested', () => {
+    const { host, updates } = mountWheel('17:32')
+    const hour = listbox(host, 'Hour')
+    stubRect(hour)
+    // SAFETY: the component reads only matches from the media query list.
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList)
+
+    clickAt(hour, RECT_CENTER + ROW_HEIGHT)
+
+    expect(updates).toEqual(['18:32'])
+    expect(frames.size).toBe(0)
+    expectPaint(optionAt(hour, 5), {
+      opacity: '1',
+      filter: '',
+      transform: 'translate3d(0px, 88px, 0px)',
+    })
+  })
+
+  it('cancels the frame, clears the wheel timer and removes window listeners on unmount', async () => {
+    const removeSpy = vi.spyOn(window, 'removeEventListener')
+    const removedWithCapture = (type: string): boolean =>
+      removeSpy.mock.calls.some((call) => call[0] === type && call[2] === true)
+
+    const animated = mountWheel('17:32')
+    const hour = listbox(animated.host, 'Hour')
+    focusElement(hour)
+    pressKey(hour, 'ArrowDown')
+    expect(frames.size).toBe(1)
+
+    disposeWheel(animated)
+
+    expect(frames.size).toBe(0)
+    expect(removedWithCapture('keydown')).toBe(true)
+    expect(removedWithCapture('pointerdown')).toBe(true)
+    expect(removedWithCapture('touchstart')).toBe(true)
+
+    const timed = mountWheel('08:00')
+    const minute = listbox(timed.host, 'Minute')
+    minute.dispatchEvent(wheelEvent(11))
+    expect(frames.size).toBe(0)
+
+    disposeWheel(timed)
+    await wait(SETTLE_WAIT_MS)
+    expect(frames.size).toBe(0)
   })
 })
