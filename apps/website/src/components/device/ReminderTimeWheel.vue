@@ -5,6 +5,7 @@ let wheelInstanceCount = 0
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
+import { useWindowSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import {
   REMINDER_HOURS,
@@ -23,9 +24,9 @@ import {
   wheelRowStyle,
   wrapWheelIndex,
 } from '~/utils/reminder-wheel'
+import { uiScale } from '~/utils/ui-unit'
 
 const WHEEL_HEIGHT = 220
-const WHEEL_INSET = (WHEEL_HEIGHT - WHEEL_ROW_HEIGHT) / 2
 const WHEEL_SETTLE_DELAY_MS = 120
 const VISIBLE_OFFSET_LIMIT = 3.4
 const PERSPECTIVE_PX = 700
@@ -88,11 +89,16 @@ const model = defineModel<string>({ required: true })
 const { t } = useI18n({ useScope: 'global' })
 const instanceId = (wheelInstanceCount += 1)
 
-const wheelStyle = {
-  '--wheel-row-height': `${WHEEL_ROW_HEIGHT}px`,
-  '--wheel-height': `${WHEEL_HEIGHT}px`,
-  '--wheel-inset': `${WHEEL_INSET}px`,
-}
+const { width: viewportWidth } = useWindowSize()
+const rowHeight = computed(() => WHEEL_ROW_HEIGHT * uiScale(viewportWidth.value))
+const wheelHeight = computed(() => WHEEL_HEIGHT * uiScale(viewportWidth.value))
+const wheelInset = computed(() => (wheelHeight.value - rowHeight.value) / 2)
+
+const wheelStyle = computed(() => ({
+  '--wheel-row-height': `${rowHeight.value}px`,
+  '--wheel-height': `${wheelHeight.value}px`,
+  '--wheel-inset': `${wheelInset.value}px`,
+}))
 
 const columnText = computed<Record<ColumnKey, ColumnText>>(() => ({
   period: {
@@ -189,7 +195,7 @@ function renderColumn(key: ColumnKey): void {
     const style = wheelRowStyle(offset)
     option.style.opacity = String(style.opacity)
     option.style.filter = style.blur < BLUR_VISIBLE_THRESHOLD ? '' : `blur(${style.blur}px)`
-    const translate = `translate3d(0, ${round2(WHEEL_INSET + offset * WHEEL_ROW_HEIGHT)}px, 0)`
+    const translate = `translate3d(0, ${round2(wheelInset.value + offset * rowHeight.value)}px, 0)`
     option.style.transform =
       reducedMotion || Math.abs(offset) < ROTATION_VISIBLE_THRESHOLD
         ? translate
@@ -329,7 +335,7 @@ function onPointerMove(event: PointerEvent): void {
   const count = COLUMN_COUNTS[key]
   const dy = event.clientY - drag.startY
   if (Math.abs(dy) > DRAG_MOVE_THRESHOLD) drag.moved = true
-  const next = drag.startPosition - dy / WHEEL_ROW_HEIGHT
+  const next = drag.startPosition - dy / rowHeight.value
   positions[key] = COLUMN_CYCLIC[key] ? next : clampValue(next, 0, count - 1)
   tracker.add(event.timeStamp, event.clientY)
   renderColumn(key)
@@ -342,7 +348,7 @@ function onPointerEnd(event: PointerEvent): void {
   const count = COLUMN_COUNTS[key]
   const cyclic = COLUMN_CYCLIC[key]
   const velocityPx = event.type === 'pointercancel' ? 0 : tracker.velocity(event.timeStamp)
-  const target = projectWheelTarget(positions[key], velocityPx, WHEEL_ROW_HEIGHT, count, cyclic)
+  const target = projectWheelTarget(positions[key], velocityPx, rowHeight.value, count, cyclic)
   releasePointer(event.currentTarget, event.pointerId)
   drag = null
   suppressClick = moved
@@ -368,7 +374,7 @@ function onColumnClick(key: ColumnKey, event: MouseEvent): void {
   } else {
     const rect = element.getBoundingClientRect()
     const dy = event.clientY - (rect.top + rect.height / 2)
-    const rowOffset = Math.round(dy / WHEEL_ROW_HEIGHT)
+    const rowOffset = Math.round(dy / rowHeight.value)
     const base = logicalIndexAt(key, positions[key])
     logical = cyclic
       ? wrapWheelIndex(base + rowOffset, count)
@@ -413,7 +419,7 @@ function onColumnWheel(key: ColumnKey, event: WheelEvent): void {
   const cyclic = COLUMN_CYCLIC[key]
   animations.delete(key)
   clearWheelTimer(key)
-  const next = positions[key] + event.deltaY / WHEEL_ROW_HEIGHT
+  const next = positions[key] + event.deltaY / rowHeight.value
   positions[key] = cyclic ? next : clampValue(next, 0, count - 1)
   renderColumn(key)
   setSelectedIndex(key, logicalIndexAt(key, positions[key]))
@@ -481,6 +487,10 @@ watch(
     }
   },
 )
+
+watch(viewportWidth, () => {
+  for (const key of COLUMN_KEYS) renderColumn(key)
+})
 
 onMounted(() => {
   window.addEventListener('keydown', onWindowKeydown, true)
@@ -593,7 +603,7 @@ onUnmounted(() => {
   right: 0;
   top: var(--wheel-inset);
   height: var(--wheel-row-height);
-  border-radius: 12px;
+  border-radius: calc(12 * var(--ui-unit));
   background: var(--color-surface-field);
   pointer-events: none;
 }
@@ -610,15 +620,15 @@ onUnmounted(() => {
 }
 
 .reminder-time-frame-period {
-  width: 72px;
+  width: calc(72 * var(--ui-unit));
 }
 
 .reminder-time-frame-hour {
-  width: 64px;
+  width: calc(64 * var(--ui-unit));
 }
 
 .reminder-time-frame-minute {
-  width: 72px;
+  width: calc(72 * var(--ui-unit));
 }
 
 .reminder-time-column {
@@ -642,7 +652,7 @@ onUnmounted(() => {
   line-height: var(--wheel-row-height);
   text-align: center;
   white-space: nowrap;
-  font-size: 1.25rem;
+  font-size: calc(22.5 * var(--ui-unit));
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);

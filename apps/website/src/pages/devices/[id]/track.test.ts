@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
 import { nextTick } from 'vue'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
@@ -110,6 +110,12 @@ const TRACK: TrackPoint[] = [
 
 let mounted: MountedPage | null = null
 
+const originalInnerWidth = window.innerWidth
+
+beforeEach(() => {
+  window.innerWidth = 375
+})
+
 afterEach(() => {
   if (mounted) disposePage(mounted)
   mounted = null
@@ -119,6 +125,7 @@ afterEach(() => {
   navigateFeature.supported = 'unknown'
   showToast.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
+  window.innerWidth = originalInnerWidth
 })
 
 function localDate(offsetDays: number): string {

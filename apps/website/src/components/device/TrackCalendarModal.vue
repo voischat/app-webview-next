@@ -133,7 +133,7 @@ function confirm(): void {
 .track-calendar-day {
   position: relative;
   isolation: isolate;
-  font-size: 0.875rem;
+  font-size: calc(15.75 * var(--ui-unit));
   white-space: nowrap;
   vertical-align: middle;
   transition:
@@ -146,9 +146,9 @@ function confirm(): void {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin: -1.25rem 0 0 -1.25rem;
+  width: calc(45 * var(--ui-unit));
+  height: calc(45 * var(--ui-unit));
+  margin: calc(-22.5 * var(--ui-unit)) 0 0 calc(-22.5 * var(--ui-unit));
   border-radius: 50%;
   background-color: var(--color-primary);
   z-index: -1;
@@ -176,23 +176,23 @@ function confirm(): void {
 
 @media (max-height: 640px) {
   .track-calendar-sheet {
-    padding-top: 1rem;
-    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    padding-top: calc(18 * var(--ui-unit));
+    padding-bottom: calc(calc(13.5 * var(--ui-unit)) + env(safe-area-inset-bottom, 0px));
   }
 
   .track-calendar-body,
   .track-calendar-footer {
-    margin-top: 0.75rem;
+    margin-top: calc(13.5 * var(--ui-unit));
   }
 
   .track-calendar-day {
-    height: 2.25rem;
+    height: calc(40.5 * var(--ui-unit));
   }
 
   .track-calendar-day::before {
-    width: 2.25rem;
-    height: 2.25rem;
-    margin: -1.125rem 0 0 -1.125rem;
+    width: calc(40.5 * var(--ui-unit));
+    height: calc(40.5 * var(--ui-unit));
+    margin: calc(-20.25 * var(--ui-unit)) 0 0 calc(-20.25 * var(--ui-unit));
   }
 }
 

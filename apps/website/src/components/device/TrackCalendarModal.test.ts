@@ -314,8 +314,9 @@ describe('TrackCalendarModal', () => {
 
     const disc = ruleBlock('.track-calendar-day::before')
     expect(disc).toContain("content: '';")
-    expect(disc).toContain('width: 2.5rem;')
-    expect(disc).toContain('height: 2.5rem;')
+    expect(disc).toContain('width: calc(45 * var(--ui-unit));')
+    expect(disc).toContain('height: calc(45 * var(--ui-unit));')
+    expect(disc).toContain('margin: calc(-22.5 * var(--ui-unit)) 0 0 calc(-22.5 * var(--ui-unit));')
     expect(disc).toContain('border-radius: 50%;')
     expect(disc).toContain('background-color: var(--color-primary);')
     expect(disc).toContain('z-index: -1;')
@@ -337,20 +338,22 @@ describe('TrackCalendarModal', () => {
   it('keeps day labels on one line so narrow viewports do not wrap them', () => {
     const style = scopedStyle()
     expect(style).toContain('white-space: nowrap;')
-    expect(style).toContain('font-size: 0.875rem;')
+    expect(style).toContain('font-size: calc(15.75 * var(--ui-unit));')
   })
 
   it('keeps the safe-area inset in the compact-height sheet padding', () => {
     expect(mediaBlock('max-height: 640px')).toContain(
-      'padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px))',
+      'padding-bottom: calc(calc(13.5 * var(--ui-unit)) + env(safe-area-inset-bottom, 0px))',
     )
   })
 
   it('shrink-fits all six week rows in compact height without a scrollbar', () => {
     const compact = mediaBlock('max-height: 640px')
-    expect(compact).toContain('height: 2.25rem;')
-    expect(compact).toContain('width: 2.25rem;')
-    expect(compact).toContain('margin: -1.125rem 0 0 -1.125rem;')
+    expect(compact).toContain('height: calc(40.5 * var(--ui-unit));')
+    expect(compact).toContain('width: calc(40.5 * var(--ui-unit));')
+    expect(compact).toContain(
+      'margin: calc(-20.25 * var(--ui-unit)) 0 0 calc(-20.25 * var(--ui-unit));',
+    )
   })
 
   it('meets the dialog pattern', async () => {

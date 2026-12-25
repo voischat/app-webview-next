@@ -12,6 +12,7 @@ let closeOpenRow: (() => void) | null = null
 
 <script setup lang="ts">
 import { computed, onUnmounted, shallowRef, useTemplateRef } from 'vue'
+import { uiScale } from '~/utils/ui-unit'
 
 const props = defineProps<{ actions: SwipeAction[] }>()
 
@@ -24,11 +25,19 @@ const SAMPLE_INTERVAL = 8
 const VELOCITY_IDLE = 120
 const RUBBER_BAND_FACTOR = 0.55
 
-const revealWidth = computed(() => props.actions.length * ACTION_WIDTH)
+const revealVar = computed(() => `calc(${props.actions.length * ACTION_WIDTH} * var(--ui-unit))`)
 const open = shallowRef(false)
 
 const root = useTemplateRef<HTMLElement>('root')
 const content = useTemplateRef<HTMLElement>('content')
+const actionsEl = useTemplateRef<HTMLElement>('actions')
+
+let revealPx = 0
+
+function measureReveal(): number {
+  const measured = actionsEl.value?.getBoundingClientRect().width ?? 0
+  return measured > 0 ? measured : props.actions.length * ACTION_WIDTH * uiScale()
+}
 
 let activePointerId: number | null = null
 let startX = 0
@@ -59,15 +68,12 @@ function presentationOffset(element: HTMLElement): number | null {
 }
 
 function resist(overshoot: number): number {
-  return (
-    (overshoot * revealWidth.value * RUBBER_BAND_FACTOR) /
-    (revealWidth.value + RUBBER_BAND_FACTOR * overshoot)
-  )
+  return (overshoot * revealPx * RUBBER_BAND_FACTOR) / (revealPx + RUBBER_BAND_FACTOR * overshoot)
 }
 
 function rubberBand(target: number): number {
   if (target > 0) return 0
-  if (target < -revealWidth.value) return -revealWidth.value - resist(-revealWidth.value - target)
+  if (target < -revealPx) return -revealPx - resist(-revealPx - target)
   return target
 }
 
@@ -84,7 +90,8 @@ function onPointerDown(event: PointerEvent): void {
   element.setPointerCapture(event.pointerId)
   startX = event.clientX
   startY = event.clientY
-  baseX = presentationOffset(element) ?? (open.value ? -revealWidth.value : 0)
+  revealPx = measureReveal()
+  baseX = presentationOffset(element) ?? (open.value ? -revealPx : 0)
   dragDelta = 0
   locked = null
   moved = false
@@ -177,9 +184,9 @@ onUnmounted(() => {
     ref="root"
     class="swipe-row h-full relative overflow-hidden"
     :class="{ 'swipe-row-open': open }"
-    :style="{ '--swipe-reveal': `${revealWidth}px` }"
+    :style="{ '--swipe-reveal': revealVar }"
   >
-    <div class="absolute inset-y-0 right-0 flex" :style="{ width: `${revealWidth}px` }">
+    <div ref="actions" class="absolute inset-y-0 right-0 flex" :style="{ width: revealVar }">
       <button
         v-for="action in actions"
         :key="action.label"

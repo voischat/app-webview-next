@@ -46,6 +46,8 @@ const points: TrackMapPoint[] = [
 
 const ROW_HEIGHT = 63
 const LARGE_COUNT = 500
+const REFERENCE_WIDTH = 375
+const originalInnerWidth = window.innerWidth
 
 function manyPoints(count: number): TrackMapPoint[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -67,11 +69,17 @@ afterEach(() => {
   active?.app.unmount()
   active?.host.remove()
   active = null
+  window.innerWidth = originalInnerWidth
 })
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
-function mountDrawer(options: { points: TrackMapPoint[]; selectedIndex?: number | null }) {
+function mountDrawer(options: {
+  points: TrackMapPoint[]
+  selectedIndex?: number | null
+  viewportWidth?: number
+}) {
+  window.innerWidth = options.viewportWidth ?? REFERENCE_WIDTH
   const open = shallowRef(false)
   const collapsed = shallowRef(false)
   const selectedIndex = shallowRef<number | null>(options.selectedIndex ?? null)
@@ -264,6 +272,46 @@ describe('TrackPointDrawer large lists', () => {
     const bottomSpacer = sheet()?.querySelector<HTMLElement>('[data-track-spacer="bottom"]')
     expect(topSpacer?.style.height).toBe(`${228 * ROW_HEIGHT}px`)
     expect(bottomSpacer?.style.height).toBe(`${(LARGE_COUNT - 308) * ROW_HEIGHT}px`)
+  })
+
+  it('scales the spacers and window math at a 414px viewport', async () => {
+    const scale = 414 / 375
+    const row = ROW_HEIGHT * scale
+    const selectedIndex = 250
+    const { open } = mountDrawer({
+      points: manyPoints(LARGE_COUNT),
+      selectedIndex,
+      viewportWidth: 414,
+    })
+
+    open.value = true
+    await nextTick()
+    const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')
+    const selected = sheet()?.querySelector<HTMLElement>(`[data-track-index="${selectedIndex}"]`)
+    expect(scroller).not.toBeNull()
+    expect(selected).not.toBeNull()
+    Object.defineProperty(scroller!, 'clientHeight', { value: 300, configurable: true })
+    Object.defineProperty(selected!, 'offsetTop', {
+      value: selectedIndex * row,
+      configurable: true,
+    })
+    Object.defineProperty(selected!, 'offsetHeight', { value: row, configurable: true })
+    await flush()
+
+    const spacerHeight = (position: string): number => {
+      const spacer = sheet()?.querySelector<HTMLElement>(`[data-track-spacer="${position}"]`)
+      if (!spacer) throw new Error(`${position} spacer is missing`)
+      return Number.parseFloat(spacer.style.height)
+    }
+    expect(spacerHeight('top')).toBeCloseTo(228 * row, 1)
+    expect(spacerHeight('bottom')).toBeCloseTo((LARGE_COUNT - 308) * row, 1)
+
+    scroller!.scrollTop = 450 * row
+    scroller!.dispatchEvent(new Event('scroll'))
+    await nextTick()
+
+    expect(spacerHeight('top')).toBeCloseTo(420 * row, 1)
+    expect(sheet()?.querySelector('[data-track-spacer="bottom"]')).toBeNull()
   })
 
   it('moves the rendered window when the list scrolls', async () => {

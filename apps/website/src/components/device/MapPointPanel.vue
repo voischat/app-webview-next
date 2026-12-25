@@ -174,7 +174,7 @@ watch(
   display: none;
 }
 .map-point-tabs .chip {
-  padding-left: 0.5rem;
-  padding-right: 0.5rem;
+  padding-left: calc(9 * var(--ui-unit));
+  padding-right: calc(9 * var(--ui-unit));
 }
 </style>

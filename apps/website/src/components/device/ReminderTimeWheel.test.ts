@@ -13,6 +13,8 @@ const WHEEL_HEIGHT = 220
 const RECT_TOP = 100
 const RECT_CENTER = RECT_TOP + WHEEL_HEIGHT / 2
 const SETTLE_WAIT_MS = 150
+const REFERENCE_WIDTH = 375
+const originalInnerWidth = window.innerWidth
 
 const originalRequestAnimationFrame = globalThis.requestAnimationFrame
 const originalCancelAnimationFrame = globalThis.cancelAnimationFrame
@@ -64,6 +66,7 @@ function stepFrames(timestamp: number): void {
 }
 
 function mountWheel(initial: string): MountedWheel {
+  window.innerWidth = REFERENCE_WIDTH
   const model = shallowRef(initial)
   const updates: string[] = []
   const host = document.createElement('div')
@@ -111,6 +114,7 @@ afterEach(() => {
   mounted = []
   frames.clear()
   vi.restoreAllMocks()
+  window.innerWidth = originalInnerWidth
   globalThis.requestAnimationFrame = originalRequestAnimationFrame
   globalThis.cancelAnimationFrame = originalCancelAnimationFrame
 })
@@ -333,6 +337,30 @@ describe('ReminderTimeWheel visual paint', () => {
     expectPaint(optionAt(hour, 6), BELOW_TWO)
     expect(optionAt(hour, 0).style.opacity).toBe('0')
     expect(optionAt(hour, 8).style.opacity).toBe('0')
+  })
+
+  it('repaints at the scaled row height after the viewport changes to 414px', async () => {
+    const { host } = mountWheel('17:32')
+    const hour = listbox(host, 'Hour')
+
+    window.innerWidth = 414
+    window.dispatchEvent(new Event('resize'))
+    await nextTick()
+
+    const scale = 414 / 375
+    const row = ROW_HEIGHT * scale
+    const inset = (WHEEL_HEIGHT * scale - row) / 2
+    const round2 = (value: number): number => Math.round(value * 100) / 100
+    expectPaint(optionAt(hour, 4), {
+      opacity: '1',
+      filter: '',
+      transform: `translate3d(0px, ${round2(inset)}px, 0px)`,
+    })
+    expectPaint(optionAt(hour, 3), {
+      opacity: '0.7',
+      filter: 'blur(0.94px)',
+      transform: `translate3d(0px, ${round2(inset - row)}px, 0px) perspective(700px) rotateX(13deg)`,
+    })
   })
 
   it('paints opacity, blur and rotation for offsets 0, ±1, ±2 and ±3', () => {

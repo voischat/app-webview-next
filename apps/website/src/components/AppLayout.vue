@@ -123,6 +123,8 @@ onMounted(() => {
 }
 
 .app-layout__content :deep(.fab.fixed) {
-  bottom: calc(var(--version-footer-height) + var(--app-fixed-action-height) + 2rem);
+  bottom: calc(
+    var(--version-footer-height) + var(--app-fixed-action-height) + calc(36 * var(--ui-unit))
+  );
 }
 </style>

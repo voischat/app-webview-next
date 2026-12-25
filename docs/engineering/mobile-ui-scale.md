@@ -49,8 +49,9 @@ are never rewritten). Each string value runs through `scaleCssLengths` in
   `ch`, `s`/`ms`, `deg`, `fr`, `env(safe-area-inset-*)` bodies, and unitless numbers — the length
   regex only matches `<number>rem|px`, so these pass through by construction.
 
-`html { font-size: 18px }` stays in `base.css` as the static fallback for CSS not yet swept
-(`.vue` scoped styles still resolve rem against it); no JS touches the root font.
+`html { font-size: 18px }` stays in `base.css` as the static fallback for any CSS that still
+resolves rem against the root (library-injected styles, future additions); no JS touches the root
+font and nothing in the app's own styles now depends on it.
 
 ## 375px equivalence invariant
 
@@ -72,23 +73,46 @@ The main stylesheet (`dist/assets/index-*.css`, `vp build` exit 0) contains 371
 
 ## Follow-up sweep
 
-The postprocess only reaches UnoCSS-generated entries. What still needs a pass, 58 tokens total:
+The postprocess only reaches UnoCSS-generated entries, so scoped `<style>` blocks and JS px
+constants got an explicit pass:
 
-1. JS px constants with CSS twins, never convert one side alone: `PEEK_HEIGHT = 44` in
-   `components/BaseDrawer.vue` with its `translateY(calc(100% - 44px))` twin,
-   `ROW_HEIGHT = 63` in `components/device/TrackPointDrawer.vue` (spacer heights and
-   virtual-window math), `WHEEL_ROW_HEIGHT = 44` in `utils/reminder-wheel.ts` (drives
-   `--wheel-row-height`, wheel inset, drag math).
-2. Scoped `<style>` px, 14 tokens in 7 files: `ReminderTimeWheel.vue` (12px radius, 2px focus
-   ring, 72/64px widths), `VerificationCodeInput.vue` (3 hairline rings at 1.5px),
-   `TrackCalendarModal.vue`, `AzIndexRail.vue`, `BaseDrawer.vue`, `FormFieldError.vue`
-   (`translateY(-2px)`), `pages/chat/session.vue` (`translateY(4px)`).
-3. MapCanvas injected px strings: 41 tokens across marker content, the device pin, the position
-   ring (63px pixel-art asset), track dots, and the tap hint — AMap markers are positioned in
-   map-space px; decide per overlay rather than bulk-converting.
+1. Shared JS scale: `uiScale()` in `apps/website/src/utils/ui-unit.ts` mirrors the CSS band
+   exactly (`<= 320 → 320/375`, `>= 440 → 440/375`, else `width/375`; non-finite or non-positive
+   widths fall back to 1, the 375px reference scale). Components pair it with VueUse
+   `useWindowSize` wherever a px number must stay live across rotation.
+2. Scoped styles converted to `calc(N * var(--ui-unit))` (1rem = 18 design px):
+   `TrackCalendarModal.vue` (day disc 45px, compact-day rows 40.5px, compact sheet paddings 18px
+   and 13.5px, day label 15.75px), `MapPointPanel.vue` chip padding (9px), `AppLayout.vue` fab
+   offset (36px), `ReminderTimeWheel.vue` (band radius 12px, column widths 72px/64px, option text
+   22.5px), and `BaseDrawer.vue` collapsed peek (`translateY(calc(100% - calc(44 *
+   var(--ui-unit))))`).
+3. JS constants with CSS twins scale together:
+   - `TrackPointDrawer.vue` `ROW_HEIGHT = 63` → `63 * uiScale(width)` as a reactive computed;
+     spacer heights and the virtual-window math recompute on resize.
+   - `BaseDrawer.vue` `PEEK_HEIGHT = 44` → the collapsed-CSS twin above and the drag fallback
+     (`sheetHeight - 44 * uiScale()`, read at pointerdown) agree at every width.
+   - `SwipeActionsRow.vue` `ACTION_WIDTH = 72` → the inline `--swipe-reveal` custom property and
+     the actions container width are `calc(72 * var(--ui-unit))` strings; the rubber-band reveal
+     is measured from the actions container at pointerdown with a `72 * uiScale()` fallback.
+   - `ReminderTimeWheel.vue` feeds `--wheel-row-height`/`--wheel-height`/`--wheel-inset` with
+     scaled px (`44`/`220` × `uiScale(width)`) and re-renders all columns on width change; drag,
+     tap and wheel math divide by the same scaled row height. `WHEEL_ROW_HEIGHT` in
+     `reminder-wheel.ts` stays the design constant: position math is in row units and receives
+     the scaled height as a parameter.
+   - `DeviceMapPage.vue` `DRAWER_PEEK = 44` and the panel fallbacks (`FALLBACK_PANEL_HEIGHT` 338
+     in DeviceMapPage, 404 in `pages/devices/[id]/track.vue`) scale via `uiScale()`; real panel
+     heights keep coming from `getBoundingClientRect()`.
+4. Deliberately physical px: 1px hairline dividers, `VerificationCodeInput.vue`'s 1.5px rings,
+   `ReminderTimeWheel.vue`'s 2px keyboard-focus inset ring and 2px focus rings, motion offsets
+   (`FormFieldError.vue` `translateY(-2px)`, `pages/chat/session.vue` `translateY(4px)`,
+   list-reveal blur/offset), ±9999px offscreen/sentinel pushes, gesture slop thresholds
+   (8/24/40px — finger-space distances), the wheel's blur (≤ 2.4px) and 700px perspective
+   (optical effects, not layout), media-query thresholds (`AzIndexRail.vue` 520px, calendar
+   640px), and every `MapCanvas.vue` injected string.
 
-Keep px deliberately: hairline rings (1.5px, 2px), motion offsets (2px, 4px), offscreen pushes
-(`-9999px`), the crop veil (`9999px`).
+Remaining known fixed-size overlays: MapCanvas only — marker content, the device pin, the
+position ring (63px pixel-art asset), track dots, and the tap hint. AMap positions markers in
+map-space px, so each overlay needs its own call; revisit on the device sweep.
 
 ## Risks
 
