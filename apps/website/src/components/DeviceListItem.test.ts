@@ -26,7 +26,13 @@ afterEach(() => {
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
-function mountItem(props: { name: string; online: boolean; battery?: number }): void {
+function mountItem(props: {
+  name: string
+  userNum?: string
+  product?: string
+  online: boolean
+  battery?: number
+}): void {
   const host = document.createElement('div')
   document.body.append(host)
   const app = createApp({ render: () => h(DeviceListItem, props) })
@@ -49,6 +55,17 @@ function teenyIcons(): string[] {
   return Array.from(document.querySelectorAll('[class*="i-teenyicons-"]')).flatMap((el) =>
     (el.getAttribute('class') ?? '').split(/\s+/).filter((cls) => cls.startsWith('i-teenyicons-')),
   )
+}
+
+function batterySpan(): HTMLElement {
+  const icon = document.querySelector<HTMLElement>('[class*="i-teenyicons-"]')
+  const span = icon?.parentElement ?? null
+  if (!span) throw new Error('battery span is missing')
+  return span
+}
+
+function secondaryRow(): HTMLElement | null {
+  return rowButton().querySelector<HTMLElement>('.mt-1')
 }
 
 describe('DeviceListItem', () => {
@@ -109,5 +126,52 @@ describe('DeviceListItem', () => {
     expect(teenyIcons()).toEqual([])
     expect(rowText()).not.toContain('%')
     expect(rowText()).not.toContain('Charging')
+  })
+
+  it('trims the nick', async () => {
+    mountItem({ name: '  Watch  ', userNum: 'WL-1001', online: true })
+    await flush()
+
+    expect(rowText()).toContain('Watch')
+    expect(rowText()).not.toContain('  Watch')
+  })
+
+  it('falls back to the user number when the nick is blank', async () => {
+    mountItem({ name: '   ', userNum: 'WL-1001', online: true })
+    await flush()
+
+    expect(rowText()).toContain('WL-1001')
+  })
+
+  it('fades the pressed row with a color transition', async () => {
+    mountItem({ name: 'Watch', online: true })
+    await flush()
+
+    const classes = rowButton().className.split(/\s+/)
+    expect(classes).toContain('transition-colors')
+    expect(classes).toContain('active:bg-surface-field')
+  })
+
+  it('omits the product and battery row when both are absent', async () => {
+    mountItem({ name: 'Watch', online: true })
+    await flush()
+
+    expect(secondaryRow()).toBeNull()
+  })
+
+  it('keeps the battery row without a leading margin when the product is missing', async () => {
+    mountItem({ name: 'Watch', online: true, battery: 60 })
+    await flush()
+
+    expect(secondaryRow()).not.toBeNull()
+    expect(batterySpan().className.split(/\s+/)).not.toContain('ml-2')
+  })
+
+  it('keeps a gap between the product and the battery when both are present', async () => {
+    mountItem({ name: 'Watch', online: true, product: 'Watch Fit', battery: 60 })
+    await flush()
+
+    expect(rowText()).toContain('Watch Fit')
+    expect(batterySpan().className.split(/\s+/)).toContain('ml-2')
   })
 })

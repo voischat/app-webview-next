@@ -14,7 +14,7 @@ function createTestI18n() {
         modal: { close: 'Close' },
         device: {
           trackPoints: 'Track points',
-          trackPointCount: '{count} points',
+          trackPointCount: '{count} point | {count} points',
           trackPointListDescription: 'Every recorded point for the day, oldest first.',
           noTrackForDate: 'No track records',
         },
@@ -43,6 +43,23 @@ const points: TrackMapPoint[] = [
     time: '2026-11-16 09:12:45',
   },
 ]
+
+const ROW_HEIGHT = 63
+const LARGE_COUNT = 500
+
+function manyPoints(count: number): TrackMapPoint[] {
+  return Array.from({ length: count }, (_, index) => ({
+    lng: 116.3 + index / 100_000,
+    lat: 39.9 + index / 100_000,
+    rawLng: 116.3 + index / 100_000,
+    rawLat: 39.9 + index / 100_000,
+    radius: 0,
+    coordType: 0,
+    time: `2026-11-16 ${String(Math.floor(index / 3600)).padStart(2, '0')}:${String(
+      Math.floor(index / 60) % 60,
+    ).padStart(2, '0')}:${String(index % 60).padStart(2, '0')}`,
+  }))
+}
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
 
@@ -211,5 +228,110 @@ describe('TrackPointDrawer', () => {
     await flush()
 
     expect(scroller?.scrollTop).toBe(278)
+  })
+})
+
+describe('TrackPointDrawer large lists', () => {
+  it('renders a bounded window and still centres a selected row beyond the page size', async () => {
+    const selectedIndex = 250
+    const { open } = mountDrawer({ points: manyPoints(LARGE_COUNT), selectedIndex })
+
+    open.value = true
+    await nextTick()
+    const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')
+    const selected = sheet()?.querySelector<HTMLElement>(`[data-track-index="${selectedIndex}"]`)
+    expect(scroller).not.toBeNull()
+    expect(selected).not.toBeNull()
+    Object.defineProperty(scroller!, 'clientHeight', { value: 300, configurable: true })
+    Object.defineProperty(selected!, 'offsetTop', {
+      value: selectedIndex * ROW_HEIGHT,
+      configurable: true,
+    })
+    Object.defineProperty(selected!, 'offsetHeight', { value: ROW_HEIGHT, configurable: true })
+    await flush()
+
+    const rows = trackRows()
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.length).toBeLessThanOrEqual(80)
+    expect(rows.length).toBeLessThan(LARGE_COUNT)
+    expect(rows[0]?.getAttribute('data-track-index')).toBe('228')
+    const current = sheet()?.querySelector<HTMLElement>(`[data-track-index="${selectedIndex}"]`)
+    expect(current?.getAttribute('aria-current')).toBe('true')
+    expect(scroller?.scrollTop).toBe(selectedIndex * ROW_HEIGHT - (300 - ROW_HEIGHT) / 2)
+
+    const topSpacer = sheet()?.querySelector<HTMLElement>('[data-track-spacer="top"]')
+    const bottomSpacer = sheet()?.querySelector<HTMLElement>('[data-track-spacer="bottom"]')
+    expect(topSpacer?.style.height).toBe(`${228 * ROW_HEIGHT}px`)
+    expect(bottomSpacer?.style.height).toBe(`${(LARGE_COUNT - 308) * ROW_HEIGHT}px`)
+  })
+
+  it('moves the rendered window when the list scrolls', async () => {
+    const { open } = mountDrawer({ points: manyPoints(LARGE_COUNT), selectedIndex: 250 })
+    open.value = true
+    await nextTick()
+    const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')
+    const selected = sheet()?.querySelector<HTMLElement>('[data-track-index="250"]')
+    Object.defineProperty(scroller!, 'clientHeight', { value: 300, configurable: true })
+    Object.defineProperty(selected!, 'offsetTop', {
+      value: 250 * ROW_HEIGHT,
+      configurable: true,
+    })
+    Object.defineProperty(selected!, 'offsetHeight', { value: ROW_HEIGHT, configurable: true })
+    await flush()
+
+    scroller!.scrollTop = 450 * ROW_HEIGHT
+    scroller!.dispatchEvent(new Event('scroll'))
+    await nextTick()
+
+    const rows = trackRows()
+    expect(rows).toHaveLength(80)
+    expect(rows[0]?.getAttribute('data-track-index')).toBe('420')
+    expect(rows[rows.length - 1]?.getAttribute('data-track-index')).toBe('499')
+    expect(sheet()?.querySelector('[data-track-index="250"]')).toBeNull()
+    expect(sheet()?.querySelector('[data-track-spacer="bottom"]')).toBeNull()
+    expect(sheet()?.querySelector<HTMLElement>('[data-track-spacer="top"]')?.style.height).toBe(
+      `${420 * ROW_HEIGHT}px`,
+    )
+  })
+
+  it('renders the end of the list and chooses the last row when nothing is selected', async () => {
+    const lastIndex = LARGE_COUNT - 1
+    const { open } = mountDrawer({ points: manyPoints(LARGE_COUNT) })
+
+    open.value = true
+    await nextTick()
+    const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')
+    const last = sheet()?.querySelector<HTMLElement>(`[data-track-index="${lastIndex}"]`)
+    expect(last).not.toBeNull()
+    Object.defineProperty(scroller!, 'clientHeight', { value: 300, configurable: true })
+    Object.defineProperty(last!, 'offsetTop', {
+      value: lastIndex * ROW_HEIGHT,
+      configurable: true,
+    })
+    Object.defineProperty(last!, 'offsetHeight', { value: ROW_HEIGHT, configurable: true })
+    await flush()
+
+    expect(last?.getAttribute('aria-current')).toBeNull()
+    expect(scroller?.scrollTop).toBe(lastIndex * ROW_HEIGHT - (300 - ROW_HEIGHT) / 2)
+    expect(sheet()?.querySelector('[data-track-index="250"]')).toBeNull()
+  })
+})
+
+describe('TrackPointDrawer count label', () => {
+  it('uses the singular form for one point', async () => {
+    const { open } = mountDrawer({ points: points.slice(0, 1) })
+
+    await openDrawer(open)
+
+    expect(sheet()?.textContent).toContain('2026-11-16 · 1 point')
+  })
+
+  it('groups thousands and uses the plural form', async () => {
+    const { open } = mountDrawer({ points: manyPoints(1234) })
+
+    await openDrawer(open)
+
+    expect(sheet()?.textContent).toContain('2026-11-16 · 1,234 points')
+    expect(trackRows().length).toBeLessThan(1234)
   })
 })

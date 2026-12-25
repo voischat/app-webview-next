@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDrawer from '~/components/BaseDrawer.vue'
 import { formatTrackPoint, formatTrackTime, type TrackMapPoint } from '~/utils/geo/track'
@@ -17,19 +17,103 @@ const emit = defineEmits<{
   select: [index: number]
 }>()
 
-const { t } = useI18n({ useScope: 'global' })
+const ROW_HEIGHT = 63
+const FULL_RENDER_LIMIT = 200
+const WINDOW_MIN_ROWS = 80
+const WINDOW_OVERSCAN_ROWS = 20
+
+const { locale, t } = useI18n({ useScope: 'global' })
 const scroller = useTemplateRef<HTMLElement>('scroller')
+
+interface PointRow {
+  index: number
+  time: string
+  coordinates: string
+}
+
+const rows = computed<PointRow[]>(() =>
+  props.points.map((point, index) => ({
+    index,
+    time: formatTrackTime(point.time),
+    coordinates: formatTrackPoint(point),
+  })),
+)
+
+const countLabel = computed(() => {
+  const count = rows.value.length
+  const formatted = new Intl.NumberFormat(locale.value).format(count)
+  return t('device.trackPointCount', { count: formatted }, count)
+})
+
+const fullRender = computed(() => rows.value.length <= FULL_RENDER_LIMIT)
+const windowStart = shallowRef(-1)
+const windowEnd = shallowRef(-1)
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+const renderedWindow = computed(() => {
+  const total = rows.value.length
+  if (fullRender.value) return { start: 0, end: total }
+  if (windowStart.value >= 0 && windowEnd.value > windowStart.value) {
+    return { start: windowStart.value, end: Math.min(windowEnd.value, total) }
+  }
+  const size = Math.min(total, WINDOW_MIN_ROWS)
+  const focus = props.selectedIndex == null ? total - 1 : clamp(props.selectedIndex, 0, total - 1)
+  const start = total === 0 ? 0 : clamp(focus - Math.floor(size / 2), 0, total - size)
+  return { start, end: start + size }
+})
+
+const renderedRows = computed(() =>
+  rows.value.slice(renderedWindow.value.start, renderedWindow.value.end),
+)
+const topSpacerHeight = computed(() => renderedWindow.value.start * ROW_HEIGHT)
+const bottomSpacerHeight = computed(
+  () => Math.max(0, rows.value.length - renderedWindow.value.end) * ROW_HEIGHT,
+)
+
+function showWindow(start: number, size: number): void {
+  const total = rows.value.length
+  const limit = Math.min(total, Math.max(1, size))
+  const clampedStart = clamp(start, 0, Math.max(0, total - limit))
+  windowStart.value = clampedStart
+  windowEnd.value = Math.min(total, clampedStart + limit)
+}
+
+function revealIndex(index: number): void {
+  if (fullRender.value) return
+  const current = renderedWindow.value
+  if (index >= current.start && index < current.end) return
+  showWindow(index - Math.floor(WINDOW_MIN_ROWS / 2), WINDOW_MIN_ROWS)
+}
+
+function syncWindow(box: HTMLElement): void {
+  if (fullRender.value) return
+  const visible = Math.max(1, Math.ceil(box.clientHeight / ROW_HEIGHT))
+  const size = Math.max(WINDOW_MIN_ROWS, visible + WINDOW_OVERSCAN_ROWS * 2)
+  const first = Math.floor(Math.max(0, box.scrollTop) / ROW_HEIGHT)
+  showWindow(first - WINDOW_OVERSCAN_ROWS, size)
+}
+
+function onScrollerScroll(): void {
+  const box = scroller.value
+  if (box) syncWindow(box)
+}
 
 watch(open, async (isOpen) => {
   if (!isOpen) return
+  const count = rows.value.length
+  if (count === 0) return
+  const index = props.selectedIndex == null ? count - 1 : clamp(props.selectedIndex, 0, count - 1)
+  revealIndex(index)
   await nextTick()
   const box = scroller.value
   if (!box) return
-  const rows = box.querySelectorAll<HTMLElement>('[data-track-row]')
-  if (rows.length === 0) return
-  const target = props.selectedIndex == null ? rows[rows.length - 1] : rows[props.selectedIndex]
+  const target = box.querySelector<HTMLElement>(`[data-track-index="${index}"]`)
   if (!target) return
   box.scrollTop = Math.max(0, target.offsetTop - (box.clientHeight - target.offsetHeight) / 2)
+  syncWindow(box)
 })
 </script>
 
@@ -43,34 +127,47 @@ watch(open, async (isOpen) => {
     >
       <header class="flex-none px-4 pb-2">
         <h2 class="truncate text-header font-semibold">{{ t('device.trackPoints') }}</h2>
-        <p class="truncate text-small text-text-secondary">
-          {{ dateLabel }} · {{ t('device.trackPointCount', { count: points.length }) }}
-        </p>
+        <p class="truncate text-small text-text-secondary">{{ dateLabel }} · {{ countLabel }}</p>
         <p class="sr-only">{{ t('device.trackPointListDescription') }}</p>
       </header>
 
-      <div ref="scroller" class="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div
+        ref="scroller"
+        class="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        @scroll.passive="onScrollerScroll"
+      >
         <div>
-          <ul v-if="points.length">
-            <li v-for="(point, index) in points" :key="`${point.time}-${index}`">
+          <ul v-if="rows.length">
+            <li
+              v-if="renderedWindow.start > 0"
+              data-track-spacer="top"
+              :style="{ height: `${topSpacerHeight}px` }"
+              aria-hidden="true"
+            />
+            <li v-for="row in renderedRows" :key="row.index">
               <button
                 type="button"
                 data-track-row
-                class="min-h-14 w-full flex items-center justify-between px-4 text-left"
+                :data-track-index="row.index"
+                class="min-h-14 w-full flex items-center justify-between px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none"
                 :class="
-                  index === selectedIndex
+                  row.index === selectedIndex
                     ? 'bg-surface-selected'
                     : 'bg-surface active:bg-surface-muted'
                 "
-                :aria-current="index === selectedIndex ? 'true' : undefined"
-                @click="emit('select', index)"
+                :aria-current="row.index === selectedIndex ? 'true' : undefined"
+                @click="emit('select', row.index)"
               >
-                <span class="text-body">{{ formatTrackTime(point.time) }}</span>
-                <span class="text-small text-text-secondary">
-                  {{ formatTrackPoint(point) }}
-                </span>
+                <span class="text-body">{{ row.time }}</span>
+                <span class="text-small text-text-secondary">{{ row.coordinates }}</span>
               </button>
             </li>
+            <li
+              v-if="renderedWindow.end < rows.length"
+              data-track-spacer="bottom"
+              :style="{ height: `${bottomSpacerHeight}px` }"
+              aria-hidden="true"
+            />
           </ul>
           <p v-else class="px-4 py-10 text-center text-2nd-body text-text-secondary" role="status">
             {{ t('device.noTrackForDate') }}

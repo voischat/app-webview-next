@@ -117,4 +117,21 @@ describe('ToggleSwitch', () => {
 
     await checkPattern(switchButton(), 'switch')
   })
+
+  it('animates the track color and thumb travel with the shared easing', async () => {
+    mountSwitch(false)
+    await flush()
+
+    const track = switchButton()
+    const thumb = track.querySelector<HTMLElement>('[data-slot="switch-thumb"]')
+    expect(thumb).not.toBeNull()
+    expect(track.classList.contains('transition-colors')).toBe(true)
+    expect(track.classList.contains('duration-150')).toBe(true)
+    expect(track.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+    expect(track.classList.contains('motion-reduce:transition-none')).toBe(true)
+    expect(thumb?.classList.contains('transition-transform')).toBe(true)
+    expect(thumb?.classList.contains('duration-150')).toBe(true)
+    expect(thumb?.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+    expect(thumb?.classList.contains('motion-reduce:transition-none')).toBe(true)
+  })
 })

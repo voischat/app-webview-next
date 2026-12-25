@@ -4,6 +4,7 @@ import { wgs84ToGcj02 } from '~/utils/geo/coords'
 import type { TrackMapPoint } from '~/utils/geo/track'
 
 export const MAX_SHARED_POINTS = 20
+export const MAX_SHARED_ADDRESS_LENGTH = 80
 
 export interface SharedPoint extends TrackMapPoint {
   addressName: string
@@ -53,7 +54,9 @@ export function parseSharedPoints(query: LocationQuery): SharedPoint[] {
   if (markers === null) return []
   const isWgs84 = firstQueryValue(query.coord) === 'wgs84'
   const time = formatSharedTime(firstQueryValue(query.time))
-  const addressName = (firstQueryValue(query['address-name']) ?? '').trim()
+  const addressName = (firstQueryValue(query['address-name']) ?? '')
+    .trim()
+    .slice(0, MAX_SHARED_ADDRESS_LENGTH)
   const seen = new Set<string>()
   const points: SharedPoint[] = []
   for (const text of markers.split(';')) {

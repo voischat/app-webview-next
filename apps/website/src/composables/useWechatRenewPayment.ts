@@ -1,12 +1,14 @@
 import { isIOS } from '@vois/webview-bridge'
 import { shallowRef, toValue, type MaybeRefOrGetter, type ShallowRef } from 'vue'
 import { requestWechatPay } from '~/bridge/payment-bridge'
+import { i18n } from '~/i18n'
 import {
   confirmWechatPayment,
   createRenewOrder,
   createWechatAppOrder,
   type RenewOrderResult,
 } from '~/api/device'
+import { userErrorMessage } from '~/utils/user-error'
 import type { PageParams } from './usePageParams'
 
 type RenewPaymentState =
@@ -67,7 +69,10 @@ export function useWechatRenewPayment(options: UseWechatRenewPaymentOptions): We
       state.value = {
         kind: 'failed',
         order: null,
-        message: error instanceof Error && error.message ? error.message : String(error),
+        message: userErrorMessage(
+          error instanceof Error ? error : null,
+          i18n.global.t('error.networkError'),
+        ),
         canRetry: false,
       }
     }
@@ -106,7 +111,10 @@ export function useWechatRenewPayment(options: UseWechatRenewPaymentOptions): We
       state.value = {
         kind: 'failed',
         order,
-        message: error instanceof Error && error.message ? error.message : String(error),
+        message: userErrorMessage(
+          error instanceof Error ? error : null,
+          i18n.global.t('error.networkError'),
+        ),
         canRetry: true,
       }
     }

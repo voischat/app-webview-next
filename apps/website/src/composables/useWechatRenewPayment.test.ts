@@ -1,5 +1,6 @@
 import type { WechatPayRes } from '@vois/webview-bridge'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { WeilaApiError } from '~/api/client'
 import type { RenewOrderResult } from '~/api/device'
 import { renewPayParams, useWechatRenewPayment } from './useWechatRenewPayment'
 
@@ -105,8 +106,10 @@ describe('useWechatRenewPayment', () => {
     expect(payment.state.value).toEqual({ kind: 'confirming', order })
   })
 
-  it('reports a failed order creation with nothing to retry', async () => {
-    mocks.createRenewOrder.mockRejectedValue(new Error('SIM卡有效期超过半年,暂不支持续费'))
+  it('reports a failed order creation with the server message and nothing to retry', async () => {
+    mocks.createRenewOrder.mockRejectedValue(
+      new WeilaApiError(1001, 'errmsg', 'SIM卡有效期超过半年,暂不支持续费'),
+    )
     const payment = makePayment()
 
     await payment.start('8986')
@@ -116,6 +119,48 @@ describe('useWechatRenewPayment', () => {
       order: null,
       message: 'SIM卡有效期超过半年,暂不支持续费',
       canRetry: false,
+    })
+  })
+
+  it('reports a network failure while creating the order with the localized fallback', async () => {
+    mocks.createRenewOrder.mockRejectedValue(new TypeError('Failed to fetch'))
+    const payment = makePayment()
+
+    await payment.start('8986')
+
+    expect(payment.state.value).toEqual({
+      kind: 'failed',
+      order: null,
+      message: 'Could not reach the server. Check your connection and try again.',
+      canRetry: false,
+    })
+  })
+
+  it('keeps the server message when prepaying the WeChat order fails', async () => {
+    mocks.createWechatAppOrder.mockRejectedValue(new WeilaApiError(1002, 'errmsg', '订单已关闭'))
+    const payment = makePayment()
+
+    await payment.payOrder(order)
+
+    expect(payment.state.value).toEqual({
+      kind: 'failed',
+      order,
+      message: '订单已关闭',
+      canRetry: true,
+    })
+  })
+
+  it('reports a network failure while prepaying with the localized fallback', async () => {
+    mocks.createWechatAppOrder.mockRejectedValue(new TypeError('Failed to fetch'))
+    const payment = makePayment()
+
+    await payment.payOrder(order)
+
+    expect(payment.state.value).toEqual({
+      kind: 'failed',
+      order,
+      message: 'Could not reach the server. Check your connection and try again.',
+      canRetry: true,
     })
   })
 

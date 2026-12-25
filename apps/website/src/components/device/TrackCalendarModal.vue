@@ -63,49 +63,51 @@ function confirm(): void {
     <DialogBackdrop class="fixed inset-0 bg-black/50" />
 
     <DialogContent
-      class="track-calendar-sheet fixed top-auto right-auto bottom-0 left-1/2 m-0 h-fit w-full max-w-sm -translate-x-1/2 flex flex-col overflow-y-auto rounded-t-[28px] bg-surface-dialog px-5 pb-5 pt-7 text-text-primary shadow-xl max-h-[calc(100vh-4rem)]"
+      class="track-calendar-sheet fixed top-auto right-auto bottom-0 left-1/2 m-0 h-fit w-full max-w-sm -translate-x-1/2 flex flex-col overflow-hidden rounded-t-[28px] bg-surface-dialog px-5 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pt-7 text-text-primary shadow-xl max-h-[calc(var(--app-height,100vh)-4rem)]"
     >
-      <DialogTitle class="text-center text-subtitle font-semibold">
+      <DialogTitle class="flex-none text-center text-subtitle font-semibold">
         {{ t('device.selectDate') }}
       </DialogTitle>
 
-      <Calendar
-        class="track-calendar-body mt-7"
-        :value="selectedDate"
-        :locale="locale"
-        :fixed-weeks="true"
-        :unavailable="{ after: maxDate }"
-        @value-change="handleValueChange"
-      >
-        <div class="flex items-center justify-between px-2">
-          <CalendarPrevious
-            class="h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary hover:bg-surface-muted data-[disabled]:opacity-40"
-          >
-            <span class="i-ph-caret-left" aria-hidden="true" />
-          </CalendarPrevious>
-          <CalendarHeading class="text-header font-medium" />
-          <CalendarNext
-            class="h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary hover:bg-surface-muted data-[disabled]:opacity-40"
-          >
-            <span class="i-ph-caret-right" aria-hidden="true" />
-          </CalendarNext>
-        </div>
+      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <Calendar
+          class="track-calendar-body mt-7"
+          :value="selectedDate"
+          :locale="locale"
+          :fixed-weeks="true"
+          :unavailable="{ after: maxDate }"
+          @value-change="handleValueChange"
+        >
+          <div class="flex items-center justify-between px-2">
+            <CalendarPrevious
+              class="h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
+            >
+              <span class="i-ph-caret-left" aria-hidden="true" />
+            </CalendarPrevious>
+            <CalendarHeading class="text-header font-medium" />
+            <CalendarNext
+              class="h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
+            >
+              <span class="i-ph-caret-right" aria-hidden="true" />
+            </CalendarNext>
+          </div>
 
-        <CalendarGrid class="mt-4 w-full border-collapse">
-          <CalendarWeekdays v-slot="{ index }">
-            <CalendarWeekday
-              :index="index"
-              class="h-9 text-center text-small font-normal text-text-secondary"
-            />
-          </CalendarWeekdays>
-          <CalendarWeeks v-slot="{ cell }">
-            <CalendarDay
-              :value="cell.date"
-              class="track-calendar-day h-11 p-0 text-center text-body"
-            />
-          </CalendarWeeks>
-        </CalendarGrid>
-      </Calendar>
+          <CalendarGrid class="mt-4 w-full border-collapse">
+            <CalendarWeekdays v-slot="{ index }">
+              <CalendarWeekday
+                :index="index"
+                class="h-9 text-center text-small font-normal text-text-secondary"
+              />
+            </CalendarWeekdays>
+            <CalendarWeeks v-slot="{ cell }">
+              <CalendarDay
+                :value="cell.date"
+                class="track-calendar-day h-11 p-0 text-center text-body"
+              />
+            </CalendarWeeks>
+          </CalendarGrid>
+        </Calendar>
+      </div>
 
       <footer class="track-calendar-footer mt-7 flex flex-none space-x-3">
         <button
@@ -131,8 +133,12 @@ function confirm(): void {
 .track-calendar-day {
   background-position: center;
   background-repeat: no-repeat;
+  background-size: 0 0;
+  font-size: 0.875rem;
+  white-space: nowrap;
   vertical-align: middle;
   transition:
+    background-size 150ms var(--ease-out),
     color 150ms,
     opacity 150ms;
 }
@@ -156,12 +162,20 @@ function confirm(): void {
 @media (max-height: 640px) {
   .track-calendar-sheet {
     padding-top: 1rem;
-    padding-bottom: 0.75rem;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
   }
 
   .track-calendar-body,
   .track-calendar-footer {
     margin-top: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-calendar-day {
+    transition:
+      color 150ms,
+      opacity 150ms;
   }
 }
 </style>

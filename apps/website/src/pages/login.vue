@@ -3,11 +3,12 @@ import { computed, shallowRef, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '~/components/PageHeader.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import LoginAccountInput from '~/components/login/LoginAccountInput.vue'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
-import { useToast } from '~/composables/useToast'
 import { usePageBack } from '~/composables/usePageBack'
 import { useAccounts } from '~/composables/useAccounts'
+import { userErrorMessage } from '~/utils/user-error'
 import { ACCOUNT_COUNTRY_CODE, PHONE_COUNTRY_CODE } from '~/auth/constants'
 
 const loginEnabled = import.meta.env.DEV || isWebviewDebug()
@@ -15,7 +16,6 @@ const loginEnabled = import.meta.env.DEV || isWebviewDebug()
 const { t } = useI18n({ useScope: 'global' })
 const { goBack } = usePageBack()
 const { savedCredentials, signIn } = useAccounts()
-const { showToast } = useToast()
 
 const account = shallowRef('')
 const password = shallowRef('')
@@ -46,11 +46,6 @@ async function submit(): Promise<void> {
   if (submitting.value) return
   error.value = ''
 
-  if (!loginEnabled) {
-    showToast(t('login.debugOnly'), { type: 'error' })
-    return
-  }
-
   const name = account.value.trim()
   if (name === '' || password.value === '') {
     error.value = t('validation.required')
@@ -71,7 +66,10 @@ async function submit(): Promise<void> {
     }
     goBack()
   } catch (loginError) {
-    error.value = loginError instanceof Error ? loginError.message : String(loginError)
+    error.value = userErrorMessage(
+      loginError instanceof Error ? loginError : null,
+      t('error.networkError'),
+    )
   } finally {
     submitting.value = false
   }
@@ -83,7 +81,10 @@ async function submit(): Promise<void> {
     <PageHeader :title="t('login.title')" />
 
     <main class="p-4">
-      <form class="card space-y-4" novalidate @submit.prevent="submit()">
+      <p v-if="!loginEnabled" class="card text-body text-text-secondary">
+        {{ t('login.debugOnly') }}
+      </p>
+      <form v-else class="card space-y-4" novalidate @submit.prevent="submit()">
         <LoginAccountInput
           v-model="account"
           :label="t('login.accountOrPhone')"
@@ -98,12 +99,16 @@ async function submit(): Promise<void> {
             :disabled="submitting"
             type="password"
             autocomplete="current-password"
+            enterkeyhint="go"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
             class="input-field mt-2"
             :placeholder="t('login.password')"
           />
         </label>
 
-        <p v-if="error" class="text-small text-danger">{{ error }}</p>
+        <FormFieldError :message="error" class="break-words" />
 
         <button type="submit" class="btn-primary" :disabled="submitting">
           {{ submitting ? t('login.submitting') : t('login.submit') }}

@@ -7,6 +7,7 @@ import PageHeader from '~/components/PageHeader.vue'
 import Tag, { type TagTone } from '~/components/Tag.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
+import { formatAmount } from '~/utils/format'
 import {
   getDeviceDetail,
   getRenewOrderRecords,
@@ -16,16 +17,16 @@ import {
   type RenewPaymentState,
 } from '~/api/device'
 
-const { t } = useI18n({ useScope: 'global' })
+const { t, locale } = useI18n({ useScope: 'global' })
 const route = useRoute()
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
-const { state, refetch: reload } = useQuery({
+const { state, refetch: reloadRecords } = useQuery({
   key: ['device-management', 'renew-order-records'],
   query: getRenewOrderRecords,
 })
 
-const { state: deviceState } = useQuery({
+const { state: deviceState, refetch: reloadDevice } = useQuery({
   key: () => ['device-management', 'device', deviceId.value],
   query: () => {
     if (deviceId.value == null) throw new Error(t('device.invalidId'))
@@ -36,10 +37,24 @@ const { state: deviceState } = useQuery({
 const records = computed<RenewOrderRecord[]>(() => state.value.data ?? [])
 const simIccid = computed(() => deviceState.value.data?.simCard?.iccid ?? null)
 const filteredRecords = computed(() =>
-  simIccid.value
-    ? records.value.filter((record) => record.iccid === simIccid.value)
-    : records.value,
+  deviceState.value.status === 'pending'
+    ? []
+    : simIccid.value
+      ? records.value.filter((record) => record.iccid === simIccid.value)
+      : records.value,
 )
+
+const listStatus = computed<'pending' | 'error' | 'success'>(() => {
+  if (state.value.status === 'error' || deviceState.value.status === 'error') return 'error'
+  if (state.value.status === 'pending' || deviceState.value.status === 'pending') return 'pending'
+  return 'success'
+})
+const listError = computed<Error | null>(() => state.value.error ?? deviceState.value.error ?? null)
+
+function retryList(): void {
+  void reloadRecords()
+  void reloadDevice()
+}
 
 const PAYMENT_KIND_KEYS = {
   unpaid: 'device.orderStatusUnpaid',
@@ -66,10 +81,6 @@ const CHARGE_TONES = {
   unknown: 'danger',
 } satisfies Record<RenewChargeState['kind'], TagTone>
 
-function formatAmount(amount: number): string {
-  return `¥${(amount / 100).toFixed(2)}`
-}
-
 function paymentStatusText(payment: RenewPaymentState): string {
   return payment.kind === 'unknown'
     ? t('device.orderStatusUnknown', { code: payment.code })
@@ -93,20 +104,41 @@ function chargeStatusText(charge: RenewChargeState): string {
     <PageHeader :title="t('device.rechargeRecords')" />
     <main class="p-4">
       <QueryState
-        :status="state.status"
-        :error="state.error"
-        :empty="state.status === 'success' && filteredRecords.length === 0"
+        :status="listStatus"
+        :error="listError"
+        :empty="listStatus === 'success' && filteredRecords.length === 0"
         :empty-text="t('device.emptyRechargeRecords')"
-        @retry="reload()"
+        @retry="retryList"
       >
+        <template #loading>
+          <ul class="space-y-3" aria-hidden="true">
+            <li v-for="n in 3" :key="n" class="card">
+              <div class="flex h-6 items-center justify-between">
+                <span class="h-5 w-1/2 rounded-small bg-surface-muted" />
+                <span class="ml-3 h-5 w-16 flex-none rounded-small bg-surface-muted" />
+              </div>
+              <div class="mt-2 flex h-4 items-center justify-between">
+                <span class="h-3 w-1/4 rounded-small bg-surface-muted" />
+                <span class="h-3 w-1/3 rounded-small bg-surface-muted" />
+              </div>
+              <div v-for="row in 4" :key="row" class="mt-1 flex h-4 items-center justify-between">
+                <span class="h-3 w-1/4 rounded-small bg-surface-muted" />
+                <span class="h-3 w-1/3 rounded-small bg-surface-muted" />
+              </div>
+            </li>
+          </ul>
+        </template>
         <ul class="space-y-3">
           <li v-for="record in filteredRecords" :key="record.orderNo" class="card">
-            <div class="flex items-center justify-between">
-              <span class="min-w-0 flex-1 truncate text-body font-medium">
+            <div class="flex items-start justify-between">
+              <span
+                class="min-w-0 flex-1 break-words text-body font-medium"
+                :title="record.orderDesc || t('device.renewOrderFallback')"
+              >
                 {{ record.orderDesc || t('device.renewOrderFallback') }}
               </span>
               <span class="ml-3 flex-none text-body font-medium">
-                {{ formatAmount(record.amount) }}
+                {{ formatAmount(record.amount, locale, t('device.notAvailable')) }}
               </span>
             </div>
             <div class="mt-2 flex items-center justify-between text-small text-text-secondary">
@@ -123,23 +155,31 @@ function chargeStatusText(charge: RenewChargeState): string {
                 :tone="CHARGE_TONES[record.state.charge.kind]"
               />
             </div>
-            <div class="mt-1 flex items-center justify-between text-small text-text-secondary">
-              <span>{{ t('device.createdAt') }}</span>
-              <time>{{ record.createdAt }}</time>
+            <div class="mt-1 flex items-start justify-between text-small text-text-secondary">
+              <span class="flex-none">{{ t('device.createdAt') }}</span>
+              <time class="ml-3 min-w-0 break-words text-right" :title="record.createdAt">
+                {{ record.createdAt }}
+              </time>
             </div>
             <div
               class="mt-1 flex flex-wrap items-start justify-between text-small text-text-secondary"
             >
               <span class="flex-none">{{ t('device.orderNumber') }}</span>
-              <span class="ml-auto max-w-full flex-none break-all text-right">{{
-                record.orderNo
-              }}</span>
+              <span
+                class="ml-auto max-w-full flex-none break-all text-right"
+                :title="record.orderNo"
+              >
+                {{ record.orderNo }}
+              </span>
             </div>
             <div
               class="mt-1 flex flex-wrap items-start justify-between text-small text-text-secondary"
             >
               <span class="flex-none">{{ t('device.iccid') }}</span>
-              <span class="ml-auto max-w-full flex-none break-all text-right">
+              <span
+                class="ml-auto max-w-full flex-none break-all text-right"
+                :title="record.iccid || t('device.notAvailable')"
+              >
                 {{ record.iccid || t('device.notAvailable') }}
               </span>
             </div>

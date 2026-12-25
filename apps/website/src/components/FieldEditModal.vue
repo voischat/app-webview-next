@@ -53,6 +53,12 @@ const schema = computed(() => {
 
 watch(draft, () => (error.value = ''), { flush: 'sync' })
 
+function onEnter(event: KeyboardEvent): void {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  save()
+}
+
 function save(): void {
   if (props.loading) return
 
@@ -95,9 +101,16 @@ function save(): void {
       :placeholder="placeholder"
       :aria-label="title"
       :disabled="loading"
-      @keyup.enter="save"
+      inputmode="text"
+      enterkeyhint="done"
+      autocapitalize="off"
+      autocorrect="off"
+      spellcheck="false"
+      @keydown.enter="onEnter"
     />
-    <p class="mt-2 text-right text-small text-text-secondary">{{ draft.length }}/{{ limit }}</p>
+    <p class="mt-2 text-right text-small text-text-secondary tabular-nums">
+      {{ draft.length }}/{{ limit }}
+    </p>
     <FormFieldError :message="error || props.error" />
   </BaseModal>
 </template>

@@ -111,9 +111,16 @@ onMounted(() => {
       <ul class="panel">
         <li v-for="row in rows" :key="row.key" class="panel-row min-h-12 text-body">
           <span class="min-w-0 space-y-1">
-            <span class="block truncate">{{ featureLabel(row.key) }}</span>
-            <span class="block font-mono text-2nd-body">{{ row.key }}</span>
-            <span v-if="showOverrideControls && catalog.has(row.key)" class="flex space-x-1">
+            <span class="block truncate" :title="featureLabel(row.key)">{{
+              featureLabel(row.key)
+            }}</span>
+            <span class="block truncate font-mono text-2nd-body" :title="row.key">{{
+              row.key
+            }}</span>
+            <span
+              v-if="showOverrideControls && catalog.has(row.key)"
+              class="flex flex-wrap space-x-1 space-y-1"
+            >
               <button
                 v-for="segment in overrideSegments"
                 :key="String(segment.value)"

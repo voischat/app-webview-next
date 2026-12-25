@@ -29,6 +29,17 @@ function syncValibotLocale(locale: string): void {
   }
 }
 
+function syncDocument(locale: string): void {
+  if (!globalThis.document) return
+  document.documentElement.lang = locale
+  document.title = 'VOIS'
+}
+
+function syncLocale(locale: string): void {
+  syncValibotLocale(locale)
+  syncDocument(locale)
+}
+
 export const i18n = createI18n({
   legacy: false,
   locale: DEFAULT_LOCALE,
@@ -36,5 +47,5 @@ export const i18n = createI18n({
   messages,
 })
 
-syncValibotLocale(i18n.global.locale.value)
-watch(() => i18n.global.locale.value, syncValibotLocale)
+syncLocale(i18n.global.locale.value)
+watch(() => i18n.global.locale.value, syncLocale)

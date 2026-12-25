@@ -9,6 +9,7 @@ import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
 import { getDeviceTrackMode, setDeviceTrackMode, type TrackFrequency } from '~/api/device'
+import { userErrorMessage } from '~/utils/user-error'
 
 const route = useRoute()
 const { t } = useI18n({ useScope: 'global' })
@@ -59,7 +60,10 @@ async function choose(next: TrackFrequency): Promise<void> {
     showToast(t('device.trackSettingUpdated'))
   } catch (error) {
     frequency.value = previous
-    submitError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 </script>
@@ -69,6 +73,20 @@ async function choose(next: TrackFrequency): Promise<void> {
     <PageHeader :title="t('device.trackSetting')" />
     <main class="p-4">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
+        <template #loading>
+          <div role="status">
+            <span class="sr-only">{{ t('translation.loading') }}</span>
+            <div aria-hidden="true">
+              <div class="panel overflow-hidden">
+                <div v-for="row in 4" :key="row" class="panel-row min-h-16">
+                  <span class="h-5 w-28 rounded-small bg-surface-muted" />
+                  <span class="radio bg-surface-muted" />
+                </div>
+              </div>
+              <div class="mt-2 min-h-4" />
+            </div>
+          </div>
+        </template>
         <div
           v-if="state.data !== undefined"
           class="panel overflow-hidden"
@@ -79,7 +97,7 @@ async function choose(next: TrackFrequency): Promise<void> {
             v-for="option in options"
             :key="option.value"
             type="button"
-            class="panel-row min-h-16 w-full text-left disabled:opacity-60"
+            class="panel-row min-h-16 w-full text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-60 motion-reduce:transition-none"
             :aria-checked="frequency === option.value"
             role="radio"
             :disabled="saving"

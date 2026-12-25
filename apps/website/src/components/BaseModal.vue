@@ -32,12 +32,12 @@ function handleOpenChange(open: boolean): void {
     <DialogBackdrop class="fixed inset-0 bg-black/50" />
 
     <DialogContent
-      class="fixed inset-0 m-auto h-fit w-[calc(100%-2rem)] max-w-sm max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden rounded-large bg-surface-dialog text-text-primary shadow-xl"
+      class="fixed inset-0 m-auto h-fit w-[calc(100%-2rem)] max-w-sm max-h-[calc(var(--app-height,100vh)-2rem)] flex flex-col overflow-hidden rounded-large bg-surface-dialog text-text-primary shadow-xl"
     >
       <DialogTitle class="flex-none px-5 pb-4 pt-6 text-center text-header font-semibold">
         <slot name="header">{{ title }}</slot>
       </DialogTitle>
-      <div class="min-h-0 overflow-y-auto px-5 text-body">
+      <div class="min-h-0 overflow-y-auto overscroll-contain break-words px-5 text-body">
         <slot />
       </div>
       <footer class="flex-none p-5">

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { createApp, h } from 'vue'
+import { createApp, h, type VNodeChild } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { WeilaApiError } from '~/api/client'
 import { AppBridgeError } from '~/bridge/errors'
@@ -52,6 +52,7 @@ function mountState(
   props: { status: Status; optional: boolean; empty: boolean },
   onRetry: () => void = () => {},
   error: Error = new Error('Boom'),
+  slots: Record<string, () => VNodeChild> = {},
 ): HTMLElement {
   const host = document.createElement('div')
   document.body.append(host)
@@ -65,7 +66,7 @@ function mountState(
           error,
           onRetry,
         },
-        { default: () => h('p', 'Content') },
+        { default: () => h('p', 'Content'), ...slots },
       ),
   })
   app.use(
@@ -108,6 +109,39 @@ describe('QueryState state table', () => {
       }
     },
   )
+
+  it('renders a custom loading slot while pending and gated', () => {
+    const host = mountState(
+      { status: 'pending', optional: false, empty: false },
+      () => {},
+      undefined,
+      {
+        loading: () => h('div', { class: 'skeleton' }, 'Skeleton'),
+      },
+    )
+
+    expect(host.querySelector('.skeleton')?.textContent).toBe('Skeleton')
+    expect(host.textContent).not.toContain('Loading…')
+  })
+
+  it('ignores the loading slot when optional', () => {
+    const host = mountState(
+      { status: 'pending', optional: true, empty: false },
+      () => {},
+      undefined,
+      {
+        loading: () => h('div', { class: 'skeleton' }, 'Skeleton'),
+      },
+    )
+
+    expect(host.querySelector('.skeleton')).toBeNull()
+  })
+
+  it('wraps long error messages', () => {
+    const host = mountState({ status: 'error', optional: false, empty: false })
+
+    expect(host.querySelector('p')?.classList.contains('break-words')).toBe(true)
+  })
 
   it('emits retry only from the gated failure cell', () => {
     let retries = 0
@@ -154,6 +188,7 @@ describe('QueryState state table', () => {
     const overlay = document.body.querySelector('.fixed.inset-0')
     expect(overlay).not.toBeNull()
     expect(overlay?.parentElement).toBe(document.body)
+    expect(overlay?.querySelector('p')?.classList.contains('break-words')).toBe(true)
     expect(host.querySelector('button')).toBeNull()
     const button = overlay?.querySelector<HTMLButtonElement>('button')
     expect(button?.textContent?.trim()).toBe('Close')

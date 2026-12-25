@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { wgs84ToGcj02 } from '~/utils/geo/coords'
-import { buildAmapNavigationUrl, MAX_SHARED_POINTS, parseSharedPoints } from './shared-points'
+import {
+  buildAmapNavigationUrl,
+  MAX_SHARED_ADDRESS_LENGTH,
+  MAX_SHARED_POINTS,
+  parseSharedPoints,
+} from './shared-points'
 
 const TIME_MILLIS = new Date(2026, 10, 16, 8, 35, 12).getTime()
 const TIME_TEXT = '2026-11-16 08:35:12'
@@ -130,6 +135,16 @@ describe('parseSharedPoints', () => {
       })
       expect(blank?.addressName, addressName).toBe('')
     }
+  })
+
+  it('caps a long address name after trimming it', () => {
+    const longName = `  ${'A'.repeat(MAX_SHARED_ADDRESS_LENGTH)}${'B'.repeat(40)}  `
+    const [parsed] = parseSharedPoints({
+      markers: '114.0668,22.6305',
+      'address-name': longName,
+    })
+    expect(MAX_SHARED_ADDRESS_LENGTH).toBe(80)
+    expect(parsed?.addressName).toBe('A'.repeat(MAX_SHARED_ADDRESS_LENGTH))
   })
 
   it('takes the first value of a repeated address-name key', () => {

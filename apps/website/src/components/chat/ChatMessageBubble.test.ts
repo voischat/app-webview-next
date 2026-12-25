@@ -256,6 +256,38 @@ describe('ChatMessageBubble', () => {
     expect(active?.host.querySelector('li img, li [class*="rounded-full"]')).not.toBeNull()
   })
 
+  it('reserves the sender line before the sender name resolves', () => {
+    mountBubble({
+      message: textMessage(2, 'hello there'),
+      senderName: '',
+      showSender: true,
+    })
+
+    const senderLine = active?.host.querySelector<HTMLElement>('li span.min-h-4')
+    expect(senderLine).not.toBeNull()
+    expect(senderLine?.className).toContain('mb-0.5')
+    expect(senderLine?.className).toContain('block')
+    expect(senderLine?.textContent).toBe('')
+  })
+
+  it('fills the reserved sender line with the sender name once it arrives', () => {
+    mountBubble({
+      message: textMessage(2, 'hello there'),
+      senderName: 'Alice',
+      showSender: true,
+    })
+
+    expect(active?.host.querySelector('li span.min-h-4')?.textContent).toBe('Alice')
+  })
+
+  it('preserves newlines in text bubbles', () => {
+    mountBubble({ message: textMessage(2, 'first line\nsecond line') })
+
+    const bubble = active?.host.querySelector('li div.break-words')
+    expect(bubble?.className).toContain('whitespace-pre-wrap')
+    expect(bubble?.textContent).toContain('first line\nsecond line')
+  })
+
   it('never shows the sender on self messages even when requested', () => {
     mountBubble({
       message: textMessage(1, 'from me'),

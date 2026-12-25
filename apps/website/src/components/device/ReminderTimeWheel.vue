@@ -177,6 +177,7 @@ function renderColumn(key: ColumnKey): void {
   const count = COLUMN_COUNTS[key]
   const cyclic = COLUMN_CYCLIC[key]
   const position = positions[key]
+  const reducedMotion = prefersReducedMotion()
   for (let index = 0; index < options.length; index += 1) {
     const option = options[index]
     if (!option) continue
@@ -190,7 +191,7 @@ function renderColumn(key: ColumnKey): void {
     option.style.filter = style.blur < BLUR_VISIBLE_THRESHOLD ? '' : `blur(${style.blur}px)`
     const translate = `translate3d(0, ${round2(WHEEL_INSET + offset * WHEEL_ROW_HEIGHT)}px, 0)`
     option.style.transform =
-      Math.abs(offset) < ROTATION_VISIBLE_THRESHOLD
+      reducedMotion || Math.abs(offset) < ROTATION_VISIBLE_THRESHOLD
         ? translate
         : `${translate} perspective(${PERSPECTIVE_PX}px) rotateX(${style.rotation}deg)`
   }

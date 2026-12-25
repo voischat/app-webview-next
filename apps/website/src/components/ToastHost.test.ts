@@ -121,6 +121,27 @@ describe('ToastHost', () => {
     expect(toastElement()).toBeNull()
   })
 
+  it('keeps the toast above keyboards and fixed footers and guards touch selection', async () => {
+    const { showToast } = await mountToastHost()
+    showToast('Saved')
+    await flush()
+
+    const region = document.querySelector<HTMLElement>('[data-slot="toast-region"]')
+    expect(
+      region?.classList.contains(
+        'bottom-[calc(var(--keyboard-inset,0px)+var(--version-footer-height,0px)+var(--app-fixed-action-height,0px)+1rem)]',
+      ),
+    ).toBe(true)
+
+    const toast = shownToast()
+    expect(toast.classList.contains('select-none')).toBe(true)
+    expect(toast.classList.contains('touch-manipulation')).toBe(true)
+
+    const title = document.querySelector<HTMLElement>('[data-slot="toast-title"]')
+    expect(title?.classList.contains('break-words')).toBe(true)
+    expect(title?.classList.contains('line-clamp-3')).toBe(true)
+  })
+
   it('keeps a zero or infinite duration toast on screen', async () => {
     const { showToast } = await mountToastHost()
     showToast('Zero', { duration: 0 })

@@ -116,6 +116,11 @@ describe('LoginAccountInput', () => {
     expect(input.getAttribute('placeholder')).toBe('Account')
     expect(input.getAttribute('inputmode')).toBe('text')
     expect(input.getAttribute('autocomplete')).toBe('username')
+    expect(input.getAttribute('enterkeyhint')).toBe('next')
+    expect(input.getAttribute('autocapitalize')).toBe('off')
+    expect(input.getAttribute('autocorrect')).toBe('off')
+    expect(input.getAttribute('spellcheck')).toBe('false')
+    expect(input.getAttribute('maxlength')).toBe('64')
   })
 
   it('writes typed text to the model', async () => {
@@ -133,6 +138,12 @@ describe('LoginAccountInput', () => {
     expect(chooseTrigger()).toBeNull()
   })
 
+  it('gives the choose trigger press feedback', () => {
+    mountInput({ label: 'Account', accounts: ['alice'] })
+
+    expect(chooseTrigger()?.classList.contains('active:bg-surface-field')).toBe(true)
+  })
+
   it('labels the choose trigger and renders saved accounts', async () => {
     mountInput({ label: 'Account', accounts: ['alice', 'bob'] })
     const trigger = chooseTrigger()
@@ -143,6 +154,7 @@ describe('LoginAccountInput', () => {
     await flush()
 
     expect(accountItems().map((item) => item.textContent?.trim())).toEqual(['alice', 'bob'])
+    for (const item of accountItems()) expect(item.classList.contains('break-words')).toBe(true)
   })
 
   it('keeps every account listed after typing that matches none', async () => {

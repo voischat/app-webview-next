@@ -12,6 +12,7 @@ import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
 import { MAX_DESCRIPTION_LENGTH } from '~/utils/field-schema'
+import { userErrorMessage } from '~/utils/user-error'
 import { getDeviceFriends, inviteDeviceFriend, searchDeviceUsers, type Friend } from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -44,6 +45,7 @@ async function load(): Promise<SearchData> {
 const { state, refetch: reload } = useQuery({
   key: () => ['device-management', 'contact-search', deviceId.value, searchedKeyword.value],
   query: load,
+  placeholderData: (previousData) => previousData,
 })
 
 const results = computed(() => state.value.data?.users ?? [])
@@ -87,7 +89,10 @@ async function confirmApply(): Promise<void> {
     appliedIds.value = new Set([...appliedIds.value, user.userId])
     showToast(t('device.applicationSent'))
   } catch (error) {
-    submitError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 </script>
@@ -100,6 +105,8 @@ async function confirmApply(): Promise<void> {
       <SearchField
         v-model="keyword"
         :placeholder="t('device.contactNumberPlaceholder')"
+        inputmode="search"
+        autocomplete="off"
         @submit="search"
       />
 
@@ -121,10 +128,15 @@ async function confirmApply(): Promise<void> {
             <div class="flex items-center">
               <Avatar :name="user.nick" :src="user.avatar" />
               <span class="ml-3 min-w-0 flex-1">
-                <span class="block truncate text-body font-medium">{{ user.nick }}</span>
-                <span class="mt-0.5 block truncate text-small text-text-secondary">{{
-                  user.userNum
-                }}</span>
+                <span class="block break-words text-body font-medium" :title="user.nick">
+                  {{ user.nick.trim() || user.userNum }}
+                </span>
+                <span
+                  class="mt-0.5 block break-words text-small text-text-secondary"
+                  :title="user.userNum"
+                >
+                  {{ user.userNum }}
+                </span>
               </span>
               <span
                 v-if="rowState(user) === 'added'"
@@ -141,7 +153,7 @@ async function confirmApply(): Promise<void> {
               <button
                 v-else
                 type="button"
-                class="ml-2 h-9 flex-none rounded-button bg-primary px-3 text-small text-primary-text"
+                class="ml-2 h-9 flex-none rounded-button bg-primary px-3 text-small text-primary-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
                 @click="choose(user)"
               >
                 {{ t('device.applyAdd') }}
@@ -161,7 +173,9 @@ async function confirmApply(): Promise<void> {
       @cancel="selected = null"
       @confirm="confirmApply"
     >
-      <p>{{ t('device.addContactConfirm', { name: selected.nick }) }}</p>
+      <p class="break-words">
+        {{ t('device.addContactConfirm', { name: selected.nick.trim() || selected.userNum }) }}
+      </p>
       <label class="mt-3 block text-body">
         {{ t('device.inviteReason') }}
         <textarea

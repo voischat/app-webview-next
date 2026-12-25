@@ -2,7 +2,8 @@
 import { useQueryCache } from '@pinia/colada'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
-import type { Device } from '~/api/device'
+import { WeilaApiError } from '~/api/client'
+import type { Device, EmergencyContactList } from '~/api/device'
 import DetailPage from './[id].vue'
 
 const navigation = vi.hoisted(() => ({ goBack: vi.fn() }))
@@ -13,6 +14,7 @@ vi.mock('~/composables/usePageBack', () => ({
 
 const featureFlag = vi.hoisted(() => {
   let openSession: boolean | 'unknown' = 'unknown'
+  let probeCalls = 0
   return {
     get openSession() {
       return openSession
@@ -20,13 +22,36 @@ const featureFlag = vi.hoisted(() => {
     set openSession(value: boolean | 'unknown') {
       openSession = value
     },
+    get probeCalls() {
+      return probeCalls
+    },
+    countProbe() {
+      probeCalls += 1
+    },
+    resetProbe() {
+      probeCalls = 0
+    },
+    setOpenSession: (value: boolean | 'unknown'): void => {
+      openSession = value
+    },
   }
 })
 
-vi.mock('~/bridge/feature-bridge', () => ({
-  probeFeatureSupport: vi.fn(async () => {}),
-  featureSupported: (key: string) => (key === 'open-session' ? featureFlag.openSession : 'unknown'),
-}))
+vi.mock('~/bridge/feature-bridge', async () => {
+  const { shallowRef } = await import('vue')
+  const openSession = shallowRef<boolean | 'unknown'>(featureFlag.openSession)
+  featureFlag.setOpenSession = (value) => {
+    featureFlag.openSession = value
+    openSession.value = value
+  }
+  return {
+    probeFeatureSupport: () => {
+      featureFlag.countProbe()
+      return Promise.resolve()
+    },
+    featureSupported: (key: string) => (key === 'open-session' ? openSession.value : 'unknown'),
+  }
+})
 
 const apiMocks = vi.hoisted(() => ({
   getDeviceDetail: vi.fn(),
@@ -69,12 +94,25 @@ const DEVICE: Device = {
   simCard: null,
 }
 
+const DEFAULT_EMERGENCY: EmergencyContactList = {
+  contacts: [],
+  quota: { friendMax: 10, phoneMax: 10, sosRemaining: 10 },
+}
+
+const NETWORK_ERROR = 'Could not reach the server. Check your connection and try again.'
+
+interface MountDetailOptions {
+  device?: Device
+  emergencyContacts?: () => Promise<EmergencyContactList>
+}
+
 let mounted: MountedPage | null = null
 
 afterEach(() => {
   if (mounted) disposePage(mounted)
   mounted = null
-  featureFlag.openSession = 'unknown'
+  featureFlag.setOpenSession('unknown')
+  featureFlag.resetProbe()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
 
@@ -87,12 +125,28 @@ function mainPaddingClasses(): string[] {
   return main ? [...main.classList] : []
 }
 
-async function mountDetail(): Promise<MountedPage> {
-  apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
-  apiMocks.getEmergencyContacts.mockResolvedValue({
-    quota: { friendMax: 10, phoneMax: 10 },
-    contacts: [],
-  })
+function emergencyLink(): HTMLAnchorElement | null {
+  const links = mounted?.host.querySelectorAll<HTMLAnchorElement>('a') ?? []
+  return [...links].find((link) => link.textContent?.includes('Emergency Contact Settings')) ?? null
+}
+
+function switchButton(): HTMLButtonElement {
+  const el = document.querySelector<HTMLButtonElement>('[role="switch"]')
+  if (!el) throw new Error('location switch is missing')
+  return el
+}
+
+function dialogContent(): HTMLElement {
+  const content = document.querySelector<HTMLElement>('[data-slot="dialog-content"]')
+  if (!content) throw new Error('dialog content is missing')
+  return content
+}
+
+async function mountDetail(options: MountDetailOptions = {}): Promise<MountedPage> {
+  apiMocks.getDeviceDetail.mockResolvedValue(options.device ?? DEVICE)
+  apiMocks.getEmergencyContacts.mockImplementation(
+    options.emergencyContacts ?? (() => Promise.resolve(DEFAULT_EMERGENCY)),
+  )
   mounted = await mountPage(DetailPage, {
     path: '/devices/:id',
     url: '/devices/1848581',
@@ -104,16 +158,16 @@ async function mountDetail(): Promise<MountedPage> {
 }
 
 describe('device detail chat CTA visibility', () => {
-  it('hides the CTA when the probe cannot answer (unknown)', async () => {
-    featureFlag.openSession = 'unknown'
+  it('hides the CTA and reserves its space when the probe cannot answer (unknown)', async () => {
     await mountDetail()
 
     expect(chatButton()).toBeNull()
-    expect(mainPaddingClasses()).not.toContain('pb-28')
+    expect(mainPaddingClasses()).toContain('pb-28')
+    expect(featureFlag.probeCalls).toBeGreaterThan(0)
   })
 
   it('shows the CTA only when open-session is explicitly supported', async () => {
-    featureFlag.openSession = true
+    featureFlag.setOpenSession(true)
     await mountDetail()
 
     expect(chatButton()).not.toBeNull()
@@ -121,11 +175,156 @@ describe('device detail chat CTA visibility', () => {
   })
 
   it('hides the CTA and its reserved space when open-session is unsupported', async () => {
-    featureFlag.openSession = false
+    featureFlag.setOpenSession(false)
     await mountDetail()
 
     expect(chatButton()).toBeNull()
     expect(mainPaddingClasses()).not.toContain('pb-28')
+  })
+
+  it('reveals the CTA once the probe resolves the feature as supported', async () => {
+    await mountDetail()
+    expect(chatButton()).toBeNull()
+
+    featureFlag.setOpenSession(true)
+    await flush()
+
+    expect(chatButton()).not.toBeNull()
+    expect(mainPaddingClasses()).toContain('pb-28')
+  })
+})
+
+describe('device detail emergency contact row', () => {
+  it('waits for the device and quota queries before rendering the row', async () => {
+    let finishEmergency: (() => void) | undefined
+    const emergencyPromise = new Promise<EmergencyContactList>((resolve) => {
+      finishEmergency = () => resolve(DEFAULT_EMERGENCY)
+    })
+    await mountDetail({ emergencyContacts: () => emergencyPromise })
+
+    expect(emergencyLink()).toBeNull()
+
+    finishEmergency?.()
+    await flush()
+
+    expect(emergencyLink()).not.toBeNull()
+  })
+
+  it('hides the row after the quota settles with no slots', async () => {
+    await mountDetail({
+      emergencyContacts: () =>
+        Promise.resolve({
+          contacts: [],
+          quota: { friendMax: 0, phoneMax: 0, sosRemaining: 0 },
+        }),
+    })
+
+    expect(emergencyLink()).toBeNull()
+  })
+})
+
+describe('device detail rename row', () => {
+  it('keeps the rename button in flow beside the heading', async () => {
+    await mountDetail()
+
+    const heading = mounted?.host.querySelector('h2')
+    const edit = mounted?.host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Rename device"]',
+    )
+    expect(heading?.textContent?.trim()).toBe('WL')
+    expect(edit?.parentElement).toBe(heading?.parentElement)
+    expect(edit?.className.split(/\s+/)).not.toContain('absolute')
+    expect(heading?.className.split(/\s+/)).toContain('break-words')
+  })
+
+  it('shows the server message and keeps the rename dialog open when saving fails', async () => {
+    apiMocks.updateDeviceNick.mockRejectedValue(new WeilaApiError(1004, 'errmsg', '昵称过长'))
+    await mountDetail()
+
+    mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="Rename device"]')?.click()
+    await flush()
+
+    const dialog = dialogContent()
+    const input = dialog.querySelector<HTMLInputElement>('input.input-field')
+    if (!input) throw new Error('rename input is missing')
+    input.value = 'New name'
+    input.dispatchEvent(new Event('input'))
+    const confirm = [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Confirm',
+    )
+    if (!confirm) throw new Error('confirm button is missing')
+    confirm.click()
+    await flush()
+
+    expect(apiMocks.updateDeviceNick).toHaveBeenCalledWith(1848581, 'New name')
+    const openDialog = dialogContent()
+    expect(openDialog.querySelector('[role="alert"]')?.textContent).toContain('昵称过长')
+  })
+})
+
+describe('device detail share location toggle', () => {
+  it('flips optimistically, blocks re-entry and settles on the saved value', async () => {
+    let finishUpdate: (() => void) | undefined
+    apiMocks.updateDeviceShareLocation.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishUpdate = () => resolve()
+      }),
+    )
+    await mountDetail()
+
+    switchButton().click()
+    await flush()
+
+    expect(apiMocks.updateDeviceShareLocation).toHaveBeenCalledTimes(1)
+    expect(apiMocks.updateDeviceShareLocation).toHaveBeenCalledWith(1848581, true)
+    expect(switchButton().getAttribute('aria-checked')).toBe('true')
+    expect(switchButton().disabled).toBe(true)
+
+    switchButton().click()
+    await flush()
+    expect(apiMocks.updateDeviceShareLocation).toHaveBeenCalledTimes(1)
+
+    apiMocks.getDeviceDetail.mockResolvedValue({ ...DEVICE, shareLocation: true })
+    finishUpdate?.()
+    await flush()
+    await flush()
+
+    expect(switchButton().getAttribute('aria-checked')).toBe('true')
+    expect(switchButton().disabled).toBe(false)
+  })
+
+  it('rolls back and shows the localized network message when saving fails', async () => {
+    let rejectUpdate: ((error: Error) => void) | undefined
+    apiMocks.updateDeviceShareLocation.mockReturnValue(
+      new Promise<void>((_resolve, reject) => {
+        rejectUpdate = reject
+      }),
+    )
+    await mountDetail()
+
+    switchButton().click()
+    await flush()
+    expect(switchButton().getAttribute('aria-checked')).toBe('true')
+
+    rejectUpdate?.(new TypeError('Failed to fetch'))
+    await flush()
+
+    expect(switchButton().getAttribute('aria-checked')).toBe('false')
+    expect(switchButton().disabled).toBe(false)
+    expect(mounted?.host.textContent).toContain(NETWORK_ERROR)
+  })
+
+  it('shows the server message when saving share location is rejected', async () => {
+    apiMocks.updateDeviceShareLocation.mockRejectedValue(
+      new WeilaApiError(1003, 'errmsg', '设备不在线'),
+    )
+    await mountDetail()
+
+    switchButton().click()
+    await flush()
+
+    expect(switchButton().getAttribute('aria-checked')).toBe('false')
+    expect(mounted?.host.textContent).toContain('设备不在线')
   })
 })
 

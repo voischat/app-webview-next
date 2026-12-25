@@ -574,10 +574,12 @@ function confirmAddFence(): void {
                 {{ t('device.navigateTo') }}
               </button>
             </template>
-            <template v-else-if="activeIsMe && canRetryRealtime" #actions>
+            <template v-else-if="activeIsMe" #actions>
               <button
                 type="button"
                 class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+                :class="{ invisible: !canRetryRealtime }"
+                :disabled="!canRetryRealtime"
                 @click="selfStatus.restart"
               >
                 {{ t('error.retry') }}
@@ -622,7 +624,7 @@ function confirmAddFence(): void {
           </template>
         </div>
 
-        <div class="bottom-36 left-4 right-4 z-2 absolute">
+        <div class="bottom-[10.625rem] left-4 right-4 z-2 absolute">
           <RouterLink
             v-if="fenceWarning && deviceId != null && !sharedView"
             :to="`/devices/${deviceId}/track-setting`"

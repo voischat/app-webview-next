@@ -13,6 +13,27 @@ const SEARCH_FIELD = readFileSync(
   fileURLToPath(new URL('../components/SearchField.vue', import.meta.url)),
   'utf8',
 )
+const INDEX_HTML = readFileSync(fileURLToPath(new URL('../../index.html', import.meta.url)), 'utf8')
+
+interface CssRule {
+  selectors: string[]
+  body: string
+}
+
+const CSS_RULES: CssRule[] = [...BASE_CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
+  selectors: match[1]
+    .split(',')
+    .map((selector) => selector.trim().replace(/\s+/g, ' '))
+    .filter(Boolean),
+  body: match[2].replace(/\s+/g, ' ').trim(),
+}))
+
+function findRule(...selectors: string[]): CssRule {
+  const wanted = [...selectors].sort().join('|')
+  const found = CSS_RULES.find((entry) => [...entry.selectors].sort().join('|') === wanted)
+  if (!found) throw new Error(`base.css has no rule for ${selectors.join(', ')}`)
+  return found
+}
 
 function readBlockTokens(selector: string): Record<string, string> {
   const start = BASE_CSS.indexOf(`${selector} {`)
@@ -99,5 +120,89 @@ describe('disabled primary button contrast', () => {
     expect(SEARCH_FIELD).toContain('disabled:bg-primary-disabled')
     expect(SEARCH_FIELD).toContain('disabled:text-primary-disabled-text')
     expect(SEARCH_FIELD).not.toContain('disabled:opacity-50')
+  })
+})
+
+describe('motion tokens and press feedback', () => {
+  it('defines the shared easing tokens', () => {
+    expect(LIGHT_TOKENS['--ease-out']).toBe('cubic-bezier(0.23, 1, 0.32, 1)')
+    expect(LIGHT_TOKENS['--ease-in-out']).toBe('cubic-bezier(0.77, 0, 0.175, 1)')
+    expect(LIGHT_TOKENS['--ease-drawer']).toBe('cubic-bezier(0.32, 0.72, 0, 1)')
+  })
+
+  it('gives pressable shortcuts the shared ease, press scale and reduced-motion opt-out', () => {
+    for (const name of [
+      'btn-primary',
+      'btn-secondary',
+      'btn-danger',
+      'modal-action',
+      'fab',
+      'icon-button',
+    ]) {
+      const value = shortcut(name)
+      expect(value).toContain('transition-transform')
+      expect(value).toContain('duration-150')
+      expect(value).toContain('ease-[var(--ease-out)]')
+      expect(value).toContain('active:scale-[0.97]')
+      expect(value).toContain('motion-reduce:transition-none')
+    }
+
+    for (const name of ['chip', 'nav-item']) {
+      const value = shortcut(name)
+      expect(value).toContain('transition-colors')
+      expect(value).toContain('duration-150')
+      expect(value).toContain('ease-[var(--ease-out)]')
+      expect(value).toContain('motion-reduce:transition-none')
+    }
+    expect(shortcut('chip')).toContain('active:scale-[0.97]')
+    expect(shortcut('nav-item')).toContain('active:bg-surface-field')
+
+    const inputField = shortcut('input-field')
+    expect(inputField).toContain('transition-opacity duration-150 ease-[var(--ease-out)]')
+    expect(inputField).toContain('motion-reduce:transition-none')
+  })
+
+  it('keeps base.css within Chrome 70 CSS features', () => {
+    expect(BASE_CSS).not.toMatch(
+      /@starting-style|:has\(|:is\(|:where\(|@layer\b|aspect-ratio|\bdvh\b|\bsvh\b|\blvh\b/,
+    )
+  })
+})
+
+describe('mobile baseline and theme bootstrap', () => {
+  it('lets the layout reach the safe areas on notched screens', () => {
+    expect(INDEX_HTML).toContain('viewport-fit=cover')
+  })
+
+  it('offsets the fixed map viewport below the header and the top safe area', () => {
+    expect(shortcut('map-viewport')).toContain('top-[calc(3.5rem+env(safe-area-inset-top,0px))]')
+  })
+
+  it('sizes pages from the measured app height instead of a bare 100vh', () => {
+    expect(shortcut('page')).toContain('min-h-[var(--app-height)]')
+    expect(shortcut('page')).not.toContain('min-h-screen')
+    expect(findRule('html').body).toContain('--app-height: 100vh')
+  })
+
+  it('sets the default theme-color and pre-paints the stored dark class', () => {
+    expect(INDEX_HTML).toContain('<meta name="theme-color" content="#f9fafb" />')
+    expect(INDEX_HTML).toContain("getItem('vueuse-color-scheme')")
+    expect(INDEX_HTML).toContain("matchMedia('(prefers-color-scheme: dark)')")
+    expect(INDEX_HTML).toContain("classList.add('dark')")
+  })
+
+  it('removes the double-tap zoom delay and text selection on controls', () => {
+    expect(findRule('button', 'a', "[role='button']").body).toContain('touch-action: manipulation')
+    const controls = findRule('button', "[role='button']").body
+    expect(controls).toContain('-webkit-user-select: none')
+    expect(controls).toContain('user-select: none')
+    expect(controls).toContain('-webkit-touch-callout: none')
+    expect(findRule('html', 'body').body).not.toContain('user-select')
+  })
+
+  it('locks page overscroll and paints the surface behind the app', () => {
+    const root = findRule('html', 'body').body
+    expect(root).toContain('overscroll-behavior: none')
+    expect(root).toContain('background-color: var(--color-surface)')
   })
 })

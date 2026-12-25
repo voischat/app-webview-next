@@ -10,6 +10,7 @@ import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useFormValidation } from '~/composables/useFormValidation'
 import { usePageBack } from '~/composables/usePageBack'
 import { useToast } from '~/composables/useToast'
+import { userErrorMessage } from '~/utils/user-error'
 import { addEmergencyPhoneContact } from '~/api/device'
 import { MAX_NAME_LENGTH, nameSchema } from '~/utils/field-schema'
 
@@ -55,8 +56,16 @@ async function save(): Promise<void> {
     showToast(t('device.emergencyContactAdded'))
     goBack()
   } catch (error) {
-    submitError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
+}
+
+function onNameEnter(event: KeyboardEvent): void {
+  if (event.isComposing || event.keyCode === 229) return
+  void save()
 }
 </script>
 
@@ -80,6 +89,8 @@ async function save(): Promise<void> {
           class="input-field h-12 py-0"
           type="tel"
           inputmode="tel"
+          enterkeyhint="next"
+          autocomplete="off"
           maxlength="16"
           :placeholder="t('device.emergencyPhonePlaceholder')"
           :aria-label="t('device.emergencyPhonePlaceholder')"
@@ -90,11 +101,16 @@ async function save(): Promise<void> {
           v-model="data.name"
           class="input-field h-12 py-0"
           type="text"
+          enterkeyhint="done"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
           :maxlength="MAX_NAME_LENGTH"
           :placeholder="t('device.emergencyNamePlaceholder')"
           :aria-label="t('device.emergencyNamePlaceholder')"
           :disabled="addMutation.isLoading.value"
-          @keyup.enter="save"
+          @keydown.enter="onNameEnter"
         />
         <FormFieldError :message="errors.name" />
       </div>

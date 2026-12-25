@@ -31,7 +31,7 @@ const { withContext } = useNavigationContext()
 
 const deviceName = computed(() => {
   const name = route.query.name
-  return (Array.isArray(name) ? name[0] : name) || ''
+  return ((Array.isArray(name) ? name[0] : name) ?? '').trim()
 })
 const pageTitle = computed(() => deviceName.value || t(`settings.${props.kind}`))
 const emptyText = computed(() =>
@@ -66,9 +66,17 @@ async function retry(): Promise<void> {
   else await refetch()
 }
 
+function targetName(item: TranslationTarget): string {
+  return item.name.trim() || item.number.trim() || String(item.id)
+}
+
 function openItem(item: TranslationTarget): void {
   const base = props.kind === 'friends' ? '/settings/friends' : '/settings/groups'
-  router.push({ path: `${base}/${item.id}`, ...withContext() })
+  router.push({
+    path: `${base}/${item.id}`,
+    query: { name: targetName(item) },
+    ...withContext(),
+  })
 }
 </script>
 
@@ -84,6 +92,22 @@ function openItem(item: TranslationTarget): void {
         :empty-text="emptyText"
         @retry="retry"
       >
+        <template #loading>
+          <div role="status">
+            <span class="sr-only">{{ t('translation.loading') }}</span>
+            <div class="space-y-3" aria-hidden="true">
+              <div v-for="row in 3" :key="row" class="card flex items-center">
+                <span class="h-11 w-11 flex-none rounded-full bg-surface-muted" />
+                <span class="ml-3 min-w-0 flex-1">
+                  <span class="block h-6 w-1/2 rounded-small bg-surface-muted" />
+                  <span class="mt-0.5 block h-4 w-1/3 rounded-small bg-surface-muted" />
+                </span>
+                <span class="ml-3 h-6 w-16 flex-none rounded-small bg-surface-muted" />
+              </div>
+            </div>
+          </div>
+        </template>
+
         <TranslationTargetList :items="items" :kind="kind" @open="openItem" />
       </QueryState>
     </main>

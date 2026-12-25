@@ -311,6 +311,25 @@ describe('MapCanvas my-location button', () => {
     expect(fake.calls.setCenters).toHaveLength(centresBefore)
     expect(myLocationClicks).toHaveLength(1)
   })
+
+  it('gives the location and zoom controls press feedback', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({})
+    await flush()
+
+    const controls = ['My location', '+', '-'].map((label) =>
+      active!.host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`),
+    )
+    for (const control of controls) {
+      expect(control).not.toBeNull()
+      expect(control?.classList.contains('transition-transform')).toBe(true)
+      expect(control?.classList.contains('duration-150')).toBe(true)
+      expect(control?.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+      expect(control?.classList.contains('active:scale-[0.97]')).toBe(true)
+      expect(control?.classList.contains('motion-reduce:transition-none')).toBe(true)
+    }
+  })
 })
 
 describe('MapCanvas device marker', () => {
@@ -330,6 +349,26 @@ describe('MapCanvas device marker', () => {
         : []
     expect(srcs.filter((src) => src.includes('icon_user_share_location_circle'))).toHaveLength(1)
     expect(srcs.filter((src) => src.includes('icon_user_share_location_bearing'))).toHaveLength(0)
+  })
+
+  it('renders the first emoji of the marker name whole in the fallback avatar', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ marker: { lng: 121.47, lat: 31.23 }, markerName: '🦊 Fox' })
+    await flush()
+
+    const content = markerElement(deviceMarkerCalls(fake.calls)[0])
+    expect(content.querySelector('span span')?.textContent).toBe('🦊')
+  })
+
+  it('falls back to a question mark without a marker name', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ marker: { lng: 121.47, lat: 31.23 }, markerName: '   ' })
+    await flush()
+
+    const content = markerElement(deviceMarkerCalls(fake.calls)[0])
+    expect(content.querySelector('span span')?.textContent).toBe('?')
   })
 })
 
@@ -1288,7 +1327,7 @@ function touchMap(target: EventTarget, type: string, x: number, y: number): void
 }
 
 describe('MapCanvas picker long press', () => {
-  it('shows the long-press hint on a short tap and emits no pick', async () => {
+  it('shows the hint while pressed and hides it on release without a pick', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { picks } = mountMapCanvas({ editing: true, fence: FENCE, bottomInset: 480 })
@@ -1298,24 +1337,24 @@ describe('MapCanvas picker long press', () => {
     vi.useFakeTimers()
     try {
       clickMap(container, 'mousedown', 100, 100)
+      await nextTick()
+
+      const hint = active!.host.querySelector<HTMLElement>('[role="status"]')
+      expect(hint?.textContent).toContain('Long press to set the fence')
+      expect(hint?.getAttribute('style')).toContain('calc(50% - 240px)')
+
       vi.advanceTimersByTime(120)
       clickMap(window, 'mouseup', 100, 100)
       await nextTick()
 
       expect(picks).toEqual([])
-      const hint = active!.host.querySelector<HTMLElement>('[role="status"]')
-      expect(hint?.textContent).toContain('Long press to set the fence')
-      expect(hint?.getAttribute('style')).toContain('calc(50% - 240px)')
-
-      vi.advanceTimersByTime(1600)
-      await nextTick()
-      expect(active!.host.textContent).not.toContain('Long press to set the fence')
+      expect(active!.host.querySelector('[role="status"]')).toBeNull()
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('emits the press point on a long press and shows no hint', async () => {
+  it('shows the hint during a long press and hides it once the pick fires', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { picks } = mountMapCanvas({ editing: true, fence: FENCE })
@@ -1326,10 +1365,18 @@ describe('MapCanvas picker long press', () => {
     vi.useFakeTimers()
     try {
       clickMap(container, 'mousedown', 100, 100)
+      await nextTick()
+      expect(active!.host.querySelector('[role="status"]')).not.toBeNull()
+
       vi.advanceTimersByTime(549)
       expect(picks).toEqual([])
+      await nextTick()
+      expect(active!.host.querySelector('[role="status"]')).not.toBeNull()
+
       vi.advanceTimersByTime(1)
       expect(picks).toEqual([expected])
+      await nextTick()
+      expect(active!.host.querySelector('[role="status"]')).toBeNull()
 
       clickMap(window, 'mouseup', 100, 100)
       await nextTick()
@@ -1340,7 +1387,7 @@ describe('MapCanvas picker long press', () => {
     }
   })
 
-  it('cancels the press when the pointer moves past the slop', async () => {
+  it('cancels the press and hides the hint when the pointer moves past the slop', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { picks } = mountMapCanvas({ editing: true, fence: FENCE })
@@ -1350,7 +1397,13 @@ describe('MapCanvas picker long press', () => {
     vi.useFakeTimers()
     try {
       clickMap(container, 'mousedown', 100, 100)
+      await nextTick()
+      expect(active!.host.querySelector('[role="status"]')).not.toBeNull()
+
       clickMap(window, 'mousemove', 125, 100)
+      await nextTick()
+      expect(active!.host.querySelector('[role="status"]')).toBeNull()
+
       vi.advanceTimersByTime(600)
       clickMap(window, 'mouseup', 125, 100)
       await nextTick()
@@ -1392,12 +1445,16 @@ describe('MapCanvas picker long press', () => {
     vi.useFakeTimers()
     try {
       touchMap(container, 'touchstart', 100, 100)
+      await nextTick()
+      expect(active!.host.querySelector('[role="status"]')).not.toBeNull()
       touchMap(container, 'touchmove', 103, 102)
       fake.calls.mapHandlers.dragstart?.[0]?.()
       vi.advanceTimersByTime(549)
       expect(picks).toEqual([])
       vi.advanceTimersByTime(1)
       expect(picks).toEqual([expected])
+      await nextTick()
+      expect(active!.host.querySelector('[role="status"]')).toBeNull()
 
       touchMap(container, 'touchend', 103, 102)
       await nextTick()
@@ -1407,7 +1464,7 @@ describe('MapCanvas picker long press', () => {
     }
   })
 
-  it('cancels a touch long press when the finger moves past the slop', async () => {
+  it('cancels a touch long press and hides the hint when the finger moves past the slop', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { picks } = mountMapCanvas({ editing: true, fence: FENCE })
@@ -1417,7 +1474,13 @@ describe('MapCanvas picker long press', () => {
     vi.useFakeTimers()
     try {
       touchMap(container, 'touchstart', 100, 100)
+      await nextTick()
+      expect(active!.host.querySelector('[role="status"]')).not.toBeNull()
+
       touchMap(container, 'touchmove', 115, 100)
+      await nextTick()
+      expect(active!.host.querySelector('[role="status"]')).toBeNull()
+
       vi.advanceTimersByTime(600)
       touchMap(container, 'touchend', 115, 100)
       await nextTick()
@@ -1456,26 +1519,28 @@ describe('MapCanvas picker long press', () => {
     }
   })
 
-  it('blocks the webview context menu and text selection on the picker map surface', async () => {
+  it('blocks the webview context menu and selects nothing on the picker map surface', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     mountMapCanvas({ editing: true })
     await flush()
     const container = mapContainer()
 
+    expect(active!.host.querySelector('.map-surface')).not.toBeNull()
     expect(container.classList.contains('map-picker-surface')).toBe(true)
     const event = new Event('contextmenu', { bubbles: true, cancelable: true })
     container.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
   })
 
-  it('keeps the viewer map selectable and leaves its context menu alone', async () => {
+  it('marks the viewer map surface without intercepting its context menu', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     mountMapCanvas({})
     await flush()
     const container = mapContainer()
 
+    expect(active!.host.querySelector('.map-surface')).not.toBeNull()
     expect(container.classList.contains('map-picker-surface')).toBe(false)
     const event = new Event('contextmenu', { bubbles: true, cancelable: true })
     container.dispatchEvent(event)
@@ -1609,6 +1674,92 @@ describe('MapCanvas teardown', () => {
     } finally {
       getContext.mockRestore()
     }
+  })
+})
+
+describe('MapCanvas map theme', () => {
+  type MapOptions = {
+    center?: [number, number]
+    zoom?: number
+    viewMode?: '2D' | '3D'
+    resizeEnable?: boolean
+    mapStyle?: string
+  }
+
+  afterEach(() => {
+    document.documentElement.classList.remove('dark', 'custom')
+  })
+
+  function recordMapStyles(fake: ReturnType<typeof createFakeAmap>): (string | undefined)[] {
+    const styles: (string | undefined)[] = []
+    const OriginalMap = fake.amap.Map
+    class RecordingMap extends OriginalMap {
+      constructor(container: HTMLElement, options: MapOptions = {}) {
+        super(container, options)
+        styles.push(options.mapStyle)
+      }
+    }
+    fake.amap.Map = RecordingMap
+    return styles
+  }
+
+  it('starts light with the whitesmoke style', async () => {
+    const fake = createFakeAmap()
+    const styles = recordMapStyles(fake)
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({})
+    await flush()
+
+    expect(styles).toEqual(['amap://styles/whitesmoke'])
+  })
+
+  it('starts dark when the document is dark', async () => {
+    document.documentElement.classList.add('dark')
+    const fake = createFakeAmap()
+    const styles = recordMapStyles(fake)
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({})
+    await flush()
+
+    expect(styles).toEqual(['amap://styles/dark'])
+  })
+
+  it('switches the map style when the document theme class toggles', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({})
+    await flush()
+    const map = fake.calls.maps.at(-1)
+    if (!map) throw new Error('map is missing')
+    const setMapStyle = vi.fn()
+    Object.assign(map, { setMapStyle })
+
+    document.documentElement.classList.add('dark')
+    await flush()
+    expect(setMapStyle).toHaveBeenCalledTimes(1)
+    expect(setMapStyle).toHaveBeenLastCalledWith('amap://styles/dark')
+
+    document.documentElement.classList.add('custom')
+    await flush()
+    expect(setMapStyle).toHaveBeenCalledTimes(1)
+
+    document.documentElement.classList.remove('dark')
+    await flush()
+    expect(setMapStyle).toHaveBeenCalledTimes(2)
+    expect(setMapStyle).toHaveBeenLastCalledWith('amap://styles/whitesmoke')
+  })
+
+  it('tolerates a map without setMapStyle when the theme toggles', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({})
+    await flush()
+
+    document.documentElement.classList.add('dark')
+    await flush()
+
+    expect(fake.calls.maps).toHaveLength(1)
+    expect(fake.calls.destroys).toBe(0)
   })
 })
 

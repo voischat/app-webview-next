@@ -139,4 +139,25 @@ describe('ChatVoiceBubble', () => {
     expect(played).toBe(message)
     expect(host.querySelector('button')?.getAttribute('aria-label')).toBe('Play voice message')
   })
+
+  it('marks the wave as running only while audio plays and is not paused', () => {
+    const message = audioMessage()
+    const idle = mountVoice({ message })
+    expect(idle.querySelector('.chat-audio-bar-playing')).toBeNull()
+
+    const paused = mountVoice({ message, playing: true, paused: true })
+    expect(paused.querySelector('.chat-audio-bar-playing')).toBeNull()
+
+    const playing = mountVoice({ message, playing: true })
+    expect(playing.querySelectorAll('.chat-audio-bar-playing').length).toBe(BAR_COUNT)
+  })
+
+  it('applies press feedback to the play button', () => {
+    const host = mountVoice({ message: audioMessage() })
+
+    const classes = host.querySelector('button')?.className ?? ''
+    expect(classes).toContain('transition-transform')
+    expect(classes).toContain('active:scale-[0.97]')
+    expect(classes).toContain('motion-reduce:transition-none')
+  })
 })

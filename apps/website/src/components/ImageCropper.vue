@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useElementSize, useMutationObserver, useObjectUrl } from '@vueuse/core'
+import { useMutationObserver, useObjectUrl } from '@vueuse/core'
 import { cropImage } from '@ui-sdk/vue/image'
 import {
   ImageCropper,
@@ -40,8 +40,6 @@ void normalizeImageOrientation(props.file).then((normalized) => {
   sourceFile.value = normalized
 })
 const frameEl = useTemplateRef<HTMLDivElement>('frameEl')
-const { width: frameWidth } = useElementSize(frameEl)
-const frameStyle = computed(() => `height:${frameWidth.value}px`)
 
 let reportedFailure = false
 useMutationObserver(
@@ -83,7 +81,7 @@ async function confirmCrop(): Promise<void> {
     @cancel="emit('cancel')"
     @confirm="confirmCrop"
   >
-    <div ref="frameEl" class="w-full">
+    <div ref="frameEl" class="relative w-full pb-[100%]">
       <ImageCropper
         v-if="sourceFile"
         v-model:crop="crop"
@@ -93,10 +91,7 @@ async function confirmCrop(): Promise<void> {
         :max-zoom="MAX_ZOOM"
         :aria-label="resolvedTitle"
       >
-        <ImageCropperViewport
-          class="w-full overflow-hidden rounded-xl bg-black"
-          :style="frameStyle"
-        >
+        <ImageCropperViewport class="!absolute inset-0 overflow-hidden rounded-xl bg-black">
           <ImageCropperImage alt="" />
           <ImageCropperSelection />
 

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
+import { nextTick } from 'vue'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
@@ -44,6 +45,12 @@ vi.mock('~/api/device', () => apiMocks)
 const openExternalUrlMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/utils/external-navigation', () => ({ openExternalUrl: openExternalUrlMock }))
+
+const showToast = vi.hoisted(() => vi.fn())
+
+vi.mock('~/composables/useToast', () => ({
+  useToast: () => ({ showToast }),
+}))
 
 const navigateFeature = vi.hoisted(() => {
   let supported: boolean | 'unknown' = 'unknown'
@@ -108,8 +115,45 @@ afterEach(() => {
   locationSource.current = null
   openExternalUrlMock.mockReset()
   navigateFeature.supported = 'unknown'
+  showToast.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
+
+function localDate(offsetDays: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() + offsetDays)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+function calendarDialog(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-slot="dialog-content"]')
+}
+
+function calendarDay(value: string): HTMLElement {
+  const day = [
+    ...(calendarDialog()?.querySelectorAll<HTMLElement>('[data-slot="calendar-day"]') ?? []),
+  ].find((element) => element.getAttribute('data-value') === value)
+  if (!day) throw new Error(`calendar day ${value} is missing`)
+  return day
+}
+
+function calendarDialogButton(label: string): HTMLButtonElement {
+  const button = [...(calendarDialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+    (element) => element.textContent?.trim() === label,
+  )
+  if (!button) throw new Error(`${label} button is missing`)
+  return button
+}
+
+async function confirmCalendarDate(value: string): Promise<void> {
+  calendarDay(value).click()
+  await nextTick()
+  calendarDialogButton('OK').click()
+  await flush()
+  await flush()
+}
 
 function meMarkers(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'My location')
@@ -137,12 +181,15 @@ async function mountTrack(
     fixError?: boolean
     fallbackFix?: TrackPoint | null
     source?: RealtimeLocationSource
+    track?: (date: string) => Promise<TrackPoint[]>
   } = {},
 ) {
   const fake = createFakeAmap()
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
-  apiMocks.getDeviceTrack.mockResolvedValue(TRACK)
+  apiMocks.getDeviceTrack.mockImplementation((_deviceId: number, date: string) =>
+    options.track ? options.track(date) : Promise.resolve(TRACK),
+  )
   if (options.fixError) {
     apiMocks.getDeviceRealtimeLocation.mockRejectedValue(new Error('位置不可用'))
   } else {
@@ -439,5 +486,61 @@ describe('track page location wiring', () => {
     expect(openExternalUrlMock).toHaveBeenCalledWith(
       'https://uri.amap.com/navigation?to=114.060500,22.647500&from=114.061000,22.648000&mode=car&policy=0&src=vois-webview&callnative=0',
     )
+  })
+})
+
+describe('track page date switching', () => {
+  it('keeps the map mounted and shows no loading text while another date loads', async () => {
+    const today = localDate(0)
+    const yesterday = localDate(-1)
+    let resolveTarget: (points: TrackPoint[]) => void = () => {}
+    const fake = await mountTrack({
+      track: (date) =>
+        date === today
+          ? Promise.resolve(TRACK)
+          : new Promise<TrackPoint[]>((resolve) => {
+              resolveTarget = resolve
+            }),
+    })
+    expect(fake.calls.maps).toHaveLength(1)
+
+    await confirmCalendarDate(yesterday)
+
+    expect(apiMocks.getDeviceTrack).toHaveBeenLastCalledWith(1848581, yesterday)
+    expect(mounted?.host.textContent).not.toContain('Loading…')
+    expect(fake.calls.maps).toHaveLength(1)
+    expect(panelEl()).not.toBeNull()
+    expect(showToast).not.toHaveBeenCalled()
+
+    resolveTarget(TRACK)
+    await flush()
+    await flush()
+
+    expect(showToast).not.toHaveBeenCalled()
+    expect(panelEl()?.textContent).not.toContain('Loading…')
+  })
+
+  it('shows the info toast when the confirmed date has no points', async () => {
+    const today = localDate(0)
+    const yesterday = localDate(-1)
+    await mountTrack({
+      track: (date) => Promise.resolve(date === today ? TRACK : []),
+    })
+
+    await confirmCalendarDate(yesterday)
+
+    expect(showToast).toHaveBeenCalledWith('No track records', { type: 'info' })
+    expect(mounted?.host.textContent).not.toContain('Loading…')
+    expect(mounted?.host.querySelector('p.bottom-6')).toBeNull()
+  })
+
+  it('shows the info toast when the already loaded date is confirmed empty', async () => {
+    const today = localDate(0)
+    await mountTrack({ track: () => Promise.resolve([]) })
+    expect(showToast).not.toHaveBeenCalled()
+
+    await confirmCalendarDate(today)
+
+    expect(showToast).toHaveBeenCalledWith('No track records', { type: 'info' })
   })
 })

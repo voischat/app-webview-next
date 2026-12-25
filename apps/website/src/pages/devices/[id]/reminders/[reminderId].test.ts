@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { nextTick } from 'vue'
+import { WeilaApiError } from '~/api/client'
+import type { DeviceReminder } from '~/api/device'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import ReminderPage from './[reminderId].vue'
 
@@ -24,7 +27,7 @@ vi.mock('~/composables/useToast', () => ({
   useToast: () => ({ showToast }),
 }))
 
-const EXISTING = {
+const EXISTING: DeviceReminder = {
   reminderId: 7,
   time: '08:00',
   content: '起床',
@@ -33,7 +36,18 @@ const EXISTING = {
   ringDuration: 30,
   repeatCount: 3,
   repeatInterval: 5,
-} as const
+}
+
+const MONTHLY: DeviceReminder = {
+  reminderId: 7,
+  time: '08:00',
+  content: '吃药',
+  repeat: 'monthly',
+  repeatDays: [15],
+  ringDuration: 30,
+  repeatCount: 3,
+  repeatInterval: 5,
+}
 
 let mounted: MountedPage | null = null
 
@@ -44,8 +58,11 @@ afterEach(() => {
   showToast.mockReset()
 })
 
-async function mountReminder(url: string): Promise<MountedPage> {
-  apiMocks.getDeviceReminders.mockResolvedValue(url.endsWith('/7') ? [EXISTING] : [])
+async function mountReminder(
+  url: string,
+  reminder: DeviceReminder = EXISTING,
+): Promise<MountedPage> {
+  apiMocks.getDeviceReminders.mockResolvedValue(url.endsWith('/7') ? [reminder] : [])
   mounted = await mountPage(ReminderPage, {
     path: '/devices/:id/reminders/:reminderId?',
     url,
@@ -60,6 +77,14 @@ function buttonWith(host: HTMLElement, label: string): HTMLButtonElement {
     (item) => item.textContent?.trim() === label,
   )
   if (!button) throw new Error(`${label} button is missing`)
+  return button
+}
+
+function rowButton(host: HTMLElement, label: string): HTMLButtonElement {
+  const button = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+    (item) => item.querySelector('span')?.textContent?.trim() === label,
+  )
+  if (!button) throw new Error(`${label} row is missing`)
   return button
 }
 
@@ -208,8 +233,8 @@ describe('reminder form errors', () => {
     expect(showToast).toHaveBeenCalledWith('提醒已保存。')
   })
 
-  it('keeps the delete dialog open with the error inside when removal fails', async () => {
-    apiMocks.removeDeviceReminder.mockRejectedValue(new Error('服务器繁忙'))
+  it('keeps the delete dialog open with the server error inside when removal fails', async () => {
+    apiMocks.removeDeviceReminder.mockRejectedValue(new WeilaApiError(5, 'busy', '服务器繁忙'))
     const page = await mountReminder('/devices/1/reminders/7')
 
     buttonWith(page.host, '删除提醒').click()
@@ -221,5 +246,156 @@ describe('reminder form errors', () => {
     expect(dialog).not.toBeNull()
     expect(dialog?.querySelector('[role="alert"]')?.textContent).toContain('服务器繁忙')
     expect(showToast).not.toHaveBeenCalled()
+  })
+
+  it('shows the network fallback inside the delete dialog for a plain failure', async () => {
+    apiMocks.removeDeviceReminder.mockRejectedValue(new Error('Failed to fetch'))
+    const page = await mountReminder('/devices/1/reminders/7')
+
+    buttonWith(page.host, '删除提醒').click()
+    await flush()
+    dialogButton('确认').click()
+    await flush()
+
+    const dialog = document.querySelector('[data-slot="dialog-content"]')
+    expect(dialog?.querySelector('[role="alert"]')?.textContent).toContain(
+      '无法连接服务器，请检查网络后重试。',
+    )
+  })
+
+  it('shows the network fallback when saving fails with a plain error', async () => {
+    apiMocks.updateDeviceReminder.mockRejectedValue(new Error('Failed to fetch'))
+    const page = await mountReminder('/devices/1/reminders/7')
+
+    buttonWith(page.host, '确定').click()
+    await flush()
+
+    expect(page.host.querySelector('[role="alert"]')?.textContent).toContain(
+      '无法连接服务器，请检查网络后重试。',
+    )
+  })
+})
+
+describe('reminder monthly repeat', () => {
+  it('creates a monthly reminder from the day picker with sorted days', async () => {
+    apiMocks.createDeviceReminder.mockResolvedValue(undefined)
+    const page = await mountReminder('/devices/1/reminders')
+
+    rowButton(page.host, '重复').click()
+    await flush()
+    dialogButton('每月').click()
+    await flush()
+
+    const picker = document.querySelector('[data-slot="dialog-content"]')
+    expect(picker?.querySelector('[data-slot="dialog-title"]')?.textContent).toContain(
+      '选择重复日期',
+    )
+    expect(picker?.querySelectorAll('[aria-pressed]')).toHaveLength(31)
+
+    dialogButton('15').click()
+    dialogButton('1').click()
+    await nextTick()
+    expect(dialogButton('1').getAttribute('aria-pressed')).toBe('true')
+    expect(dialogButton('15').getAttribute('aria-pressed')).toBe('true')
+    dialogButton('确认').click()
+    await flush()
+
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+    expect(rowButton(page.host, '重复').textContent).toContain('每月 1、15 日')
+
+    rowButton(page.host, '内容').click()
+    await flush()
+    typeDialogText('吃药')
+    dialogButton('确认').click()
+    await flush()
+
+    buttonWith(page.host, '确定').click()
+    await flush()
+
+    expect(apiMocks.createDeviceReminder).toHaveBeenCalledWith(1, {
+      time: expect.any(String),
+      content: '吃药',
+      repeat: 'monthly',
+      repeatDays: [1, 15],
+      ringDuration: 30,
+      repeatCount: 3,
+      repeatInterval: 5,
+    })
+  })
+
+  it('pre-fills and updates the days of an existing monthly reminder', async () => {
+    apiMocks.updateDeviceReminder.mockResolvedValue(undefined)
+    const page = await mountReminder('/devices/1/reminders/7', MONTHLY)
+
+    expect(rowButton(page.host, '重复').textContent).toContain('每月 15 日')
+
+    rowButton(page.host, '重复').click()
+    await flush()
+    expect(dialogButton('每月').getAttribute('aria-checked')).toBe('true')
+
+    dialogButton('每月').click()
+    await flush()
+    expect(dialogButton('15').getAttribute('aria-pressed')).toBe('true')
+    expect(dialogButton('1').getAttribute('aria-pressed')).toBe('false')
+
+    dialogButton('15').click()
+    dialogButton('20').click()
+    await nextTick()
+    dialogButton('确认').click()
+    await flush()
+
+    expect(rowButton(page.host, '重复').textContent).toContain('每月 20 日')
+
+    buttonWith(page.host, '确定').click()
+    await flush()
+
+    expect(apiMocks.updateDeviceReminder).toHaveBeenCalledWith(1, 7, {
+      time: '08:00',
+      content: '吃药',
+      repeat: 'monthly',
+      repeatDays: [20],
+      ringDuration: 30,
+      repeatCount: 3,
+      repeatInterval: 5,
+    })
+  })
+
+  it('keeps the monthly picker open until a day is selected', async () => {
+    const page = await mountReminder('/devices/1/reminders')
+
+    rowButton(page.host, '重复').click()
+    await flush()
+    dialogButton('每月').click()
+    await flush()
+    dialogButton('确认').click()
+    await flush()
+
+    const picker = document.querySelector('[data-slot="dialog-content"]')
+    expect(picker).not.toBeNull()
+    expect(picker?.querySelector('[role="alert"]')?.textContent).toContain('请至少选择一天')
+    expect(rowButton(page.host, '重复').textContent).toContain('只响一次')
+
+    dialogButton('31').click()
+    await nextTick()
+    expect(picker?.querySelector('[role="alert"]')).toBeNull()
+    dialogButton('确认').click()
+    await flush()
+
+    expect(rowButton(page.host, '重复').textContent).toContain('每月 31 日')
+  })
+
+  it('keeps the previous repeat when the monthly picker is cancelled', async () => {
+    const page = await mountReminder('/devices/1/reminders')
+
+    rowButton(page.host, '重复').click()
+    await flush()
+    dialogButton('每月').click()
+    await flush()
+    dialogButton('15').click()
+    dialogButton('取消').click()
+    await flush()
+
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+    expect(rowButton(page.host, '重复').textContent).toContain('只响一次')
   })
 })

@@ -152,14 +152,14 @@ const mutedText = computed(() =>
 
 <template>
   <div
-    class="max-w-full break-all rounded-2xl px-3 py-2 text-2nd-body"
+    class="max-w-full break-words rounded-2xl px-3 py-2 text-2nd-body"
     :class="self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-primary'"
   >
     <div v-if="qrcode" class="flex max-w-full flex-col">
       <img
         v-if="qrcodeThumbnailUrl && !qrcodeLoadFailed"
         :src="qrcodeThumbnailUrl"
-        class="max-h-[200px] max-w-full cursor-pointer rounded-lg object-cover"
+        class="h-40 w-40 max-w-full cursor-pointer rounded-lg object-contain"
         :alt="t('message.qrcode')"
         @error="qrcodeLoadFailed = true"
         @click="handleQrcodeClick"
@@ -167,7 +167,7 @@ const mutedText = computed(() =>
       <button
         v-else
         type="button"
-        class="flex h-[120px] w-[160px] max-w-full cursor-pointer flex-col items-center justify-center rounded-lg"
+        class="flex h-40 w-40 max-w-full cursor-pointer flex-col items-center justify-center rounded-lg text-center"
         :class="mutedText"
         :aria-label="t('message.qrcode')"
         @click="handleQrcodeClick"

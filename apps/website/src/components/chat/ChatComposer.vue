@@ -52,11 +52,20 @@ function onSubmit(): void {
   if (sendDisabled.value) return
   emit('submit')
 }
+
+function onEnter(event: KeyboardEvent): void {
+  if (event.isComposing || event.keyCode === 229) return
+  event.preventDefault()
+  onSubmit()
+}
 </script>
 
 <template>
   <footer class="relative flex-none bg-surface px-3 pt-2 pb-[env(safe-area-inset-bottom,0px)]">
-    <p v-if="!audioReady" class="pb-1 text-center text-small text-text-secondary">
+    <p
+      v-if="!audioReady"
+      class="pointer-events-none absolute bottom-full left-0 right-0 pb-1 text-center text-small text-text-secondary"
+    >
       {{ t('chat.audioUnavailable') }}
     </p>
     <div class="flex items-center space-x-2">
@@ -64,13 +73,14 @@ function onSubmit(): void {
         v-model="draft"
         class="h-10 min-w-0 flex-1 rounded-full border! border-solid! border-chat-accent-deep! bg-surface-input px-4 text-body text-text-primary"
         type="text"
+        enterkeyhint="send"
         :placeholder="t('chat.inputPlaceholder')"
         :aria-label="t('chat.inputPlaceholder')"
-        @keyup.enter="onSubmit"
+        @keydown.enter="onEnter"
       />
       <button
         type="button"
-        class="flex h-10 w-14 flex-none items-center justify-center rounded-full bg-chat-accent text-chat-accent-text focus-visible:ring-2 focus-visible:ring-chat-accent/40"
+        class="flex h-10 w-14 flex-none items-center justify-center rounded-full bg-chat-accent text-chat-accent-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40 motion-reduce:transition-none"
         :aria-label="t('chat.send')"
         :disabled="sendDisabled"
         @click="onSubmit"
@@ -98,10 +108,10 @@ function onSubmit(): void {
     </div>
     <button
       type="button"
-      class="absolute bottom-full right-4 mb-3 flex h-14 w-14 flex-none items-center justify-center rounded-full disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40"
+      class="absolute bottom-full right-4 mb-3 flex h-14 w-14 flex-none touch-none select-none items-center justify-center rounded-full transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-chat-accent/40 motion-reduce:transition-none [-webkit-touch-callout:none]"
       :class="
         pttStatus === 'recording'
-          ? 'animate-pulse bg-danger text-danger-text'
+          ? 'bg-danger text-danger-text'
           : 'bg-chat-accent text-chat-accent-text'
       "
       :aria-label="pttLabel"
@@ -110,6 +120,7 @@ function onSubmit(): void {
       @pointerup="emit('pttStop')"
       @pointerleave="emit('pttStop')"
       @pointercancel="emit('pttStop')"
+      @contextmenu.prevent
     >
       <span
         :class="pttStatus === 'processing' ? 'i-ph-spinner animate-spin' : 'i-ph-microphone'"

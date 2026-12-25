@@ -95,35 +95,36 @@ input[type='search']::-webkit-search-cancel-button {
     ['rounded-large', { 'border-radius': '16px' }],
   ],
   shortcuts: {
-    page: 'min-h-screen bg-surface text-text-primary',
+    page: 'min-h-[var(--app-height)] bg-surface text-text-primary',
     panel: 'rounded-standard bg-surface-elevated',
     'panel-row': 'flex items-center justify-between px-4',
-    'nav-item': 'panel-row rounded-standard bg-surface-elevated text-body',
+    'nav-item':
+      'panel-row rounded-standard bg-surface-elevated text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none',
     card: 'bg-surface-elevated rounded-standard p-4',
-    'map-viewport': 'fixed left-0 right-0 top-14 bottom-0',
+    'map-viewport': 'fixed left-0 right-0 top-[calc(3.5rem+env(safe-area-inset-top,0px))] bottom-0',
     radio: 'h-5 w-5 flex-none rounded-full',
     'radio-on': 'bg-primary',
     'radio-off': 'bg-fill',
     'status-dot': 'absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-surface',
     'btn-primary':
-      'w-full h-12 rounded-button bg-primary text-primary-text text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text',
+      'w-full h-12 rounded-button bg-primary text-primary-text text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
     'btn-secondary':
-      'w-full rounded-button bg-surface-elevated px-4 py-3 text-body disabled:opacity-50',
+      'w-full rounded-button bg-surface-elevated px-4 py-3 text-body disabled:opacity-50 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
     'btn-danger':
-      'w-full rounded-button bg-surface-elevated px-4 py-3 text-body text-danger disabled:opacity-50',
+      'w-full rounded-button bg-surface-elevated px-4 py-3 text-body text-danger disabled:opacity-50 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
     'modal-action':
-      'h-12 flex-1 rounded-button text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text',
-    chip: 'h-10 px-4 rounded-standard text-2nd-body font-medium flex items-center justify-center transition-colors',
+      'h-12 flex-1 rounded-button text-header font-medium flex items-center justify-center disabled:bg-primary-disabled disabled:text-primary-disabled-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
+    chip: 'h-10 px-4 rounded-standard text-2nd-body font-medium flex items-center justify-center transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
     'chip-selected': 'bg-primary text-primary-text',
     'chip-unselected': 'bg-surface-muted text-text-primary',
-    fab: 'h-14 w-14 rounded-full bg-surface-elevated flex items-center justify-center text-3xl leading-none text-primary shadow-lg',
+    fab: 'h-14 w-14 rounded-full bg-surface-elevated flex items-center justify-center text-3xl leading-none text-primary shadow-lg transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
     'row-chevron': 'ml-2 flex-none text-xl text-text-secondary i-ph-caret-right',
     'icon-button':
-      'flex-none flex items-center justify-center rounded-small text-text-secondary disabled:opacity-50',
+      'flex-none flex items-center justify-center rounded-small text-text-secondary disabled:opacity-50 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none',
     'page-title': 'text-title-compact font-semibold text-text-primary',
     'section-title': 'text-subtitle font-semibold text-text-primary',
     'input-field':
-      'w-full bg-surface-input rounded-standard p-4 text-body text-text-primary resize-none outline-none opacity-75 focus:opacity-100 transition-opacity',
+      'w-full bg-surface-input rounded-standard p-4 text-body text-text-primary resize-none outline-none opacity-75 focus:opacity-100 transition-opacity duration-150 ease-[var(--ease-out)] motion-reduce:transition-none',
     'z-modal': 'z-50',
     'z-drawer': 'z-60',
     'z-drawer-content': 'z-70',

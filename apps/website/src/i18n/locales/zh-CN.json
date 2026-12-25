@@ -388,6 +388,7 @@
     "reminderWeekdays": "周一至周五",
     "reminderCustom": "自定义",
     "reminderMonthly": "每月 {days} 日",
+    "reminderMonthlyOption": "每月",
     "reminderCustomDays": "选择重复日期",
     "reminderDayMon": "周一",
     "reminderDayTue": "周二",

@@ -41,7 +41,7 @@ function initialOf(letter: string): Initial | null {
 }
 
 export function contactInitial(name: string): Initial {
-  const first = name.trim().charAt(0)
+  const first = Array.from(name.trim())[0]
   if (!first) return '#'
   if (LATIN.test(first)) return initialOf(first.toUpperCase()) ?? '#'
   if (!HAN.test(first)) return '#'
@@ -50,7 +50,7 @@ export function contactInitial(name: string): Initial {
 }
 
 function sortKey(name: string): string {
-  const first = name.trim().charAt(0)
+  const first = Array.from(name.trim())[0] ?? ''
   if (!HAN.test(first)) return name.toLowerCase()
   return pinyin(name, { toneType: 'none', type: 'array' }).join(' ')
 }

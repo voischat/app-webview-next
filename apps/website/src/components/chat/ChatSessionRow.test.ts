@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vite-plus/test'
-import { createApp, h } from 'vue'
+import { createApp, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import ChatSessionRow from './ChatSessionRow.vue'
 
@@ -59,6 +59,10 @@ function rowButton(): HTMLButtonElement {
   const button = active?.host.querySelector('button')
   if (!button) throw new Error('row button is missing')
   return button
+}
+
+function pointerDown(isPrimary = true): PointerEvent {
+  return new PointerEvent('pointerdown', { bubbles: true, isPrimary })
 }
 
 function rowText(): string {
@@ -122,7 +126,7 @@ describe('ChatSessionRow', () => {
     })
     const button = rowButton()
 
-    button.dispatchEvent(new Event('pointerdown'))
+    button.dispatchEvent(pointerDown())
     await longPress()
     button.dispatchEvent(new Event('pointerup'))
     button.click()
@@ -144,7 +148,7 @@ describe('ChatSessionRow', () => {
     })
     const button = rowButton()
 
-    button.dispatchEvent(new Event('pointerdown'))
+    button.dispatchEvent(pointerDown())
     button.dispatchEvent(new Event('pointerup'))
     button.click()
     await flush()
@@ -163,11 +167,77 @@ describe('ChatSessionRow', () => {
       onDelete: () => (deleted += 1),
     })
 
-    rowButton().dispatchEvent(new Event('pointerdown'))
+    rowButton().dispatchEvent(pointerDown())
     await longPress()
     rowButton().dispatchEvent(new Event('pointerup'))
     await flush()
 
     expect(deleted).toBe(0)
+  })
+
+  it('ignores a second pointer while a hold is pending so no delete timer is orphaned', async () => {
+    let clicked = 0
+    let deleted = 0
+    mountRow({
+      name: 'Watch',
+      preview: '',
+      time: '',
+      onClick: () => (clicked += 1),
+      onDelete: () => (deleted += 1),
+    })
+    const button = rowButton()
+
+    button.dispatchEvent(pointerDown(true))
+    button.dispatchEvent(pointerDown(false))
+    button.dispatchEvent(new Event('pointerup'))
+    await longPress()
+
+    expect(deleted).toBe(0)
+    expect(clicked).toBe(0)
+  })
+
+  it('does not start a hold from a non-primary pointer', async () => {
+    let deleted = 0
+    mountRow({
+      name: 'Watch',
+      preview: '',
+      time: '',
+      onDelete: () => (deleted += 1),
+    })
+    const button = rowButton()
+
+    button.dispatchEvent(pointerDown(false))
+    await longPress()
+
+    expect(deleted).toBe(0)
+  })
+
+  it('shows the hold progress while pressing and resets it on release', async () => {
+    mountRow({ name: 'Watch', preview: '', time: '' })
+    const button = rowButton()
+    const progress = () => button.querySelector('.chat-session-hold')
+
+    expect(progress()).not.toBeNull()
+    expect(progress()?.classList.contains('chat-session-hold-active')).toBe(false)
+
+    button.dispatchEvent(pointerDown(true))
+    await nextTick()
+    expect(progress()?.classList.contains('chat-session-hold-active')).toBe(true)
+
+    button.dispatchEvent(new Event('pointerup'))
+    await nextTick()
+    expect(progress()?.classList.contains('chat-session-hold-active')).toBe(false)
+  })
+
+  it('keeps time and unread digits tabular and suppresses selection', () => {
+    mountRow({ name: 'Watch', preview: 'Hi', time: '12:02', unread: 7 })
+    const button = rowButton()
+    expect(button.className).toContain('select-none')
+
+    const spans = [...button.querySelectorAll('span')]
+    const time = spans.find((span) => span.textContent?.trim() === '12:02')
+    const unread = spans.find((span) => span.textContent?.trim() === '7')
+    expect(time?.className).toContain('tabular-nums')
+    expect(unread?.className).toContain('tabular-nums')
   })
 })

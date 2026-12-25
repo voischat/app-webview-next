@@ -32,21 +32,25 @@ const { t } = useI18n({ useScope: 'global' })
 
 const pressTimer = shallowRef<number | null>(null)
 const longPressFired = shallowRef(false)
+const pressing = shallowRef(false)
 
 const unreadLabel = computed(() => (props.unread > 99 ? '99+' : String(props.unread)))
 
 function cancelPress(): void {
+  pressing.value = false
   if (pressTimer.value !== null) {
     clearTimeout(pressTimer.value)
     pressTimer.value = null
   }
 }
 
-function startPress(): void {
-  if (props.deleting) return
+function startPress(event: PointerEvent): void {
+  if (props.deleting || pressTimer.value !== null || !event.isPrimary) return
+  pressing.value = true
   longPressFired.value = false
   pressTimer.value = window.setTimeout(() => {
     pressTimer.value = null
+    pressing.value = false
     longPressFired.value = true
     emit('delete')
   }, LONG_PRESS_MS)
@@ -67,7 +71,7 @@ onBeforeUnmount(cancelPress)
   <li>
     <button
       type="button"
-      class="flex w-full min-w-0 items-center p-4 text-left active:bg-surface-field"
+      class="relative flex w-full min-w-0 select-none items-center overflow-hidden p-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
       :class="invalid ? 'opacity-60' : undefined"
       @click="onClick"
       @pointerdown="startPress"
@@ -76,13 +80,18 @@ onBeforeUnmount(cancelPress)
       @pointercancel="cancelPress"
       @contextmenu.prevent
     >
+      <span
+        aria-hidden="true"
+        class="chat-session-hold pointer-events-none absolute inset-0 bg-danger opacity-10"
+        :class="pressing ? 'chat-session-hold-active' : undefined"
+      />
       <Avatar :name="name" :src="avatar" size="list" />
-      <span class="ml-3 min-w-0 flex-1">
+      <span class="relative ml-3 min-w-0 flex-1">
         <span class="flex items-center">
           <span class="block min-w-0 flex-1 truncate text-body font-semibold text-text-primary">
             {{ name }}
           </span>
-          <span class="ml-2 flex-none text-small text-text-secondary">{{ time }}</span>
+          <span class="ml-2 flex-none text-small text-text-secondary tabular-nums">{{ time }}</span>
         </span>
         <span class="mt-1 flex items-center text-body text-text-secondary">
           <span
@@ -94,7 +103,7 @@ onBeforeUnmount(cancelPress)
           <span class="min-w-0 flex-1 truncate">{{ preview }}</span>
           <span
             v-if="unread > 0"
-            class="ml-2 min-w-5 flex-none rounded-full bg-chat-accent px-1.5 text-center text-small leading-5 text-chat-accent-text"
+            class="ml-2 min-w-5 flex-none rounded-full bg-chat-accent px-1.5 text-center text-small leading-5 text-chat-accent-text tabular-nums"
           >
             {{ unreadLabel }}
           </span>
@@ -103,3 +112,16 @@ onBeforeUnmount(cancelPress)
     </button>
   </li>
 </template>
+
+<style>
+.chat-session-hold {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 200ms var(--ease-out);
+}
+
+.chat-session-hold-active {
+  transform: scaleX(1);
+  transition: transform 500ms linear;
+}
+</style>

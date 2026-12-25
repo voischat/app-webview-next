@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { h } from 'vue'
+import { WeilaApiError } from '~/api/client'
 import ReportTargetForm from './ReportTargetForm.vue'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import { installJsdomStubs } from '~/test/jsdom'
 
 const weilaFetch = vi.hoisted(() => vi.fn())
 
-vi.mock('~/api/client', () => ({
+vi.mock('~/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/api/client')>()),
   weilaFetch,
 }))
 
@@ -40,7 +42,7 @@ function submitForm(page: MountedPage): void {
 }
 
 describe('ReportTargetForm submit errors', () => {
-  it('renders the invalid-id alert inline and opens no ResultModal', async () => {
+  it('renders the invalid-id alert in the fixed footer and keeps the form flow stable', async () => {
     installJsdomStubs()
     const scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView')
     const page = await mountReportForm('/report/user')
@@ -48,12 +50,15 @@ describe('ReportTargetForm submit errors', () => {
     submitForm(page)
     await flush()
 
-    const alert = page.host.querySelector('[role="alert"]')
+    const footer = page.host.querySelector('form > footer')
+    const alert = footer?.querySelector('[role="alert"]')
     expect(alert?.textContent).toContain('举报对象无效。')
     const fieldset = page.host.querySelector('fieldset')
     expect(fieldset).not.toBeNull()
+    expect(fieldset?.classList.contains('mt-3')).toBe(false)
+    expect(page.host.querySelector('form > [role="alert"]')).toBeNull()
     expect(
-      alert!.compareDocumentPosition(fieldset!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      alert!.compareDocumentPosition(fieldset!) & Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy()
     expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
     expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
@@ -74,5 +79,35 @@ describe('ReportTargetForm submit errors', () => {
     )
     expect(page.host.querySelector('[role="alert"]')).toBeNull()
     expect(document.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
+  })
+
+  it('renders the 18px input-field size on the remark textarea', async () => {
+    const page = await mountReportForm('/report/user?id=42')
+
+    const textarea = page.host.querySelector('textarea')
+    expect(textarea?.classList.contains('input-field')).toBe(true)
+    expect(textarea?.classList.contains('text-2nd-body')).toBe(false)
+  })
+
+  it('maps a raw fetch failure to the localized network message in the footer', async () => {
+    weilaFetch.mockRejectedValue(new TypeError('Failed to fetch'))
+    const page = await mountReportForm('/report/user?id=42')
+
+    submitForm(page)
+    await flush()
+
+    const alert = page.host.querySelector('footer [role="alert"]')
+    expect(alert?.textContent).toContain('无法连接服务器，请检查网络后重试。')
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+  })
+
+  it('keeps the Weila API error message in the footer', async () => {
+    weilaFetch.mockRejectedValue(new WeilaApiError(5, 'too frequent', '举报太频繁'))
+    const page = await mountReportForm('/report/user?id=42')
+
+    submitForm(page)
+    await flush()
+
+    expect(page.host.querySelector('footer [role="alert"]')?.textContent).toContain('举报太频繁')
   })
 })

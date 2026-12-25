@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { nextTick } from 'vue'
 import MultiTranslationPage from '~/pages/settings/friends/multi-translation.vue'
+import { WeilaApiError } from '~/api/client'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { TranslationTarget } from '~/api/translation'
 
@@ -64,7 +66,34 @@ beforeEach(() => {
 afterEach(() => {
   if (mounted) disposePage(mounted)
   mounted = null
+  document.documentElement.scrollTop = 0
 })
+
+function stubReducedMotion(matches: boolean): void {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (query: string): MediaQueryList => ({
+      matches,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  })
+}
+
+async function showBackToTop(): Promise<HTMLButtonElement> {
+  document.documentElement.scrollTop = 700
+  document.documentElement.dispatchEvent(new Event('scroll', { bubbles: true }))
+  await nextTick()
+  const button = document.querySelector<HTMLButtonElement>('button.fab')
+  if (!button) throw new Error('back to top button is missing')
+  return button
+}
 
 async function mountMulti(query: string): Promise<void> {
   mounted = await mountPage(MultiTranslationPage, {
@@ -291,7 +320,36 @@ describe('TranslationMultiPage', () => {
     })
   })
 
-  it('rolls the toggle back and reports the error when saving fails', async () => {
+  it('falls back to the member number when the target name is blank', async () => {
+    apiMocks.getTranslationTarget.mockResolvedValue({ ...ON_ITEM, name: '   ', number: 'V005' })
+
+    await mountMulti('friend-id=5')
+
+    expect(document.querySelector('main span.font-semibold')?.textContent?.trim()).toBe('V005')
+    expect(document.querySelector('main')?.textContent).toContain('Weila number: V005')
+  })
+
+  it('shows a static loading skeleton while the target is pending', async () => {
+    let resolveTarget: (value: TranslationTarget) => void = () => {}
+    apiMocks.getTranslationTarget.mockImplementation(
+      () =>
+        new Promise<TranslationTarget>((resolve) => {
+          resolveTarget = resolve
+        }),
+    )
+
+    await mountMulti('friend-id=5')
+
+    const status = document.querySelector<HTMLElement>('main [role="status"]')
+    expect(status?.textContent).toContain('Loading…')
+    expect(status?.querySelectorAll('.bg-surface-muted').length).toBeGreaterThan(0)
+    expect(status?.querySelector('.animate-pulse')).toBeNull()
+
+    resolveTarget(OFF_ITEM)
+    await flush()
+  })
+
+  it('rolls the toggle back and reports the network fallback when saving fails', async () => {
     apiMocks.changeTranslationTarget.mockRejectedValueOnce(new Error('save failed'))
 
     await mountMulti('friend-id=5')
@@ -299,6 +357,46 @@ describe('TranslationMultiPage', () => {
     await toggle()
 
     expect(switchButton()?.getAttribute('aria-checked')).toBe('false')
+    expect(document.body.textContent).toContain(
+      'Could not reach the server. Check your connection and try again.',
+    )
+    expect(document.body.textContent).not.toContain('save failed')
+  })
+
+  it('reports the server message when saving fails with an API error', async () => {
+    apiMocks.changeTranslationTarget.mockRejectedValueOnce(
+      new WeilaApiError(5, 'err', 'save failed'),
+    )
+
+    await mountMulti('friend-id=5')
+
+    await toggle()
+
+    expect(switchButton()?.getAttribute('aria-checked')).toBe('false')
     expect(document.body.textContent).toContain('save failed')
+  })
+
+  it('scrolls back to the top smoothly by default', async () => {
+    stubReducedMotion(false)
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    await mountMulti('friend-id=5')
+
+    const button = await showBackToTop()
+    button.click()
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
+    scrollTo.mockRestore()
+  })
+
+  it('scrolls back to the top without animation when reduced motion is preferred', async () => {
+    stubReducedMotion(true)
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    await mountMulti('friend-id=5')
+
+    const button = await showBackToTop()
+    button.click()
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' })
+    scrollTo.mockRestore()
   })
 })

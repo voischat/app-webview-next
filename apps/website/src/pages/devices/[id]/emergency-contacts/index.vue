@@ -10,6 +10,7 @@ import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
+import { userErrorMessage } from '~/utils/user-error'
 import {
   getDeviceDetail,
   getEmergencyContacts,
@@ -26,7 +27,7 @@ const removing = shallowRef<EmergencyContact | null>(null)
 const removeError = shallowRef('')
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
-const { state, refetch: reload } = useQuery({
+const { state, refetch: reloadContacts } = useQuery({
   key: () => ['device-management', 'emergency-contacts', deviceId.value],
   query: () => {
     if (deviceId.value == null) throw new Error(t('device.invalidId'))
@@ -34,7 +35,7 @@ const { state, refetch: reload } = useQuery({
   },
 })
 
-const { state: deviceState } = useQuery({
+const { state: deviceState, refetch: reloadDevice } = useQuery({
   key: () => ['device-management', 'device', deviceId.value],
   query: () => {
     if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
@@ -42,6 +43,18 @@ const { state: deviceState } = useQuery({
   },
 })
 const device = computed(() => deviceState.value.data ?? null)
+
+const pageStatus = computed<'pending' | 'error' | 'success'>(() => {
+  if (state.value.status === 'error' || deviceState.value.status === 'error') return 'error'
+  if (state.value.status === 'pending' || deviceState.value.status === 'pending') return 'pending'
+  return 'success'
+})
+const pageError = computed(() => state.value.error ?? deviceState.value.error ?? null)
+
+function reload(): void {
+  if (state.value.status === 'error') void reloadContacts()
+  if (deviceState.value.status === 'error') void reloadDevice()
+}
 
 const contacts = computed(() => state.value.data?.contacts ?? [])
 const quota = computed(() => state.value.data?.quota)
@@ -93,6 +106,11 @@ function openRemoveConfirm(contact: EmergencyContact): void {
   removing.value = contact
 }
 
+function removalLabel(contact: EmergencyContact): string {
+  const name = contact.name.trim()
+  return name ? `${name} (${contact.number})` : contact.number
+}
+
 async function removeContact(): Promise<void> {
   if (!removing.value || removeMutation.isLoading.value) return
   try {
@@ -101,7 +119,10 @@ async function removeContact(): Promise<void> {
     await queryCache.invalidateQueries({ key: ['device-management', 'emergency-contacts'] })
     showToast(t('device.emergencyContactRemoved'))
   } catch (error) {
-    removeError.value = error instanceof Error ? error.message : String(error)
+    removeError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 </script>
@@ -111,7 +132,7 @@ async function removeContact(): Promise<void> {
     <PageHeader :title="t('device.emergencyContactSettings')" />
 
     <main class="p-4">
-      <QueryState :status="state.status" :error="state.error" @retry="reload()">
+      <QueryState :status="pageStatus" :error="pageError" @retry="reload()">
         <template v-if="state.data">
           <p v-if="unsupported" class="py-12 text-center text-body text-text-secondary">
             {{ t('device.emergencyUnsupported') }}
@@ -143,7 +164,7 @@ async function removeContact(): Promise<void> {
             <nav class="mt-4 panel" :aria-label="t('device.emergencyContactAdd')">
               <button
                 type="button"
-                class="min-h-14 w-full flex items-center justify-between px-4 text-left text-body"
+                class="min-h-14 w-full flex items-center justify-between px-4 text-left text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
                 @click="openAddFriend"
               >
                 <span>{{ t('device.emergencyAddFriend') }}</span>
@@ -151,7 +172,7 @@ async function removeContact(): Promise<void> {
               </button>
               <button
                 type="button"
-                class="min-h-14 w-full flex items-center justify-between px-4 text-left text-body"
+                class="min-h-14 w-full flex items-center justify-between px-4 text-left text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
                 @click="openAddPhone"
               >
                 <span>{{ t('device.emergencyAddPhone') }}</span>
@@ -161,7 +182,13 @@ async function removeContact(): Promise<void> {
 
             <section class="mt-4 min-h-32 card">
               <h2 class="sr-only">{{ t('device.addedContacts') }}</h2>
-              <ul v-if="contacts.length > 0" class="mt-3 space-y-3">
+              <p
+                v-if="contacts.length === 0"
+                class="py-6 text-center text-body text-text-secondary"
+              >
+                {{ t('device.emptyContacts') }}
+              </p>
+              <ul v-else class="mt-3 space-y-3">
                 <li
                   v-for="contact in contacts"
                   :key="`${contact.type}-${contact.number}`"
@@ -169,8 +196,12 @@ async function removeContact(): Promise<void> {
                 >
                   <Avatar :name="contact.name" :src="contact.avatar" />
                   <span class="ml-3 min-w-0 flex-1">
-                    <span class="block truncate text-body font-medium">{{ contact.name }}</span>
-                    <span class="mt-0.5 block truncate text-small text-text-secondary">
+                    <span class="block truncate text-body font-medium" :title="contact.name">
+                      {{ contact.name.trim() || contact.number }}
+                    </span>
+                    <span
+                      class="mt-0.5 block break-words text-small text-text-secondary tabular-nums"
+                    >
                       {{ contact.number }}
                     </span>
                   </span>
@@ -201,7 +232,9 @@ async function removeContact(): Promise<void> {
       @cancel="removing = null"
       @confirm="removeContact"
     >
-      <p>{{ t('device.emergencyContactRemoveConfirm', { name: removing.name }) }}</p>
+      <p class="break-words">
+        {{ t('device.emergencyContactRemoveConfirm', { name: removalLabel(removing) }) }}
+      </p>
       <FormFieldError :message="removeError" />
     </BaseModal>
   </div>

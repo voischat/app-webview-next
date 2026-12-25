@@ -6,16 +6,28 @@ import BaseDrawer from './BaseDrawer.vue'
 const SHEET_HEIGHT = 300
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
+let clock = 1000
 
 afterEach(() => {
   active?.app.unmount()
   active?.host.remove()
   active = null
+  vi.restoreAllMocks()
 })
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
+function useClock(): void {
+  clock = 1000
+  vi.spyOn(performance, 'now').mockImplementation(() => clock)
+}
+
+function advance(ms: number): void {
+  clock += ms
+}
+
 function mountDrawer(options: { label?: string; hidden?: boolean } = {}) {
+  useClock()
   const collapsed = shallowRef(false)
   const host = document.createElement('div')
   document.body.append(host)
@@ -53,13 +65,30 @@ function grabber(): HTMLButtonElement {
 
 const isFolded = () => drawerEl().classList.contains('base-drawer-collapsed')
 
-async function drag(moves: number[]): Promise<void> {
-  const button = grabber()
-  button.dispatchEvent(new MouseEvent('pointerdown', { clientY: 100, bubbles: true }))
+function pointerEvent(
+  type: string,
+  options: { pointerId?: number; isPrimary?: boolean; clientY?: number } = {},
+): PointerEvent {
+  return new PointerEvent(type, {
+    pointerId: options.pointerId ?? 1,
+    isPrimary: options.isPrimary ?? true,
+    clientY: options.clientY ?? 0,
+    bubbles: true,
+  })
+}
+
+async function drag(
+  moves: number[],
+  options: { startY?: number; pointerId?: number } = {},
+): Promise<void> {
+  const pointerId = options.pointerId ?? 1
+  grabber().dispatchEvent(
+    pointerEvent('pointerdown', { pointerId, isPrimary: true, clientY: options.startY ?? 100 }),
+  )
   for (const y of moves) {
-    window.dispatchEvent(new MouseEvent('pointermove', { clientY: y }))
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId, clientY: y }))
   }
-  window.dispatchEvent(new MouseEvent('pointerup'))
+  window.dispatchEvent(pointerEvent('pointerup', { pointerId }))
   await flush()
 }
 
@@ -68,6 +97,13 @@ function giveSheetHeight(): void {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
     height: SHEET_HEIGHT,
   } as DOMRect)
+}
+
+function translateY(): number {
+  const value = drawerEl().style.transform
+  const match = /^translateY\((-?[\d.]+)px\)$/.exec(value)
+  if (!match) throw new Error(`unexpected transform: ${value}`)
+  return Number(match[1])
 }
 
 describe('BaseDrawer', () => {
@@ -130,5 +166,175 @@ describe('BaseDrawer', () => {
 
     expect(drawerEl().classList.contains('base-drawer-hidden')).toBe(true)
     expect(grabber().tabIndex).toBe(-1)
+  })
+
+  it('captures the active pointer on the root and writes the offset directly during a drag', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    await flush()
+    const capture = vi.spyOn(drawerEl(), 'setPointerCapture')
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { clientY: 100 }))
+    expect(capture).toHaveBeenCalledWith(1)
+
+    window.dispatchEvent(pointerEvent('pointermove', { clientY: 125 }))
+    expect(drawerEl().style.transition).toBe('none')
+    expect(drawerEl().style.transform).toBe('translateY(25px)')
+
+    window.dispatchEvent(pointerEvent('pointerup'))
+    await flush()
+
+    expect(drawerEl().style.transition).toBe('')
+    expect(drawerEl().style.transform).toBe('')
+    expect(collapsed.value).toBe(false)
+  })
+
+  it('ignores secondary pointers and extra pointerdown while a drag is active', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    await flush()
+
+    grabber().dispatchEvent(
+      pointerEvent('pointerdown', { pointerId: 2, isPrimary: false, clientY: 100 }),
+    )
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 2, clientY: 200 }))
+    expect(drawerEl().style.transform).toBe('')
+    window.dispatchEvent(pointerEvent('pointerup', { pointerId: 2 }))
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { pointerId: 1, clientY: 100 }))
+    grabber().dispatchEvent(pointerEvent('pointerdown', { pointerId: 2, clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 2, clientY: 200 }))
+    window.dispatchEvent(pointerEvent('pointercancel', { pointerId: 2 }))
+    expect(drawerEl().style.transform).toBe('')
+
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientY: 125 }))
+    expect(drawerEl().style.transform).toBe('translateY(25px)')
+
+    window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1 }))
+    await flush()
+
+    expect(collapsed.value).toBe(false)
+    expect(drawerEl().style.transform).toBe('')
+  })
+
+  it('expands a collapsed drawer on an upward flick shorter than the drag threshold', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    collapsed.value = true
+    await flush()
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { clientY: 100 }))
+    advance(16)
+    window.dispatchEvent(pointerEvent('pointermove', { clientY: 88 }))
+    window.dispatchEvent(pointerEvent('pointerup'))
+    await flush()
+
+    expect(collapsed.value).toBe(false)
+  })
+
+  it('collapses an expanded drawer on a downward flick shorter than the drag threshold', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    await flush()
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { clientY: 100 }))
+    advance(16)
+    window.dispatchEvent(pointerEvent('pointermove', { clientY: 114 }))
+    window.dispatchEvent(pointerEvent('pointerup'))
+    await flush()
+
+    expect(collapsed.value).toBe(true)
+  })
+
+  it('keeps the drawer state on a slow short drag below both thresholds', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    collapsed.value = true
+    await flush()
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { clientY: 100 }))
+    advance(250)
+    window.dispatchEvent(pointerEvent('pointermove', { clientY: 88 }))
+    window.dispatchEvent(pointerEvent('pointerup'))
+    await flush()
+
+    expect(collapsed.value).toBe(true)
+  })
+
+  it('ignores a flick that went idle before release', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    collapsed.value = true
+    await flush()
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { clientY: 100 }))
+    advance(16)
+    window.dispatchEvent(pointerEvent('pointermove', { clientY: 80 }))
+    advance(300)
+    window.dispatchEvent(pointerEvent('pointerup'))
+    await flush()
+
+    expect(collapsed.value).toBe(true)
+  })
+
+  it('rubber-bands past both sheet bounds and clears the inline offset on release', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    await flush()
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { clientY: 0 }))
+    expect(translateY()).toBeCloseTo(-46.48, 2)
+    window.dispatchEvent(pointerEvent('pointerup'))
+    await flush()
+    expect(collapsed.value).toBe(false)
+    expect(drawerEl().style.transform).toBe('')
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { clientY: 500 }))
+    expect(translateY()).toBeCloseTo(346.48, 2)
+    window.dispatchEvent(pointerEvent('pointerup'))
+    await flush()
+    expect(collapsed.value).toBe(true)
+    expect(drawerEl().style.transform).toBe('')
+  })
+
+  it('starts from the live presentation transform when a drag begins', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    await flush()
+    const element = drawerEl()
+    element.style.transform = 'matrix(1, 0, 0, 1, 0, 120)'
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { clientY: 120 }))
+    expect(element.style.transform).toBe('translateY(140px)')
+
+    window.dispatchEvent(pointerEvent('pointerup'))
+    await flush()
+
+    expect(collapsed.value).toBe(false)
+    expect(element.style.transform).toBe('')
+  })
+
+  it('treats a wobble inside the tap slop as a tap and suppresses the click after a real drag', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    await flush()
+    const button = grabber()
+
+    button.dispatchEvent(pointerEvent('pointerdown', { clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { clientY: 104 }))
+    window.dispatchEvent(pointerEvent('pointerup'))
+    button.click()
+    await flush()
+    expect(collapsed.value).toBe(true)
+
+    button.dispatchEvent(pointerEvent('pointerdown', { clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { clientY: 40 }))
+    window.dispatchEvent(pointerEvent('pointerup'))
+    button.click()
+    await flush()
+    expect(collapsed.value).toBe(false)
   })
 })

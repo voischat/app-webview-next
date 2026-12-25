@@ -65,10 +65,17 @@ const emit = defineEmits<{
   'map-interaction': []
 }>()
 
+interface StyledMap extends AMapMap {
+  setMapStyle?(style: string): void
+}
+
+const MAP_STYLE_LIGHT = 'amap://styles/whitesmoke'
+const MAP_STYLE_DARK = 'amap://styles/dark'
+
 const { t } = useI18n({ useScope: 'global' })
 const { loadAMap } = useAMap()
 const container = useTemplateRef<HTMLDivElement>('container')
-const map = shallowRef<AMapMap | null>(null)
+const map = shallowRef<StyledMap | null>(null)
 const amap = shallowRef<AMapApi | null>(null)
 const overlays = shallowRef<AMapOverlay[]>([])
 let trackMarks: AMapMassMarks | null = null
@@ -94,6 +101,8 @@ const FOCUS_MARGIN = 16
 const FOCUS_FIT_SIDES = [80, 104]
 type FitAvoid = [top: number, bottom: number, left: number, right: number]
 let lastFitted: { lng: number; lat: number; radius: number } | null = null
+let appliedMapStyle: string | null = null
+let themeObserver: MutationObserver | null = null
 
 const editorMode = computed(() => props.editing)
 
@@ -101,10 +110,37 @@ function syncPickerSurface(): void {
   container.value?.classList.toggle('map-picker-surface', editorMode.value)
 }
 
+function currentMapStyle(): string {
+  return document.documentElement.classList.contains('dark') ? MAP_STYLE_DARK : MAP_STYLE_LIGHT
+}
+
+function applyMapStyle(style: string): void {
+  const mapValue = map.value
+  if (!mapValue || style === appliedMapStyle || !mapValue.setMapStyle) return
+  mapValue.setMapStyle(style)
+  appliedMapStyle = style
+}
+
+function observeTheme(): void {
+  if (themeObserver) return
+  themeObserver = new MutationObserver(() => applyMapStyle(currentMapStyle()))
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class'],
+  })
+}
+
+function stopObservingTheme(): void {
+  themeObserver?.disconnect()
+  themeObserver = null
+}
+
+const pressFeedback =
+  'transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none'
+
 const EDITOR_FIT_AVOID_TOP = 40
 const LONG_PRESS_MS = 550
 const LONG_PRESS_SLOP_PX = 10
-const TAP_HINT_MS = 1600
 const TOUCH_MOUSE_GUARD_MS = 800
 const editorAvoid = computed<FitAvoid>(() => [
   EDITOR_FIT_AVOID_TOP,
@@ -124,7 +160,6 @@ const tapHint = shallowRef(false)
 const tapHintTop = computed(() => `calc(50% - ${props.bottomInset / 2}px)`)
 let press: PressPoint | null = null
 let pressTimer: ReturnType<typeof setTimeout> | null = null
-let hintTimer: ReturnType<typeof setTimeout> | null = null
 let lastTouchAt = 0
 
 function pointValue(point: AMapPoint): [number, number] {
@@ -145,23 +180,15 @@ function clearPressTimer(): void {
 function cancelPress(): void {
   clearPressTimer()
   press = null
+  hideTapHint()
 }
 
 function hideTapHint(): void {
-  if (hintTimer != null) {
-    clearTimeout(hintTimer)
-    hintTimer = null
-  }
   tapHint.value = false
 }
 
 function showTapHint(): void {
-  hideTapHint()
   tapHint.value = true
-  hintTimer = setTimeout(() => {
-    hintTimer = null
-    tapHint.value = false
-  }, TAP_HINT_MS)
 }
 
 function pressPoint(clientX: number, clientY: number): PressPoint | null {
@@ -180,9 +207,11 @@ function startPress(clientX: number, clientY: number): void {
   const point = pressPoint(clientX, clientY)
   if (!point) {
     press = null
+    hideTapHint()
     return
   }
   press = point
+  showTapHint()
   pressTimer = setTimeout(() => {
     pressTimer = null
     if (press !== point) return
@@ -200,10 +229,9 @@ function movePress(clientX: number, clientY: number): void {
 }
 
 function endPress(): void {
-  if (!press) return
   clearPressTimer()
   press = null
-  showTapHint()
+  hideTapHint()
 }
 
 function markTouch(): void {
@@ -330,7 +358,7 @@ function deviceMarkerContent(): HTMLElement {
   const fallback = document.createElement('span')
   fallback.style.cssText =
     'position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;color:#6b7280;background:#fff'
-  fallback.textContent = props.markerName?.trim().slice(0, 1) || '?'
+  fallback.textContent = Array.from(props.markerName?.trim() ?? '')[0] ?? '?'
   well.append(fallback)
 
   const avatar = props.markerAvatar
@@ -693,13 +721,16 @@ onMounted(async () => {
     syncPickerSurface()
     amap.value = await loadAMap()
     if (!container.value || !amap.value) return
+    const initialStyle = currentMapStyle()
     map.value = new amap.value.Map(container.value, {
       center: pointValue(props.center),
       zoom: 14,
       viewMode: '2D',
       resizeEnable: true,
-      mapStyle: 'amap://styles/whitesmoke',
+      mapStyle: initialStyle,
     })
+    appliedMapStyle = initialStyle
+    observeTheme()
     if (editorMode.value) bindPickerGestures()
     map.value.on('click', (event) => {
       suppressGhostMouseClick(event)
@@ -876,6 +907,8 @@ onBeforeUnmount(() => {
 onUnmounted(() => {
   cancelPress()
   hideTapHint()
+  stopObservingTheme()
+  appliedMapStyle = null
   removeOverlays()
   removeMeMarker()
   if (deviceMarker && map.value) {
@@ -893,7 +926,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="relative z-0 h-full w-full overflow-hidden bg-surface-muted">
+  <div class="map-surface relative z-0 h-full w-full overflow-hidden bg-surface-muted">
     <div ref="container" class="relative z-0 h-full w-full" />
 
     <img
@@ -905,6 +938,7 @@ onUnmounted(() => {
     <button
       type="button"
       class="bottom-20 left-4 h-12 w-12 absolute flex items-center justify-center rounded-xl bg-surface-elevated shadow-lg"
+      :class="pressFeedback"
       :aria-label="t('device.myLocation')"
       @click="onMyLocationClick"
     >
@@ -914,6 +948,7 @@ onUnmounted(() => {
       <button
         type="button"
         class="h-11 w-11 flex items-center justify-center rounded-lg border border-fill bg-surface-elevated text-header text-text-primary shadow-sm"
+        :class="pressFeedback"
         aria-label="+"
         @click="zoomIn"
       >
@@ -922,6 +957,7 @@ onUnmounted(() => {
       <button
         type="button"
         class="h-11 w-11 flex items-center justify-center rounded-lg border border-fill bg-surface-elevated text-header text-text-primary shadow-sm"
+        :class="pressFeedback"
         aria-label="-"
         @click="zoomOut"
       >
@@ -948,7 +984,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.map-picker-surface {
+.map-surface {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;

@@ -31,10 +31,10 @@ function openRechargeDevices(): void {
       <template #action>
         <button
           type="button"
-          class="absolute right-4 top-1/2 h-11 -translate-y-1/2 flex items-center text-body font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="h-11 flex min-w-0 items-center text-body font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
           @click="openRechargeDevices"
         >
-          {{ t('device.rechargeDevices') }}
+          <span class="truncate">{{ t('device.rechargeDevices') }}</span>
         </button>
       </template>
     </PageHeader>
@@ -60,11 +60,31 @@ function openRechargeDevices(): void {
         :empty-text="t('device.emptyDevices')"
         @retry="reload()"
       >
+        <template #loading>
+          <ul class="space-y-3" aria-hidden="true">
+            <li
+              v-for="n in 3"
+              :key="n"
+              class="rounded-standard bg-surface-elevated p-4 flex items-center"
+            >
+              <span class="h-11 w-11 flex-none rounded-full bg-surface-muted" />
+              <span class="ml-3 min-w-0 flex-1">
+                <span class="flex h-6 items-center">
+                  <span class="h-4 w-1/2 rounded-small bg-surface-muted" />
+                </span>
+                <span class="mt-1 flex h-6 items-center">
+                  <span class="h-4 w-1/3 rounded-small bg-surface-muted" />
+                </span>
+              </span>
+            </li>
+          </ul>
+        </template>
         <ul class="space-y-3">
           <DeviceListItem
             v-for="device in state.data"
             :key="device.userId"
             :name="device.nick"
+            :user-num="device.userNum"
             :avatar="device.avatar"
             :product="device.product"
             :online="device.online"

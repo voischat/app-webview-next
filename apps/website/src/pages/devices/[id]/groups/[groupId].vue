@@ -22,11 +22,12 @@ import {
   updateMyGroupNickname,
   type GroupInfo,
 } from '~/api/device'
+import { userErrorMessage } from '~/utils/user-error'
 
 type EditableField = 'name' | 'nickname'
 
 const route = useRoute()
-const { t } = useI18n({ useScope: 'global' })
+const { t, locale } = useI18n({ useScope: 'global' })
 const queryCache = useQueryCache()
 const { showToast } = useToast()
 const { goBack } = usePageBack()
@@ -59,10 +60,21 @@ const { state, refetch: reload } = useQuery({
 
 const group = computed(() => state.value.data ?? null)
 const isOwner = computed(() => group.value?.isCreator ?? false)
+const groupDisplayName = computed(() => {
+  const current = group.value
+  if (!current) return ''
+  return current.name.trim() || current.num.trim() || '-'
+})
+const pageTitle = computed(() => groupDisplayName.value || t('device.groupDetail'))
+const memberCountText = computed(() =>
+  new Intl.NumberFormat(locale.value).format(group.value?.memberCount ?? 0),
+)
 const editingTitle = computed(() =>
   editing.value === 'name' ? t('device.groupName') : t('device.groupNickname'),
 )
-const myNickname = computed(() => group.value?.myNickname || t('device.groupNicknameUnset'))
+const myNickname = computed(
+  () => (group.value?.myNickname ?? '').trim() || t('device.groupNicknameUnset'),
+)
 
 const nameMutation = useMutation({
   mutation: (name: string) => {
@@ -116,7 +128,10 @@ async function uploadAvatar(file: Blob, fileName: string): Promise<void> {
     avatarError.value = ''
     showToast(t('device.groupUpdated'))
   } catch (error) {
-    avatarError.value = error instanceof Error ? error.message : String(error)
+    avatarError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   } finally {
     avatarUploading.value = false
   }
@@ -158,7 +173,10 @@ async function saveGroupField(value: string): Promise<void> {
     await reload()
     showToast(t('device.groupUpdated'))
   } catch (error) {
-    editError.value = error instanceof Error ? error.message : String(error)
+    editError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 
@@ -172,7 +190,10 @@ async function exitGroup(): Promise<void> {
     goBack(2)
     queryCache.invalidateQueries({ key: ['device-management', 'groups'] })
   } catch (error) {
-    exitError.value = error instanceof Error ? error.message : String(error)
+    exitError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 
@@ -185,7 +206,7 @@ function openExitConfirm(): void {
 <template>
   <RouterView v-if="route.name !== '/devices/[id]/groups/[groupId]'" />
   <div v-else class="page">
-    <PageHeader :title="group?.name ?? t('device.groupDetail')" />
+    <PageHeader :title="pageTitle" />
 
     <main class="p-4">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
@@ -202,13 +223,13 @@ function openExitConfirm(): void {
             <div class="relative">
               <button
                 type="button"
-                class="block rounded-full disabled:cursor-default"
+                class="block rounded-full transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:cursor-default motion-reduce:transition-none"
                 :class="avatarUploading ? 'opacity-50' : ''"
                 :disabled="!isOwner || avatarUploading"
                 :aria-label="isOwner ? t('device.changeAvatar') : undefined"
                 @click="pickAvatar"
               >
-                <Avatar :name="group.name" :src="group.avatar" size="xl" />
+                <Avatar :name="groupDisplayName" :src="group.avatar" size="xl" />
               </button>
 
               <span
@@ -231,21 +252,21 @@ function openExitConfirm(): void {
             <button
               v-if="isOwner"
               type="button"
-              class="panel-row min-h-14 w-full py-3 text-left"
+              class="panel-row min-h-14 w-full py-3 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
               @click="openEditor('name')"
             >
               <span class="flex-none text-2nd-body text-text-secondary">
                 {{ t('device.groupName') }}
               </span>
               <span class="ml-4 flex min-w-0 items-center text-right text-2nd-body">
-                <span class="truncate">{{ group.name }}</span>
+                <span class="truncate">{{ groupDisplayName }}</span>
                 <span class="row-chevron" aria-hidden="true" />
               </span>
             </button>
 
             <button
               type="button"
-              class="panel-row min-h-14 w-full py-3 text-left"
+              class="panel-row min-h-14 w-full py-3 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
               @click="openEditor('nickname')"
             >
               <span class="flex-none text-2nd-body text-text-secondary">
@@ -262,7 +283,7 @@ function openExitConfirm(): void {
             :to="`/devices/${deviceId}/groups/${groupId}/members`"
             class="mt-4 min-h-14 w-full nav-item"
           >
-            <span>{{ t('device.membersCount', { count: group.memberCount }) }}</span>
+            <span>{{ t('device.membersCount', { count: memberCountText }) }}</span>
             <span class="row-chevron" aria-hidden="true" />
           </RouterLink>
 
@@ -305,8 +326,8 @@ function openExitConfirm(): void {
       <p>
         {{
           isOwner
-            ? t('device.dissolveGroupConfirm', { name: group?.name ?? '' })
-            : t('device.leaveGroupConfirm', { name: group?.name ?? '' })
+            ? t('device.dissolveGroupConfirm', { name: groupDisplayName })
+            : t('device.leaveGroupConfirm', { name: groupDisplayName })
         }}
       </p>
       <FormFieldError :message="exitError" />

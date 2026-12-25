@@ -10,6 +10,13 @@ describe('contactInitial', () => {
     expect(contactInitial('95鸿蒙手机')).toBe('#')
     expect(contactInitial('')).toBe('#')
   })
+
+  it('classifies by the first whole code point', () => {
+    expect(contactInitial('🦊 Fox')).toBe('#')
+    expect(contactInitial('🦊阿宝')).toBe('#')
+    expect(contactInitial('  阿宝  ')).toBe('A')
+    expect(contactInitial('  Ann')).toBe('A')
+  })
 })
 
 describe('sortContactsByInitial', () => {
