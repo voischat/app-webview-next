@@ -62,7 +62,7 @@ function confirm(): void {
           {{ t('device.selectDate') }}
         </h2>
 
-        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div class="track-calendar-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <Calendar
             class="track-calendar-body mt-4"
             :value="selectedDate"
@@ -124,6 +124,13 @@ function confirm(): void {
 </template>
 
 <style scoped>
+.track-calendar-scroll {
+  scrollbar-width: none;
+}
+.track-calendar-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 .track-calendar-day {
   position: relative;
   isolation: isolate;
