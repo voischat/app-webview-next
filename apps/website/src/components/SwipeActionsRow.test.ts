@@ -4,6 +4,9 @@ import { createApp, h, nextTick } from 'vue'
 import SwipeActionsRow from './SwipeActionsRow.vue'
 
 const REFERENCE_WIDTH = 375
+const ZERO_TRANSFORM = 'translateX(calc(0 * var(--ui-unit)))'
+const FULL_TRANSFORM = 'translateX(calc(-72 * var(--ui-unit)))'
+const HALF_TRANSFORM = 'translateX(calc(-36 * var(--ui-unit)))'
 const originalInnerWidth = window.innerWidth
 // SAFETY: jsdom's window type omits matchMedia; the raw value is saved only to restore it after a stubbed test.
 const originalMatchMedia: unknown = (window as { matchMedia?: unknown }).matchMedia
@@ -140,16 +143,17 @@ describe('SwipeActionsRow', () => {
     expect(button.querySelector('.i-ph-trash-simple')).not.toBeNull()
   })
 
-  it('keeps the overlay hidden and inert while closed', () => {
+  it('keeps the content at rest and the overlay hidden while closed', () => {
     useClock()
     const row = mountRows()[0]!
     const actions = actionsEl(row)
+    expect(row.content.style.transform).toBe(ZERO_TRANSFORM)
     expect(actions.style.opacity).toBe('0')
-    expect(actions.style.transform).toBe('scale(0.4)')
+    expect(actions.style.transform).toBe('')
     expect(actionButton().classList.contains('pointer-events-none')).toBe(true)
   })
 
-  it('tracks drag progress in the overlay scale without moving the content', async () => {
+  it('translates the content with the drag while the overlay fades in', async () => {
     useClock()
     const row = mountRows()[0]!
     const actions = actionsEl(row)
@@ -159,22 +163,27 @@ describe('SwipeActionsRow', () => {
     expect(capture).toHaveBeenCalledWith(1)
     window.dispatchEvent(pointerEvent('pointermove', { clientX: 64, clientY: 100 }))
     await nextTick()
-    expect(row.content.style.transform).toBe('')
+    expect(row.content.style.transform).toBe(HALF_TRANSFORM)
     expect(actions.style.opacity).toBe('0.5')
-    expect(actions.style.transform).toBe('scale(0.7)')
+    expect(actions.style.transform).toBe('')
     expect(row.content.parentElement?.classList.contains('swipe-row-dragging')).toBe(true)
+
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: 28, clientY: 100 }))
+    await nextTick()
+    expect(row.content.style.transform).toBe(FULL_TRANSFORM)
+    expect(actions.style.opacity).toBe('1')
 
     window.dispatchEvent(pointerEvent('pointerup'))
     await flush()
 
     expect(row.content.parentElement?.classList.contains('swipe-row-dragging')).toBe(false)
     expect(isOpen(row)).toBe(true)
+    expect(row.content.style.transform).toBe(FULL_TRANSFORM)
     expect(actions.style.opacity).toBe('1')
-    expect(actions.style.transform).toBe('scale(1)')
     expect(actionButton().classList.contains('pointer-events-auto')).toBe(true)
   })
 
-  it('caps the reveal progress at full scale during long drags', async () => {
+  it('caps the content travel and the fade at full reveal during long drags', async () => {
     useClock()
     const row = mountRows()[0]!
     const actions = actionsEl(row)
@@ -182,15 +191,16 @@ describe('SwipeActionsRow', () => {
     row.content.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, clientY: 100 }))
     window.dispatchEvent(pointerEvent('pointermove', { clientX: -40, clientY: 100 }))
     await nextTick()
+    expect(row.content.style.transform).toBe(FULL_TRANSFORM)
     expect(actions.style.opacity).toBe('1')
-    expect(actions.style.transform).toBe('scale(1)')
+    expect(actions.style.transform).toBe('')
 
     window.dispatchEvent(pointerEvent('pointerup'))
     await flush()
     expect(isOpen(row)).toBe(true)
   })
 
-  it('closes again on a rightward drag past the close threshold', async () => {
+  it('slides the content back to rest on a rightward drag past the close threshold', async () => {
     useClock()
     const row = mountRows()[0]!
     const actions = actionsEl(row)
@@ -200,9 +210,10 @@ describe('SwipeActionsRow', () => {
 
     expect(isOpen(row)).toBe(false)
     expect(actions.style.opacity).toBe('0')
+    expect(row.content.style.transform).toBe(ZERO_TRANSFORM)
   })
 
-  it('snaps back to hidden on a wobble below both thresholds', async () => {
+  it('snaps back to rest on a wobble below both thresholds', async () => {
     useClock()
     const row = mountRows()[0]!
     const actions = actionsEl(row)
@@ -211,8 +222,8 @@ describe('SwipeActionsRow', () => {
 
     expect(isOpen(row)).toBe(false)
     expect(actions.style.opacity).toBe('0')
-    expect(actions.style.transform).toBe('scale(0.4)')
-    expect(row.content.style.transform).toBe('')
+    expect(actions.style.transform).toBe('')
+    expect(row.content.style.transform).toBe(ZERO_TRANSFORM)
   })
 
   it('opens on a short leftward flick and ignores a flick that went idle', async () => {
@@ -248,6 +259,7 @@ describe('SwipeActionsRow', () => {
 
     expect(isOpen(row)).toBe(true)
     expect(actions.style.opacity).toBe('1')
+    expect(row.content.style.transform).toBe(FULL_TRANSFORM)
   })
 
   it('locks to vertical gestures and lets the list scroll without opening', async () => {
@@ -260,7 +272,7 @@ describe('SwipeActionsRow', () => {
     window.dispatchEvent(pointerEvent('pointermove', { clientX: 40, clientY: 260 }))
     await nextTick()
     expect(actions.style.opacity).toBe('0')
-    expect(row.content.style.transform).toBe('')
+    expect(row.content.style.transform).toBe(ZERO_TRANSFORM)
     window.dispatchEvent(pointerEvent('pointerup'))
     await flush()
 
@@ -283,6 +295,7 @@ describe('SwipeActionsRow', () => {
 
     expect(row.childClick).not.toHaveBeenCalled()
     expect(isOpen(row)).toBe(false)
+    expect(row.content.style.transform).toBe(ZERO_TRANSFORM)
 
     row.content.querySelector<HTMLButtonElement>('.row-content')?.click()
     expect(row.childClick).toHaveBeenCalled()
@@ -342,38 +355,39 @@ describe('SwipeActionsRow', () => {
     window.dispatchEvent(pointerEvent('pointermove', { pointerId: 2, clientX: 64, clientY: 100 }))
     await nextTick()
     expect(actions.style.opacity).toBe('0')
+    expect(row.content.style.transform).toBe(ZERO_TRANSFORM)
     window.dispatchEvent(pointerEvent('pointercancel', { pointerId: 2 }))
     window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientX: 64, clientY: 100 }))
     await nextTick()
     expect(actions.style.opacity).toBe('0.5')
+    expect(row.content.style.transform).toBe(HALF_TRANSFORM)
     window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1 }))
     await flush()
 
     expect(isOpen(row)).toBe(true)
-    expect(row.content.style.transform).toBe('')
+    expect(row.content.style.transform).toBe(FULL_TRANSFORM)
   })
 
-  it('keeps reveal visibility without scale movement under reduced motion', async () => {
+  it('handles reduced motion purely in CSS without consulting matchMedia', async () => {
     useClock()
-    Reflect.set(
-      window,
-      'matchMedia',
-      vi.fn().mockImplementation((query: string) => ({
-        matches: query === '(prefers-reduced-motion: reduce)',
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-      })),
-    )
+    const matchMedia = vi.fn(() => ({
+      matches: true,
+      media: '(prefers-reduced-motion: reduce)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }))
+    Reflect.set(window, 'matchMedia', matchMedia)
     const row = mountRows()[0]!
     const actions = actionsEl(row)
 
     await drag(row, [{ x: 64 }])
 
+    expect(matchMedia).not.toHaveBeenCalled()
     expect(isOpen(row)).toBe(true)
     expect(actions.style.opacity).toBe('1')
     expect(actions.style.transform).toBe('')
+    expect(row.content.style.transform).toBe(FULL_TRANSFORM)
   })
 })
