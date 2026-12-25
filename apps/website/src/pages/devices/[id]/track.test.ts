@@ -242,6 +242,27 @@ describe('track page location wiring', () => {
     expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 
+  it('lifts a tapped track point by half the measured panel height', async () => {
+    const fake = await mountTrack()
+    const panel = panelEl()
+    if (!panel) throw new Error('panel is missing')
+    // SAFETY: the panel height measurement reads only height from the returned rect.
+    const rect = vi
+      .spyOn(panel, 'getBoundingClientRect')
+      .mockReturnValue({ height: 500 } as DOMRect)
+    try {
+      tapFirstTrackPoint(fake)
+      await flush()
+
+      const pixel = fake.calls.maps.at(-1)?.lngLatToContainer([114.0605, 22.6475])
+      expect(pixel?.getX()).toBeCloseTo(0)
+      expect(pixel?.getY()).toBeCloseTo(-250)
+      expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
+    } finally {
+      rect.mockRestore()
+    }
+  })
+
   it('opens the track tab with its step range from a track point', async () => {
     const fake = await mountTrack()
 
