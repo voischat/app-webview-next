@@ -346,6 +346,13 @@ describe('TrackCalendarModal', () => {
     )
   })
 
+  it('shrink-fits all six week rows in compact height without a scrollbar', () => {
+    const compact = mediaBlock('max-height: 640px')
+    expect(compact).toContain('height: 2.25rem;')
+    expect(compact).toContain('width: 2.25rem;')
+    expect(compact).toContain('margin: -1.125rem 0 0 -1.125rem;')
+  })
+
   it('meets the dialog pattern', async () => {
     const returnFocus = document.createElement('button')
     document.body.append(returnFocus)

@@ -184,6 +184,16 @@ function confirm(): void {
   .track-calendar-footer {
     margin-top: 0.75rem;
   }
+
+  .track-calendar-day {
+    height: 2.25rem;
+  }
+
+  .track-calendar-day::before {
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: -1.125rem 0 0 -1.125rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
