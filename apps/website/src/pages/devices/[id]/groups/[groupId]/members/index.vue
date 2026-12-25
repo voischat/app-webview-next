@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import { useQuery } from '@pinia/colada'
+import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
+import { useToast } from '~/composables/useToast'
 import Avatar from '~/components/Avatar.vue'
+import BaseModal from '~/components/BaseModal.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import SearchField from '~/components/SearchField.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import SwipeActionsRow, { type SwipeAction } from '~/components/SwipeActionsRow.vue'
 import VirtualList from '~/components/VirtualList.vue'
-import { getGroupMembers, type GroupMember } from '~/api/device'
+import { getDeviceGroups, getGroupMembers, removeGroupMember, type GroupMember } from '~/api/device'
+import { userErrorMessage } from '~/utils/user-error'
 
 type MemberSection = 'admin' | 'member'
 
@@ -24,7 +29,11 @@ const SECTIONS: MemberSection[] = ['admin', 'member']
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n({ useScope: 'global' })
+const queryCache = useQueryCache()
+const { showToast } = useToast()
 const search = shallowRef('')
+const removingMember = shallowRef<GroupMember | null>(null)
+const removeError = shallowRef('')
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 const groupId = computed(() => parseRouteParamId(route.params.groupId))
@@ -35,6 +44,29 @@ const { state, refetch: reload } = useQuery({
     if (deviceId.value == null) throw new Error(t('device.invalidId'))
     if (groupId.value == null) throw new Error(t('device.invalidGroup'))
     return getGroupMembers(deviceId.value, groupId.value)
+  },
+})
+
+const { state: groupsState } = useQuery({
+  key: () => ['device-management', 'groups', deviceId.value],
+  query: () => {
+    if (deviceId.value == null) throw new Error(t('device.invalidId'))
+    return getDeviceGroups(deviceId.value)
+  },
+})
+
+const canManage = computed(() => {
+  const group = (groupsState.value.data ?? []).find((item) => item.groupId === groupId.value)
+  return (group?.isCreator ?? false) || (group?.isAdmin ?? false)
+})
+
+const removeMutation = useMutation({
+  mutation: () => {
+    const target = removingMember.value
+    if (deviceId.value == null || groupId.value == null || target == null) {
+      throw new Error(t('error.description'))
+    }
+    return removeGroupMember(deviceId.value, groupId.value, target.userId)
   },
 })
 
@@ -67,6 +99,43 @@ const sections = computed<MemberSectionView[]>(() => {
     return { section, members, total: members.length }
   })
 })
+
+function memberActions(member: GroupMember): SwipeAction[] {
+  if (!canManage.value || member.userId === deviceId.value) return []
+  return [
+    {
+      icon: 'i-ph-trash-simple',
+      label: t('device.removeMember'),
+      tone: 'danger',
+      disabled: removeMutation.isLoading.value,
+      onSelect: () => openRemoveConfirm(member),
+    },
+  ]
+}
+
+function removalLabel(member: GroupMember): string {
+  return member.nick.trim() || member.userNum.trim() || '-'
+}
+
+function openRemoveConfirm(member: GroupMember): void {
+  removeError.value = ''
+  removingMember.value = member
+}
+
+async function removeMember(): Promise<void> {
+  if (!canManage.value || !removingMember.value || removeMutation.isLoading.value) return
+  try {
+    await removeMutation.mutateAsync()
+    removingMember.value = null
+    showToast(t('device.memberRemoved'))
+    await queryCache.invalidateQueries({ key: ['device-management'] })
+  } catch (error) {
+    removeError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
+  }
+}
 
 function openMember(member: GroupMember): void {
   router.push(`/devices/${deviceId.value}/groups/${groupId.value}/members/${member.userId}`)
@@ -115,20 +184,22 @@ function openMember(member: GroupMember): void {
                 :item-key="(m) => m.userId"
               >
                 <template #default="{ item: member }">
-                  <button
-                    type="button"
-                    class="min-h-16 h-full w-full flex items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
-                    @click="openMember(member)"
-                  >
-                    <Avatar :name="displayName(member)" :src="member.avatar" />
-                    <span class="ml-3 min-w-0 flex-1">
-                      <span class="block truncate text-body">{{ displayName(member) }}</span>
-                      <span class="mt-0.5 block truncate text-small text-text-secondary">
-                        {{ member.userNum }}
+                  <SwipeActionsRow :actions="memberActions(member)">
+                    <button
+                      type="button"
+                      class="min-h-16 h-full w-full flex items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+                      @click="openMember(member)"
+                    >
+                      <Avatar :name="displayName(member)" :src="member.avatar" />
+                      <span class="ml-3 min-w-0 flex-1">
+                        <span class="block truncate text-body">{{ displayName(member) }}</span>
+                        <span class="mt-0.5 block truncate text-small text-text-secondary">
+                          {{ member.userNum }}
+                        </span>
                       </span>
-                    </span>
-                    <span class="row-chevron" aria-hidden="true" />
-                  </button>
+                      <span class="row-chevron" aria-hidden="true" />
+                    </button>
+                  </SwipeActionsRow>
                 </template>
               </VirtualList>
             </template>
@@ -136,5 +207,21 @@ function openMember(member: GroupMember): void {
         </div>
       </QueryState>
     </main>
+
+    <BaseModal
+      v-if="removingMember"
+      :title="t('device.removeMember')"
+      :cancel-text="t('modal.cancel')"
+      :confirm-text="removeMutation.isLoading.value ? t('device.saving') : t('modal.confirm')"
+      :dismissible="!removeMutation.isLoading.value"
+      tone="danger"
+      @cancel="removingMember = null"
+      @confirm="removeMember"
+    >
+      <p class="break-words">
+        {{ t('device.removeMemberConfirm', { name: removalLabel(removingMember) }) }}
+      </p>
+      <FormFieldError :message="removeError" />
+    </BaseModal>
   </div>
 </template>

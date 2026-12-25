@@ -1,19 +1,28 @@
 <script setup lang="ts">
-import { useQuery } from '@pinia/colada'
-import { computed } from 'vue'
+import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
+import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import BaseModal from '~/components/BaseModal.vue'
+import FormFieldError from '~/components/FormFieldError.vue'
+import SwipeActionsRow, { type SwipeAction } from '~/components/SwipeActionsRow.vue'
 import { useListReveal } from '~/composables/useListReveal'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
+import { useToast } from '~/composables/useToast'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
-import { getDeviceReminders } from '~/api/device'
+import { getDeviceReminders, removeDeviceReminder, type DeviceReminder } from '~/api/device'
 import { reminderRepeatLabel } from '~/utils/reminder-repeat-label'
+import { userErrorMessage } from '~/utils/user-error'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
 const router = useRouter()
+const queryCache = useQueryCache()
+const { showToast } = useToast()
 const deviceId = computed(() => parseRouteParamId(route.params.id))
+const removing = shallowRef<DeviceReminder | null>(null)
+const removeError = shallowRef('')
 
 const { state, refetch: reload } = useQuery({
   key: () => ['device-management', 'reminders', deviceId.value],
@@ -29,6 +38,14 @@ const reminders = computed(() =>
 
 const { revealing, revealStyle } = useListReveal(() => reminders.value)
 
+const removeMutation = useMutation({
+  mutation: () => {
+    const target = removing.value
+    if (deviceId.value == null || target == null) throw new Error(t('device.invalidReminder'))
+    return removeDeviceReminder(deviceId.value, target.reminderId)
+  },
+})
+
 function openNew(): void {
   if (deviceId.value == null) return
   router.push(`/devices/${deviceId.value}/reminders/new`)
@@ -37,6 +54,38 @@ function openNew(): void {
 function openReminder(reminderId: number): void {
   if (deviceId.value == null) return
   router.push(`/devices/${deviceId.value}/reminders/${reminderId}`)
+}
+
+function reminderActions(reminder: DeviceReminder): SwipeAction[] {
+  return [
+    {
+      icon: 'i-ph-trash-simple',
+      label: t('device.reminderDelete'),
+      tone: 'danger',
+      disabled: removeMutation.isLoading.value,
+      onSelect: () => askRemoveReminder(reminder),
+    },
+  ]
+}
+
+function askRemoveReminder(reminder: DeviceReminder): void {
+  removeError.value = ''
+  removing.value = reminder
+}
+
+async function removeReminder(): Promise<void> {
+  if (!removing.value || removeMutation.isLoading.value) return
+  try {
+    await removeMutation.mutateAsync()
+    removing.value = null
+    await queryCache.invalidateQueries({ key: ['device-management', 'reminders'] })
+    showToast(t('device.reminderRemoved'))
+  } catch (error) {
+    removeError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
+  }
 }
 </script>
 
@@ -76,17 +125,19 @@ function openReminder(reminderId: number): void {
             :key="reminder.reminderId"
             :style="revealStyle(index)"
           >
-            <button
-              type="button"
-              class="card block w-full text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
-              @click="openReminder(reminder.reminderId)"
-            >
-              <span class="block text-title font-semibold">{{ reminder.time }}</span>
-              <span class="mt-1 block truncate text-body">{{ reminder.content }}</span>
-              <span class="mt-1 block text-2nd-body text-text-secondary">
-                {{ reminderRepeatLabel(t, reminder.repeat, reminder.repeatDays) }}
-              </span>
-            </button>
+            <SwipeActionsRow class="rounded-standard" :actions="reminderActions(reminder)">
+              <button
+                type="button"
+                class="card block h-full w-full text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+                @click="openReminder(reminder.reminderId)"
+              >
+                <span class="block text-title font-semibold">{{ reminder.time }}</span>
+                <span class="mt-1 block truncate text-body">{{ reminder.content }}</span>
+                <span class="mt-1 block text-2nd-body text-text-secondary">
+                  {{ reminderRepeatLabel(t, reminder.repeat, reminder.repeatDays) }}
+                </span>
+              </button>
+            </SwipeActionsRow>
           </li>
         </ul>
       </QueryState>
@@ -100,5 +151,19 @@ function openReminder(reminderId: number): void {
         <span class="i-ph-plus" aria-hidden="true" />
       </button>
     </main>
+
+    <BaseModal
+      v-if="removing"
+      :title="t('device.reminderDelete')"
+      :cancel-text="t('modal.cancel')"
+      :confirm-text="removeMutation.isLoading.value ? t('device.saving') : t('modal.confirm')"
+      :dismissible="!removeMutation.isLoading.value"
+      tone="danger"
+      @cancel="removing = null"
+      @confirm="removeReminder"
+    >
+      <p>{{ t('device.reminderDeleteConfirm') }}</p>
+      <FormFieldError :message="removeError" />
+    </BaseModal>
   </div>
 </template>

@@ -8,6 +8,7 @@ import BaseModal from '~/components/BaseModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import SwipeActionsRow, { type SwipeAction } from '~/components/SwipeActionsRow.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
 import { userErrorMessage } from '~/utils/user-error'
@@ -111,6 +112,18 @@ function removalLabel(contact: EmergencyContact): string {
   return name ? `${name} (${contact.number})` : contact.number
 }
 
+function contactActions(contact: EmergencyContact): SwipeAction[] {
+  return [
+    {
+      icon: 'i-ph-trash-simple',
+      label: t('device.emergencyContactRemove'),
+      tone: 'danger',
+      disabled: removeMutation.isLoading.value,
+      onSelect: () => openRemoveConfirm(contact),
+    },
+  ]
+}
+
 async function removeContact(): Promise<void> {
   if (!removing.value || removeMutation.isLoading.value) return
   try {
@@ -192,28 +205,23 @@ async function removeContact(): Promise<void> {
                 <li
                   v-for="contact in contacts"
                   :key="`${contact.type}-${contact.number}`"
-                  class="min-h-12 flex items-center"
+                  class="min-h-12"
                 >
-                  <Avatar :name="contact.name" :src="contact.avatar" />
-                  <span class="ml-3 min-w-0 flex-1">
-                    <span class="block truncate text-body font-medium" :title="contact.name">
-                      {{ contact.name.trim() || contact.number }}
-                    </span>
-                    <span
-                      class="mt-0.5 block break-words text-small text-text-secondary tabular-nums"
-                    >
-                      {{ contact.number }}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    class="icon-button ml-3 h-9 w-9 text-danger"
-                    :aria-label="t('device.emergencyContactRemove')"
-                    :disabled="removeMutation.isLoading.value"
-                    @click="openRemoveConfirm(contact)"
-                  >
-                    <span class="i-ph-minus text-lg" aria-hidden="true" />
-                  </button>
+                  <SwipeActionsRow :actions="contactActions(contact)">
+                    <div class="flex h-full min-h-12 items-center">
+                      <Avatar :name="contact.name" :src="contact.avatar" />
+                      <span class="ml-3 min-w-0 flex-1">
+                        <span class="block truncate text-body font-medium" :title="contact.name">
+                          {{ contact.name.trim() || contact.number }}
+                        </span>
+                        <span
+                          class="mt-0.5 block break-words text-small text-text-secondary tabular-nums"
+                        >
+                          {{ contact.number }}
+                        </span>
+                      </span>
+                    </div>
+                  </SwipeActionsRow>
                 </li>
               </ul>
             </section>
