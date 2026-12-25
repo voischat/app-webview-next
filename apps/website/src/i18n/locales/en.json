@@ -338,6 +338,7 @@
     "fenceDeleted": "Fence deleted.",
     "trackRecords": "Track records",
     "selectDate": "Select date",
+    "selectDatePlaceholder": "Select date",
     "noTrackForDate": "No track records",
     "trackSetting": "Track reporting settings",
     "frequencyOff": "Off",

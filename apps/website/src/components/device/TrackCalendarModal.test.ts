@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { checkPattern } from '@ui-sdk/core/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -76,9 +75,9 @@ afterEach(() => {
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
-function mountCalendar(options: { open?: boolean; value: string }) {
+function mountCalendar(options: { open?: boolean; value: string | null }) {
   const open = shallowRef(options.open ?? true)
-  const value = shallowRef(options.value)
+  const value = shallowRef<string | null>(options.value)
   const cancels: number[] = []
   const confirms: string[] = []
   const host = document.createElement('div')
@@ -90,11 +89,9 @@ function mountCalendar(options: { open?: boolean; value: string }) {
         value: value.value,
         onCancel: () => {
           cancels.push(1)
-          open.value = false
         },
         onConfirm: (date: string) => {
           confirms.push(date)
-          open.value = false
         },
       }),
   })
@@ -104,14 +101,14 @@ function mountCalendar(options: { open?: boolean; value: string }) {
   return { open, cancels, confirms }
 }
 
-function dialogContent(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('[data-slot="dialog-content"]')
+function drawer(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[role="region"][aria-label="Select date"]')
 }
 
 function calendarDays(): HTMLElement[] {
-  const content = dialogContent()
-  if (!content) return []
-  return Array.from(content.querySelectorAll<HTMLElement>('[data-slot="calendar-day"]'))
+  const sheet = drawer()
+  if (!sheet) return []
+  return Array.from(sheet.querySelectorAll<HTMLElement>('[data-slot="calendar-day"]'))
 }
 
 function calendarDay(value: string): HTMLElement {
@@ -120,9 +117,9 @@ function calendarDay(value: string): HTMLElement {
   return day
 }
 
-function footerButton(label: string): HTMLButtonElement {
-  const content = dialogContent()
-  const button = Array.from(content?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
+function sheetButton(label: string): HTMLButtonElement {
+  const sheet = drawer()
+  const button = Array.from(sheet?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
     (element) => element.textContent?.trim() === label,
   )
   if (!button) throw new Error(`${label} button is missing`)
@@ -134,7 +131,7 @@ function classTokens(element: Element): string[] {
 }
 
 function navButton(iconClass: string): HTMLButtonElement {
-  const button = dialogContent()?.querySelector(`.${iconClass}`)?.closest('button')
+  const button = drawer()?.querySelector(`.${iconClass}`)?.closest('button')
   if (!button) throw new Error(`${iconClass} button is missing`)
   return button
 }
@@ -176,14 +173,35 @@ function braceBlock(style: string, start: number): string {
 }
 
 describe('TrackCalendarModal', () => {
-  it('opens with the given date selected', async () => {
+  it('opens as the standard map drawer with heading, grabber and footer', async () => {
     mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
-    expect(dialogContent()?.querySelector('[data-slot="dialog-title"]')?.textContent).toContain(
-      'Select date',
-    )
+    const sheet = drawer()
+    expect(sheet).not.toBeNull()
+    expect(sheet?.querySelector('h2')?.textContent).toContain('Select date')
+    const grabber = sheet?.querySelector<HTMLButtonElement>('button[aria-expanded]')
+    expect(grabber?.getAttribute('aria-expanded')).toBe('true')
+    expect(sheetButton('Cancel')).not.toBeNull()
+    expect(sheetButton('OK')).not.toBeNull()
     expect(calendarDay('2026-11-10').hasAttribute('data-selected')).toBe(true)
+  })
+
+  it('preselects today when no date has been chosen yet', async () => {
+    mountCalendar({ open: true, value: null })
+    await flush()
+
+    expect(calendarDay('2026-11-16').hasAttribute('data-selected')).toBe(true)
+  })
+
+  it('confirms the preselected today when nothing else was pressed', async () => {
+    const { confirms } = mountCalendar({ open: true, value: null })
+    await flush()
+
+    sheetButton('OK').click()
+    await flush()
+
+    expect(confirms).toEqual(['2026-11-16'])
   })
 
   it('moves the selection when another day is pressed', async () => {
@@ -216,70 +234,68 @@ describe('TrackCalendarModal', () => {
 
     calendarDay('2026-11-05').click()
     await nextTick()
-    footerButton('OK').click()
+    sheetButton('OK').click()
     await flush()
 
     expect(confirms).toEqual(['2026-11-05'])
   })
 
-  it('cancels from the footer button', async () => {
+  it('cancels from the footer button and stays closed while the page keeps it closed', async () => {
     const { open, cancels } = mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
-    footerButton('Cancel').click()
+    sheetButton('Cancel').click()
     await flush()
 
     expect(cancels).toHaveLength(1)
-    expect(open.value).toBe(false)
-    expect(dialogContent()).toBeNull()
+
+    open.value = false
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    expect(drawer()).toBeNull()
   })
 
-  it('closes on Escape and reports the cancel', async () => {
-    const { open, cancels } = mountCalendar({ open: true, value: '2026-11-10' })
-    await flush()
-
-    dialogContent()?.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-    )
-    await flush()
-
-    expect(cancels).toHaveLength(1)
-    expect(open.value).toBe(false)
-    expect(dialogContent()).toBeNull()
-  })
-
-  it('resets the selection to the open value when reopened', async () => {
-    const { open } = mountCalendar({ open: true, value: '2026-11-10' })
+  it('preselects the value again when reopened after picking another day', async () => {
+    const { open } = mountCalendar({ open: true, value: null })
     await flush()
 
     calendarDay('2026-11-05').click()
     await nextTick()
-    footerButton('Cancel').click()
+    sheetButton('Cancel').click()
     await flush()
-    expect(dialogContent()).toBeNull()
 
+    open.value = false
+    await new Promise((resolve) => setTimeout(resolve, 80))
     open.value = true
     await flush()
 
-    expect(calendarDay('2026-11-10').hasAttribute('data-selected')).toBe(true)
+    expect(calendarDay('2026-11-16').hasAttribute('data-selected')).toBe(true)
     expect(calendarDay('2026-11-05').hasAttribute('data-selected')).toBe(false)
   })
 
-  it('sizes the sheet for the measured app height, safe area and contained overscroll', async () => {
+  it('collapses to the grabber strip and unfolds like the other map drawers', async () => {
     mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
-    const content = dialogContent()
-    if (!content) throw new Error('dialog content is missing')
-    const tokens = classTokens(content)
 
-    expect(tokens).toContain('overflow-hidden')
-    expect(tokens).toContain('pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)]')
-    expect(tokens).toContain('max-h-[calc(var(--app-height,100vh)-4rem)]')
-    expect(tokens).not.toContain('pb-5')
-    expect(tokens).not.toContain('max-h-[calc(100vh-4rem)]')
+    const grabber = drawer()?.querySelector<HTMLButtonElement>('button[aria-expanded]')
+    grabber?.click()
+    await flush()
 
-    const scroller = content.querySelector<HTMLElement>('.min-h-0.flex-1.overflow-y-auto')
-    expect(scroller?.classList.contains('overscroll-contain')).toBe(true)
+    expect(drawer()?.classList.contains('base-drawer-collapsed')).toBe(true)
+    expect(grabber?.getAttribute('aria-expanded')).toBe('false')
+
+    grabber?.click()
+    await flush()
+
+    expect(drawer()?.classList.contains('base-drawer-collapsed')).toBe(false)
+  })
+
+  it('sits above the other map drawers and caps its height', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    const tokens = classTokens(drawer()!)
+    expect(tokens).toContain('z-30')
+    expect(tokens).toContain('max-h-[70%]')
   })
 
   it('gates the month navigation hover fill to fine pointers and adds pressed feedback', async () => {
@@ -299,8 +315,8 @@ describe('TrackCalendarModal', () => {
     mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
-    expect(classTokens(footerButton('Cancel'))).toContain('press')
-    expect(classTokens(footerButton('OK'))).toContain('press')
+    expect(classTokens(sheetButton('Cancel'))).toContain('press')
+    expect(classTokens(sheetButton('OK'))).toContain('press')
   })
 
   it('grows the selected day disc from a scaled circle and drops that motion when reduced motion is set', () => {
@@ -341,10 +357,11 @@ describe('TrackCalendarModal', () => {
     expect(style).toContain('font-size: calc(15.75 * var(--ui-unit));')
   })
 
-  it('keeps the safe-area inset in the compact-height sheet padding', () => {
-    expect(mediaBlock('max-height: 640px')).toContain(
-      'padding-bottom: calc(calc(13.5 * var(--ui-unit)) + env(safe-area-inset-bottom, 0px))',
-    )
+  it('keeps the compact-height spacing inside the drawer and no sheet padding of its own', () => {
+    expect(scopedStyle()).not.toContain('track-calendar-sheet')
+
+    const compact = mediaBlock('max-height: 640px')
+    expect(compact).toContain('margin-top: calc(13.5 * var(--ui-unit));')
   })
 
   it('shrink-fits all six week rows in compact height without a scrollbar', () => {
@@ -354,19 +371,5 @@ describe('TrackCalendarModal', () => {
     expect(compact).toContain(
       'margin: calc(-20.25 * var(--ui-unit)) 0 0 calc(-20.25 * var(--ui-unit));',
     )
-  })
-
-  it('meets the dialog pattern', async () => {
-    const returnFocus = document.createElement('button')
-    document.body.append(returnFocus)
-    returnFocus.focus()
-
-    mountCalendar({ open: true, value: '2026-11-10' })
-    await flush()
-
-    const content = dialogContent()
-    if (!content) throw new Error('dialog content is missing')
-    await checkPattern(content, 'dialog')
-    returnFocus.remove()
   })
 })
