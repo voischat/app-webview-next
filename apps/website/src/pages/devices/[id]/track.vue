@@ -17,6 +17,7 @@ import MapPointPanel from '~/components/device/MapPointPanel.vue'
 import MapRailButton from '~/components/device/MapRailButton.vue'
 import TrackCalendarModal from '~/components/device/TrackCalendarModal.vue'
 import TrackPointDrawer from '~/components/device/TrackPointDrawer.vue'
+import TrackSettingModal from '~/components/device/TrackSettingModal.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -44,9 +45,9 @@ const { showToast } = useToast()
 void probeFeatureSupport()
 
 const calendarOpen = shallowRef(true)
+const settingOpen = shallowRef(false)
 const selectedDate = shallowRef(today(getLocalTimeZone()).toString())
 const awaitingDate = shallowRef<string | null>(null)
-const dateConfirmed = shallowRef(false)
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
@@ -371,7 +372,6 @@ function confirmDate(date: string): void {
   const unchanged = date === selectedDate.value
   awaitingDate.value = date
   selectedDate.value = date
-  dateConfirmed.value = true
   calendarOpen.value = false
   if (unchanged && trackState.value.status === 'success' && trackPoints.value.length === 0) {
     showEmptyToast()
@@ -386,22 +386,16 @@ function confirmDate(date: string): void {
       <template #action>
         <button
           type="button"
-          class="press h-11 w-11 flex items-center justify-center rounded-small text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="press h-11 flex min-w-0 items-center space-x-1 rounded-small px-2 text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
           :aria-label="t('device.selectDate')"
           @click="calendarOpen = true"
         >
-          <span class="i-ph-calendar-blank text-title" aria-hidden="true" />
+          <span class="truncate text-2nd-body font-medium">{{ dateLabel }}</span>
+          <span class="i-ph-calendar-blank flex-none text-title" aria-hidden="true" />
         </button>
       </template>
     </PageHeader>
     <main class="map-viewport">
-      <span
-        v-if="dateConfirmed"
-        class="absolute right-4 top-3 z-20 h-8 flex items-center rounded-full bg-surface-elevated px-3 text-2nd-body shadow-lg"
-      >
-        {{ dateLabel }}
-      </span>
-
       <div v-if="!sheetExpanded" class="absolute right-4 top-14 z-20 flex flex-col space-y-3">
         <MapRailButton
           icon="i-ph-list-dashes"
@@ -417,7 +411,8 @@ function confirmDate(date: string): void {
           icon="i-ph-sliders-horizontal"
           :label="t('device.trackSettingShort')"
           :aria-label="t('device.trackSetting')"
-          :to="`/devices/${deviceId}/track-setting`"
+          aria-haspopup="dialog"
+          @click="settingOpen = true"
         />
       </div>
 
@@ -493,5 +488,7 @@ function confirmDate(date: string): void {
       @cancel="calendarOpen = false"
       @confirm="confirmDate"
     />
+
+    <TrackSettingModal v-if="settingOpen" :device-id="deviceId" @cancel="settingOpen = false" />
   </div>
 </template>
