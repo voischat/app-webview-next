@@ -440,6 +440,20 @@
     "startChatUnavailable": "請在 App 中開啟本頁面。",
     "startChatUnsupported": "目前 App 版本不支援發起聊天，請更新 App。",
     "startChatFailed": "發起聊天失敗，請重試。",
+    "chat": {
+      "title": "聊天",
+      "connecting": "連線中…",
+      "preparing": "正在同步訊息…",
+      "error": "聊天連線失敗",
+      "noCredentials": "目前帳號不支援網頁聊天",
+      "retry": "重試",
+      "empty": "還沒有訊息，發一條試試",
+      "sendHint": "輸入訊息",
+      "send": "傳送",
+      "sending": "傳送中",
+      "sendFailed": "傳送失敗，請重試。",
+      "unsupported": "暫不支援的訊息類型"
+    },
     "startChatTimeout": "發起聊天逾時，請重試。"
   },
   "permissionTest": {
