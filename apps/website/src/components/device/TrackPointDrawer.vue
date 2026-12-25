@@ -104,20 +104,53 @@ function onScrollerScroll(): void {
   if (box) syncWindow(box)
 }
 
-watch(open, async (isOpen) => {
-  if (!isOpen) return
-  const count = rows.value.length
-  if (count === 0) return
-  const index = props.selectedIndex == null ? count - 1 : clamp(props.selectedIndex, 0, count - 1)
+function isRowInWindow(index: number): boolean {
+  if (fullRender.value) return true
+  const { start, end } = renderedWindow.value
+  return index >= start && index < end
+}
+
+function centerRow(box: HTMLElement, target: HTMLElement): void {
+  box.scrollTop = Math.max(0, target.offsetTop - (box.clientHeight - target.offsetHeight) / 2)
+}
+
+function revealRow(box: HTMLElement, target: HTMLElement): void {
+  const top = target.offsetTop
+  const bottom = top + target.offsetHeight
+  if (top < box.scrollTop) box.scrollTop = top
+  else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight
+}
+
+async function focusRow(index: number, center: boolean): Promise<void> {
   revealIndex(index)
   await nextTick()
   const box = scroller.value
   if (!box) return
   const target = box.querySelector<HTMLElement>(`[data-track-index="${index}"]`)
   if (!target) return
-  box.scrollTop = Math.max(0, target.offsetTop - (box.clientHeight - target.offsetHeight) / 2)
+  if (center) centerRow(box, target)
+  else revealRow(box, target)
   syncWindow(box)
+}
+
+watch(open, async (isOpen) => {
+  if (!isOpen) return
+  const count = rows.value.length
+  if (count === 0) return
+  const index = props.selectedIndex == null ? count - 1 : clamp(props.selectedIndex, 0, count - 1)
+  await focusRow(index, true)
 })
+
+watch(
+  () => props.selectedIndex,
+  async (next) => {
+    if (!open.value || next == null) return
+    const count = rows.value.length
+    if (count === 0) return
+    const index = clamp(next, 0, count - 1)
+    await focusRow(index, !isRowInWindow(index))
+  },
+)
 </script>
 
 <template>

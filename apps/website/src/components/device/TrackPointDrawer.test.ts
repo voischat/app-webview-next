@@ -74,6 +74,7 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 function mountDrawer(options: { points: TrackMapPoint[]; selectedIndex?: number | null }) {
   const open = shallowRef(false)
   const collapsed = shallowRef(false)
+  const selectedIndex = shallowRef<number | null>(options.selectedIndex ?? null)
   const selections: number[] = []
   const host = document.createElement('div')
   document.body.append(host)
@@ -81,7 +82,7 @@ function mountDrawer(options: { points: TrackMapPoint[]; selectedIndex?: number 
     render: () =>
       h(TrackPointDrawer, {
         points: options.points,
-        selectedIndex: options.selectedIndex ?? null,
+        selectedIndex: selectedIndex.value,
         dateLabel: '2026-11-16',
         open: open.value,
         'onUpdate:open': (value: boolean) => {
@@ -99,7 +100,7 @@ function mountDrawer(options: { points: TrackMapPoint[]; selectedIndex?: number 
   app.use(createTestI18n())
   app.mount(host)
   active = { app, host }
-  return { open, collapsed, selections }
+  return { open, collapsed, selectedIndex, selections }
 }
 
 function sheet(): HTMLElement | null {
@@ -343,6 +344,75 @@ describe('TrackPointDrawer large lists', () => {
     expect(items[0]?.style.getPropertyValue('--reveal-delay')).toBe('0ms')
     expect(items[1]?.style.getPropertyValue('--reveal-delay')).toBe('24ms')
     expect(items[79]?.style.getPropertyValue('--reveal-delay')).toBe('240ms')
+  })
+
+  it('shifts the window and centres the row when the selection moves outside it while open', async () => {
+    const nextIndex = 480
+    const { open, selectedIndex } = mountDrawer({
+      points: manyPoints(LARGE_COUNT),
+      selectedIndex: 250,
+    })
+    open.value = true
+    await nextTick()
+    const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')
+    const initial = sheet()?.querySelector<HTMLElement>('[data-track-index="250"]')
+    expect(scroller).not.toBeNull()
+    expect(initial).not.toBeNull()
+    Object.defineProperty(scroller!, 'clientHeight', { value: 300, configurable: true })
+    Object.defineProperty(initial!, 'offsetTop', { value: 250 * ROW_HEIGHT, configurable: true })
+    Object.defineProperty(initial!, 'offsetHeight', { value: ROW_HEIGHT, configurable: true })
+    await flush()
+
+    selectedIndex.value = nextIndex
+    await nextTick()
+    const target = sheet()?.querySelector<HTMLElement>(`[data-track-index="${nextIndex}"]`)
+    expect(target).not.toBeNull()
+    Object.defineProperty(target!, 'offsetTop', {
+      value: nextIndex * ROW_HEIGHT,
+      configurable: true,
+    })
+    Object.defineProperty(target!, 'offsetHeight', { value: ROW_HEIGHT, configurable: true })
+    await flush()
+
+    const rows = trackRows()
+    expect(rows[0]?.getAttribute('data-track-index')).toBe('420')
+    expect(target?.getAttribute('aria-current')).toBe('true')
+    expect(scroller?.scrollTop).toBe(nextIndex * ROW_HEIGHT - (300 - ROW_HEIGHT) / 2)
+    expect(sheet()?.querySelector<HTMLElement>('[data-track-spacer="top"]')?.style.height).toBe(
+      `${420 * ROW_HEIGHT}px`,
+    )
+  })
+
+  it('keeps the scroll position when the selection moves to a row already in view', async () => {
+    const nextIndex = 251
+    const { open, selectedIndex } = mountDrawer({
+      points: manyPoints(LARGE_COUNT),
+      selectedIndex: 250,
+    })
+    open.value = true
+    await nextTick()
+    const scroller = sheet()?.querySelector<HTMLElement>('.overflow-y-auto')
+    const initial = sheet()?.querySelector<HTMLElement>('[data-track-index="250"]')
+    const next = sheet()?.querySelector<HTMLElement>(`[data-track-index="${nextIndex}"]`)
+    expect(scroller).not.toBeNull()
+    expect(initial).not.toBeNull()
+    expect(next).not.toBeNull()
+    Object.defineProperty(scroller!, 'clientHeight', { value: 300, configurable: true })
+    Object.defineProperty(initial!, 'offsetTop', { value: 250 * ROW_HEIGHT, configurable: true })
+    Object.defineProperty(initial!, 'offsetHeight', { value: ROW_HEIGHT, configurable: true })
+    Object.defineProperty(next!, 'offsetTop', {
+      value: nextIndex * ROW_HEIGHT,
+      configurable: true,
+    })
+    Object.defineProperty(next!, 'offsetHeight', { value: ROW_HEIGHT, configurable: true })
+    await flush()
+
+    const before = scroller!.scrollTop
+    selectedIndex.value = nextIndex
+    await flush()
+
+    expect(scroller?.scrollTop).toBe(before)
+    expect(next?.getAttribute('aria-current')).toBe('true')
   })
 })
 
