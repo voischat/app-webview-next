@@ -1,4 +1,8 @@
 :root {
+  /* 1 design px at the 375px reference viewport width. The media queries below
+     clamp the band because Chrome 70 has no min()/max()/clamp(). */
+  --ui-unit: calc(100vw / 375);
+
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -36,6 +40,22 @@
   --color-fill: #d9d9d9;
   --color-text-primary: #000000;
   --color-text-secondary: #6b6b6c;
+}
+
+/* Floor: below the 320px smallest supported phone the UI stops shrinking so
+   touch targets stay legible. At exactly 320px this equals 100vw / 375. */
+@media (max-width: 320px) {
+  :root {
+    --ui-unit: calc(320px / 375);
+  }
+}
+
+/* Cap: above the 440px widest common phone viewport (430px iPhone Pro Max) the
+   UI stops growing; desktop preview renders as a 440px device. */
+@media (min-width: 440px) {
+  :root {
+    --ui-unit: calc(440px / 375);
+  }
 }
 
 .dark {
