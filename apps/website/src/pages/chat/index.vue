@@ -12,6 +12,7 @@ import BaseModal from '~/components/BaseModal.vue'
 import ChatSessionRow from '~/components/chat/ChatSessionRow.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import { useListReveal } from '~/composables/useListReveal'
 import { useToast } from '~/composables/useToast'
 import { formatChatListTime } from '~/weila/chat-time'
 import { toChatDisplayUrl } from '~/weila/chat-urls'
@@ -55,6 +56,8 @@ const rows = computed(() =>
     }
   }),
 )
+
+const { revealing, revealStyle } = useListReveal(() => rows.value)
 
 const booting = computed(
   () => loginState.value.kind === 'initializing' || loginState.value.kind === 'login-pending',
@@ -136,10 +139,11 @@ async function confirmDelete(): Promise<void> {
         :empty-text="weila.t('session.empty')"
         @retry="refresh()"
       >
-        <ul class="space-y-1">
+        <ul class="space-y-1" :class="{ 'list-reveal': revealing }">
           <ChatSessionRow
-            v-for="row in rows"
+            v-for="(row, index) in rows"
             :key="row.key"
+            :style="revealStyle(index)"
             :name="row.name"
             :avatar="row.avatar"
             :preview="row.preview"

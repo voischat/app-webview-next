@@ -5,6 +5,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import DeviceListItem from '~/components/DeviceListItem.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import { useListReveal } from '~/composables/useListReveal'
 import { getConnectedDevices, type Device } from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -15,6 +16,8 @@ const { state, refetch: reload } = useQuery({
   key: ['device-management', 'devices'],
   query: getConnectedDevices,
 })
+
+const { revealing, revealStyle } = useListReveal(() => state.value.data ?? [])
 
 function openDevice(device: Device): void {
   router.push(`/devices/${device.userId}`)
@@ -79,10 +82,11 @@ function openRechargeDevices(): void {
             </li>
           </ul>
         </template>
-        <ul class="space-y-3">
+        <ul class="space-y-3" :class="{ 'list-reveal': revealing }">
           <DeviceListItem
-            v-for="device in state.data"
+            v-for="(device, index) in state.data"
             :key="device.userId"
+            :style="revealStyle(index)"
             :name="device.nick"
             :user-num="device.userNum"
             :avatar="device.avatar"

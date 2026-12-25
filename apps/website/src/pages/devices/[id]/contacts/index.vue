@@ -7,6 +7,7 @@ import { parseRouteParamId } from '~/composables/useRouteParamId'
 import Avatar from '~/components/Avatar.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import VirtualList from '~/components/VirtualList.vue'
 import { getDeviceFriends, type Friend } from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -65,11 +66,20 @@ function openContact(contact: Friend): void {
           {{ t('device.emptyContacts') }}
         </p>
         <QueryState :status="state.status" :error="state.error" @retry="reload()">
-          <ul v-if="contacts.length > 0" class="mt-3 space-y-3">
-            <li v-for="contact in contacts" :key="contact.userId">
+          <VirtualList
+            v-if="contacts.length > 0"
+            :items="contacts"
+            :item-height="67.5"
+            :gap="13.5"
+            as="ul"
+            item-as="li"
+            class="mt-3"
+            :item-key="(c) => c.userId"
+          >
+            <template #default="{ item: contact }">
               <button
                 type="button"
-                class="min-h-15 w-full flex items-center text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+                class="min-h-15 h-full w-full flex items-center text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
                 @click="openContact(contact)"
               >
                 <Avatar :name="contact.nick" :src="contact.avatar" />
@@ -80,8 +90,8 @@ function openContact(contact: Friend): void {
                   {{ contact.nick.trim() || contact.userNum }}
                 </span>
               </button>
-            </li>
-          </ul>
+            </template>
+          </VirtualList>
         </QueryState>
       </section>
     </main>

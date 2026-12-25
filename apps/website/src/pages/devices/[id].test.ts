@@ -12,6 +12,35 @@ vi.mock('~/composables/usePageBack', () => ({
   usePageBack: () => navigation,
 }))
 
+const uploadMock = vi.hoisted(() => vi.fn())
+
+vi.mock('~/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/api/client')>()),
+  weilaUpload: uploadMock,
+}))
+
+vi.mock('~/components/ImageCropper.vue', async () => {
+  const { defineComponent, h } = await import('vue')
+  return {
+    default: defineComponent({
+      name: 'ImageCropperStub',
+      emits: ['cancel', 'confirm', 'failed'],
+      setup(_, { emit }) {
+        return () =>
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'cropper-confirm',
+              onClick: () => emit('confirm', new Blob(['x'])),
+            },
+            'Confirm crop',
+          )
+      },
+    }),
+  }
+})
+
 const featureFlag = vi.hoisted(() => {
   let openSession: boolean | 'unknown' = 'unknown'
   let probeCalls = 0
@@ -113,6 +142,8 @@ afterEach(() => {
   mounted = null
   featureFlag.setOpenSession('unknown')
   featureFlag.resetProbe()
+  navigation.goBack.mockReset()
+  uploadMock.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
 })
 
@@ -258,7 +289,47 @@ describe('device detail rename row', () => {
 
     expect(apiMocks.updateDeviceNick).toHaveBeenCalledWith(1848581, 'New name')
     const openDialog = dialogContent()
-    expect(openDialog.querySelector('[role="alert"]')?.textContent).toContain('昵称过长')
+    const alert = openDialog.querySelector('[role="alert"]')
+    const openInput = openDialog.querySelector('input.input-field')
+    expect(alert?.textContent).toContain('昵称过长')
+    if (!alert || !openInput) throw new Error('rename alert or input is missing')
+    expect(openInput.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('device detail avatar upload', () => {
+  it('renders the upload error between the name row and the activated line', async () => {
+    uploadMock.mockRejectedValue(new WeilaApiError(1004, 'errmsg', '头像上传失败'))
+    const page = await mountDetail()
+
+    const input = page.host.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!input) throw new Error('avatar input is missing')
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'avatar.jpg', { type: 'image/jpeg' })],
+      configurable: true,
+    })
+    input.dispatchEvent(new Event('change'))
+    await flush()
+
+    const confirmCrop = page.host.querySelector<HTMLButtonElement>('button.cropper-confirm')
+    if (!confirmCrop) throw new Error('cropper confirm button is missing')
+    confirmCrop.click()
+    await flush()
+
+    const alert = page.host.querySelector('[role="alert"]')
+    const activatedLine = [...page.host.querySelectorAll('p')].find((item) =>
+      item.textContent?.includes('Activated at'),
+    )
+    const nameRow = page.host.querySelector('h2')?.parentElement?.parentElement
+    if (!alert || !activatedLine || !nameRow) {
+      throw new Error('avatar error, name row or activated line is missing')
+    }
+    expect(alert.textContent).toContain('头像上传失败')
+    expect(nameRow.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(
+      alert.compareDocumentPosition(activatedLine) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(nameRow.nextElementSibling).toBe(alert.parentElement)
   })
 })
 
@@ -324,7 +395,10 @@ describe('device detail share location toggle', () => {
     await flush()
 
     expect(switchButton().getAttribute('aria-checked')).toBe('false')
-    expect(mounted?.host.textContent).toContain('设备不在线')
+    const alert = mounted?.host.querySelector('[role="alert"]')
+    const toggleRow = switchButton().closest('.panel-row')
+    expect(alert?.textContent).toContain('设备不在线')
+    expect(toggleRow?.nextElementSibling).toBe(alert?.parentElement)
   })
 })
 
@@ -350,5 +424,30 @@ describe('device unbind', () => {
     expect(apiMocks.unbindDevice).toHaveBeenCalledWith(DEVICE.userId)
     expect(navigation.goBack).toHaveBeenCalledTimes(1)
     expect(cache.getQueryData(['device-management', 'devices'])).toEqual([{ userId: 2 }])
+  })
+
+  it('shows the unbind failure inside the confirmation dialog', async () => {
+    apiMocks.unbindDevice.mockRejectedValue(new WeilaApiError(1003, 'errmsg', '设备不在线'))
+    await mountDetail()
+
+    const trigger = [...(mounted?.host.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.includes('Unbind device'),
+    )
+    if (!trigger) throw new Error('unbind row is missing')
+    trigger.click()
+    await flush()
+
+    const confirm = [...dialogContent().querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'OK',
+    )
+    if (!confirm) throw new Error('confirm button is missing')
+    confirm.click()
+    await flush()
+
+    const openDialog = dialogContent()
+    const alert = openDialog.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain('设备不在线')
+    expect(openDialog.contains(alert)).toBe(true)
+    expect(navigation.goBack).not.toHaveBeenCalled()
   })
 })

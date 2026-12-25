@@ -143,4 +143,16 @@ describe('chat index page', () => {
     expect(host.querySelector('ul li button img')).toBeNull()
     expect(host.querySelector('ul li button [class*="rounded-full"]')).not.toBeNull()
   })
+
+  it('reveals the session list from the top when sessions arrive', async () => {
+    state.session.sessionAvatar = ''
+
+    const host = await mountIndex()
+
+    const list = host.querySelector('ul')
+    expect(list?.classList.contains('list-reveal')).toBe(true)
+    const items = Array.from(host.querySelectorAll<HTMLElement>('ul > li'))
+    expect(items).toHaveLength(1)
+    expect(items[0]?.style.getPropertyValue('--reveal-delay')).toBe('0ms')
+  })
 })

@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import PageHeader from '~/components/PageHeader.vue'
 import Tag, { type TagTone } from '~/components/Tag.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import { useListReveal } from '~/composables/useListReveal'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { formatAmount } from '~/utils/format'
 import {
@@ -43,6 +44,8 @@ const filteredRecords = computed(() =>
       ? records.value.filter((record) => record.iccid === simIccid.value)
       : records.value,
 )
+
+const { revealing, revealStyle } = useListReveal(() => filteredRecords.value)
 
 const listStatus = computed<'pending' | 'error' | 'success'>(() => {
   if (state.value.status === 'error' || deviceState.value.status === 'error') return 'error'
@@ -128,8 +131,13 @@ function chargeStatusText(charge: RenewChargeState): string {
             </li>
           </ul>
         </template>
-        <ul class="space-y-3">
-          <li v-for="record in filteredRecords" :key="record.orderNo" class="card">
+        <ul class="space-y-3" :class="{ 'list-reveal': revealing }">
+          <li
+            v-for="(record, index) in filteredRecords"
+            :key="record.orderNo"
+            class="card"
+            :style="revealStyle(index)"
+          >
             <div class="flex items-start justify-between">
               <span
                 class="min-w-0 flex-1 break-words text-body font-medium"

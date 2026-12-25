@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import Avatar from '~/components/Avatar.vue'
+import VirtualList from '~/components/VirtualList.vue'
 import type { TranslationTarget, TranslationTargetKind } from '~/api/translation'
 import { translationLanguageName } from '~/utils/translation-language'
 
@@ -39,37 +40,22 @@ function statusLabel(item: TranslationTarget): string {
 </script>
 
 <template>
-  <ul class="space-y-3">
-    <li v-for="item in items" :key="item.id" class="card flex items-center">
-      <button
-        v-if="!memberOnly"
-        type="button"
-        class="min-w-0 flex flex-1 items-center text-left transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
-        @click="emit('open', item)"
-      >
-        <Avatar :name="targetName(item)" :src="item.avatar" />
-        <span class="ml-3 min-w-0 flex-1">
-          <span class="block truncate text-body font-medium" :title="targetName(item)">
-            {{ targetName(item) }}
-          </span>
-          <span
-            v-if="item.number.trim()"
-            class="block truncate text-small text-text-secondary"
-            :title="item.number.trim()"
-          >
-            {{ item.number.trim() }}
-          </span>
-        </span>
-        <span class="ml-3 max-w-[40%] flex-none text-right text-small text-text-secondary">
-          <span class="line-clamp-2 break-words" :title="statusLabel(item)">
-            {{ statusLabel(item) }}
-          </span>
-        </span>
-        <span class="row-chevron" aria-hidden="true" />
-      </button>
-
-      <template v-else>
-        <div class="min-w-0 flex flex-1 items-center">
+  <VirtualList
+    :items="items"
+    :item-height="memberOnly ? 85.5 : 80"
+    :gap="13.5"
+    as="ul"
+    item-as="li"
+    :item-key="(item) => item.id"
+  >
+    <template #default="{ item }">
+      <div class="card h-full flex items-center">
+        <button
+          v-if="!memberOnly"
+          type="button"
+          class="min-w-0 flex flex-1 items-center text-left transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
+          @click="emit('open', item)"
+        >
           <Avatar :name="targetName(item)" :src="item.avatar" />
           <span class="ml-3 min-w-0 flex-1">
             <span class="block truncate text-body font-medium" :title="targetName(item)">
@@ -83,18 +69,42 @@ function statusLabel(item: TranslationTarget): string {
               {{ item.number.trim() }}
             </span>
           </span>
-        </div>
-
-        <button
-          type="button"
-          class="ml-3 min-h-11 max-w-[40%] flex-none rounded-small bg-surface-muted px-3 text-small text-text-secondary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
-          :aria-label="t('translation.editSetting', { name: targetName(item) })"
-          :title="statusLabel(item)"
-          @click="emit('edit', item)"
-        >
-          <span class="line-clamp-2 break-words">{{ statusLabel(item) }}</span>
+          <span class="ml-3 max-w-[40%] flex-none text-right text-small text-text-secondary">
+            <span class="line-clamp-2 break-words" :title="statusLabel(item)">
+              {{ statusLabel(item) }}
+            </span>
+          </span>
+          <span class="row-chevron" aria-hidden="true" />
         </button>
-      </template>
-    </li>
-  </ul>
+
+        <template v-else>
+          <div class="min-w-0 flex flex-1 items-center">
+            <Avatar :name="targetName(item)" :src="item.avatar" />
+            <span class="ml-3 min-w-0 flex-1">
+              <span class="block truncate text-body font-medium" :title="targetName(item)">
+                {{ targetName(item) }}
+              </span>
+              <span
+                v-if="item.number.trim()"
+                class="block truncate text-small text-text-secondary"
+                :title="item.number.trim()"
+              >
+                {{ item.number.trim() }}
+              </span>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            class="ml-3 min-h-11 max-w-[40%] flex-none rounded-small bg-surface-muted px-3 text-small text-text-secondary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
+            :aria-label="t('translation.editSetting', { name: targetName(item) })"
+            :title="statusLabel(item)"
+            @click="emit('edit', item)"
+          >
+            <span class="line-clamp-2 break-words">{{ statusLabel(item) }}</span>
+          </button>
+        </template>
+      </div>
+    </template>
+  </VirtualList>
 </template>

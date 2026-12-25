@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
 import { useQuery } from '@pinia/colada'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -9,6 +8,7 @@ import Avatar from '~/components/Avatar.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import SearchField from '~/components/SearchField.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import VirtualList from '~/components/VirtualList.vue'
 import { getGroupMembers, type GroupMember } from '~/api/device'
 
 type MemberSection = 'admin' | 'member'
@@ -20,14 +20,11 @@ interface MemberSectionView {
 }
 
 const SECTIONS: MemberSection[] = ['admin', 'member']
-const PAGE_SIZE = 50
-const SCROLL_THRESHOLD = 240
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n({ useScope: 'global' })
 const search = shallowRef('')
-const visibleCount = shallowRef(PAGE_SIZE)
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 const groupId = computed(() => parseRouteParamId(route.params.groupId))
@@ -65,34 +62,11 @@ const groupedMembers = computed<Record<MemberSection, GroupMember[]>>(() => ({
 }))
 
 const sections = computed<MemberSectionView[]>(() => {
-  let remaining = visibleCount.value
   return SECTIONS.map((section) => {
     const members = groupedMembers.value[section]
-    const visible = members.slice(0, Math.max(remaining, 0))
-    remaining -= visible.length
-    return { section, members: visible, total: members.length }
+    return { section, members, total: members.length }
   })
 })
-
-watch(filteredMembers, () => {
-  visibleCount.value = PAGE_SIZE
-})
-
-function nearBottom(): boolean {
-  const scrollHeight = Math.max(
-    document.documentElement.scrollHeight,
-    document.body?.scrollHeight ?? 0,
-  )
-  return window.innerHeight + window.scrollY >= scrollHeight - SCROLL_THRESHOLD
-}
-
-function onScroll(): void {
-  if (visibleCount.value >= filteredMembers.value.length) return
-  if (!nearBottom()) return
-  visibleCount.value += PAGE_SIZE
-}
-
-useEventListener(window, 'scroll', onScroll, { passive: true })
 
 function openMember(member: GroupMember): void {
   router.push(`/devices/${deviceId.value}/groups/${groupId.value}/members/${member.userId}`)
@@ -132,24 +106,31 @@ function openMember(member: GroupMember): void {
               <h2 class="mb-2 px-1 text-small font-medium text-text-secondary">
                 {{ t(`device.roles.${view.section}`) }}
               </h2>
-              <div class="overflow-hidden panel">
-                <button
-                  v-for="member in view.members"
-                  :key="member.userId"
-                  type="button"
-                  class="min-h-16 w-full flex items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
-                  @click="openMember(member)"
-                >
-                  <Avatar :name="displayName(member)" :src="member.avatar" />
-                  <span class="ml-3 min-w-0 flex-1">
-                    <span class="block truncate text-body">{{ displayName(member) }}</span>
-                    <span class="mt-0.5 block truncate text-small text-text-secondary">
-                      {{ member.userNum }}
+              <VirtualList
+                :items="view.members"
+                :item-height="72"
+                as="div"
+                item-as="div"
+                class="overflow-hidden panel"
+                :item-key="(m) => m.userId"
+              >
+                <template #default="{ item: member }">
+                  <button
+                    type="button"
+                    class="min-h-16 h-full w-full flex items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+                    @click="openMember(member)"
+                  >
+                    <Avatar :name="displayName(member)" :src="member.avatar" />
+                    <span class="ml-3 min-w-0 flex-1">
+                      <span class="block truncate text-body">{{ displayName(member) }}</span>
+                      <span class="mt-0.5 block truncate text-small text-text-secondary">
+                        {{ member.userNum }}
+                      </span>
                     </span>
-                  </span>
-                  <span class="row-chevron" aria-hidden="true" />
-                </button>
-              </div>
+                    <span class="row-chevron" aria-hidden="true" />
+                  </button>
+                </template>
+              </VirtualList>
             </template>
           </section>
         </div>

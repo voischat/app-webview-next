@@ -3,6 +3,7 @@ import { useQuery } from '@pinia/colada'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { useListReveal } from '~/composables/useListReveal'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
@@ -25,6 +26,8 @@ const { state, refetch: reload } = useQuery({
 const reminders = computed(() =>
   [...(state.value.data ?? [])].sort((a, b) => a.time.localeCompare(b.time)),
 )
+
+const { revealing, revealStyle } = useListReveal(() => reminders.value)
 
 function openNew(): void {
   if (deviceId.value == null) return
@@ -67,8 +70,12 @@ function openReminder(reminderId: number): void {
             </ul>
           </div>
         </template>
-        <ul class="space-y-3">
-          <li v-for="reminder in reminders" :key="reminder.reminderId">
+        <ul class="space-y-3" :class="{ 'list-reveal': revealing }">
+          <li
+            v-for="(reminder, index) in reminders"
+            :key="reminder.reminderId"
+            :style="revealStyle(index)"
+          >
             <button
               type="button"
               class="card block w-full text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"

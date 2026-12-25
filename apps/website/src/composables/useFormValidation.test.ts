@@ -49,14 +49,40 @@ describe('useFormValidation submitError', () => {
 
 describe('useFormValidation scroll to first error', () => {
   let scrollSpy: ReturnType<typeof vi.spyOn>
+  let mediaSpy: ReturnType<typeof vi.spyOn> | null = null
 
   afterEach(() => {
     scrollSpy.mockRestore()
+    mediaSpy?.mockRestore()
+    mediaSpy = null
     document.body.innerHTML = ''
   })
 
   it('smooth scrolls to the first rendered alert when validation fails', async () => {
     scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView')
+    // SAFETY: the component reads only `matches` from the media query list.
+    mediaSpy = vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: false,
+    } as MediaQueryList)
+    const form = useFormValidation(schema, { name: '' })
+    const alert = document.createElement('p')
+    alert.setAttribute('role', 'alert')
+    alert.textContent = '此项不能为空。'
+    document.body.append(alert)
+
+    expect(await form.validate()).toBe(false)
+
+    expect(mediaSpy).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)')
+    expect(scrollSpy).toHaveBeenCalledTimes(1)
+    expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
+  })
+
+  it('scrolls instantly when reduced motion is requested', async () => {
+    scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView')
+    // SAFETY: the component reads only `matches` from the media query list.
+    mediaSpy = vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: true,
+    } as MediaQueryList)
     const form = useFormValidation(schema, { name: '' })
     const alert = document.createElement('p')
     alert.setAttribute('role', 'alert')
@@ -66,7 +92,7 @@ describe('useFormValidation scroll to first error', () => {
     expect(await form.validate()).toBe(false)
 
     expect(scrollSpy).toHaveBeenCalledTimes(1)
-    expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' })
+    expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'auto', block: 'center' })
   })
 
   it('does not scroll on success or on validateField()', async () => {

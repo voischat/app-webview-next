@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useDark } from '@vueuse/core'
 import { computed, onErrorCaptured, shallowRef, watch } from 'vue'
-import { RouterView } from 'vue-router'
+import { RouterView, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '~/components/AppLayout.vue'
 import ToastHost from '~/components/ToastHost.vue'
 import { useLangQuery } from '~/composables/useLangQuery'
 import { usePageParams } from '~/composables/usePageParams'
+import { useRouteEnterAnimation } from '~/composables/useRouteEnterAnimation'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { nativeTheme } from '~/composables/useNativePreferences'
 import { useAccountProfile } from '~/composables/useAccountProfile'
@@ -16,6 +17,8 @@ const { t } = useI18n()
 const isDark = useDark({ storage: sessionStorage })
 usePageParams()
 useAccountProfile()
+const route = useRoute()
+const { routeAnimating } = useRouteEnterAnimation(() => route.path)
 
 function syncThemeColor(dark: boolean): void {
   const meta = document.querySelector('meta[name="theme-color"]')
@@ -65,7 +68,7 @@ onErrorCaptured((err) => {
 </script>
 
 <template>
-  <AppLayout>
+  <AppLayout :class="{ 'route-enter': routeAnimating }">
     <div v-if="error" class="page flex flex-col items-center justify-center p-8">
       <h1 class="text-lg font-bold mb-2">{{ t('error.title') }}</h1>
       <p class="text-body text-text-secondary text-center mb-6">

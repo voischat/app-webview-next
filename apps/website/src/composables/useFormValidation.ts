@@ -10,7 +10,10 @@ import {
 type FormSchema = GenericSchema | GenericSchemaAsync
 
 export function scrollToFirstError(): void {
-  document.querySelector('[role="alert"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+  document
+    .querySelector('[role="alert"]')
+    ?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' })
 }
 
 export function useFormValidation<TSchema extends FormSchema>(

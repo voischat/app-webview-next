@@ -242,10 +242,10 @@ function openExitConfirm(): void {
               </span>
             </div>
 
+            <FormFieldError :message="avatarError" />
             <p class="mt-3 text-small text-text-secondary">
               {{ t('device.groupNumber', { number: group.num }) }}
             </p>
-            <FormFieldError :message="avatarError" />
           </section>
 
           <section class="overflow-hidden panel">
