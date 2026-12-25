@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { createApp, h } from 'vue'
+import { createApp, h, nextTick } from 'vue'
 import SWIPE_ROW_SOURCE from './SwipeActionsRow.vue?raw'
 import SwipeActionsRow from './SwipeActionsRow.vue'
 
@@ -123,6 +123,31 @@ describe('SwipeActionsRow', () => {
       'calc(${props.actions.length * ACTION_WIDTH} * var(--ui-unit))',
     )
     expect(SWIPE_ROW_SOURCE).toContain('ACTION_WIDTH * uiScale()')
+  })
+
+  it('hides the action layer until the row is dragged or open', async () => {
+    useClock()
+    const row = mountRows()[0]!
+    const root = row.content.parentElement!
+    expect(root.querySelector('.swipe-actions')).not.toBeNull()
+    expect(root.classList.contains('swipe-row-open')).toBe(false)
+    expect(root.classList.contains('swipe-row-dragging')).toBe(false)
+    expect(SWIPE_ROW_SOURCE).toContain(
+      '.swipe-row:not(.swipe-row-open):not(.swipe-row-dragging) .swipe-actions',
+    )
+
+    vi.spyOn(row.content, 'setPointerCapture').mockImplementation(() => {})
+    const pointerId = 1
+    row.content.dispatchEvent(
+      pointerEvent('pointerdown', { pointerId, clientX: 100, clientY: 100 }),
+    )
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId, clientX: 70, clientY: 100 }))
+    await nextTick()
+    expect(root.classList.contains('swipe-row-dragging')).toBe(true)
+    window.dispatchEvent(pointerEvent('pointerup', { pointerId }))
+    await flush()
+    expect(root.classList.contains('swipe-row-dragging')).toBe(false)
+    expect(root.classList.contains('swipe-row-open')).toBe(true)
   })
 
   it('keeps the action buttons in the DOM and keyboard focusable with labels', () => {

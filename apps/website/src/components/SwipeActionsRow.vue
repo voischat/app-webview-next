@@ -27,6 +27,7 @@ const RUBBER_BAND_FACTOR = 0.55
 
 const revealVar = computed(() => `calc(${props.actions.length * ACTION_WIDTH} * var(--ui-unit))`)
 const open = shallowRef(false)
+const dragging = shallowRef(false)
 
 const root = useTemplateRef<HTMLElement>('root')
 const content = useTemplateRef<HTMLElement>('content')
@@ -114,6 +115,7 @@ function onPointerMove(event: PointerEvent): void {
     locked = Math.abs(dx) >= Math.abs(dy) ? 'h' : 'v'
     moved = locked === 'h'
     if (locked === 'v') return
+    dragging.value = true
     sampleX = event.clientX
     sampleTime = performance.now()
   }
@@ -133,6 +135,7 @@ function endDrag(event: PointerEvent): void {
   if (event.pointerId !== activePointerId) return
   removeDragListeners()
   activePointerId = null
+  dragging.value = false
   const element = content.value
   if (element) {
     element.style.transition = ''
@@ -183,10 +186,14 @@ onUnmounted(() => {
   <div
     ref="root"
     class="swipe-row h-full relative overflow-hidden"
-    :class="{ 'swipe-row-open': open }"
+    :class="{ 'swipe-row-open': open, 'swipe-row-dragging': dragging }"
     :style="{ '--swipe-reveal': revealVar }"
   >
-    <div ref="actions" class="absolute inset-y-0 right-0 flex" :style="{ width: revealVar }">
+    <div
+      ref="actions"
+      class="swipe-actions absolute inset-y-0 right-0 flex"
+      :style="{ width: revealVar }"
+    >
       <button
         v-for="action in actions"
         :key="action.label"
@@ -222,8 +229,15 @@ onUnmounted(() => {
 .swipe-row-open .swipe-content {
   transform: translateX(calc(-1 * var(--swipe-reveal)));
 }
+.swipe-actions {
+  transition: opacity 150ms var(--ease-out);
+}
+.swipe-row:not(.swipe-row-open):not(.swipe-row-dragging) .swipe-actions {
+  opacity: 0;
+}
 @media (prefers-reduced-motion: reduce) {
-  .swipe-content {
+  .swipe-content,
+  .swipe-actions {
     transition: none;
   }
 }
