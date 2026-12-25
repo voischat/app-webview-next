@@ -2,7 +2,7 @@
 
 This directory is the maintained source for verifying the user-facing behavior of the VOIS WebView (`apps/website`). Read this index before driving, then use the matching feature file as the recipe.
 
-Fourteen features are mapped, covering every route under `src/pages` except `playground` (dev-only). The map is a seed, not a sentence-by-sentence audit of the app.
+Fifteen features are mapped, covering every route under `src/pages` except `playground` (dev-only). The map is a seed, not a sentence-by-sentence audit of the app.
 
 ## Baseline preconditions
 
@@ -61,10 +61,12 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Device groups](./device-groups.md) — created and joined groups, group detail, members, and the add/search entries.
 - [Device contacts](./device-contacts.md) — the contact list, both add flows, and the emergency-contact (SOS) list.
 - [Device location](./device-location.md) — the location/fence map, the track map, and the reporting-frequency setting.
-- [Device recharge](./device-recharge.md) — the devices due for renewal, the selection total, and the recharge records.
+- [Device recharge](./device-recharge.md) — the devices due for renewal, the confirm and pay states, and the recharge records.
 - [Device reminders](./device-reminders.md) — the reminder list, its empty state, and the new-reminder form.
 - [Translation settings](./translation-settings.md) — the three settings lists, one friend's detail, group member settings, and multi-translation.
 - [Account switching](./account-switching.md) — the home account list and the external-account login form.
 - [Help and feedback](./help-and-feedback.md) — the help index, the help guide, and the feedback/report forms.
 - [Report](./report.md) — reporting a user or a group from where native launches it.
 - [Bluetooth activation](./bluetooth-activation.md) — the QR sheet and the activation page a scanned code opens.
+- [Chat](./chat.md) — the chat session list, a conversation's bubbles, sending text, and push-to-talk.
+- [Feature support](./feature-support.md) — the feature-probe page, its simulated banner, and the debug override controls.

@@ -1,62 +1,41 @@
 # Chat（设备聊天页）
 
-Routes: `#/chat`（会话列表）, `#/chat/session?sessionId=…&sessionType=…`（聊天页）.
-Entry kind: **URL-only** — both routes render, but nothing in this app links them and
-no native entry points at them yet. Lane doc: `docs/engineering/device-chat-parts.md`.
+Routes: `#/chat`（会话列表） and `#/chat/session?sessionId=…&sessionType=…`（聊天页）. Behavior comes from `@vois/weila-sdk-ui` `./parts`; visuals are local. The chat SDK logs in as the fixed debug account in dev/debug builds (env `VITE_DEBUG_CHAT_*` from `~/.vois/.env`); production without native-delivered chat credentials renders the controlled 聊天不可用 screen with retry. Lane doc: `docs/engineering/device-chat-parts.md`.
 
-Behavior comes from `@vois/weila-sdk-ui` `./parts`; visuals are local. The chat SDK
-logs in as the fixed debug account in dev/debug builds (env `VITE_DEBUG_CHAT_*` from
-`~/.vois/.env`); production without native-delivered chat credentials renders the
-controlled 聊天不可用 screen with retry.
+## Sub-features
 
-## Preconditions
+- `chat-list` is `#/chat` (title 消息): rows sorted most-recent-first, each a flat row (no card border) with a 48px avatar, bold name, right-aligned time (today `HH:MM` with no 今天 prefix, 昨天, or `yy/M/d`), a second-line preview, and a right-aligned unread badge (accent pill, `99+` capped, hidden at 0). An invalid session row is dimmed (opacity 60%) and carries the 已失效 badge. Rows enter with a staggered blur-to-clear reveal (reduced motion: opacity fade). Long-press (~500ms) shows a red fill sweeping across the row and opens the delete confirm 删除该会话？; there is no trash button. Empty list renders 暂无频道.
+- `chat-session` opens a conversation: the header shows the session avatar and name; history bubbles render (self right on accent green, others left on gray; group sessions add the sender avatar and name above received bubbles only, the name line reserved even when empty); centered time separators appear after >5-minute gaps; the audio bubble shows an outlined play circle, waveform bars that fill with playback progress, the real duration `N"`, and an animated wave only while playing. Newly arriving messages fade/slide in (reduced motion: fade only). Received messages above the entry-time `readMsgId` watermark carry a 新消息 label under the bubble. A `lastMsgData` without a usable timestamp renders no time (never an epoch date).
+- `chat-send` types in the composer (`输入消息…`) and sends with Enter or the paper-plane 发送 button; the composer also carries 发送图片 / 发送文件 icon buttons that open the image and file pickers. Enter during IME composition is ignored (it commits the composition, not the message). A failed send toasts 消息发送失败。; a blocked send toasts 当前无法发送。.
+- `chat-ptt` is the floating mic FAB above the composer's right side: pointer-down flips it to 松开发送 (a static danger fill), pointer-up back to 按住说话. Denied mic surfaces the error toast through the part's `onError`. When audio is unavailable the FAB is disabled and a notice above the composer reads 当前设备不支持语音。; playback of an already received voice bubble has no such disabled state.
+- `chat-theme` is `?theme=dark`, which rides the debug page params; both pages render the dark token set with no light leakage.
 
-- Baseline preconditions from the README, plus the chat seat: the SDK takes one
-  WebSocket session per account, and a second login kicks the first (global seat
-  kick). Close other chat pages on the same account before driving.
-- Chat data is account-bound: the debug account's session list is whatever the
-  chat server holds for 疯狂星期五 (12679166 / 1541034). An empty list is a valid
-  state, not a failure — the capture's `[MOD:session] 会话列表:` line is the truth.
+## How to get to it (user POV)
 
-## Journeys
+- In-app link: home row 消息 → `#/chat`.
+- URL-only: `#/chat/session?sessionId=<id>&sessionType=<type>` — nothing links it and no native entry points at it yet.
+- Deep load `#/chat` directly.
 
-1. **List render.** `http://localhost:3021/#/chat` → title 消息; rows sorted most-recent-first,
-   each a flat row (no card border): 48px avatar, bold name, right-aligned time (今天 HH:MM /
-   昨天 / yy/M/d), second line preview with a right-aligned unread badge (accent pill, 99+
-   capped, hidden at 0). Long-press (~500ms) opens the delete confirm; there is no trash
-   button. SDK labels come from `translateWeilaUi`; row strings from the app `chat.*` locale
-   namespace. Empty list renders 暂无频道.
-2. **Open a session.** Click a row → `/chat/session` for that id; header shows the session
-   avatar and name; history bubbles render (self right on accent green, others left on
-   gray; group sessions add sender avatar + name above received bubbles only); centered
-   time separators appear after >5-minute gaps; the audio bubble shows an outlined play
-   circle, waveform bars, and the real duration `N"` (elapsed/total clock while playing).
-   Received messages above the entry-time `readMsgId` watermark carry a 新消息 label under
-   the bubble. A `lastMsgData` without a usable timestamp renders no time (never an epoch
-   date).3. **Send text.** Type in the composer, press Enter or the paper-plane button → the bubble
-   lands in the list. Side effect in the capture: `[MOD:session] 发送消息成功,返回结果id: …`.
-   The gate sequence is check → clear → send; the composer clears before the send
-   resolves.
-4. **PTT hold.** Pointer-down on the floating mic FAB above the composer's right side flips
-   it to 松开发送 (recording, danger-tinted pulse), pointer-up back to 按住说话. Desktop
-   browsers raise a real mic permission prompt on first use; `--use-fake-device-for-media-stream`
-   covers it in scripted runs. Denied mic surfaces the error toast through the part's
-   `onError`.
-5. **Dark theme.** `?theme=dark` rides the debug page params; both pages render the
-   dark token set with no light leakage.
+## Driving it with ego-browser
+
+Preconditions:
+
+- Baseline preconditions from the README, plus the chat seat: the SDK takes one WebSocket session per account, and a second login kicks the first (global seat kick). Close other chat pages on the same account before driving.
+- Chat data is account-bound: the debug account's session list is whatever the chat server holds for 疯狂星期五 (12679166 / 1541034). An empty list is a valid state, not a failure — the capture's `[MOD:session] 会话列表:` line is the truth.
+- SDK labels come from `translateWeilaUi`; row strings come from the app `chat.*` locale namespace.
+
+- **List render.** From `#/` choose 消息 (or run `await page.goto("http://localhost:3021/#/chat")`): the title reads 消息 and the rows match the capture's session list order.
+- **Open a session.** Click a row → `/chat/session` for that id; the header shows the session avatar and name and the history bubbles render.
+- **Send text.** Type in the composer, press Enter or the paper-plane button → the bubble lands in the list. Side effect in the capture: `[MOD:session] 发送消息成功,返回结果id: …`. The gate sequence is check → clear → send; the composer clears before the send resolves.
+- **PTT hold.** Pointer-down on the floating mic FAB (`aria-label="按住说话"`) flips it to 松开发送; pointer-up back to 按住说话. Desktop browsers raise a real mic permission prompt on first use; `--use-fake-device-for-media-stream` covers it in scripted runs.
+- **Dark theme.** Append `?theme=dark`; both pages render the dark token set with no light leakage.
+- **Proof.** Write `apps/website/.tmp/verify/chat/list.aria.txt`, `session.aria.txt`, and the captured `[MOD:session]` line; never copy credentials or auth parameters.
 
 ## Gotchas
 
-- The audio floor is Chrome 74 (SDK worklets ship class fields; `addModule` fails
-  with AbortError on 70–73). PTT and audio playback degrade to a disabled state
-  with a reason line; text chat is unaffected.
-- `weila_login` needs `{ md5: true }` for the WebSocket gateway — a plaintext
-  password answers 105 账号或密码错误 regardless of correctness.
-- Parts' `getCore` must read a reactive source. A plain module variable makes every
-  part's `watch(getCore, { immediate: true })` run once with core null and never
-  again — the singleton exposes the core through a `shallowRef`.
-- Running tests that touch the parts from the repo root loads the root config and
-  bypasses the website `test` block (sdk-ui inline + core mock) — run them from
-  `apps/website`.
-- The pinned sdk-ui 0.2.0 needs the local `dbEnum` patch; drop it when work ships a
-  core release containing the export.
+- The audio floor is Chrome 74 (SDK worklets ship class fields; `addModule` fails with AbortError on 70–73). PTT degrades to a disabled FAB with the 当前设备不支持语音。 notice; text chat is unaffected.
+- `weila_login` needs `{ md5: true }` for the WebSocket gateway — a plaintext password answers 105 账号或密码错误 regardless of correctness.
+- Parts' `getCore` must read a reactive source. A plain module variable makes every part's `watch(getCore, { immediate: true })` run once with core null and never again — the singleton exposes the core through a `shallowRef`.
+- Running tests that touch the parts from the repo root loads the root config and bypasses the website `test` block (sdk-ui inline + core mock) — run them from `apps/website`.
+- The pinned sdk-ui 0.2.0 needs the local `dbEnum` patch; drop it when work ships a core release containing the export.
+- Failures toast at the bottom: 删除会话失败。 (list delete), 语音发送失败。 (PTT), 消息发送失败。 / 当前无法发送。 (send).
