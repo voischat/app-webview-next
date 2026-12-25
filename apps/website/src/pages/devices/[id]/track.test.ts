@@ -38,6 +38,8 @@ const apiMocks = vi.hoisted(() => ({
   getDeviceFence: vi.fn(),
   setDeviceFence: vi.fn(),
   deleteDeviceFence: vi.fn(),
+  getDeviceTrackMode: vi.fn(),
+  setDeviceTrackMode: vi.fn(),
 }))
 
 vi.mock('~/api/device', () => apiMocks)
@@ -196,6 +198,7 @@ async function mountTrack(
     apiMocks.getDeviceRealtimeLocation.mockResolvedValue(TRACK.at(-1) ?? null)
   }
   apiMocks.getRecentTrackPoint.mockResolvedValue(options.fallbackFix ?? null)
+  apiMocks.getDeviceTrackMode.mockResolvedValue('high')
   locationSource.current = options.source ?? createFakeLocationSource(FIX)
   mounted = await mountPage(TrackPage, {
     path: '/devices/:id/track',
@@ -507,6 +510,105 @@ describe('track page location wiring', () => {
     expect(openExternalUrlMock).toHaveBeenCalledWith(
       'https://uri.amap.com/navigation?to=114.060500,22.647500&from=114.061000,22.648000&mode=car&policy=0&src=vois-webview&callnative=0',
     )
+  })
+})
+
+function dialogWithTitle(title: string): HTMLElement | null {
+  return (
+    [...document.querySelectorAll<HTMLElement>('[data-slot="dialog-content"]')].find(
+      (content) =>
+        content.querySelector('[data-slot="dialog-title"]')?.textContent?.trim() === title,
+    ) ?? null
+  )
+}
+
+function dialogButton(dialog: HTMLElement, label: string): HTMLButtonElement {
+  const button = [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(
+    (element) => element.textContent?.trim() === label,
+  )
+  if (!button) throw new Error(`${label} button is missing`)
+  return button
+}
+
+async function cancelDialog(title: string): Promise<void> {
+  const dialog = dialogWithTitle(title)
+  if (!dialog) throw new Error(`${title} dialog is missing`)
+  dialogButton(dialog, 'Cancel').click()
+  await flush()
+}
+
+describe('track page header date button', () => {
+  it('merges the date label and calendar icon into one select-date button', async () => {
+    await mountTrack()
+
+    const now = new Date()
+    const buttons = [
+      ...(mounted?.host.querySelectorAll<HTMLButtonElement>('button[aria-label="Select date"]') ??
+        []),
+    ]
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]?.textContent?.trim()).toBe(`${now.getMonth() + 1}/${now.getDate()}`)
+    expect(buttons[0]?.querySelector('.i-ph-calendar-blank')).not.toBeNull()
+    expect(mounted?.host.querySelector('p.bottom-6')).toBeNull()
+  })
+
+  it('reopens the calendar from the header button after cancelling', async () => {
+    await mountTrack()
+
+    await cancelDialog('Select date')
+    expect(dialogWithTitle('Select date')).toBeNull()
+
+    mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="Select date"]')?.click()
+    await flush()
+
+    expect(dialogWithTitle('Select date')).not.toBeNull()
+  })
+})
+
+describe('track page rail settings', () => {
+  it('opens the settings modal in place without navigating', async () => {
+    await mountTrack()
+    expect(dialogWithTitle('Track reporting settings')).toBeNull()
+
+    const button = mounted?.host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Track reporting settings"]',
+    )
+    expect(button).not.toBeNull()
+    expect(button?.getAttribute('aria-haspopup')).toBe('dialog')
+    button?.click()
+    await flush()
+    await flush()
+
+    expect(mounted?.router.currentRoute.value.path).toBe('/devices/1848581/track')
+    const dialog = dialogWithTitle('Track reporting settings')
+    expect(dialog).not.toBeNull()
+    expect(dialog?.querySelector('[role="radiogroup"]')).not.toBeNull()
+    expect(apiMocks.getDeviceTrackMode).toHaveBeenCalledWith(1848581)
+  })
+
+  it('closes from the cancel button and mounts a fresh modal when reopened', async () => {
+    await mountTrack()
+
+    mounted?.host
+      .querySelector<HTMLButtonElement>('button[aria-label="Track reporting settings"]')
+      ?.click()
+    await flush()
+    await flush()
+    expect(apiMocks.getDeviceTrackMode).toHaveBeenCalledTimes(1)
+
+    await cancelDialog('Track reporting settings')
+    expect(dialogWithTitle('Track reporting settings')).toBeNull()
+
+    mounted?.host
+      .querySelector<HTMLButtonElement>('button[aria-label="Track reporting settings"]')
+      ?.click()
+    await flush()
+    await flush()
+
+    expect(dialogWithTitle('Track reporting settings')).not.toBeNull()
+    expect(
+      dialogWithTitle('Track reporting settings')?.querySelector('[role="radiogroup"]'),
+    ).not.toBeNull()
   })
 })
 
