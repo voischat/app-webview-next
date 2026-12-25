@@ -202,17 +202,21 @@ export const terminalHasNoPendingBegin = (): boolean =>
 
 export const retriesBounded = (): boolean => startRetries <= 3 && permissionWaitRetries <= 12
 
-/** @always */
-export const deniedUnsupportedSticky = (before: { status: Status; taps: number }): boolean =>
+const deniedUnsupportedSticky = (before: { status: Status; taps: number }): boolean =>
   (before.status !== 'denied' && before.status !== 'unsupported') ||
   taps > before.taps ||
   (status !== 'starting' && status !== 'tracking')
 
-/** @always */
-export const pointTimeNeverDecreases = (before: { pointTime: null | 0 | 1 }): boolean =>
+const pointTimeNeverDecreases = (before: { pointTime: null | 0 | 1 }): boolean =>
   pointTime === before.pointTime ||
   (before.pointTime === null && pointTime !== null) ||
   (pointTime !== null && before.pointTime !== null && pointTime >= before.pointTime)
+
+type BeforeState = { status: Status; taps: number; pointTime: null | 0 | 1 }
+
+/** @always */
+export const safetyStepProperties = (before: BeforeState): boolean =>
+  deniedUnsupportedSticky(before) && pointTimeNeverDecreases(before)
 
 /** @constraint */
 export const small = (): boolean =>

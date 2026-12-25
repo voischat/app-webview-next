@@ -34,7 +34,11 @@ Invariants (checked in every state):
   center with the stored center.
 - `typeOk` — every state variable stays in its declared domain.
 
-Step properties (`@always`, checked on every step):
+Step properties (`@always`, checked on every step). They are helper functions
+combined into one exported `fenceStepProperties`: tla-ts evaluates each exported
+`@always` through its JS-semantics step check on every successor, so one export
+pays that cost once while all six checks still run. The helpers keep their
+names:
 
 - `cancelRestoresStoredFields` — cancel with a stored fence returns `editing` to false and
   restores radius, name, and both error flags (:218-229; test `enters the editor from Edit
@@ -146,12 +150,12 @@ Move that commit forward only after confirming the model still describes the cod
 ## Run
 
 ```sh
-pnpm exec tla "verification/fence-editor/FenceEditor.tla.ts" -noTE -workers auto
+pnpm exec tla "verification/fence-editor/FenceEditor.tla.ts" -noTE
 ```
 
-Result (tla-ts 0.0.24, macOS arm64, 2026-12-24): exit 0,
+Result (tla-ts 0.0.24, macOS arm64, 2026-12-25): exit 0,
 239,825 states generated, **22,696 distinct states**, depth 19, 0 states left on queue,
-about 4 minutes. Every property holds.
+about 1 minute (63s standalone, 66s in the parallel suite). Every property holds.
 
 At commit `2e8bdfa` the same model exited 13: `dirtyIsFalseOnlyWhenFormMatchesStored`
 (874 witnesses) and `availableFixSeedsCenter` (18 witnesses) were violated; the other

@@ -48,11 +48,23 @@ mapping and the models stay comment free outside those directives.
 | `aux-request-state/FormValidation.tla.ts`                | `composables/useFormValidation.ts`                                                         |          37,864 | pass                                               |
 | `renew-payment/RenewPayment.tla`                         | `composables/useWechatRenewPayment.ts` + `bridge/payment-bridge.ts`                        |             116 | pass; TLC replaced by tla-ts, 341 generated states |
 
-`verify.mjs` runs tla-ts with its default single worker: `-workers auto` hits
-an internal `TlaError` on `AccountSession.tla.ts` at 0.0.24. A full run on
-Apple arm64 took about 7 minutes (389s to 451s across runs): 17 tla-ts
-models passed, 7 broken variants were rejected, and 237,486 distinct states
-were explored.
+`verify.mjs` runs one tla-ts child process per model, up to six at a time, and
+keeps tla-ts's default single worker inside each process: `-workers auto` (and
+`-workers 2`) hit an internal `TlaError` on models with object state at 0.0.24.
+On Apple arm64 a full run took 389.5s to 450.7s sequentially, then 201.2s and
+244.1s with the process pool, then 67.4s and 61.6s after combining each model's
+`@always` step properties into a single exported check. Every run passed 17
+tla-ts models and rejected 7 broken variants with the same 237,486 distinct
+states.
+
+The `@always` change matters because tla-ts evaluates every exported `@always`
+through its JS-semantics step check on every generated successor: `FenceEditor`
+had six (about 180s of its 200s) and `RealtimeLocation` two. Combining the
+helpers behind one exported property keeps all checks and the same state graph.
+TypeScript compilation is under 0.4s per model. Wall time is now about a minute,
+bounded by `AccountSession.tla.ts` and `FenceEditor.tla.ts` (about 60s to 66s
+each); `vp run` may replay a cached result when inputs are unchanged, so pass
+`--no-cache` when timing.
 
 Each model folder has a README with its action-to-code mapping, properties,
 bounds, assumptions, and what it leaves out. `aux-request-state` and

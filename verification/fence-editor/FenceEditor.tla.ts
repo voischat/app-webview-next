@@ -271,8 +271,7 @@ export const dirtyIsFalseOnlyWhenFormMatchesStored = () => {
   return !specDirty || codeDirty()
 }
 
-/** @always */
-export const cancelRestoresStoredFields = (before: {
+const cancelRestoresStoredFields = (before: {
   pending: Point | null
   center: Point | null
   picked: boolean
@@ -297,18 +296,15 @@ export const cancelRestoresStoredFields = (before: {
     nameError === false &&
     submitError === false)
 
-/** @always */
-export const failedSaveKeepsEditing = (before: { saveInflight: boolean; editing: boolean }) =>
+const failedSaveKeepsEditing = (before: { saveInflight: boolean; editing: boolean }) =>
   !(before.saveInflight && saveInflight === false && submitError === true) ||
   editing === before.editing
 
-/** @always */
-export const failedRemoveKeepsDialog = (before: { removeInflight: boolean }) =>
+const failedRemoveKeepsDialog = (before: { removeInflight: boolean }) =>
   !(before.removeInflight && removeInflight === false && removeError === true) ||
   dialogOpen === true
 
-/** @always */
-export const successfulSaveEchoesStored = (before: {
+const successfulSaveEchoesStored = (before: {
   saveInflight: boolean
   saveSettled: number
   savePayload: { center: Point; radius: Radius; name: Name } | null
@@ -333,8 +329,7 @@ export const successfulSaveEchoesStored = (before: {
   )
 }
 
-/** @always */
-export const fixCannotStealCommittedCenter = (before: {
+const fixCannotStealCommittedCenter = (before: {
   lastFix: Point | null
   picked: boolean
   pending: Point | null
@@ -344,8 +339,7 @@ export const fixCannotStealCommittedCenter = (before: {
   !(before.picked || before.pending !== null) ||
   center === before.center
 
-/** @always */
-export const availableFixSeedsCenter = (before: {
+const availableFixSeedsCenter = (before: {
   lastFix: Point | null
   hasFence: boolean
   queryStatus: QueryStatus
@@ -360,6 +354,30 @@ export const availableFixSeedsCenter = (before: {
   before.pending !== null ||
   before.center !== null ||
   center === lastFix
+
+type BeforeState = {
+  pending: Point | null
+  center: Point | null
+  picked: boolean
+  hasFence: boolean
+  saveInflight: boolean
+  saveStarted: number
+  editing: boolean
+  removeInflight: boolean
+  saveSettled: number
+  savePayload: { center: Point; radius: Radius; name: Name } | null
+  lastFix: Point | null
+  queryStatus: QueryStatus
+}
+
+/** @always */
+export const fenceStepProperties = (before: BeforeState) =>
+  cancelRestoresStoredFields(before) &&
+  failedSaveKeepsEditing(before) &&
+  failedRemoveKeepsDialog(before) &&
+  successfulSaveEchoesStored(before) &&
+  fixCannotStealCommittedCenter(before) &&
+  availableFixSeedsCenter(before)
 
 /** @constraint */
 export const bounded = () => saveStarted < 2 && removeStarted < 2

@@ -64,16 +64,20 @@ composable's refs/variables 1:1. Model-specific encodings:
 
 ## Properties and why each must hold
 
-| Property                            | Statement                                                         | Why (tests / docs)                                                                                                                                                                                                             |
-| ----------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `noTrackingWithoutStartOk`          | `tracking` implies a begin-ok of the current generation           | `tracking` is written only at `:345`; a session without a successful start must never report tracking (test `opens a session with the defaults`, `useRealtimeLocation.test.ts:163`; test `stops after a native 1001…`, `:256`) |
-| `singlePollTimer`                   | at most one armed handle on the pollTimer slot                    | one poll chain is the design (each reschedule replaces its own fired handle, `:293`); a second armed handle means a duplicate poll loop calling `get-location` every interval                                                  |
-| `singleRenewTimer`                  | at most one armed renew handle                                    | `scheduleRenewal` is called once per begin-ok (`:346`) and once per renew-ok (`:273`), each replacing its own fired handle; a second armed handle means a duplicated renewal loop calling `start-location` every ~24 s         |
-| `stoppedReleasesTimers`             | `!running` implies no armed timers                                | `stop()`/halt paths call `release()` (`:364`, `:283`, `:313`, `:336`) which must clear the loops (test `stops polling for good once stop clears the timers`, `test.ts:343`; test `calls stop at every halt`, `:669`)           |
-| `terminalHasNoPendingBegin`         | `denied`/`error` implies no fresh begin start in flight           | a terminal status produced while the current session's own start is unanswered can only come from stale evidence of a dead session                                                                                             |
-| `retriesBounded`                    | `startRetries ≤ 3`, `permissionWaitRetries ≤ 12`                  | the guards at `:324`/`:329` must exist so a failing bridge cannot retry forever (test `revives from the error state`, `test.ts:324`)                                                                                           |
-| `deniedUnsupportedSticky` (@always) | from `denied`/`unsupported` only an explicit user tap may restart | the visible handler must skip these statuses (`:373`; test `skips the refocus round after a denial`, `test.ts:281`)                                                                                                            |
-| `pointTimeNeverDecreases` (@always) | point time never goes backwards, point never cleared              | the write guard `fix.time >= point.time` (`:288`) and "keeps the newest fix" (test `test.ts:192`)                                                                                                                              |
+| Property                                   | Statement                                                         | Why (tests / docs)                                                                                                                                                                                                             |
+| ------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `noTrackingWithoutStartOk`                 | `tracking` implies a begin-ok of the current generation           | `tracking` is written only at `:345`; a session without a successful start must never report tracking (test `opens a session with the defaults`, `useRealtimeLocation.test.ts:163`; test `stops after a native 1001…`, `:256`) |
+| `singlePollTimer`                          | at most one armed handle on the pollTimer slot                    | one poll chain is the design (each reschedule replaces its own fired handle, `:293`); a second armed handle means a duplicate poll loop calling `get-location` every interval                                                  |
+| `singleRenewTimer`                         | at most one armed renew handle                                    | `scheduleRenewal` is called once per begin-ok (`:346`) and once per renew-ok (`:273`), each replacing its own fired handle; a second armed handle means a duplicated renewal loop calling `start-location` every ~24 s         |
+| `stoppedReleasesTimers`                    | `!running` implies no armed timers                                | `stop()`/halt paths call `release()` (`:364`, `:283`, `:313`, `:336`) which must clear the loops (test `stops polling for good once stop clears the timers`, `test.ts:343`; test `calls stop at every halt`, `:669`)           |
+| `terminalHasNoPendingBegin`                | `denied`/`error` implies no fresh begin start in flight           | a terminal status produced while the current session's own start is unanswered can only come from stale evidence of a dead session                                                                                             |
+| `retriesBounded`                           | `startRetries ≤ 3`, `permissionWaitRetries ≤ 12`                  | the guards at `:324`/`:329` must exist so a failing bridge cannot retry forever (test `revives from the error state`, `test.ts:324`)                                                                                           |
+| `deniedUnsupportedSticky` (@always helper) | from `denied`/`unsupported` only an explicit user tap may restart | the visible handler must skip these statuses (`:373`; test `skips the refocus round after a denial`, `test.ts:281`)                                                                                                            |
+| `pointTimeNeverDecreases` (@always helper) | point time never goes backwards, point never cleared              | the write guard `fix.time >= point.time` (`:288`) and "keeps the newest fix" (test `test.ts:192`)                                                                                                                              |
+
+The two step properties are helpers combined into the single exported `@always`
+property `safetyStepProperties`, so tla-ts's per-successor JS step check runs
+once per transition instead of twice.
 
 ## Bounds and assumptions
 
@@ -112,9 +116,9 @@ composable's refs/variables 1:1. Model-specific encodings:
 pnpm exec tla 'verification/realtime-location/RealtimeLocation.tla.ts' -noTE
 ```
 
-Result (tla-ts 0.0.24, 1 worker, macOS arm64, 2026-12-24): exit 0,
+Result (tla-ts 0.0.24, 1 worker, macOS arm64, 2026-12-25): exit 0,
 147,694 states generated, **16,666 distinct states**, depth 19, 0 states left on queue.
-All eight invariants hold.
+All eight invariants hold (about 50s standalone, 60s in the parallel suite).
 
 At commit `2e8bdfa` the same model exited 12: four invariants were violated
 (`singlePollTimer`, `singleRenewTimer`, `stoppedReleasesTimers`,
