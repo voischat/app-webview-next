@@ -98,15 +98,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     { immediate: true },
   )
 
-  watch(
-    () => state.value.status,
-    (status) => {
-      if (status !== 'success') return
-      editing.value = fence.value == null
-    },
-    { immediate: true },
-  )
-
   const mapCenter = computed(() => center.value ?? deviceMapPoint.value ?? DEFAULT_CENTER)
 
   const shownPoint = computed(() => pending.value ?? center.value)
@@ -298,7 +289,7 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
       data.value.name = ''
       resetErrors()
       submitError.value = ''
-      editing.value = true
+      editing.value = false
       await queryCache.invalidateQueries({ key: ['device-management'] })
       showToast(t('device.fenceDeleted'))
     } catch (error) {

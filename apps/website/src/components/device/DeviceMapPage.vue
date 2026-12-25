@@ -232,7 +232,7 @@ const activeSubject = computed(() => subjectAt(active.value))
 const tabs = computed(() => {
   const list: { key: PanelKey; label: string }[] = [{ key: 'me', label: t('device.myLocation') }]
   if (deviceSubject.value) list.push({ key: 'device', label: deviceSubject.value.label })
-  if (!sharedView.value || editor.fence.value != null) {
+  if (editor.fence.value != null || (!sharedView.value && editor.editing.value)) {
     list.push({ key: 'fence', label: t('device.fenceLocation') })
   }
   if (editor.fence.value && editor.pending.value) {
@@ -500,7 +500,13 @@ function openFenceEdit(): void {
 
 watch(editor.fence, (stored) => {
   if (!stored) {
-    if (selection.value?.key === 'old') selection.value = { key: 'fence' }
+    const key = selection.value?.key
+    if (key === 'fence' || key === 'old') {
+      selection.value = null
+      const subject = subjectAt(defaultSelection.value)
+      if (subject) loadSubjectAddress(subject)
+      scheduleFocus()
+    }
     return
   }
   void editor.showAddress({ lng: stored.lng, lat: stored.lat })
