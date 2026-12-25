@@ -171,24 +171,6 @@ button,
   transition-duration: 150ms;
 }
 
-[data-slot='dialog-content'].track-calendar-sheet {
-  transition:
-    transform 320ms var(--ease-drawer),
-    opacity 200ms var(--ease-out);
-}
-
-[data-slot='dialog-content'].track-calendar-sheet[data-starting-style],
-[data-slot='dialog-content'].track-calendar-sheet[data-ending-style] {
-  opacity: 1;
-  transform: translate(-50%, 100%);
-}
-
-[data-slot='dialog-content'].track-calendar-sheet[data-ending-style] {
-  transition:
-    transform 200ms var(--ease-out),
-    opacity 150ms var(--ease-out);
-}
-
 [data-slot='drawer-content'] {
   transition:
     transform 320ms var(--ease-drawer),
@@ -299,20 +281,6 @@ button,
   [data-slot='dialog-content'][data-starting-style],
   [data-slot='dialog-content'][data-ending-style] {
     transform: none;
-  }
-
-  [data-slot='dialog-content'].track-calendar-sheet {
-    transition: opacity 200ms var(--ease-out);
-  }
-
-  [data-slot='dialog-content'].track-calendar-sheet[data-ending-style] {
-    transition: opacity 150ms var(--ease-out);
-  }
-
-  [data-slot='dialog-content'].track-calendar-sheet[data-starting-style],
-  [data-slot='dialog-content'].track-calendar-sheet[data-ending-style] {
-    opacity: 0;
-    transform: translateX(-50%);
   }
 
   [data-slot='drawer-content'] {

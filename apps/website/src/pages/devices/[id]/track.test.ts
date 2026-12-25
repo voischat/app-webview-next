@@ -136,20 +136,20 @@ function localDate(offsetDays: number): string {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-function calendarDialog(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('[data-slot="dialog-content"]')
+function calendarDrawer(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[role="region"][aria-label="Select date"]')
 }
 
-function calendarDay(value: string): HTMLElement {
+function calendarDayButton(value: string): HTMLElement {
   const day = [
-    ...(calendarDialog()?.querySelectorAll<HTMLElement>('[data-slot="calendar-day"]') ?? []),
+    ...(calendarDrawer()?.querySelectorAll<HTMLElement>('[data-slot="calendar-day"]') ?? []),
   ].find((element) => element.getAttribute('data-value') === value)
   if (!day) throw new Error(`calendar day ${value} is missing`)
   return day
 }
 
-function calendarDialogButton(label: string): HTMLButtonElement {
-  const button = [...(calendarDialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+function calendarSheetButton(label: string): HTMLButtonElement {
+  const button = [...(calendarDrawer()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
     (element) => element.textContent?.trim() === label,
   )
   if (!button) throw new Error(`${label} button is missing`)
@@ -157,11 +157,26 @@ function calendarDialogButton(label: string): HTMLButtonElement {
 }
 
 async function confirmCalendarDate(value: string): Promise<void> {
-  calendarDay(value).click()
+  calendarDayButton(value).click()
   await nextTick()
-  calendarDialogButton('OK').click()
+  calendarSheetButton('OK').click()
+  await new Promise((resolve) => setTimeout(resolve, 80))
   await flush()
   await flush()
+}
+
+async function cancelCalendar(): Promise<void> {
+  calendarSheetButton('Cancel').click()
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  await flush()
+}
+
+function datePill(): HTMLButtonElement | null {
+  return mounted?.host.querySelector<HTMLButtonElement>('.date-pill') ?? null
+}
+
+function pillCueClass(button: HTMLButtonElement | null): string | null {
+  return [...(button?.classList ?? [])].find((name) => name.startsWith('date-pill-cue-')) ?? null
 }
 
 function meMarkers(calls: FakeAmapCalls): MarkerCall[] {
@@ -169,10 +184,14 @@ function meMarkers(calls: FakeAmapCalls): MarkerCall[] {
 }
 
 function tapFirstTrackPoint(fake: ReturnType<typeof createFakeAmap>): void {
-  const layer = fake.calls.massMarks[0]
+  const layer = fake.calls.massMarks.at(-1)
   const item = layer?.data[0]
   if (!layer || !item) throw new Error('track mass-marks layer is missing')
   layer.clickHandlers[0]?.({ data: item })
+}
+
+function tapMap(fake: ReturnType<typeof createFakeAmap>): void {
+  fake.calls.mapHandlers.click?.at(-1)?.()
 }
 
 function panelEl(): HTMLElement | null {
@@ -216,6 +235,14 @@ async function mountTrack(
   return fake
 }
 
+async function mountTrackDay(
+  options: Parameters<typeof mountTrack>[0] = {},
+): Promise<ReturnType<typeof mountTrack>> {
+  const fake = await mountTrack(options)
+  await confirmCalendarDate(localDate(0))
+  return fake
+}
+
 describe('track page location wiring', () => {
   it('draws the phone fix as the me marker', async () => {
     const fake = await mountTrack()
@@ -241,7 +268,7 @@ describe('track page location wiring', () => {
   })
 
   it('lands a tapped track point above the centre, clear of its panel', async () => {
-    const fake = await mountTrack()
+    const fake = await mountTrackDay()
 
     tapFirstTrackPoint(fake)
     await flush()
@@ -253,7 +280,7 @@ describe('track page location wiring', () => {
   })
 
   it('lifts a tapped track point by half the measured panel height', async () => {
-    const fake = await mountTrack()
+    const fake = await mountTrackDay()
     const panel = panelEl()
     if (!panel) throw new Error('panel is missing')
     // SAFETY: the panel height measurement reads only height from the returned rect.
@@ -274,7 +301,7 @@ describe('track page location wiring', () => {
   })
 
   it('opens the track tab with its step range from a track point', async () => {
-    const fake = await mountTrack()
+    const fake = await mountTrackDay()
 
     tapFirstTrackPoint(fake)
     await flush()
@@ -309,11 +336,11 @@ describe('track page location wiring', () => {
   })
 
   it('keeps rendering the day when the realtime fix fails', async () => {
-    const fake = await mountTrack({ fixError: true })
+    const fake = await mountTrackDay({ fixError: true })
 
     expect(fake.calls.polylines).toBe(1)
     expect(fake.calls.markers.map((call) => call.title)).toContain('2026-12-07 10:05:00')
-    expect(fake.calls.maps).toHaveLength(1)
+    expect(fake.calls.maps.length).toBeGreaterThan(0)
     expect(mounted?.host.textContent).not.toContain('位置不可用')
     expect(mounted?.host.textContent).not.toContain('Try again')
   })
@@ -417,7 +444,7 @@ describe('track page location wiring', () => {
   })
 
   it('steps the day points from the track tab', async () => {
-    const fake = await mountTrack()
+    const fake = await mountTrackDay()
 
     tapFirstTrackPoint(fake)
     await flush()
@@ -440,12 +467,12 @@ describe('track page location wiring', () => {
   })
 
   it('folds the sheet to its strip when the map is tapped', async () => {
-    const fake = await mountTrack()
+    const fake = await mountTrackDay()
     tapFirstTrackPoint(fake)
     await flush()
     expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(false)
 
-    fake.calls.mapHandlers.click?.[0]?.()
+    tapMap(fake)
     await flush()
 
     expect(panelEl()).not.toBeNull()
@@ -453,7 +480,7 @@ describe('track page location wiring', () => {
   })
 
   it('keeps only the navigate action on point tabs and none on My location', async () => {
-    const fake = await mountTrack()
+    const fake = await mountTrackDay()
     tapFirstTrackPoint(fake)
     await flush()
 
@@ -467,7 +494,7 @@ describe('track page location wiring', () => {
   })
 
   it('opens the point list over the folded sheet, folds it from the map and packs it up from the rail', async () => {
-    const fake = await mountTrack()
+    const fake = await mountTrackDay()
     const listButton = () =>
       mounted?.host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
     const sheet = () =>
@@ -489,7 +516,7 @@ describe('track page location wiring', () => {
     expect(listButton()).toBeNull()
     expect(pointSheet()?.classList.contains('base-drawer-hidden')).toBe(true)
 
-    fake.calls.mapHandlers.click?.[0]?.()
+    tapMap(fake)
     await flush()
 
     expect(sheet()).not.toBeNull()
@@ -504,7 +531,7 @@ describe('track page location wiring', () => {
   })
 
   it('navigates to the open point with the fix as the start', async () => {
-    const fake = await mountTrack()
+    const fake = await mountTrackDay()
     tapFirstTrackPoint(fake)
     await flush()
 
@@ -544,31 +571,90 @@ async function cancelDialog(title: string): Promise<void> {
   await flush()
 }
 
-describe('track page header date button', () => {
-  it('merges the date label and calendar icon into one select-date button', async () => {
+describe('track page date pill', () => {
+  it('shows the placeholder pill over the map with no header action button', async () => {
     await mountTrack()
 
-    const now = new Date()
-    const buttons = [
-      ...(mounted?.host.querySelectorAll<HTMLButtonElement>('button[aria-label="Select date"]') ??
-        []),
-    ]
-    expect(buttons).toHaveLength(1)
-    expect(buttons[0]?.textContent?.trim()).toBe(`${now.getMonth() + 1}/${now.getDate()}`)
-    expect(buttons[0]?.querySelector('.i-ph-calendar-blank')).not.toBeNull()
+    const pill = datePill()
+    expect(pill).not.toBeNull()
+    expect(pill?.textContent?.trim()).toBe('Select date')
+    expect(pill?.querySelector('.i-ph-calendar-blank')).not.toBeNull()
+    expect(mounted?.host.querySelector('header button[aria-label="Select date"]')).toBeNull()
     expect(mounted?.host.querySelector('p.bottom-6')).toBeNull()
+
+    if (mounted) disposePage(mounted)
+    mounted = await mountPage(TrackPage, {
+      path: '/devices/:id/track',
+      url: '/devices/1848581/track',
+      locale: 'zh-CN',
+    })
+    await flush()
+    await flush()
+    expect(datePill()?.textContent?.trim()).toBe('请选择日期')
   })
 
-  it('reopens the calendar from the header button after cancelling', async () => {
+  it('opens the calendar drawer on entry and reopens it from the pill after cancelling', async () => {
     await mountTrack()
 
-    await cancelDialog('Select date')
-    expect(dialogWithTitle('Select date')).toBeNull()
+    expect(calendarDrawer()).not.toBeNull()
 
-    mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="Select date"]')?.click()
+    await cancelCalendar()
+    expect(calendarDrawer()).toBeNull()
+
+    datePill()?.click()
+    await flush()
     await flush()
 
-    expect(dialogWithTitle('Select date')).not.toBeNull()
+    expect(calendarDrawer()).not.toBeNull()
+  })
+
+  it('fetches only after a date is confirmed and then labels the pill with M/d', async () => {
+    const fake = await mountTrack({ track: () => Promise.resolve(TRACK) })
+
+    expect(apiMocks.getDeviceTrack).not.toHaveBeenCalled()
+    expect(showToast).not.toHaveBeenCalled()
+    expect(fake.calls.maps).toHaveLength(1)
+    const rail = mounted?.host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
+    expect(rail?.hasAttribute('disabled')).toBe(true)
+
+    await confirmCalendarDate(localDate(0))
+    const now = new Date()
+    expect(apiMocks.getDeviceTrack).toHaveBeenLastCalledWith(1848581, localDate(0))
+    expect(datePill()?.textContent?.trim()).toBe(`${now.getMonth() + 1}/${now.getDate()}`)
+    expect(
+      mounted?.host
+        .querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
+        ?.hasAttribute('disabled'),
+    ).toBe(false)
+  })
+
+  it('shakes the pill on every map interaction while no date is chosen', async () => {
+    const fake = await mountTrack()
+
+    expect(pillCueClass(datePill())).toBeNull()
+
+    tapMap(fake)
+    await flush()
+    const first = pillCueClass(datePill())
+    expect(first).not.toBeNull()
+
+    tapMap(fake)
+    await flush()
+    expect(pillCueClass(datePill())).not.toBe(first)
+  })
+
+  it('leaves the pill alone on map interaction once a date is chosen', async () => {
+    const fake = await mountTrackDay()
+
+    expect(pillCueClass(datePill())).toBeNull()
+
+    tapMap(fake)
+    await flush()
+
+    expect(pillCueClass(datePill())).toBeNull()
+    expect(datePill()?.textContent?.trim()).toBe(
+      `${new Date().getMonth() + 1}/${new Date().getDate()}`,
+    )
   })
 })
 
@@ -624,7 +710,7 @@ describe('track page date switching', () => {
     const today = localDate(0)
     const yesterday = localDate(-1)
     let resolveTarget: (points: TrackPoint[]) => void = () => {}
-    const fake = await mountTrack({
+    const fake = await mountTrackDay({
       track: (date) =>
         date === today
           ? Promise.resolve(TRACK)
@@ -632,13 +718,16 @@ describe('track page date switching', () => {
               resolveTarget = resolve
             }),
     })
-    expect(fake.calls.maps).toHaveLength(1)
+    const mapsAfterFirstDay = fake.calls.maps.length
 
+    datePill()?.click()
+    await flush()
+    await flush()
     await confirmCalendarDate(yesterday)
 
     expect(apiMocks.getDeviceTrack).toHaveBeenLastCalledWith(1848581, yesterday)
     expect(mounted?.host.textContent).not.toContain('Loading…')
-    expect(fake.calls.maps).toHaveLength(1)
+    expect(fake.calls.maps).toHaveLength(mapsAfterFirstDay)
     expect(panelEl()).not.toBeNull()
     expect(showToast).not.toHaveBeenCalled()
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getLocalTimeZone, parseDate, today } from '@internationalized/date'
+import { parseDate } from '@internationalized/date'
 import { useQuery } from '@pinia/colada'
 import {
   computed,
@@ -47,8 +47,10 @@ void probeFeatureSupport()
 
 const calendarOpen = shallowRef(true)
 const settingOpen = shallowRef(false)
-const selectedDate = shallowRef(today(getLocalTimeZone()).toString())
+const selectedDate = shallowRef<string | null>(null)
 const awaitingDate = shallowRef<string | null>(null)
+const pillCue = shallowRef(false)
+const pillCueAlt = shallowRef(false)
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
@@ -66,8 +68,10 @@ const deviceFix = deviceRealtime.lastFix
 
 const { state: trackState, refetch: reloadTrack } = useQuery({
   key: () => ['device-management', 'device', 'track', deviceId.value, selectedDate.value],
+  enabled: () => selectedDate.value != null,
   query: () => {
-    if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
+    if (deviceId.value == null || selectedDate.value == null)
+      throw new Error(t('device.invalidDevice'))
     return getDeviceTrack(deviceId.value, selectedDate.value)
   },
   placeholderData: (previousData) => previousData,
@@ -110,6 +114,7 @@ const {
 } = usePointAddress()
 
 const dateLabel = computed(() => {
+  if (selectedDate.value == null) return t('device.selectDatePlaceholder')
   const date = parseDate(selectedDate.value)
   return `${date.month}/${date.day}`
 })
@@ -293,6 +298,13 @@ function collapseSheets(): void {
   else panelCollapsed.value = true
 }
 
+function onMapInteraction(): void {
+  collapseSheets()
+  if (selectedDate.value != null) return
+  pillCue.value = true
+  pillCueAlt.value = !pillCueAlt.value
+}
+
 const selfStatus = useSelfLocationStatus(realtime, t)
 const canRetryRealtime = selfStatus.canRetry
 
@@ -383,20 +395,20 @@ function confirmDate(date: string): void {
 
 <template>
   <div class="page">
-    <PageHeader :title="t('device.trackRecords')">
-      <template #action>
+    <PageHeader :title="t('device.trackRecords')" />
+    <main class="map-viewport">
+      <div class="absolute left-1/2 top-3 z-10 -translate-x-1/2">
         <button
           type="button"
-          class="press h-11 flex min-w-0 items-center space-x-1 rounded-small px-2 text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="date-pill press h-9 flex flex-none items-center space-x-1.5 rounded-full bg-white px-4 text-black shadow-lg focus-visible:ring-2 focus-visible:ring-primary/40"
+          :class="pillCue ? (pillCueAlt ? 'date-pill-cue-b' : 'date-pill-cue-a') : null"
           :aria-label="t('device.selectDate')"
           @click="calendarOpen = true"
         >
+          <span class="i-ph-calendar-blank flex-none" aria-hidden="true" />
           <span class="truncate text-2nd-body font-medium">{{ dateLabel }}</span>
-          <span class="i-ph-calendar-blank flex-none text-title" aria-hidden="true" />
         </button>
-      </template>
-    </PageHeader>
-    <main class="map-viewport">
+      </div>
       <div v-if="!sheetExpanded" class="absolute right-4 top-14 z-20 flex flex-col space-y-3">
         <MapRailButton
           icon="i-ph-list-dashes"
@@ -417,7 +429,12 @@ function confirmDate(date: string): void {
         />
       </div>
 
-      <QueryState :status="trackState.status" :error="trackState.error" @retry="reloadTrack()">
+      <QueryState
+        :status="trackState.status"
+        :error="trackState.error"
+        :optional="selectedDate == null"
+        @retry="reloadTrack()"
+      >
         <MapCanvas
           :center="center"
           :marker="recent"
@@ -432,7 +449,7 @@ function confirmDate(date: string): void {
           @device-marker-click="openDevicePanel"
           @me-marker-click="openMePanel"
           @my-location-click="openMePanel"
-          @map-interaction="collapseSheets"
+          @map-interaction="onMapInteraction"
         />
         <Transition name="sheet">
           <MapPointPanel
@@ -481,15 +498,79 @@ function confirmDate(date: string): void {
         :date-label="dateLabel"
         @select="selectFromList"
       />
-    </main>
 
-    <TrackCalendarModal
-      :open="calendarOpen"
-      :value="selectedDate"
-      @cancel="calendarOpen = false"
-      @confirm="confirmDate"
-    />
+      <TrackCalendarModal
+        :open="calendarOpen"
+        :value="selectedDate"
+        @cancel="calendarOpen = false"
+        @confirm="confirmDate"
+      />
+    </main>
 
     <TrackSettingModal v-if="settingOpen" :device-id="deviceId" @cancel="settingOpen = false" />
   </div>
 </template>
+
+<style scoped>
+.date-pill-cue-a {
+  animation: date-pill-cue-a 460ms var(--ease-out);
+}
+
+.date-pill-cue-b {
+  animation: date-pill-cue-b 460ms var(--ease-out);
+}
+
+@keyframes date-pill-cue-a {
+  0% {
+    background-color: var(--color-danger);
+    color: var(--color-danger-text);
+    transform: translateX(calc(-6 * var(--ui-unit)));
+  }
+
+  25% {
+    transform: translateX(calc(5 * var(--ui-unit)));
+  }
+
+  50% {
+    transform: translateX(calc(-3 * var(--ui-unit)));
+  }
+
+  75% {
+    transform: translateX(calc(2 * var(--ui-unit)));
+  }
+}
+
+@keyframes date-pill-cue-b {
+  0% {
+    background-color: var(--color-danger);
+    color: var(--color-danger-text);
+    transform: translateX(calc(-6 * var(--ui-unit)));
+  }
+
+  25% {
+    transform: translateX(calc(5 * var(--ui-unit)));
+  }
+
+  50% {
+    transform: translateX(calc(-3 * var(--ui-unit)));
+  }
+
+  75% {
+    transform: translateX(calc(2 * var(--ui-unit)));
+  }
+}
+
+@keyframes date-pill-cue-color {
+  0% {
+    background-color: var(--color-danger);
+    color: var(--color-danger-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .date-pill-cue-a,
+  .date-pill-cue-b {
+    animation-name: date-pill-cue-color;
+  }
+}
+</style>

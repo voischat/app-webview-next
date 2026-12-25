@@ -11,13 +11,13 @@ import {
   CalendarWeeks,
   type CalendarValue,
 } from '@ui-sdk/vue/calendar'
-import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/vue/dialog'
 import { shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import BaseDrawer from '~/components/BaseDrawer.vue'
 
 const props = defineProps<{
   open: boolean
-  value: string
+  value: string | null
 }>()
 
 const emit = defineEmits<{
@@ -26,14 +26,14 @@ const emit = defineEmits<{
 }>()
 
 const { locale, t } = useI18n({ useScope: 'global' })
-const selectedDate = shallowRef(props.value)
+const selectedDate = shallowRef(props.value ?? localISODate())
 const maxDate = shallowRef(localISODate())
 
 watch(
   () => [props.open, props.value] as const,
   ([isOpen, value]) => {
     if (!isOpen) return
-    selectedDate.value = value
+    selectedDate.value = value ?? localISODate()
     maxDate.value = localISODate()
   },
 )
@@ -43,10 +43,6 @@ function localISODate(): string {
   const month = String(now.getMonth() + 1).padStart(2, '0')
   const day = String(now.getDate()).padStart(2, '0')
   return `${now.getFullYear()}-${month}-${day}`
-}
-
-function handleOpenChange(isOpen: boolean): void {
-  if (!isOpen) emit('cancel')
 }
 
 function handleValueChange(value: CalendarValue): void {
@@ -59,74 +55,72 @@ function confirm(): void {
 </script>
 
 <template>
-  <Dialog :open="open" @update:open="handleOpenChange">
-    <DialogBackdrop class="fixed inset-0 bg-black/50" />
+  <Transition name="sheet">
+    <BaseDrawer v-if="open" :label="t('device.selectDate')" class="z-30 max-h-[70%]">
+      <div class="flex min-h-0 flex-1 flex-col px-4">
+        <h2 class="flex-none pt-2 text-center text-subtitle font-semibold">
+          {{ t('device.selectDate') }}
+        </h2>
 
-    <DialogContent
-      class="track-calendar-sheet fixed top-auto right-auto bottom-0 left-1/2 m-0 h-fit w-full max-w-sm -translate-x-1/2 flex flex-col overflow-hidden rounded-t-[28px] bg-surface-dialog px-5 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pt-7 text-text-primary shadow-xl max-h-[calc(var(--app-height,100vh)-4rem)]"
-    >
-      <DialogTitle class="flex-none text-center text-subtitle font-semibold">
-        {{ t('device.selectDate') }}
-      </DialogTitle>
+        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <Calendar
+            class="track-calendar-body mt-4"
+            :value="selectedDate"
+            :locale="locale"
+            :fixed-weeks="true"
+            :unavailable="{ after: maxDate }"
+            @value-change="handleValueChange"
+          >
+            <div class="flex items-center justify-between px-2">
+              <CalendarPrevious
+                class="press-tint h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
+              >
+                <span class="i-ph-caret-left" aria-hidden="true" />
+              </CalendarPrevious>
+              <CalendarHeading class="text-header font-medium" />
+              <CalendarNext
+                class="press-tint h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
+              >
+                <span class="i-ph-caret-right" aria-hidden="true" />
+              </CalendarNext>
+            </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <Calendar
-          class="track-calendar-body mt-7"
-          :value="selectedDate"
-          :locale="locale"
-          :fixed-weeks="true"
-          :unavailable="{ after: maxDate }"
-          @value-change="handleValueChange"
-        >
-          <div class="flex items-center justify-between px-2">
-            <CalendarPrevious
-              class="press-tint h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
-            >
-              <span class="i-ph-caret-left" aria-hidden="true" />
-            </CalendarPrevious>
-            <CalendarHeading class="text-header font-medium" />
-            <CalendarNext
-              class="press-tint h-10 w-10 flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
-            >
-              <span class="i-ph-caret-right" aria-hidden="true" />
-            </CalendarNext>
-          </div>
+            <CalendarGrid class="mt-4 w-full border-collapse">
+              <CalendarWeekdays v-slot="{ index }">
+                <CalendarWeekday
+                  :index="index"
+                  class="h-9 text-center text-small font-normal text-text-secondary"
+                />
+              </CalendarWeekdays>
+              <CalendarWeeks v-slot="{ cell }">
+                <CalendarDay
+                  :value="cell.date"
+                  class="track-calendar-day h-11 p-0 text-center text-body"
+                />
+              </CalendarWeeks>
+            </CalendarGrid>
+          </Calendar>
+        </div>
 
-          <CalendarGrid class="mt-4 w-full border-collapse">
-            <CalendarWeekdays v-slot="{ index }">
-              <CalendarWeekday
-                :index="index"
-                class="h-9 text-center text-small font-normal text-text-secondary"
-              />
-            </CalendarWeekdays>
-            <CalendarWeeks v-slot="{ cell }">
-              <CalendarDay
-                :value="cell.date"
-                class="track-calendar-day h-11 p-0 text-center text-body"
-              />
-            </CalendarWeeks>
-          </CalendarGrid>
-        </Calendar>
+        <footer class="track-calendar-footer mt-4 flex flex-none space-x-3 pb-1">
+          <button
+            type="button"
+            class="press h-12 flex-1 rounded-button bg-surface-muted text-header font-medium"
+            @click="emit('cancel')"
+          >
+            {{ t('modal.cancel') }}
+          </button>
+          <button
+            type="button"
+            class="press h-12 flex-1 rounded-button bg-primary text-header font-medium text-primary-text"
+            @click="confirm"
+          >
+            {{ t('modal.ok') }}
+          </button>
+        </footer>
       </div>
-
-      <footer class="track-calendar-footer mt-7 flex flex-none space-x-3">
-        <button
-          type="button"
-          class="press h-12 flex-1 rounded-button bg-surface-muted text-header font-medium"
-          @click="emit('cancel')"
-        >
-          {{ t('modal.cancel') }}
-        </button>
-        <button
-          type="button"
-          class="press h-12 flex-1 rounded-button bg-primary text-header font-medium text-primary-text"
-          @click="confirm"
-        >
-          {{ t('modal.ok') }}
-        </button>
-      </footer>
-    </DialogContent>
-  </Dialog>
+    </BaseDrawer>
+  </Transition>
 </template>
 
 <style scoped>
@@ -175,11 +169,6 @@ function confirm(): void {
 }
 
 @media (max-height: 640px) {
-  .track-calendar-sheet {
-    padding-top: calc(18 * var(--ui-unit));
-    padding-bottom: calc(calc(13.5 * var(--ui-unit)) + env(safe-area-inset-bottom, 0px));
-  }
-
   .track-calendar-body,
   .track-calendar-footer {
     margin-top: calc(13.5 * var(--ui-unit));

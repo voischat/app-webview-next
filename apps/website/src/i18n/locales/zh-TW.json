@@ -338,6 +338,7 @@
     "fenceDeleted": "圍欄已刪除。",
     "trackRecords": "軌跡記錄",
     "selectDate": "選擇日期",
+    "selectDatePlaceholder": "請選擇日期",
     "noTrackForDate": "暫無軌跡記錄",
     "trackSetting": "軌跡上報設定",
     "frequencyOff": "關閉",

@@ -53,48 +53,8 @@ function keyframeFrames(name: string): Record<string, string> {
 
 const RULES = cssRules(BASE_CSS)
 const REDUCED_MOTION = cssRules(blockAfter(BASE_CSS, '@media (prefers-reduced-motion: reduce)'))
-const SHEET_HOST = "[data-slot='dialog-content'].track-calendar-sheet"
-const SHEET_HIDDEN = [`${SHEET_HOST}[data-starting-style]`, `${SHEET_HOST}[data-ending-style]`]
 const LIST_REVEAL_ITEM = ".list-reveal > :not([aria-hidden='true'])"
 const ROUTE_ENTER_PAGE = '.route-enter .app-layout__content > *'
-
-describe('calendar sheet motion', () => {
-  it('slides the sheet in from the bottom and back out with the drawer ease', () => {
-    const sheet = findRule(RULES, SHEET_HOST)
-    expect(sheet.body).toContain(
-      'transition: transform 320ms var(--ease-drawer), opacity 200ms var(--ease-out)',
-    )
-    const hidden = findRule(RULES, ...SHEET_HIDDEN)
-    expect(hidden.body).toContain('opacity: 1')
-    expect(hidden.body).toContain('transform: translate(-50%, 100%)')
-  })
-
-  it('exits faster than it enters with ease-out on both properties', () => {
-    const exit = findRule(RULES, `${SHEET_HOST}[data-ending-style]`)
-    expect(exit.body).toContain(
-      'transition: transform 200ms var(--ease-out), opacity 150ms var(--ease-out)',
-    )
-  })
-
-  it('places the sheet overrides after the generic dialog rules', () => {
-    const dialog = findRule(RULES, "[data-slot='dialog-content']")
-    const sheet = findRule(RULES, SHEET_HOST)
-    expect(sheet.start).toBeGreaterThan(dialog.start)
-  })
-
-  it('keeps the centering transform and fades opacity only under reduced motion', () => {
-    expect(findRule(REDUCED_MOTION, SHEET_HOST).body).toContain(
-      'transition: opacity 200ms var(--ease-out)',
-    )
-    const hidden = findRule(REDUCED_MOTION, ...SHEET_HIDDEN)
-    expect(hidden.body).toContain('opacity: 0')
-    expect(hidden.body).toContain('transform: translateX(-50%)')
-    expect(hidden.body).not.toContain('none')
-    expect(findRule(REDUCED_MOTION, `${SHEET_HOST}[data-ending-style]`).body).toContain(
-      'transition: opacity 150ms var(--ease-out)',
-    )
-  })
-})
 
 describe('page route transition', () => {
   it('fades the page root in with opacity only', () => {
