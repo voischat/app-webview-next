@@ -11,7 +11,7 @@ let closeOpenRow: (() => void) | null = null
 </script>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef } from 'vue'
+import { computed, onUnmounted, shallowRef, useTemplateRef } from 'vue'
 
 const props = defineProps<{ actions: SwipeAction[] }>()
 
@@ -26,16 +26,15 @@ const VELOCITY_IDLE = 120
 const open = shallowRef(false)
 const dragging = shallowRef(false)
 const revealProgress = shallowRef(0)
-const reduceMotion = shallowRef(false)
 
 const content = useTemplateRef<HTMLElement>('content')
 
-const actionsStyle = computed(() => {
-  const style = { opacity: `${revealProgress.value}` }
-  return reduceMotion.value
-    ? style
-    : { ...style, transform: `scale(${(0.4 + 0.6 * revealProgress.value).toFixed(3)})` }
+const contentStyle = computed(() => {
+  const offset = Number((-REVEAL_DESIGN_PX * revealProgress.value).toFixed(3))
+  return { transform: `translateX(calc(${offset} * var(--ui-unit)))` }
 })
+
+const actionsStyle = computed(() => ({ opacity: `${revealProgress.value}` }))
 
 let activePointerId: number | null = null
 let startX = 0
@@ -152,28 +151,8 @@ function runAction(action: SwipeAction): void {
   action.onSelect()
 }
 
-let motionCleanup: (() => void) | null = null
-
-onMounted(() => {
-  const query = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-  if (!query) return
-  reduceMotion.value = query.matches
-  const handleChange = (event: MediaQueryListEvent): void => {
-    reduceMotion.value = event.matches
-  }
-  if ('addEventListener' in query) {
-    query.addEventListener('change', handleChange)
-    motionCleanup = () => query.removeEventListener('change', handleChange)
-  } else {
-    query.addListener(handleChange)
-    motionCleanup = () => query.removeListener(handleChange)
-  }
-})
-
 onUnmounted(() => {
   removeDragListeners()
-  motionCleanup?.()
-  motionCleanup = null
   if (closeOpenRow === closeThis) closeOpenRow = null
 })
 </script>
@@ -186,6 +165,7 @@ onUnmounted(() => {
     <div
       ref="content"
       class="swipe-content h-full relative touch-pan-y"
+      :style="contentStyle"
       @pointerdown="onPointerDown"
       @click.capture="onContentClick"
     >
@@ -217,16 +197,18 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.swipe-actions {
-  transform-origin: right center;
-  transition:
-    transform 180ms var(--ease-drawer),
-    opacity 150ms var(--ease-out);
+.swipe-content {
+  transition: transform 200ms var(--ease-drawer);
 }
+.swipe-actions {
+  transition: opacity 150ms var(--ease-out);
+}
+.swipe-row-dragging .swipe-content,
 .swipe-row-dragging .swipe-actions {
   transition: none;
 }
 @media (prefers-reduced-motion: reduce) {
+  .swipe-content,
   .swipe-actions {
     transition: none;
   }
