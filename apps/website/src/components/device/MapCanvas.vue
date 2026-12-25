@@ -99,7 +99,6 @@ const FOCUS_ZOOM = 16
 const FIT_AVOID_TOP = 40
 const FIT_AVOID_SIDES = 40
 const FIT_AVOID_MARGIN = 12
-type FitAvoid = [top: number, bottom: number, left: number, right: number]
 let appliedMapStyle: string | null = null
 let themeObserver: MutationObserver | null = null
 
@@ -732,36 +731,30 @@ onMounted(async () => {
   }
 })
 
-function fitAvoid(): FitAvoid {
-  return [
-    FIT_AVOID_TOP,
-    Math.max(FIT_AVOID_TOP, props.bottomInset + FIT_AVOID_MARGIN),
-    FIT_AVOID_SIDES,
-    FIT_AVOID_SIDES,
-  ]
-}
-
 function applyFocus(focus: MapFocus): void {
   if (focus.kind === 'point') {
     focusPoint(focus.point)
     return
   }
-  if (focus.kind === 'circle') {
-    if (focus.circle.radius <= 0) {
-      focusPoint(focus.circle)
-      return
-    }
-    focusBounds(circleBounds(focus.circle))
+  let bounds: [number, number, number, number] | null = null
+  if (focus.kind === 'circle') bounds = circleBounds(focus.circle)
+  else if (focus.points.length > 0) bounds = boundsOf(focus.points)
+  if (!bounds) return
+  const mapValue = map.value
+  const amapValue = amap.value
+  if (!mapValue || !amapValue) return
+  const [west, south, east, north] = bounds
+  if (west === east && south === north) {
+    if (focus.kind === 'circle') focusPoint(focus.circle)
+    else if (focus.points[0]) focusPoint(focus.points[0])
     return
   }
-  const first = focus.points[0]
-  if (!first) return
-  const bounds = boundsOf(focus.points)
-  if (bounds[0] === bounds[2] && bounds[1] === bounds[3]) {
-    focusPoint(first)
-    return
-  }
-  focusBounds(bounds)
+  mapValue.setBounds(new amapValue.Bounds([west, south], [east, north]), false, [
+    FIT_AVOID_TOP,
+    Math.max(FIT_AVOID_TOP, props.bottomInset + FIT_AVOID_MARGIN),
+    FIT_AVOID_SIDES,
+    FIT_AVOID_SIDES,
+  ])
 }
 
 function focusPoint(point: AMapPoint): void {
@@ -774,14 +767,6 @@ function focusPoint(point: AMapPoint): void {
   const shift = (props.bottomInset / 2) * 2 ** (currentZoom - zoom)
   const target = mapValue.containerToLngLat(new amapValue.Pixel(pixel.getX(), pixel.getY() + shift))
   mapValue.setZoomAndCenter(zoom, [target.lng, target.lat])
-}
-
-function focusBounds(bounds: [number, number, number, number]): void {
-  const mapValue = map.value
-  const amapValue = amap.value
-  if (!mapValue || !amapValue) return
-  const [west, south, east, north] = bounds
-  mapValue.setBounds(new amapValue.Bounds([west, south], [east, north]), false, fitAvoid())
 }
 
 function centerOnMe(): void {
@@ -883,13 +868,11 @@ watch(
 )
 
 watch(
-  () => [props.focus, props.bottomInset] as const,
+  [() => props.focus, () => props.bottomInset],
   ([focus, inset], [previousFocus, previousInset]) => {
-    if (focus !== previousFocus) {
-      if (focus) applyFocus(focus)
-      return
-    }
-    if (props.editing && inset !== previousInset && focus) applyFocus(focus)
+    if (!focus) return
+    if (focus === previousFocus && !(props.editing && inset !== previousInset)) return
+    applyFocus(focus)
   },
 )
 

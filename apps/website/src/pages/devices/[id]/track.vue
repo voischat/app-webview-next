@@ -30,7 +30,7 @@ import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceTrack } from '~/api/device'
 import { openExternalUrl } from '~/utils/external-navigation'
-import type { MapFocus } from '~/utils/geo/map-focus'
+import { pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { buildAmapNavigationUrl } from '~/utils/geo/shared-points'
 import { buildDayTrack, formatTrackPoint, formatTrackTime, toMapPoint } from '~/utils/geo/track'
@@ -220,7 +220,7 @@ function focusSubject(): void {
   const subject = activeSubject.value
   if (!subject) return
   bottomInset.value = panelHeight()
-  focus.value = { kind: 'point', point: { lng: subject.point.lng, lat: subject.point.lat } }
+  focus.value = pointFocus(subject.point)
 }
 
 watch(panelCollapsed, (value, was) => {

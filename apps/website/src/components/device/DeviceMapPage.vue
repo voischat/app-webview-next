@@ -32,7 +32,7 @@ import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceTrackMode, type TrackFrequency } from '~/api/device'
 import { openExternalUrl } from '~/utils/external-navigation'
-import type { MapFocus } from '~/utils/geo/map-focus'
+import { circleFocus, pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/geo/shared-points'
 import { buildDayTrack, formatTrackPoint, formatTrackTime } from '~/utils/geo/track'
@@ -256,28 +256,18 @@ watch(deviceFix, (fix) => {
   if (subject) loadSubjectAddress(subject)
 })
 
-function circleFocus(circle: { lng: number; lat: number; radius: number }): MapFocus {
-  return { kind: 'circle', circle: { lng: circle.lng, lat: circle.lat, radius: circle.radius } }
-}
-
 function activeFocus(): MapFocus | null {
   const key = active.value?.key
   if (key === 'fence') {
-    if (editor.editing.value) {
-      const preview = editor.preview.value
-      return preview ? circleFocus(preview) : null
-    }
-    const stored = editor.fence.value
-    return stored ? circleFocus(stored) : null
+    const circle = editor.editing.value ? editor.preview.value : editor.fence.value
+    return circle ? circleFocus(circle) : null
   }
   if (key === 'old') {
     const stored = editor.fence.value
     return stored ? circleFocus(stored) : null
   }
   const subject = activeSubject.value
-  return subject
-    ? { kind: 'point', point: { lng: subject.point.lng, lat: subject.point.lat } }
-    : null
+  return subject ? pointFocus(subject.point) : null
 }
 
 let focusScheduled = false
@@ -287,16 +277,12 @@ function scheduleFocus(): void {
   focusScheduled = true
   void nextTick(() => {
     focusScheduled = false
-    focusActive()
+    if (collapsed.value) return
+    const target = activeFocus()
+    if (!target) return
+    drawerHeight.value = panelHeight()
+    focus.value = target
   })
-}
-
-function focusActive(): void {
-  if (collapsed.value) return
-  const target = activeFocus()
-  if (!target) return
-  drawerHeight.value = panelHeight()
-  focus.value = target
 }
 
 function openSubject(next: PanelSelection): void {
@@ -320,19 +306,11 @@ watch(collapsed, (value, was) => {
 })
 
 function selectTab(key: string): void {
-  if (key === 'fence') {
-    if (active.value?.key !== 'fence') {
-      selection.value = { key: 'fence' }
-      scheduleFocus()
-    }
-    return
-  }
-  if (key === 'old') {
-    if (!(editor.fence.value && editor.pending.value)) return
-    if (active.value?.key !== 'old') {
-      selection.value = { key: 'old' }
-      scheduleFocus()
-    }
+  if (key === 'fence' || key === 'old') {
+    if (key === 'old' && !(editor.fence.value && editor.pending.value)) return
+    if (active.value?.key === key) return
+    selection.value = { key }
+    scheduleFocus()
     return
   }
   if (key !== 'me' && key !== 'device' && key !== 'sos') return
@@ -387,19 +365,19 @@ const activeCircleKey = computed(() => {
   const key = active.value?.key
   if (key === 'old') {
     const stored = editor.fence.value
-    return stored ? `${stored.lng},${stored.lat},${stored.radius}` : ''
+    return stored ? `old:${stored.lng},${stored.lat},${stored.radius}` : ''
   }
   if (key !== 'fence') return ''
-  const circle = editor.editing.value ? editor.preview.value : editor.fence.value
-  return circle ? `${circle.lng},${circle.lat},${circle.radius}` : ''
+  if (editor.editing.value) {
+    const preview = editor.preview.value
+    return preview ? `preview:${preview.lng},${preview.lat},${preview.radius}` : ''
+  }
+  const stored = editor.fence.value
+  return stored ? `stored:${stored.lng},${stored.lat},${stored.radius}` : ''
 })
 
 watch(activeCircleKey, (key, previous) => {
   if (key && key !== previous) scheduleFocus()
-})
-
-watch(editor.editing, () => {
-  if (activeIsFence.value || activeIsOld.value) scheduleFocus()
 })
 
 const activeShowsNavigate = computed(
@@ -465,20 +443,21 @@ const fenceEditing = computed(
   () => editor.editing.value && !sharedView.value && (activeIsFence.value || activeIsOld.value),
 )
 
-function openFenceView(): void {
-  selection.value = { key: 'fence' }
+function reveal(next: PanelSelection): void {
   const wasCollapsed = collapsed.value
+  selection.value = next
   collapsed.value = false
-  editor.editing.value = false
   if (!wasCollapsed) scheduleFocus()
+}
+
+function openFenceView(): void {
+  editor.editing.value = false
+  reveal({ key: 'fence' })
 }
 
 function openOldFence(): void {
   if (!(editor.fence.value && editor.pending.value)) return
-  selection.value = { key: 'old' }
-  const wasCollapsed = collapsed.value
-  collapsed.value = false
-  if (!wasCollapsed) scheduleFocus()
+  reveal({ key: 'old' })
 }
 
 function onFencePick(point: AMapPoint): void {
