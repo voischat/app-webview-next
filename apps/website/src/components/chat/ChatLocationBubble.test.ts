@@ -66,7 +66,13 @@ describe('ChatLocationBubble', () => {
     expect(image?.getAttribute('src')).toBe('https://maps.test/static.png')
     expect(host.textContent).toContain('West Lake')
     expect(host.textContent).toContain('Hangzhou')
-    expect(host.querySelector('button')?.className).toContain('max-w-[240px]')
+    const button = host.querySelector('button')
+    expect(button?.className).toContain('max-w-[240px]')
+    expect(button?.className).toContain('transition-transform')
+    expect(button?.className).toContain('active:scale-[0.97]')
+    expect(button?.className).toContain('motion-reduce:transition-none')
+    expect(button?.className).toContain('select-none')
+    expect(button?.className).toContain('[-webkit-touch-callout:none]')
   })
 
   it('falls back to the title when the name is missing', () => {

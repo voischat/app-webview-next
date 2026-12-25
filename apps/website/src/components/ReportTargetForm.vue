@@ -11,6 +11,7 @@ import { useFormValidation } from '~/composables/useFormValidation'
 import { useWebviewBridge } from '~/composables/useWebviewBridge'
 import { weilaFetch } from '~/api/client'
 import { descriptionSchema, MAX_DESCRIPTION_LENGTH } from '~/utils/field-schema'
+import { userErrorMessage } from '~/utils/user-error'
 
 const props = defineProps<{
   target: 'user' | 'group'
@@ -47,12 +48,16 @@ const { data, errors, resetErrors, validate, validateField } = useFormValidation
 const isSubmitting = shallowRef(false)
 const submitError = shallowRef('')
 const modal = shallowRef<{ message: string } | null>(null)
+const footerError = computed(
+  () => (errors.value.targetId ? t('reportTarget.invalidId') : '') || submitError.value,
+)
 
 async function handleSubmit(): Promise<void> {
   if (isSubmitting.value) return
 
   if (!(await validate())) return
 
+  submitError.value = ''
   isSubmitting.value = true
   try {
     const response = await weilaFetch<void>(`/v2/feedback/report-${props.target}`, {
@@ -68,7 +73,10 @@ async function handleSubmit(): Promise<void> {
       message: props.target === 'user' ? t('reportTarget.user.success') : response.errmsg,
     }
   } catch (error) {
-    submitError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   } finally {
     isSubmitting.value = false
   }
@@ -86,8 +94,7 @@ function closeModal(): void {
 
     <main class="p-4 pb-28">
       <form novalidate @submit.prevent="handleSubmit">
-        <FormFieldError :message="errors.targetId ? t('reportTarget.invalidId') : ''" />
-        <fieldset :class="errors.targetId ? 'mt-3' : ''">
+        <fieldset>
           <legend class="mb-3 text-2nd-body font-semibold">
             {{ t('reportTarget.selectReasons') }}
           </legend>
@@ -95,7 +102,7 @@ function closeModal(): void {
             <label
               v-for="(reason, index) in reasons"
               :key="reason"
-              class="min-h-13 flex cursor-pointer items-center px-6 text-2nd-body"
+              class="min-h-13 flex cursor-pointer items-center px-6 text-2nd-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
               :class="index === data.reasonIndex ? 'bg-surface-selected' : ''"
             >
               <input
@@ -109,9 +116,7 @@ function closeModal(): void {
               {{ reason }}
             </label>
           </div>
-          <p v-if="errors.reasonIndex" class="mt-2 text-small text-danger">
-            {{ errors.reasonIndex }}
-          </p>
+          <FormFieldError :message="errors.reasonIndex" />
         </fieldset>
 
         <label class="mt-8 mb-3 block text-2nd-body font-semibold" for="report-remark">
@@ -122,18 +127,16 @@ function closeModal(): void {
           v-model="data.content"
           :maxlength="MAX_DESCRIPTION_LENGTH"
           rows="5"
-          class="input-field min-h-29 text-2nd-body"
+          class="input-field min-h-29"
           :placeholder="t(`reportTarget.${target}.placeholder`)"
           @blur="validateField('content')"
         />
-        <p v-if="errors.content" class="mt-2 text-small text-danger">
-          {{ errors.content }}
-        </p>
+        <FormFieldError :message="errors.content" />
 
         <footer
           class="fixed inset-x-0 bottom-0 bg-surface-elevated px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] pt-3"
         >
-          <FormFieldError :message="submitError" />
+          <FormFieldError :message="footerError" />
           <button type="submit" class="btn-primary" :disabled="isSubmitting">
             {{ t('reportTarget.submit') }}
           </button>

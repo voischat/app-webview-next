@@ -9,6 +9,7 @@ import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-pa
 import type { BridgeLocation } from '~/bridge/location-bridge'
 import { LOCATION_ERR_PERMISSION_DENIED } from '~/bridge/location-bridge'
 import { wgs84ToGcj02 } from '~/utils/geo/coords'
+import { WeilaApiError } from '~/api/client'
 import type { DeviceFence, TrackPoint } from '~/api/device'
 import FencePage from './fence.vue'
 
@@ -526,7 +527,7 @@ describe('fence editor location wiring', () => {
     expect(fake.calls.setCenters.at(-1)).toEqual([114.061, 22.648])
   })
 
-  it('shows the long-press hint on a map tap without setting a pending centre', async () => {
+  it('shows the long-press hint while pressing the map without setting a pending centre', async () => {
     const fake = await mountFence({ fix: DEVICE_FIX, locale: 'zh-CN' })
     await enterEdit()
     const point = { lng: 114.07, lat: 22.65 }
@@ -536,8 +537,6 @@ describe('fence editor location wiring', () => {
     vi.useFakeTimers()
     try {
       clickMap(mapContainer(), 'mousedown', x, y)
-      vi.advanceTimersByTime(120)
-      clickMap(window, 'mouseup', x, y)
       await nextTick()
 
       expect(mounted?.host.textContent).toContain('长按设置围栏')
@@ -545,7 +544,8 @@ describe('fence editor location wiring', () => {
       expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
       expect(fake.calls.fits).toHaveLength(fitsBefore)
 
-      vi.advanceTimersByTime(1600)
+      vi.advanceTimersByTime(120)
+      clickMap(window, 'mouseup', x, y)
       await nextTick()
       expect(mounted?.host.textContent).not.toContain('长按设置围栏')
     } finally {
@@ -1026,6 +1026,43 @@ describe('fence location view and edit loop', () => {
     expect(drawerButton(fenceTabpanel(), 'Delete fence')).toBeUndefined()
     expect(drawerButton(fenceTabpanel(), 'Save')).toBeDefined()
   })
+
+  it('maps a generic removal failure to the network message in the confirmation modal', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    apiMocks.deleteDeviceFence.mockRejectedValueOnce(new Error('delete failed'))
+    await enterEdit()
+
+    drawerButton(fenceTabpanel(), 'Delete fence')?.click()
+    await flush()
+    const confirm = [...(document.body.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Confirm',
+    )
+    confirm?.click()
+    await flush()
+    await flush()
+
+    expect(document.body.textContent).toContain(
+      'Could not reach the server. Check your connection and try again.',
+    )
+    expect(document.body.textContent).not.toContain('delete failed')
+  })
+
+  it('shows the API message when removing the fence fails with a WeilaApiError', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    apiMocks.deleteDeviceFence.mockRejectedValueOnce(new WeilaApiError(5, 'err', '围栏不存在'))
+    await enterEdit()
+
+    drawerButton(fenceTabpanel(), 'Delete fence')?.click()
+    await flush()
+    const confirm = [...(document.body.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Confirm',
+    )
+    confirm?.click()
+    await flush()
+    await flush()
+
+    expect(document.body.textContent).toContain('围栏不存在')
+  })
 })
 
 describe('fence view focus', () => {
@@ -1084,6 +1121,34 @@ describe('fence view focus', () => {
   })
 })
 
+describe('fence tab press feedback', () => {
+  const STORED: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+
+  it('gives the bare fence buttons press feedback', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    const tabpanel = fenceTabpanel()
+    const edit = drawerButton(tabpanel, 'Edit')
+    expect(edit?.classList.contains('transition-transform')).toBe(true)
+    expect(edit?.classList.contains('active:scale-[0.97]')).toBe(true)
+
+    await enterEdit()
+    const buttons = [
+      tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="-50"]'),
+      tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]'),
+      drawerButton(tabpanel, 'Cancel'),
+      drawerButton(tabpanel, 'Save'),
+    ]
+    for (const button of buttons) {
+      expect(button).not.toBeNull()
+      expect(button?.classList.contains('transition-transform')).toBe(true)
+      expect(button?.classList.contains('duration-150')).toBe(true)
+      expect(button?.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+      expect(button?.classList.contains('active:scale-[0.97]')).toBe(true)
+      expect(button?.classList.contains('motion-reduce:transition-none')).toBe(true)
+    }
+  })
+})
+
 describe('fence location navigation', () => {
   const STORED: DeviceFence = { id: 7, name: 'Home', lng: 114.07, lat: 22.65, radius: 300 }
 
@@ -1131,6 +1196,8 @@ describe('fence location navigation', () => {
 })
 
 describe('fence form errors', () => {
+  const STORED: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+
   function saveButton(): HTMLButtonElement {
     const button = [...(mounted?.host.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
       (item) => item.textContent?.trim() === '保存',
@@ -1138,6 +1205,65 @@ describe('fence form errors', () => {
     if (!button) throw new Error('save button is missing')
     return button
   }
+
+  it('maps a generic save failure to the network message instead of the raw error', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED, locale: 'zh-CN' })
+    await enterEdit()
+    fenceTabpanel()?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
+    await flush()
+    apiMocks.setDeviceFence.mockRejectedValueOnce(new Error('save failed'))
+
+    saveButton().click()
+    await flush()
+    await flush()
+
+    const alert = mounted?.host.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain('无法连接服务器，请检查网络后重试。')
+    expect(alert?.textContent).not.toContain('save failed')
+  })
+
+  it('shows the API message when a save fails with a WeilaApiError', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED, locale: 'zh-CN' })
+    await enterEdit()
+    fenceTabpanel()?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
+    await flush()
+    apiMocks.setDeviceFence.mockRejectedValueOnce(new WeilaApiError(5, 'err', '围栏已存在'))
+
+    saveButton().click()
+    await flush()
+    await flush()
+
+    expect(mounted?.host.querySelector('[role="alert"]')?.textContent).toContain('围栏已存在')
+  })
+
+  it('shows one alert line when a name error and a submit error overlap', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED, locale: 'zh-CN' })
+    await enterEdit()
+    fenceTabpanel()?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
+    await flush()
+    apiMocks.setDeviceFence.mockRejectedValueOnce(new Error('save failed'))
+
+    saveButton().click()
+    await flush()
+    await flush()
+    expect(mounted?.host.querySelectorAll('[role="alert"]')).toHaveLength(1)
+    expect(mounted?.host.querySelector('[role="alert"]')?.textContent).toContain(
+      '无法连接服务器，请检查网络后重试。',
+    )
+
+    fillFenceName('')
+    await flush()
+    const alerts = mounted?.host.querySelectorAll('[role="alert"]') ?? []
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]?.textContent).toContain('请输入围栏名称')
+
+    fillFenceName('Home')
+    await flush()
+    expect(mounted?.host.querySelectorAll('[role="alert"]')).toHaveLength(1)
+    expect(mounted?.host.querySelector('[role="alert"]')?.textContent).toContain(
+      '无法连接服务器，请检查网络后重试。',
+    )
+  })
 
   it('renders the name-required alert inline and never toasts', async () => {
     await mountFence({ fix: DEVICE_FIX, locale: 'zh-CN' })

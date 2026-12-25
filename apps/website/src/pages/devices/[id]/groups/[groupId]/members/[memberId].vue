@@ -17,6 +17,7 @@ import {
   transferGroupOwner,
   type GroupMember,
 } from '~/api/device'
+import { userErrorMessage } from '~/utils/user-error'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,6 +52,15 @@ const { state, refetch: reload } = useQuery({
   query: load,
 })
 const member = computed(() => state.value.data?.member ?? null)
+const memberDisplayName = computed(() => {
+  const current = member.value
+  if (!current) return ''
+  return current.nick.trim() || current.userNum.trim() || '-'
+})
+const pageTitle = computed(() => memberDisplayName.value || t('device.memberDetail'))
+const memberNickname = computed(
+  () => (member.value?.nickname ?? '').trim() || t('device.groupNicknameUnset'),
+)
 const canManage = computed(
   () =>
     (state.value.data?.canManage ?? false) &&
@@ -95,7 +105,10 @@ async function removeMember(): Promise<void> {
     await router.push(`/devices/${deviceId.value}/groups/${groupId.value}/members`)
     await queryCache.invalidateQueries({ key: ['device-management'] })
   } catch (error) {
-    removeError.value = error instanceof Error ? error.message : String(error)
+    removeError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 
@@ -108,27 +121,30 @@ async function transferOwner(): Promise<void> {
     showToast(t('device.ownerTransferred'))
     await router.push(`/devices/${deviceId.value}/groups/${groupId.value}`)
   } catch (error) {
-    transferError.value = error instanceof Error ? error.message : String(error)
+    transferError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 </script>
 
 <template>
   <div class="page">
-    <PageHeader :title="member?.nick || t('device.memberDetail')" />
+    <PageHeader :title="pageTitle" />
 
     <main class="p-4">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <template v-if="member">
           <section class="flex flex-col items-center py-4">
-            <Avatar :name="member.nick" :src="member.avatar" size="2xl" />
+            <Avatar :name="memberDisplayName" :src="member.avatar" size="2xl" />
             <p class="mt-3 text-small text-text-secondary">
               {{ t('device.userNumberValue', { number: member.userNum }) }}
             </p>
             <p class="mt-1 text-small text-text-secondary">
               {{
                 t('device.groupNicknameValue', {
-                  nickname: member.nickname || t('device.groupNicknameUnset'),
+                  nickname: memberNickname,
                 })
               }}
             </p>
@@ -166,7 +182,7 @@ async function transferOwner(): Promise<void> {
       @cancel="confirmationOpen = false"
       @confirm="removeMember"
     >
-      <p>{{ t('device.removeMemberConfirm', { name: member?.nick ?? '' }) }}</p>
+      <p>{{ t('device.removeMemberConfirm', { name: memberDisplayName }) }}</p>
       <FormFieldError :message="removeError" />
     </BaseModal>
 
@@ -179,7 +195,7 @@ async function transferOwner(): Promise<void> {
       @cancel="transferConfirmationOpen = false"
       @confirm="transferOwner"
     >
-      <p>{{ t('device.transferOwnerConfirm', { name: member?.nick ?? '' }) }}</p>
+      <p>{{ t('device.transferOwnerConfirm', { name: memberDisplayName }) }}</p>
       <FormFieldError :message="transferError" />
     </BaseModal>
   </div>

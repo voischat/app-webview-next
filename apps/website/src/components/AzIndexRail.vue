@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef, useTemplateRef } from 'vue'
+import { shallowRef, useTemplateRef, watch } from 'vue'
 
 const props = defineProps<{
   letters: readonly string[]
@@ -9,15 +9,18 @@ const props = defineProps<{
 
 const emit = defineEmits<{ select: [letter: string] }>()
 
-const rail = useTemplateRef<HTMLElement>('rail')
-const activeLetter = shallowRef<string | null>(null)
-const pointer = shallowRef<{ x: number; y: number } | null>(null)
-const dragging = shallowRef(false)
+const BUBBLE_OFFSET = 12
 
-function letterAt(clientY: number): string | null {
-  const element = rail.value
-  if (!element) return null
-  const rect = element.getBoundingClientRect()
+const rail = useTemplateRef<HTMLElement>('rail')
+const bubble = useTemplateRef<HTMLElement>('bubble')
+const activeLetter = shallowRef<string | null>(null)
+
+let activePointerId: number | null = null
+let railRect: DOMRect | null = null
+let lastX = 0
+let lastY = 0
+
+function letterAt(clientY: number, rect: DOMRect): string | null {
   if (rect.height === 0) return null
   const index = Math.floor(((clientY - rect.top) / rect.height) * props.letters.length)
   return props.letters[Math.min(Math.max(index, 0), props.letters.length - 1)] ?? null
@@ -27,10 +30,20 @@ function isAvailable(letter: string): boolean {
   return props.available?.has(letter) ?? true
 }
 
+function placeBubble(clientX: number, clientY: number): void {
+  const element = bubble.value
+  if (!element) return
+  element.style.transform = `translate3d(${clientX - BUBBLE_OFFSET}px, ${clientY}px, 0) translate(-100%, -50%)`
+}
+
 function track(event: PointerEvent): void {
-  const letter = letterAt(event.clientY)
-  if (letter) activeLetter.value = letter
-  pointer.value = { x: event.clientX, y: event.clientY }
+  if (railRect) {
+    const letter = letterAt(event.clientY, railRect)
+    if (letter) activeLetter.value = letter
+  }
+  lastX = event.clientX
+  lastY = event.clientY
+  placeBubble(lastX, lastY)
 }
 
 function select(letter: string): void {
@@ -38,31 +51,44 @@ function select(letter: string): void {
 }
 
 function onPointerDown(event: PointerEvent): void {
-  dragging.value = true
-  rail.value?.setPointerCapture(event.pointerId)
+  if (activePointerId !== null || !event.isPrimary) return
+  const element = rail.value
+  if (!element) return
+  activePointerId = event.pointerId
+  railRect = element.getBoundingClientRect()
+  element.setPointerCapture(event.pointerId)
   track(event)
 }
 
 function onPointerMove(event: PointerEvent): void {
-  if (dragging.value) track(event)
+  if (activePointerId === null || event.pointerId !== activePointerId || !event.isPrimary) return
+  track(event)
 }
 
 function onPointerEnd(event: PointerEvent): void {
-  if (!dragging.value) return
-  dragging.value = false
+  if (activePointerId === null || event.pointerId !== activePointerId || !event.isPrimary) return
+  activePointerId = null
+  railRect = null
   if (rail.value?.hasPointerCapture(event.pointerId)) {
     rail.value.releasePointerCapture(event.pointerId)
   }
   if (activeLetter.value && isAvailable(activeLetter.value)) emit('select', activeLetter.value)
   activeLetter.value = null
-  pointer.value = null
 }
+
+watch(
+  activeLetter,
+  (letter) => {
+    if (letter) placeBubble(lastX, lastY)
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
   <nav
     ref="rail"
-    class="flex touch-none flex-col items-center"
+    class="az-index-rail flex touch-none flex-col items-center"
     :aria-label="label"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
@@ -81,13 +107,10 @@ function onPointerEnd(event: PointerEvent): void {
       {{ letter }}
     </button>
     <div
-      v-if="activeLetter && pointer"
-      class="pointer-events-none fixed z-20 h-14 w-14 flex items-center justify-center rounded-full bg-surface-muted text-subtitle font-semibold text-text-primary"
-      :style="{
-        left: `${pointer.x - 12}px`,
-        top: `${pointer.y}px`,
-        transform: 'translate(-100%, -50%)',
-      }"
+      v-if="activeLetter"
+      ref="bubble"
+      class="pointer-events-none fixed left-0 top-0 z-20 h-14 w-14 flex items-center justify-center rounded-full bg-surface-muted text-subtitle font-semibold text-text-primary"
+      style="transform: translate3d(-9999px, -9999px, 0)"
       role="status"
     >
       <span class="transition-opacity" :class="isAvailable(activeLetter) ? '' : 'opacity-40'">
@@ -96,3 +119,11 @@ function onPointerEnd(event: PointerEvent): void {
     </div>
   </nav>
 </template>
+
+<style scoped>
+@media (max-height: 520px) {
+  .az-index-rail {
+    display: none;
+  }
+}
+</style>

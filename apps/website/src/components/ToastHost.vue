@@ -11,13 +11,13 @@ const { dismissToast } = useToast()
     :max-visible="1"
     side="bottom"
     align="center"
-    class="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] z-modal flex flex-row justify-center"
+    class="pointer-events-none fixed inset-x-4 bottom-[calc(var(--keyboard-inset,0px)+var(--version-footer-height,0px)+var(--app-fixed-action-height,0px)+1rem)] z-modal flex flex-row justify-center"
   >
     <Toast
-      class="toast-pill pointer-events-auto flex max-w-sm cursor-pointer items-center rounded-standard px-4 py-3 text-left text-2nd-body shadow-lg"
+      class="toast-pill pointer-events-auto flex max-w-sm cursor-pointer select-none touch-manipulation items-center rounded-standard px-4 py-3 text-left text-2nd-body shadow-lg"
       @click="dismissToast"
     >
-      <ToastTitle class="min-w-0 flex-1" />
+      <ToastTitle class="min-w-0 flex-1 break-words line-clamp-3" />
     </Toast>
   </ToastRegion>
 </template>

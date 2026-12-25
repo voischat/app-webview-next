@@ -613,4 +613,25 @@ describe('chat session page', () => {
     await settle()
     expect(previewDialog()).toBeNull()
   })
+
+  it('keeps the preview mounted but closed until a media bubble opens it', async () => {
+    await mountSession()
+
+    expect(previewDialog()).toBeNull()
+  })
+
+  it('keeps scroll chaining inside the message list', async () => {
+    const host = await mountSession()
+
+    const list = host.querySelector<HTMLElement>('div.overflow-y-auto')
+    expect(list).not.toBeNull()
+    expect(list?.className).toContain('overscroll-contain')
+  })
+
+  it('leaves back-button clearance to the header instead of the title slot', async () => {
+    const host = await mountSession()
+
+    expect(host.querySelector('header')?.textContent).toContain('Watch')
+    expect(host.querySelector('header [class*="pl-18"]')).toBeNull()
+  })
 })

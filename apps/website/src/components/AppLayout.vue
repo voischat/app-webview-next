@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useMutationObserver, useResizeObserver } from '@vueuse/core'
+import { useEventListener, useMutationObserver, useResizeObserver } from '@vueuse/core'
 import { computed, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 import VersionFooter from '~/components/VersionFooter.vue'
 
@@ -17,6 +17,16 @@ const styleVars = computed(() => ({
   '--version-footer-height': `${footerHeight.value}px`,
   '--app-fixed-action-height': `${fixedFooterHeight.value}px`,
 }))
+
+function syncRootHeights(): void {
+  const root = document.documentElement.style
+  root.setProperty('--version-footer-height', `${footerHeight.value}px`)
+  root.setProperty('--app-fixed-action-height', `${fixedFooterHeight.value}px`)
+}
+
+function syncAppHeight(): void {
+  document.documentElement.style.setProperty('--app-height', `${window.innerHeight}px`)
+}
 
 function measureFooter(): void {
   footerHeight.value = footer.value?.getBoundingClientRect().height ?? 0
@@ -53,11 +63,14 @@ useMutationObserver(content, syncFixedFooters, {
   attributes: true,
   attributeFilter: ['class', 'style'],
 })
+useEventListener(window, 'resize', syncAppHeight)
+watch([footerHeight, fixedFooterHeight], syncRootHeights, { immediate: true })
 watch(footerHeight, applyFooterOffsets)
 
 onMounted(() => {
   measureFooter()
   syncFixedFooters()
+  syncAppHeight()
 })
 </script>
 
@@ -77,7 +90,7 @@ onMounted(() => {
 <style scoped>
 .app-layout {
   display: flex;
-  min-height: 100vh;
+  min-height: var(--app-height, 100vh);
   flex-direction: column;
   padding-bottom: var(--version-footer-height);
 }
@@ -92,15 +105,17 @@ onMounted(() => {
 }
 
 .app-layout__content--fixed-action :deep(.page) {
-  min-height: calc(100vh - var(--version-footer-height) - var(--app-fixed-action-height));
+  min-height: calc(
+    var(--app-height, 100vh) - var(--version-footer-height) - var(--app-fixed-action-height)
+  );
 }
 
 .app-layout__content :deep(.page) {
-  min-height: calc(100vh - var(--version-footer-height));
+  min-height: calc(var(--app-height, 100vh) - var(--version-footer-height));
 }
 
 .app-layout__content :deep(.h-screen) {
-  height: calc(100vh - var(--version-footer-height));
+  height: calc(var(--app-height, 100vh) - var(--version-footer-height));
 }
 
 .app-layout__content :deep(.map-viewport) {

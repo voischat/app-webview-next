@@ -98,13 +98,13 @@ const textBubbleSize = computed(() => (emojiOnly.value ? 'text-[2rem] leading-8'
       size="sm"
     />
     <div class="flex min-w-0 max-w-[70%] flex-col" :class="self ? 'items-end' : 'items-start'">
-      <span v-if="showSender && !self && senderName" class="mb-0.5 text-small text-text-primary">
-        {{ senderName }}
-      </span>
+      <span v-if="showSender && !self" class="mb-0.5 block min-h-4 text-small text-text-primary">{{
+        senderName
+      }}</span>
       <p v-if="withdrawn" class="text-small text-text-secondary">{{ withdrawnLabel }}</p>
       <div
         v-else-if="isText"
-        class="min-w-0 max-w-full break-words rounded-3xl px-4 py-2.5"
+        class="min-w-0 max-w-full whitespace-pre-wrap break-words rounded-3xl px-4 py-2.5"
         :class="[
           textBubbleSize,
           self ? 'bg-chat-accent text-chat-accent-text' : 'bg-surface-field text-text-primary',

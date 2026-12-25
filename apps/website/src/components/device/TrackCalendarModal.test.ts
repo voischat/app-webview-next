@@ -3,6 +3,7 @@ import { checkPattern } from '@ui-sdk/core/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
+import TRACK_CALENDAR_SOURCE from './TrackCalendarModal.vue?raw'
 import TrackCalendarModal from './TrackCalendarModal.vue'
 
 function createAnimationStub() {
@@ -128,6 +129,41 @@ function footerButton(label: string): HTMLButtonElement {
   return button
 }
 
+function classTokens(element: Element): string[] {
+  return (element.getAttribute('class') ?? '').split(/\s+/).filter(Boolean)
+}
+
+function navButton(iconClass: string): HTMLButtonElement {
+  const button = dialogContent()?.querySelector(`.${iconClass}`)?.closest('button')
+  if (!button) throw new Error(`${iconClass} button is missing`)
+  return button
+}
+
+function scopedStyle(): string {
+  const start = TRACK_CALENDAR_SOURCE.indexOf('<style scoped>')
+  const end = TRACK_CALENDAR_SOURCE.indexOf('</style>', start)
+  if (start === -1 || end === -1) throw new Error('TrackCalendarModal has no scoped style block')
+  return TRACK_CALENDAR_SOURCE.slice(start, end)
+}
+
+function mediaBlock(query: string): string {
+  const style = scopedStyle()
+  const needle = `@media (${query})`
+  const start = style.indexOf(needle)
+  if (start === -1) throw new Error(`scoped style has no ${needle} block`)
+  const open = style.indexOf('{', start)
+  let depth = 0
+  for (let index = open; index < style.length; index += 1) {
+    const char = style[index]
+    if (char === '{') depth += 1
+    if (char === '}') {
+      depth -= 1
+      if (depth === 0) return style.slice(open, index + 1)
+    }
+  }
+  throw new Error(`${needle} block is unbalanced`)
+}
+
 describe('TrackCalendarModal', () => {
   it('opens with the given date selected', async () => {
     mountCalendar({ open: true, value: '2026-11-10' })
@@ -216,6 +252,59 @@ describe('TrackCalendarModal', () => {
 
     expect(calendarDay('2026-11-10').hasAttribute('data-selected')).toBe(true)
     expect(calendarDay('2026-11-05').hasAttribute('data-selected')).toBe(false)
+  })
+
+  it('sizes the sheet for the measured app height, safe area and contained overscroll', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+    const content = dialogContent()
+    if (!content) throw new Error('dialog content is missing')
+    const tokens = classTokens(content)
+
+    expect(tokens).toContain('overflow-hidden')
+    expect(tokens).toContain('pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)]')
+    expect(tokens).toContain('max-h-[calc(var(--app-height,100vh)-4rem)]')
+    expect(tokens).not.toContain('pb-5')
+    expect(tokens).not.toContain('max-h-[calc(100vh-4rem)]')
+
+    const scroller = content.querySelector<HTMLElement>('.min-h-0.flex-1.overflow-y-auto')
+    expect(scroller?.classList.contains('overscroll-contain')).toBe(true)
+  })
+
+  it('gates the month navigation hover fill to fine pointers and adds pressed feedback', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    for (const iconClass of ['i-ph-caret-left', 'i-ph-caret-right']) {
+      const tokens = classTokens(navButton(iconClass))
+      expect(tokens).toContain('@hover:bg-surface-muted')
+      expect(tokens).toContain('active:bg-surface-muted')
+      expect(tokens).not.toContain('hover:bg-surface-muted')
+    }
+  })
+
+  it('grows the selected day disc from zero size and drops that motion when reduced motion is set', () => {
+    const style = scopedStyle()
+    expect(style).toContain('background-size: 0 0;')
+    expect(style).toContain('background-size 150ms var(--ease-out)')
+    expect(style).toContain('background-size: 2.5rem 2.5rem;')
+
+    const reduced = mediaBlock('prefers-reduced-motion: reduce')
+    expect(reduced).toContain('color 150ms')
+    expect(reduced).toContain('opacity 150ms')
+    expect(reduced).not.toContain('background-size')
+  })
+
+  it('keeps day labels on one line so narrow viewports do not wrap them', () => {
+    const style = scopedStyle()
+    expect(style).toContain('white-space: nowrap;')
+    expect(style).toContain('font-size: 0.875rem;')
+  })
+
+  it('keeps the safe-area inset in the compact-height sheet padding', () => {
+    expect(mediaBlock('max-height: 640px')).toContain(
+      'padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px))',
+    )
   })
 
   it('meets the dialog pattern', async () => {

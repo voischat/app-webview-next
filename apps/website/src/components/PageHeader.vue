@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { usePageBack } from '~/composables/usePageBack'
 import { previewUrlHref, reloadPreview } from '~/utils/preview-url'
+import FormFieldError from '~/components/FormFieldError.vue'
 
 const BaseModal = defineAsyncComponent(() => import('~/components/BaseModal.vue'))
 
@@ -42,30 +43,43 @@ function confirmUrl(): void {
 </script>
 
 <template>
-  <header class="sticky top-0 z-10 h-14 flex items-center justify-center bg-surface">
-    <button
-      v-if="back !== false"
-      type="button"
-      class="absolute left-7 top-1/2 -translate-y-1/2 flex items-center justify-center w-11 h-11"
-      :aria-label="t('nav.back')"
-      @click="goBack()"
-    >
-      <span class="i-ph-arrow-left text-xl text-text-primary" aria-hidden="true" />
-    </button>
-    <slot v-if="$slots.default" />
-    <button
-      v-else-if="debugPreview"
-      type="button"
-      class="page-title"
-      aria-haspopup="dialog"
-      @click="openUrlDialog"
-    >
-      {{ title }}
-    </button>
-    <h1 v-else class="page-title">
-      {{ title }}
-    </h1>
-    <slot name="action" />
+  <header
+    class="sticky top-0 z-10 min-h-14 flex items-center bg-surface pt-[env(safe-area-inset-top,0px)]"
+  >
+    <div class="flex h-14 min-w-0 flex-1 items-center">
+      <div class="flex w-18 flex-none items-center pl-7">
+        <button
+          v-if="back !== false"
+          type="button"
+          class="h-11 w-11 flex items-center justify-center"
+          :aria-label="t('nav.back')"
+          @click="goBack()"
+        >
+          <span class="i-ph-arrow-left text-xl text-text-primary" aria-hidden="true" />
+        </button>
+      </div>
+      <slot v-if="$slots.default" />
+      <button
+        v-else-if="debugPreview"
+        type="button"
+        class="page-title min-w-0 flex-1 truncate px-2 text-center"
+        :title="title"
+        aria-haspopup="dialog"
+        @click="openUrlDialog"
+      >
+        {{ title }}
+      </button>
+      <h1 v-else class="page-title min-w-0 flex-1 truncate px-2 text-center" :title="title">
+        {{ title }}
+      </h1>
+      <div
+        v-if="$slots.action"
+        class="flex min-w-0 max-w-[45%] flex-none items-center justify-end overflow-hidden pl-2 pr-4"
+      >
+        <slot name="action" />
+      </div>
+      <div v-else-if="!$slots.default" class="w-18 flex-none" />
+    </div>
 
     <BaseModal
       v-if="urlDialogOpen"
@@ -94,9 +108,7 @@ function confirmUrl(): void {
           <span class="i-ph-arrows-clockwise text-xl" aria-hidden="true" />
         </button>
       </div>
-      <p v-if="targetHref === null" class="mt-2 text-small text-danger" role="alert">
-        {{ t('nav.previewUrlInvalid') }}
-      </p>
+      <FormFieldError :message="targetHref === null ? t('nav.previewUrlInvalid') : ''" />
       <template #footer>
         <div class="flex space-x-3">
           <button

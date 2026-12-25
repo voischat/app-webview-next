@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, shallowRef, useTemplateRef } from 'vue'
+import { onUnmounted, useTemplateRef } from 'vue'
 
 defineProps<{
   label: string
@@ -12,49 +12,95 @@ const PEEK_HEIGHT = 44
 const TAP_SLOP = 8
 const EXPAND_DRAG = 24
 const COLLAPSE_DRAG = 40
+const FLICK_VELOCITY = 0.11
+const SAMPLE_INTERVAL = 8
+const VELOCITY_IDLE = 120
+const RUBBER_BAND_FACTOR = 0.55
 
 const root = useTemplateRef<HTMLElement>('root')
-const dragging = shallowRef(false)
-const dragY = shallowRef(0)
+let activePointerId: number | null = null
 let startY = 0
 let baseY = 0
 let sheetHeight = 0
+let dragDelta = 0
 let moved = false
+let velocity = 0
+let sampleY = 0
+let sampleTime = 0
 
-const sheetStyle = computed(() =>
-  dragging.value ? { transform: `translateY(${dragY.value}px)`, transition: 'none' } : undefined,
-)
+function presentationOffset(element: HTMLElement): number | null {
+  const transform = getComputedStyle(element).transform
+  if (!transform || transform === 'none' || !('DOMMatrixReadOnly' in window)) return null
+  return new DOMMatrixReadOnly(transform).m42
+}
+
+function rubberBand(target: number): number {
+  if (target < 0) return -resist(-target)
+  if (target > sheetHeight) return sheetHeight + resist(target - sheetHeight)
+  return target
+}
+
+function resist(overshoot: number): number {
+  return (
+    (overshoot * sheetHeight * RUBBER_BAND_FACTOR) / (sheetHeight + RUBBER_BAND_FACTOR * overshoot)
+  )
+}
+
+function renderOffset(element: HTMLElement, y: number): void {
+  element.style.transition = 'none'
+  element.style.transform = `translateY(${Math.round(y * 100) / 100}px)`
+}
 
 function onGrabberPointerDown(event: PointerEvent): void {
-  sheetHeight = root.value?.getBoundingClientRect().height ?? 0
-  baseY = collapsed.value ? sheetHeight - PEEK_HEIGHT : 0
+  const element = root.value
+  if (!element || activePointerId !== null || !event.isPrimary) return
+  activePointerId = event.pointerId
+  element.setPointerCapture(event.pointerId)
+  sheetHeight = element.getBoundingClientRect().height
+  baseY = presentationOffset(element) ?? (collapsed.value ? sheetHeight - PEEK_HEIGHT : 0)
   startY = event.clientY
+  dragDelta = 0
   moved = false
-  dragY.value = baseY
-  dragging.value = true
+  velocity = 0
+  sampleY = event.clientY
+  sampleTime = performance.now()
   window.addEventListener('pointermove', onWindowPointerMove)
   window.addEventListener('pointerup', endDrag)
   window.addEventListener('pointercancel', endDrag)
 }
 
 function onWindowPointerMove(event: PointerEvent): void {
-  if (!dragging.value) return
-  const raw = event.clientY - startY
-  if (Math.abs(raw) > TAP_SLOP) moved = true
-  dragY.value = Math.min(sheetHeight, Math.max(0, baseY + raw))
+  if (event.pointerId !== activePointerId) return
+  const element = root.value
+  if (!element) return
+  dragDelta = event.clientY - startY
+  if (Math.abs(dragDelta) > TAP_SLOP) moved = true
+  const now = performance.now()
+  const elapsed = now - sampleTime
+  if (elapsed >= SAMPLE_INTERVAL) {
+    velocity = (event.clientY - sampleY) / elapsed
+    sampleY = event.clientY
+    sampleTime = now
+  }
+  renderOffset(element, rubberBand(baseY + dragDelta))
 }
 
-function endDrag(): void {
-  if (!dragging.value) return
+function endDrag(event: PointerEvent): void {
+  if (event.pointerId !== activePointerId) return
   removeDragListeners()
-  dragging.value = false
+  activePointerId = null
+  const element = root.value
+  if (element) {
+    element.style.transition = ''
+    element.style.transform = ''
+  }
   if (!moved) return
-  const y = dragY.value
-  if (y < baseY) {
-    if (collapsed.value && baseY - y >= EXPAND_DRAG) collapsed.value = false
+  const releaseVelocity = performance.now() - sampleTime > VELOCITY_IDLE ? 0 : velocity
+  if (collapsed.value) {
+    if (dragDelta <= -EXPAND_DRAG || releaseVelocity < -FLICK_VELOCITY) collapsed.value = false
     return
   }
-  if (!collapsed.value && y >= COLLAPSE_DRAG) collapsed.value = true
+  if (dragDelta >= COLLAPSE_DRAG || releaseVelocity > FLICK_VELOCITY) collapsed.value = true
 }
 
 function removeDragListeners(): void {
@@ -79,7 +125,6 @@ onUnmounted(removeDragListeners)
     ref="root"
     class="base-drawer flex flex-col absolute inset-x-0 bottom-0 z-20 rounded-t-[20px] bg-surface-elevated pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] shadow-xl"
     :class="{ 'base-drawer-collapsed': collapsed, 'base-drawer-hidden': hidden }"
-    :style="sheetStyle"
     role="region"
     :aria-label="label"
   >
@@ -106,7 +151,7 @@ onUnmounted(removeDragListeners)
 
 <style scoped>
 .base-drawer {
-  transition: transform 220ms ease-out;
+  transition: transform 320ms var(--ease-drawer);
 }
 .base-drawer-collapsed {
   transform: translateY(calc(100% - 44px));
@@ -114,15 +159,9 @@ onUnmounted(removeDragListeners)
 .base-drawer-hidden {
   transform: translateY(100%);
 }
-</style>
-
-<style>
-.sheet-enter-active,
-.sheet-leave-active {
-  transition: transform 220ms ease-out;
-}
-.sheet-enter-from,
-.sheet-leave-to {
-  transform: translateY(100%);
+@media (prefers-reduced-motion: reduce) {
+  .base-drawer {
+    transition: none;
+  }
 }
 </style>

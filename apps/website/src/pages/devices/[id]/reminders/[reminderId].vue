@@ -22,11 +22,12 @@ import {
   type ReminderRepeat,
 } from '~/api/device'
 import { reminderRepeatLabel } from '~/utils/reminder-repeat-label'
+import { userErrorMessage } from '~/utils/user-error'
 
 const RING_DURATIONS = [30, 60, 120, 180, 300, 600]
 const REPEAT_COUNTS = [0, 1, 2, 3, 5, 10]
 const REPEAT_INTERVALS = [1, 2, 3, 5, 10]
-const REPEATS: ReminderRepeat[] = ['once', 'daily', 'weekdays', 'custom']
+const REPEATS: ReminderRepeat[] = ['once', 'daily', 'weekdays', 'custom', 'monthly']
 const DAY_KEYS = [
   'reminderDayMon',
   'reminderDayTue',
@@ -64,6 +65,9 @@ const repeat = shallowRef<ReminderRepeat>('once')
 const repeatDays = shallowRef<number[]>([])
 const customDaysOpen = shallowRef(false)
 const customDraft = shallowRef<number[]>([])
+const monthlyDaysOpen = shallowRef(false)
+const monthlyDraft = shallowRef<number[]>([])
+const monthlyDaysError = shallowRef('')
 const ringDuration = shallowRef(30)
 const repeatCount = shallowRef(3)
 const repeatInterval = shallowRef(5)
@@ -126,6 +130,7 @@ const removeMutation = useMutation({
 
 async function save(): Promise<void> {
   if (saveMutation.isLoading.value) return
+  submitError.value = ''
   if (content.value.trim().length === 0) {
     contentError.value = t('validation.required')
     await nextTick()
@@ -138,7 +143,10 @@ async function save(): Promise<void> {
     showToast(t('device.reminderSaved'))
     goBack()
   } catch (error) {
-    submitError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 
@@ -155,7 +163,10 @@ async function removeReminder(): Promise<void> {
     showToast(t('device.reminderRemoved'))
     goBack()
   } catch (error) {
-    removeError.value = error instanceof Error ? error.message : String(error)
+    removeError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 
@@ -164,6 +175,7 @@ function repeatText(value: ReminderRepeat): string {
 }
 
 function repeatOptionText(value: ReminderRepeat): string {
+  if (value === 'monthly') return t('device.reminderMonthlyOption')
   if (value === 'custom') return t('device.reminderCustom')
   return reminderRepeatLabel(t, value, [])
 }
@@ -183,6 +195,23 @@ function confirmCustomDays(): void {
   repeat.value = 'custom'
   repeatDays.value = customDraft.value
   customDaysOpen.value = false
+}
+
+function toggleMonthlyDay(day: number): void {
+  monthlyDaysError.value = ''
+  monthlyDraft.value = monthlyDraft.value.includes(day)
+    ? monthlyDraft.value.filter((item) => item !== day)
+    : [...monthlyDraft.value, day].sort((a, b) => a - b)
+}
+
+function confirmMonthlyDays(): void {
+  if (monthlyDraft.value.length === 0) {
+    monthlyDaysError.value = t('device.reminderCustomDaysRequired')
+    return
+  }
+  repeat.value = 'monthly'
+  repeatDays.value = [...monthlyDraft.value].sort((a, b) => a - b)
+  monthlyDaysOpen.value = false
 }
 
 function durationLabel(seconds: number): string {
@@ -216,6 +245,14 @@ const repeatRow: OptionRow = {
       customDraft.value = [...repeatDays.value]
       customDaysError.value = ''
       customDaysOpen.value = true
+      return
+    }
+    if (match === 'monthly') {
+      monthlyDraft.value = repeatDays.value
+        .filter((day) => day >= 1 && day <= 31)
+        .sort((a, b) => a - b)
+      monthlyDaysError.value = ''
+      monthlyDaysOpen.value = true
       return
     }
     repeat.value = match
@@ -309,7 +346,7 @@ const headerTitle = computed(() =>
       <template #action>
         <button
           type="button"
-          class="absolute right-4 top-1/2 -translate-y-1/2 text-header font-medium text-primary disabled:opacity-50"
+          class="min-w-[4.5rem] whitespace-nowrap text-right text-header font-medium text-primary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-50 motion-reduce:transition-none"
           :disabled="saveMutation.isLoading.value"
           @click="save"
         >
@@ -320,23 +357,47 @@ const headerTitle = computed(() =>
 
     <main class="p-4">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
-        <FormFieldError :message="submitError" />
+        <template #loading>
+          <div role="status">
+            <span class="sr-only">{{ t('translation.loading') }}</span>
+            <div aria-hidden="true">
+              <div class="mt-2 min-h-4" />
+              <div class="card reminder-time-card h-[220px] flex items-center justify-center">
+                <div class="flex items-center space-x-6">
+                  <span class="h-6 w-14 rounded-small bg-surface-muted" />
+                  <span class="h-6 w-10 rounded-small bg-surface-muted" />
+                  <span class="h-6 w-10 rounded-small bg-surface-muted" />
+                </div>
+              </div>
+              <div class="mt-4 space-y-3">
+                <div v-for="row in 5" :key="row" class="nav-item min-h-14">
+                  <span class="h-5 w-24 rounded-small bg-surface-muted" />
+                  <span class="h-4 w-20 rounded-small bg-surface-muted" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+        <FormFieldError :message="contentError || submitError" />
 
         <section class="card reminder-time-card flex items-center justify-center">
           <ReminderTimeWheel v-model="time" />
         </section>
 
         <div class="mt-4 space-y-3">
-          <template v-for="row in formRows" :key="row.key">
-            <button type="button" class="min-h-14 w-full nav-item" @click="openRow(row)">
-              <span>{{ row.label }}</span>
-              <span class="ml-3 min-w-0 flex items-center text-text-secondary">
-                <span class="truncate">{{ rowText(row) }}</span>
-                <span class="row-chevron" aria-hidden="true" />
-              </span>
-            </button>
-            <FormFieldError v-if="row.key === 'content'" :message="contentError" />
-          </template>
+          <button
+            v-for="row in formRows"
+            :key="row.key"
+            type="button"
+            class="min-h-14 w-full nav-item"
+            @click="openRow(row)"
+          >
+            <span>{{ row.label }}</span>
+            <span class="ml-3 min-w-0 flex items-center text-text-secondary">
+              <span class="truncate">{{ rowText(row) }}</span>
+              <span class="row-chevron" aria-hidden="true" />
+            </span>
+          </button>
         </div>
 
         <button
@@ -374,7 +435,7 @@ const headerTitle = computed(() =>
           :key="option.value"
           type="button"
           role="radio"
-          class="min-h-14 w-full flex items-center justify-between px-1 text-left"
+          class="min-h-14 w-full flex items-center justify-between rounded-standard px-1 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-muted motion-reduce:transition-none"
           :aria-checked="option.value === activeRow?.current()"
           @click="chooseOption(option.value)"
         >
@@ -410,6 +471,30 @@ const headerTitle = computed(() =>
         </button>
       </div>
       <FormFieldError :message="customDaysError" />
+    </BaseModal>
+
+    <BaseModal
+      v-if="monthlyDaysOpen"
+      :title="t('device.reminderCustomDays')"
+      :cancel-text="t('modal.cancel')"
+      :confirm-text="t('modal.confirm')"
+      @cancel="monthlyDaysOpen = false"
+      @confirm="confirmMonthlyDays"
+    >
+      <div class="flex flex-wrap justify-center">
+        <button
+          v-for="day in 31"
+          :key="day"
+          type="button"
+          class="chip mx-1 my-1"
+          :class="monthlyDraft.includes(day) ? 'chip-selected' : 'chip-unselected'"
+          :aria-pressed="monthlyDraft.includes(day)"
+          @click="toggleMonthlyDay(day)"
+        >
+          {{ day }}
+        </button>
+      </div>
+      <FormFieldError :message="monthlyDaysError" />
     </BaseModal>
 
     <FieldEditModal

@@ -7,9 +7,10 @@ import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { usePageParams } from '~/composables/usePageParams'
 import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
+import { formatAmount } from '~/utils/format'
 import { getRenewSimCards, type RenewSimCard } from '~/api/device'
 
-const { t } = useI18n({ useScope: 'global' })
+const { t, locale } = useI18n({ useScope: 'global' })
 const { params } = usePageParams(['pay-method', 'pkg-name', 'wxpay-appid'])
 
 const payParams = computed(() => renewPayParams(params.value))
@@ -28,6 +29,7 @@ const payment = useWechatRenewPayment({
 
 const payState = payment.state
 const payingHidden = shallowRef(false)
+const creatingIccid = shallowRef<string | null>(null)
 const confirmingOrder = computed(() =>
   payState.value.kind === 'confirming' ? payState.value.order : null,
 )
@@ -39,14 +41,15 @@ const failedTitle = computed(() =>
 )
 const busy = computed(() => payState.value.kind === 'creating' || payState.value.kind === 'paying')
 
-function formatAmount(amount: number): string {
-  return `¥${(amount / 100).toFixed(2)}`
-}
-
 async function startRenew(card: RenewSimCard): Promise<void> {
   if (busy.value) return
   payingHidden.value = false
-  await payment.start(card.iccid)
+  creatingIccid.value = card.iccid
+  try {
+    await payment.start(card.iccid)
+  } finally {
+    creatingIccid.value = null
+  }
 }
 
 async function confirmPay(): Promise<void> {
@@ -69,45 +72,83 @@ async function confirmPay(): Promise<void> {
         :empty-text="t('device.emptyRechargeDevices')"
         @retry="reload()"
       >
+        <template #loading>
+          <ul class="space-y-3" aria-hidden="true">
+            <li v-for="n in 3" :key="n" class="rounded-standard bg-surface-elevated p-4">
+              <span class="flex h-6 items-center">
+                <span class="h-5 w-1/2 rounded-small bg-surface-muted" />
+              </span>
+              <span class="mt-2 flex h-6 items-center justify-between">
+                <span class="h-4 w-1/4 rounded-small bg-surface-muted" />
+                <span class="h-4 w-2/5 rounded-small bg-surface-muted" />
+              </span>
+              <span v-for="row in 4" :key="row" class="mt-1 flex h-6 items-center justify-between">
+                <span class="h-4 w-1/4 rounded-small bg-surface-muted" />
+                <span class="h-4 w-2/5 rounded-small bg-surface-muted" />
+              </span>
+            </li>
+          </ul>
+        </template>
         <ul class="space-y-3">
           <li v-for="card in state.data" :key="card.iccid">
             <button
               type="button"
-              class="block w-full rounded-standard bg-surface-elevated p-4 text-left active:bg-surface-field disabled:opacity-60"
+              class="block w-full rounded-standard bg-surface-elevated p-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-60 motion-reduce:transition-none"
               :disabled="busy"
+              :aria-busy="creatingIccid === card.iccid"
               @click="startRenew(card)"
             >
-              <span class="block truncate text-title-compact font-medium">
-                {{ card.userNick || t('device.simCard') }}
+              <span class="flex items-center">
+                <span
+                  class="min-w-0 break-words text-title-compact font-medium"
+                  :title="card.userNick || t('device.simCard')"
+                >
+                  {{ card.userNick || t('device.simCard') }}
+                </span>
+                <span
+                  v-if="creatingIccid === card.iccid"
+                  class="ml-2 h-4 w-4 flex-none i-ph-spinner animate-spin text-text-secondary"
+                  aria-hidden="true"
+                />
               </span>
               <span
                 v-if="card.product"
-                class="mt-2 flex items-center justify-between text-body text-text-secondary"
+                class="mt-2 flex items-start justify-between text-body text-text-secondary"
               >
-                <span class="flex-none">{{ t('device.model') }}</span>
-                <span class="ml-3 min-w-0 truncate text-right">{{ card.product }}</span>
+                <span class="min-w-0 break-words">{{ t('device.model') }}</span>
+                <span class="ml-3 min-w-0 break-words text-right" :title="card.product">
+                  {{ card.product }}
+                </span>
               </span>
               <span
                 v-if="card.imei"
-                class="mt-1 flex items-center justify-between text-body text-text-secondary"
+                class="mt-1 flex items-start justify-between text-body text-text-secondary"
               >
-                <span class="flex-none">{{ t('device.deviceNumber') }}</span>
-                <span class="ml-3 min-w-0 truncate text-right">{{ card.imei }}</span>
+                <span class="min-w-0 break-words">{{ t('device.deviceNumber') }}</span>
+                <span class="ml-3 min-w-0 break-all text-right" :title="card.imei">
+                  {{ card.imei }}
+                </span>
               </span>
               <span
                 v-if="card.userNum"
-                class="mt-1 flex items-center justify-between text-body text-text-secondary"
+                class="mt-1 flex items-start justify-between text-body text-text-secondary"
               >
-                <span class="flex-none">{{ t('device.userNumber') }}</span>
-                <span class="ml-3 min-w-0 truncate text-right">{{ card.userNum }}</span>
+                <span class="min-w-0 break-words">{{ t('device.userNumber') }}</span>
+                <span class="ml-3 min-w-0 break-all text-right" :title="card.userNum">
+                  {{ card.userNum }}
+                </span>
               </span>
               <span class="mt-1 flex items-start justify-between text-body text-text-secondary">
-                <span class="flex-none">{{ t('device.iccid') }}</span>
-                <span class="ml-3 min-w-0 break-all text-right">{{ card.iccid }}</span>
+                <span class="min-w-0 break-words">{{ t('device.iccid') }}</span>
+                <span class="ml-3 min-w-0 break-all text-right" :title="card.iccid">
+                  {{ card.iccid }}
+                </span>
               </span>
-              <span class="mt-1 flex items-center justify-between text-body text-text-secondary">
-                <span class="flex-none">{{ t('device.expireAt') }}</span>
-                <span class="ml-3 min-w-0 truncate text-right">{{ card.expiryDate }}</span>
+              <span class="mt-1 flex items-start justify-between text-body text-text-secondary">
+                <span class="min-w-0 break-words">{{ t('device.expireAt') }}</span>
+                <span class="ml-3 min-w-0 break-all text-right" :title="card.expiryDate">
+                  {{ card.expiryDate }}
+                </span>
               </span>
               <span class="sr-only">{{ t('device.renewNow') }}</span>
             </button>
@@ -125,11 +166,13 @@ async function confirmPay(): Promise<void> {
       @confirm="confirmPay"
     >
       <div class="text-center">
-        <p class="text-body font-medium">{{ confirmingOrder.productName }}</p>
-        <p class="mt-1 text-small text-text-secondary">{{ confirmingOrder.productDesc }}</p>
+        <p class="break-words text-body font-medium">{{ confirmingOrder.productName }}</p>
+        <p class="mt-1 break-words text-small text-text-secondary">
+          {{ confirmingOrder.productDesc }}
+        </p>
         <p class="mt-4 text-small text-text-secondary">{{ t('device.payAmount') }}</p>
         <p class="mt-1 text-title font-semibold text-primary">
-          {{ formatAmount(confirmingOrder.amount) }}
+          {{ formatAmount(confirmingOrder.amount, locale, t('device.notAvailable')) }}
         </p>
       </div>
     </BaseModal>
@@ -140,8 +183,10 @@ async function confirmPay(): Promise<void> {
       @cancel="payingHidden = true"
     >
       <div class="text-center">
-        <p class="text-body font-medium">{{ payingOrder.productName }}</p>
-        <p class="mt-1 text-title font-semibold">{{ formatAmount(payingOrder.amount) }}</p>
+        <p class="break-words text-body font-medium">{{ payingOrder.productName }}</p>
+        <p class="mt-1 text-title font-semibold">
+          {{ formatAmount(payingOrder.amount, locale, t('device.notAvailable')) }}
+        </p>
       </div>
       <template #footer>
         <div class="space-y-3">
@@ -159,9 +204,9 @@ async function confirmPay(): Promise<void> {
 
     <BaseModal v-if="successPayment" :title="t('device.paySuccess')">
       <div class="text-center">
-        <p class="text-body font-medium">{{ successPayment.order.productName }}</p>
+        <p class="break-words text-body font-medium">{{ successPayment.order.productName }}</p>
         <p class="mt-1 text-title font-semibold">
-          {{ formatAmount(successPayment.order.amount) }}
+          {{ formatAmount(successPayment.order.amount, locale, t('device.notAvailable')) }}
         </p>
         <p v-if="!successPayment.serverConfirmed" class="mt-3 text-small text-danger">
           {{ t('device.payUnconfirmed') }}
@@ -188,7 +233,9 @@ async function confirmPay(): Promise<void> {
       @cancel="payment.reset()"
       @confirm="failedPayment.canRetry ? payment.retry() : payment.reset()"
     >
-      <p class="text-center text-body [text-wrap:balance]">{{ failedPayment.message }}</p>
+      <p class="break-words text-center text-body [text-wrap:balance]">
+        {{ failedPayment.message }}
+      </p>
       <template v-if="!failedPayment.canRetry" #footer>
         <div class="flex">
           <button

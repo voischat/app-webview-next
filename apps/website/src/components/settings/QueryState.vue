@@ -24,16 +24,17 @@ const sessionExpired = computed(() => isSessionExpiredError(props.error))
 </script>
 
 <template>
-  <div
-    v-if="!optional && status === 'pending'"
-    class="py-12 text-center text-body text-text-secondary"
-  >
-    {{ t('translation.loading') }}
-  </div>
+  <template v-if="!optional && status === 'pending'">
+    <slot name="loading">
+      <div class="py-12 text-center text-body text-text-secondary">
+        {{ t('translation.loading') }}
+      </div>
+    </slot>
+  </template>
 
   <div v-else-if="!optional && status === 'error'" class="py-12 text-center">
     <template v-if="!sessionExpired">
-      <p class="text-body text-danger">{{ errorMessage }}</p>
+      <p class="break-words text-body text-danger">{{ errorMessage }}</p>
       <button
         type="button"
         class="mt-4 rounded-small bg-primary px-4 py-2 text-primary-text"
@@ -48,7 +49,7 @@ const sessionExpired = computed(() => isSessionExpiredError(props.error))
         v-if="sessionExpired"
         class="fixed inset-0 z-modal flex flex-col items-center justify-center bg-surface px-8"
       >
-        <p class="text-center text-body text-danger">{{ errorMessage }}</p>
+        <p class="break-words text-center text-body text-danger">{{ errorMessage }}</p>
         <button
           type="button"
           class="mt-6 rounded-small bg-primary px-4 py-2 text-primary-text"

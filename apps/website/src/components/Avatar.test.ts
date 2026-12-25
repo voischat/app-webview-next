@@ -54,6 +54,29 @@ describe('Avatar', () => {
     expect(avatarImage()).toBeNull()
   })
 
+  it('keeps an emoji first character whole without a replacement glyph', async () => {
+    mountAvatar({ name: '🦊 Fox' })
+    await flush()
+
+    const text = avatarRoot().textContent?.trim() ?? ''
+    expect(text).toBe('🦊')
+    expect(text).not.toContain('\uFFFD')
+  })
+
+  it('shows a question mark for an empty name', async () => {
+    mountAvatar({ name: '' })
+    await flush()
+
+    expect(avatarRoot().textContent?.trim()).toBe('?')
+  })
+
+  it('shows a question mark for a whitespace-only name', async () => {
+    mountAvatar({ name: '   ' })
+    await flush()
+
+    expect(avatarRoot().textContent?.trim()).toBe('?')
+  })
+
   it('renders the source and alt on a real image', async () => {
     mountAvatar({ name: 'Alice', alt: 'Alice avatar', src: 'https://example.test/alice.png' })
     await flush()

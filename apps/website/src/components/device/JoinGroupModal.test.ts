@@ -20,7 +20,12 @@ afterEach(() => {
   showToast.mockReset()
 })
 
-async function mountJoinModal() {
+interface JoinModalOptions {
+  needsAudit?: boolean
+  error?: string
+}
+
+async function mountJoinModal(options: JoinModalOptions = {}) {
   confirms = []
   mounted = await mountPage(
     {
@@ -29,8 +34,9 @@ async function mountJoinModal() {
           JoinGroupModal,
           {
             groupName: '测试群',
-            needsAudit: true,
+            needsAudit: options.needsAudit ?? true,
             loading: false,
+            error: options.error,
             onConfirm: (detail: string) => confirms.push(detail),
           },
           {},
@@ -83,5 +89,13 @@ describe('JoinGroupModal audit reason errors', () => {
     await flush()
 
     expect(document.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('shows the direct join error when the group needs no approval', async () => {
+    await mountJoinModal({ needsAudit: false, error: '群组已满' })
+
+    expect(document.querySelector('textarea')).toBeNull()
+    const alert = document.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain('群组已满')
   })
 })

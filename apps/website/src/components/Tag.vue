@@ -15,7 +15,7 @@ const TONE_CLASS = {
 
 <template>
   <span
-    class="inline-flex items-center whitespace-nowrap rounded-small px-2 py-0.5 text-small font-medium"
+    class="inline-flex flex-none max-w-full items-center truncate whitespace-nowrap rounded-small px-2 py-0.5 text-small font-medium"
     :class="TONE_CLASS[tone]"
   >
     {{ label }}

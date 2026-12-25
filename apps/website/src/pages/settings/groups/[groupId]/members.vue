@@ -9,6 +9,7 @@ import QueryState from '~/components/settings/QueryState.vue'
 import TranslationSettingModal from '~/components/settings/TranslationSettingModal.vue'
 import TranslationTargetList from '~/components/settings/TranslationTargetList.vue'
 import { parseAccountId, useAccountId } from '~/composables/useAccountId'
+import { userErrorMessage } from '~/utils/user-error'
 import {
   changeGroupMember,
   getGroupMembers,
@@ -38,7 +39,7 @@ const groupId = computed(() =>
 
 const pageTitle = computed(() => {
   const name = Array.isArray(route.query.name) ? route.query.name[0] : route.query.name
-  return name || t('translation.groupMembers')
+  return name?.trim() || t('translation.groupMembers')
 })
 
 const inputError = computed<Error | null>(() => {
@@ -97,7 +98,10 @@ async function save(setting: TranslationSetting): Promise<void> {
     selected.value = null
     await queryCache.invalidateQueries({ key: ['translation'] })
   } catch (error) {
-    submitError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   } finally {
     saving.value = false
   }
@@ -116,6 +120,22 @@ async function save(setting: TranslationSetting): Promise<void> {
         :empty-text="t('translation.emptyMembers')"
         @retry="retry"
       >
+        <template #loading>
+          <div role="status">
+            <span class="sr-only">{{ t('translation.loading') }}</span>
+            <div class="space-y-3" aria-hidden="true">
+              <div v-for="row in 3" :key="row" class="card flex items-center">
+                <span class="h-11 w-11 flex-none rounded-full bg-surface-muted" />
+                <span class="ml-3 min-w-0 flex-1">
+                  <span class="block h-6 w-1/2 rounded-small bg-surface-muted" />
+                  <span class="mt-0.5 block h-4 w-1/3 rounded-small bg-surface-muted" />
+                </span>
+                <span class="ml-3 h-11 w-20 flex-none rounded-small bg-surface-muted" />
+              </div>
+            </div>
+          </div>
+        </template>
+
         <TranslationTargetList :items="items" kind="friends" member-only @edit="openEditor" />
       </QueryState>
     </main>

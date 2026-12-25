@@ -24,6 +24,9 @@ const emit = defineEmits<{
 
 const { t } = useI18n({ useScope: 'global' })
 
+const pressFeedback =
+  'transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none'
+
 const activeLabel = computed(() => props.tabs.find((tab) => tab.key === props.active)?.label ?? '')
 const hasTabs = computed(() => props.tabs.length > 1)
 
@@ -66,7 +69,7 @@ watch(
 
 <template>
   <BaseDrawer v-model:collapsed="collapsed" :label="activeLabel" :hidden="hidden">
-    <div class="px-4 pb-4">
+    <div class="max-h-[70vh] overflow-y-auto overscroll-contain px-4 pb-4">
       <div
         v-if="hasTabs"
         ref="tablist"
@@ -99,16 +102,16 @@ watch(
       >
         <p
           v-if="title || (step && step.count > 1)"
-          class="min-h-6 flex items-center text-small text-text-secondary"
+          class="min-h-8 flex items-center text-small text-text-secondary"
         >
           <span v-if="title">{{ title }}</span>
-          <span v-if="step && step.count > 1" class="ml-2"
+          <span v-if="step && step.count > 1" class="ml-2 tabular-nums"
             >{{ step.index + 1 }}/{{ step.count }}</span
           >
         </p>
 
         <p
-          class="min-h-6 break-words text-body font-medium"
+          class="min-h-12 break-words text-body font-medium"
           aria-live="polite"
           :aria-busy="addressPending"
         >
@@ -118,8 +121,12 @@ watch(
             data-address-skeleton
             aria-hidden="true"
           >
-            <span class="h-3.5 w-[70%] rounded-standard bg-surface-muted animate-pulse" />
-            <span class="mt-2 h-3.5 w-[40%] rounded-standard bg-surface-muted animate-pulse" />
+            <span class="min-h-6 flex items-center">
+              <span class="h-3.5 w-[70%] rounded-standard bg-surface-muted" />
+            </span>
+            <span class="min-h-6 flex items-center">
+              <span class="h-3.5 w-[40%] rounded-standard bg-surface-muted" />
+            </span>
           </span>
           <template v-else>{{ address }}</template>
         </p>
@@ -137,6 +144,7 @@ watch(
           <button
             type="button"
             class="h-12 flex-1 flex items-center justify-center rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-50"
+            :class="pressFeedback"
             :disabled="step.index === 0"
             @click="emit('previous')"
           >
@@ -146,6 +154,7 @@ watch(
           <button
             type="button"
             class="h-12 flex-1 flex items-center justify-center rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-50"
+            :class="pressFeedback"
             :disabled="step.index === step.count - 1"
             @click="emit('next')"
           >

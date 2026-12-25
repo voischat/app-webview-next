@@ -194,6 +194,17 @@ describe('BaseModal', () => {
     expect(dialogContent().querySelector('.modal-action')).toBeNull()
   })
 
+  it('contains overscroll and wraps long text in the body', async () => {
+    mountModal()
+    await flush()
+
+    const content = dialogContent()
+    expect(content.classList.contains('max-h-[calc(var(--app-height,100vh)-2rem)]')).toBe(true)
+    const body = content.querySelector('.overflow-y-auto')
+    expect(body?.classList.contains('overscroll-contain')).toBe(true)
+    expect(body?.classList.contains('break-words')).toBe(true)
+  })
+
   it('meets the dialog pattern', async () => {
     const returnFocus = document.createElement('button')
     document.body.append(returnFocus)

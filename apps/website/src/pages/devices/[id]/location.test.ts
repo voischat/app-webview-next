@@ -232,6 +232,11 @@ function clickAction(panel: HTMLElement | null, label: string): void {
   button.click()
 }
 
+function retryActionButton(): HTMLButtonElement | null {
+  const buttons = [...(mounted?.host.querySelectorAll<HTMLButtonElement>('.modal-action') ?? [])]
+  return buttons.find((button) => button.textContent?.trim() === 'Try again') ?? null
+}
+
 function tabLabels(panel: HTMLElement | null): string[] {
   return [...(panel?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])].map(
     (tab) => tab.textContent?.trim() ?? '',
@@ -258,6 +263,29 @@ describe('location page plain view', () => {
     expect(settingsLink?.textContent).toContain('Settings')
 
     expect(mounted?.host.querySelector('[aria-label="Share"]')).toBeNull()
+  })
+
+  it('keeps rail labels inside the button and gives the rail press feedback', async () => {
+    await mountLocation()
+
+    const fenceButton = mounted?.host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Add fence"]',
+    )
+    const settingsLink = mounted?.host.querySelector<HTMLAnchorElement>(
+      'a[aria-label="Track reporting settings"]',
+    )
+    for (const control of [fenceButton, settingsLink]) {
+      expect(control).not.toBeNull()
+      expect(control?.classList.contains('min-w-14')).toBe(true)
+      expect(control?.classList.contains('transition-transform')).toBe(true)
+      expect(control?.classList.contains('duration-150')).toBe(true)
+      expect(control?.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+      expect(control?.classList.contains('active:scale-[0.97]')).toBe(true)
+      expect(control?.classList.contains('motion-reduce:transition-none')).toBe(true)
+      const label = control?.querySelector<HTMLElement>('span:last-child')
+      expect(label?.classList.contains('min-w-0')).toBe(true)
+      expect(label?.classList.contains('truncate')).toBe(true)
+    }
   })
 
   it('refreshes and focuses the device from the Location rail tool', async () => {
@@ -319,7 +347,10 @@ describe('location page plain view', () => {
     expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
     expect(deviceMarker(fake.calls)).toBeUndefined()
     expect(mounted?.host.textContent).not.toContain('位置不可用')
-    expect(mounted?.host.textContent).not.toContain('Try again')
+    const retry = retryActionButton()
+    expect(retry).not.toBeNull()
+    expect(retry?.disabled).toBe(true)
+    expect(retry?.classList.contains('invisible')).toBe(true)
   })
 
   it('falls back to the day last track point while the realtime route fails', async () => {
@@ -345,7 +376,10 @@ describe('location page plain view', () => {
     expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.061, 22.648])
     expect(deviceMarker(fake.calls)).toBeUndefined()
     expect(apiMocks.getRecentTrackPoint).not.toHaveBeenCalled()
-    expect(mounted?.host.textContent).not.toContain('Try again')
+    const retry = retryActionButton()
+    expect(retry).not.toBeNull()
+    expect(retry?.disabled).toBe(true)
+    expect(retry?.classList.contains('invisible')).toBe(true)
   })
 
   it('toasts when the location tool finds no fix', async () => {
@@ -389,6 +423,15 @@ describe('location page plain view', () => {
     )
   })
 
+  it('lifts the fence warning card above the zoom controls', async () => {
+    await mountLocation({ mode: 'off' })
+    const warning = [...(mounted?.host.querySelectorAll<HTMLAnchorElement>('a') ?? [])].find(
+      (link) => link.textContent?.includes('Track reporting is off'),
+    )
+    expect(warning?.parentElement?.classList.contains('bottom-[10.625rem]')).toBe(true)
+    expect(warning?.parentElement?.classList.contains('bottom-36')).toBe(false)
+  })
+
   it('focuses the device point above the panel when its panel opens', async () => {
     const fake = await mountLocation()
     fake.calls.zoomCenters.length = 0
@@ -403,7 +446,7 @@ describe('location page plain view', () => {
     expect(fake.calls.zoomCenters.at(-1)?.zoom).toBe(16)
   })
 
-  it('switches to the phone fix from the My location tab without actions', async () => {
+  it('reserves the My location action row with a hidden retry button while tracking', async () => {
     const fake = await mountLocation()
     deviceMarker(fake.calls)?.clickHandlers[0]?.()
     await flush()
@@ -412,7 +455,10 @@ describe('location page plain view', () => {
     await flush()
 
     expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
-    expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(0)
+    const actions = panelEl()?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? []
+    expect(actions).toHaveLength(1)
+    expect(actions[0]?.disabled).toBe(true)
+    expect(actions[0]?.classList.contains('invisible')).toBe(true)
     const pixel = offsetFromCentre(fake.calls, [114.05, 22.66])
     expect(pixel?.getX()).toBeCloseTo(0)
     expect(pixel?.getY()).toBeCloseTo(-169)

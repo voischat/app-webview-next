@@ -28,6 +28,10 @@ const joinedGroups = computed(() => state.value.data?.filter((group) => !group.i
 function openGroup(group: Group): void {
   if (deviceId.value != null) router.push(`/devices/${deviceId.value}/groups/${group.groupId}`)
 }
+
+function displayGroupName(group: Group): string {
+  return group.name.trim() || group.num.trim() || '-'
+}
 </script>
 
 <template>
@@ -66,12 +70,14 @@ function openGroup(group: Group): void {
             <li v-for="group in createdGroups" :key="`created-${group.groupId}`">
               <button
                 type="button"
-                class="card w-full flex items-center text-left"
+                class="card w-full flex items-center text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
                 @click="openGroup(group)"
               >
-                <Avatar :name="group.name" :src="group.avatar" />
+                <Avatar :name="displayGroupName(group)" :src="group.avatar" />
                 <span class="ml-3 min-w-0 flex-1">
-                  <span class="block truncate text-body font-medium">{{ group.name }}</span>
+                  <span class="block truncate text-body font-medium">{{
+                    displayGroupName(group)
+                  }}</span>
                   <span class="mt-0.5 block truncate text-small text-text-secondary">{{
                     group.num
                   }}</span>
@@ -96,12 +102,14 @@ function openGroup(group: Group): void {
             <li v-for="group in joinedGroups" :key="`joined-${group.groupId}`">
               <button
                 type="button"
-                class="card w-full flex items-center text-left"
+                class="card w-full flex items-center text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
                 @click="openGroup(group)"
               >
-                <Avatar :name="group.name" :src="group.avatar" />
+                <Avatar :name="displayGroupName(group)" :src="group.avatar" />
                 <span class="ml-3 min-w-0 flex-1">
-                  <span class="block truncate text-body font-medium">{{ group.name }}</span>
+                  <span class="block truncate text-body font-medium">{{
+                    displayGroupName(group)
+                  }}</span>
                   <span class="mt-0.5 block truncate text-small text-text-secondary">{{
                     group.num
                   }}</span>

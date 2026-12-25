@@ -19,7 +19,7 @@ vi.mock('@ui-sdk/vue/image-cropper', async () => {
       setup:
         (_props, { slots }) =>
         () =>
-          h('div', slots.default?.()),
+          h('div', { 'data-part': name }, slots.default?.()),
     })
   const Cropper = defineComponent({
     name: 'ImageCropper',
@@ -178,6 +178,23 @@ describe('ImageCropper', () => {
     expect(dialogContent().querySelector('[data-slot="dialog-title"]')?.textContent).toContain(
       'Crop group avatar',
     )
+  })
+
+  it('reserves a square frame in CSS instead of an inline height', async () => {
+    mountCropper({ file: avatarFile() })
+    await waitForCropper()
+
+    const viewport = dialogContent().querySelector<HTMLElement>(
+      '[data-part="ImageCropperViewport"]',
+    )
+    if (!viewport) throw new Error('cropper viewport is missing')
+    const frame = viewport.closest<HTMLElement>('.relative')
+    expect(frame?.classList.contains('w-full')).toBe(true)
+    expect(frame?.classList.contains('pb-[100%]')).toBe(true)
+    expect(frame?.getAttribute('style')).toBeNull()
+    expect(viewport.classList.contains('!absolute')).toBe(true)
+    expect(viewport.classList.contains('inset-0')).toBe(true)
+    expect(viewport.style.height).toBe('')
   })
 
   it('emits cancel from the cancel action', async () => {

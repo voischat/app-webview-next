@@ -17,6 +17,13 @@ const isDark = useDark({ storage: sessionStorage })
 usePageParams()
 useAccountProfile()
 
+function syncThemeColor(dark: boolean): void {
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (!meta) return
+  meta.setAttribute('content', dark ? '#121212' : '#f9fafb')
+}
+
+watch(isDark, syncThemeColor, { immediate: true })
 watch(
   nativeTheme,
   (fromNative) => {

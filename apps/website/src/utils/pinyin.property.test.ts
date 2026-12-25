@@ -12,6 +12,14 @@ describe('contactInitial properties', () => {
       }),
     )
   })
+
+  test('files names led by an astral symbol under # regardless of what follows', () => {
+    fc.assert(
+      fc.property(name, (value) => {
+        expect(contactInitial(`🦊${value}`)).toBe('#')
+      }),
+    )
+  })
 })
 
 describe('sortContactsByInitial properties', () => {

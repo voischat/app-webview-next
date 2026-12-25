@@ -220,4 +220,17 @@ describe('LanguagePickerDrawer', () => {
     expect(drawerContent()).toBeNull()
     expect(model.value).toBe('en')
   })
+
+  it('exposes full language names as titles on truncated labels', async () => {
+    mountPicker({ label: 'Source', languages, title: 'Translate from' })
+    await openDrawer()
+
+    const triggerSpans = triggerButton().querySelectorAll('span.ml-2 > span')
+    expect(triggerSpans[0]?.getAttribute('title')).toBe(triggerSpans[0]?.textContent?.trim())
+    expect(triggerSpans[1]?.getAttribute('title')).toBe(triggerSpans[1]?.textContent?.trim())
+
+    const optionSpans = optionButtons()[1]?.querySelectorAll('span.ml-2 > span') ?? []
+    expect(optionSpans[0]?.getAttribute('title')).toBe(optionSpans[0]?.textContent?.trim())
+    expect(optionSpans[1]?.getAttribute('title')).toBe(optionSpans[1]?.textContent?.trim())
+  })
 })

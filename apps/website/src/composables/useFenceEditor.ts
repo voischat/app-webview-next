@@ -9,6 +9,7 @@ import { MAX_NAME_LENGTH, nameSchema } from '~/utils/field-schema'
 import { object } from 'valibot'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { toMapPoint } from '~/utils/geo/track'
+import { userErrorMessage } from '~/utils/user-error'
 
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
 export const MIN_RADIUS = 200
@@ -274,7 +275,10 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
       editing.value = false
       showToast(t('device.fenceSaved'))
     } catch (error) {
-      submitError.value = error instanceof Error ? error.message : String(error)
+      submitError.value = userErrorMessage(
+        error instanceof Error ? error : null,
+        t('error.networkError'),
+      )
     }
   }
 
@@ -292,7 +296,10 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
       await queryCache.invalidateQueries({ key: ['device-management'] })
       showToast(t('device.fenceDeleted'))
     } catch (error) {
-      removeError.value = error instanceof Error ? error.message : String(error)
+      removeError.value = userErrorMessage(
+        error instanceof Error ? error : null,
+        t('error.networkError'),
+      )
     }
   }
 

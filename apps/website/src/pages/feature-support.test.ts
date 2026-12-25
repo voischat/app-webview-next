@@ -226,4 +226,20 @@ describe('feature-support page', () => {
     rowButton(2, 'Follow the real native state').click()
     expect(setDebugFeatureOverride).toHaveBeenCalledWith('navigate-to', null)
   })
+
+  it('exposes full feature text as titles and wraps the override segment row', async () => {
+    shell.native = true
+    shell.debug = true
+    featureControl.mode = 'simulated'
+    featureControl.state = { 'open-session': true }
+    await mountFeatureSupport()
+
+    const label = mounted?.host.querySelector('ul.panel > li span.truncate')
+    expect(label?.getAttribute('title')).toBe('Open chat')
+    const key = mounted?.host.querySelector('ul.panel > li span.font-mono')
+    expect(key?.getAttribute('title')).toBe('open-session')
+    expect(key?.classList.contains('truncate')).toBe(true)
+    const controls = mounted?.host.querySelector('ul.panel > li [class~="space-x-1"]')
+    expect(controls?.classList.contains('flex-wrap')).toBe(true)
+  })
 })

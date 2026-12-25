@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { h } from 'vue'
 import GroupMembersPage from '~/pages/settings/groups/[groupId]/members.vue'
+import TranslationSettingModal from '~/components/settings/TranslationSettingModal.vue'
+import { WeilaApiError } from '~/api/client'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import type { TranslationTarget } from '~/api/translation'
 
@@ -62,15 +65,37 @@ afterEach(() => {
   showToast.mockReset()
 })
 
-async function mountMembers(): Promise<MountedPage> {
+async function mountMembers(url = '/settings/groups/9/members?name=Team'): Promise<MountedPage> {
   mounted = await mountPage(GroupMembersPage, {
     path: '/settings/groups/:groupId/members',
-    url: '/settings/groups/9/members?name=Team',
+    url,
     locale: 'zh-CN',
   })
   await flush()
   await flush()
   return mounted
+}
+
+async function mountModal(item: TranslationTarget, error?: string): Promise<MountedPage> {
+  mounted = await mountPage(
+    {
+      render: () =>
+        h(TranslationSettingModal, {
+          item,
+          languages: ['zh-CN', 'en-US'],
+          memberOnly: true,
+          error,
+        }),
+    },
+    { path: '/modal', url: '/modal' },
+  )
+  await flush()
+  await flush()
+  return mounted
+}
+
+function modalAlerts(): Element[] {
+  return [...document.querySelectorAll('[data-slot="dialog-content"] [role="alert"]')]
 }
 
 function editButton(host: HTMLElement): HTMLButtonElement {
@@ -106,10 +131,64 @@ describe('group members translation setting', () => {
 
     expect(apiMocks.changeGroupMember).toHaveBeenCalledWith(441, 9, 5, 'zh-CN', 'en-US')
     const alert = [...dialogs()[0].querySelectorAll('[role="alert"]')].find((item) =>
+      item.textContent?.includes('无法连接服务器，请检查网络后重试。'),
+    )
+    expect(alert?.textContent).toContain('无法连接服务器，请检查网络后重试。')
+    expect(dialogs()[0].textContent).not.toContain('save failed')
+    expect(dialogs()).toHaveLength(1)
+    expect(showToast).not.toHaveBeenCalled()
+  })
+
+  it('shows the server message for an API submit failure inline in the modal', async () => {
+    apiMocks.changeGroupMember.mockRejectedValueOnce(new WeilaApiError(5, 'err', 'save failed'))
+    const page = await mountMembers()
+
+    editButton(page.host).click()
+    await flush()
+    await flush()
+    confirmButton().click()
+    await flush()
+    await flush()
+
+    const alert = [...dialogs()[0].querySelectorAll('[role="alert"]')].find((item) =>
       item.textContent?.includes('save failed'),
     )
     expect(alert?.textContent).toContain('save failed')
     expect(dialogs()).toHaveLength(1)
     expect(showToast).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the member translation title when the name query is blank', async () => {
+    const page = await mountMembers('/settings/groups/9/members?name=%20%20')
+
+    expect(page.host.querySelector('header h1')?.textContent?.trim()).toBe('群成员翻译设置')
+  })
+
+  it('uses the member number when the member name is blank', async () => {
+    apiMocks.getGroupMembers.mockResolvedValue({ members: [{ ...MEMBER, name: '   ' }] })
+    const page = await mountMembers()
+
+    const button = editButton(page.host)
+    expect(button.getAttribute('aria-label')).toBe('设置V005的翻译')
+    expect(button.getAttribute('title')).toBeTruthy()
+  })
+})
+
+describe('translation setting modal messages', () => {
+  it('shows one message when source and target are the same', async () => {
+    await mountModal({ ...MEMBER, source: 'zh-CN', target: 'zh-CN' }, 'save failed')
+
+    const alerts = modalAlerts()
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]?.textContent).toContain('Source and target languages must be different.')
+    expect(alerts[0]?.textContent).not.toContain('save failed')
+  })
+
+  it('shows the submit error when the languages differ', async () => {
+    await mountModal(MEMBER, 'save failed')
+
+    const alerts = modalAlerts()
+    expect(alerts).toHaveLength(1)
+    expect(alerts[0]?.textContent).toContain('save failed')
   })
 })

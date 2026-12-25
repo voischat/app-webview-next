@@ -49,11 +49,29 @@ function openReminder(reminderId: number): void {
         :empty-text="t('device.emptyReminders')"
         @retry="reload()"
       >
+        <template #loading>
+          <div role="status">
+            <span class="sr-only">{{ t('translation.loading') }}</span>
+            <ul class="space-y-3" aria-hidden="true">
+              <li v-for="row in 3" :key="row" class="card">
+                <span class="flex h-8 items-center">
+                  <span class="h-5 w-20 rounded-small bg-surface-muted" />
+                </span>
+                <span class="mt-1 flex h-6 items-center">
+                  <span class="h-4 w-3/4 rounded-small bg-surface-muted" />
+                </span>
+                <span class="mt-1 flex h-5 items-center">
+                  <span class="h-3 w-1/3 rounded-small bg-surface-muted" />
+                </span>
+              </li>
+            </ul>
+          </div>
+        </template>
         <ul class="space-y-3">
-          <li v-for="reminder in reminders" :key="reminder.reminderId" class="card">
+          <li v-for="reminder in reminders" :key="reminder.reminderId">
             <button
               type="button"
-              class="w-full text-left"
+              class="card block w-full text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
               @click="openReminder(reminder.reminderId)"
             >
               <span class="block text-title font-semibold">{{ reminder.time }}</span>

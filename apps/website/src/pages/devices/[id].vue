@@ -21,8 +21,10 @@ import rechargeIcon from '~/assets/icon_recharge.png'
 import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
 import { weilaUpload } from '~/api/client'
 import { copyToClipboard } from '~/bridge/clipboard-bridge'
-import { featureSupported } from '~/bridge/feature-bridge'
+import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { SESSION_TYPES } from '~/bridge/session-bridge'
+import { formatAmount } from '~/utils/format'
+import { userErrorMessage } from '~/utils/user-error'
 import {
   getDeviceDetail,
   getEmergencyContacts,
@@ -33,7 +35,7 @@ import {
   type Device,
 } from '~/api/device'
 
-const { t } = useI18n({ useScope: 'global' })
+const { t, locale } = useI18n({ useScope: 'global' })
 const route = useRoute()
 const { goBack } = usePageBack()
 const queryCache = useQueryCache()
@@ -67,12 +69,11 @@ const { state: emergencyState } = useQuery({
   },
 })
 
-const emergencyUnsupported = computed(() => {
+const emergencyContactsVisible = computed(() => {
+  if (!device.value?.emergencySupport) return false
+  if (emergencyState.value.status === 'pending') return false
   const quota = emergencyState.value.data?.quota
-  return (
-    !device.value?.emergencySupport ||
-    (quota != null && quota.friendMax === 0 && quota.phoneMax === 0)
-  )
+  return quota == null || quota.friendMax > 0 || quota.phoneMax > 0
 })
 
 const { params } = usePageParams(['pay-method', 'pkg-name', 'wxpay-appid'])
@@ -96,10 +97,6 @@ const failedPayment = computed(() => (payState.value.kind === 'failed' ? payStat
 const failedTitle = computed(() =>
   failedPayment.value?.order === null ? t('device.orderFailed') : t('device.payStatusFailed'),
 )
-
-function formatAmount(amount: number): string {
-  return `¥${(amount / 100).toFixed(2)}`
-}
 
 async function startRecharge(): Promise<void> {
   const iccid = device.value?.simCard?.iccid
@@ -144,19 +141,34 @@ async function saveName(value: string): Promise<void> {
     await queryCache.invalidateQueries({ key: ['device-management'] })
     showToast(t('device.updated'))
   } catch (error) {
-    nameError.value = error instanceof Error ? error.message : String(error)
+    nameError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 
+const shareLocationPending = shallowRef(false)
+const shareLocationOptimistic = shallowRef<boolean | null>(null)
+
 async function onShareLocationChange(): Promise<void> {
   const current = device.value
-  if (!current || deviceId.value == null) return
-  const next = !current.shareLocation
+  if (!current || deviceId.value == null || shareLocationPending.value) return
+  const next = !(shareLocationOptimistic.value ?? current.shareLocation)
+  shareError.value = ''
+  shareLocationPending.value = true
+  shareLocationOptimistic.value = next
   try {
     await saveShareLocation({ deviceId: deviceId.value, shareLocation: next })
     await queryCache.invalidateQueries({ key: ['device-management', 'device'] })
   } catch (error) {
-    shareError.value = error instanceof Error ? error.message : String(error)
+    shareError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
+  } finally {
+    shareLocationPending.value = false
+    shareLocationOptimistic.value = null
   }
 }
 
@@ -171,7 +183,10 @@ async function confirmUnbind(): Promise<void> {
   try {
     await unbind(id)
   } catch (error) {
-    unbindError.value = error instanceof Error ? error.message : String(error)
+    unbindError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
     return
   }
   unbindConfirm.value = false
@@ -192,9 +207,12 @@ async function copyText(value: string): Promise<void> {
   else showToast(t('device.copyFailed'), { type: 'error' })
 }
 
+void probeFeatureSupport()
+
 const chatCtaVisible = computed(
   () => device.value != null && featureSupported('open-session') === true,
 )
+const chatCtaPending = computed(() => featureSupported('open-session') === 'unknown')
 
 function openDeviceChat(): void {
   const current = device.value
@@ -227,7 +245,10 @@ async function uploadAvatar(file: Blob, fileName: string): Promise<void> {
     avatarError.value = ''
     showToast(t('device.updated'))
   } catch (error) {
-    avatarError.value = error instanceof Error ? error.message : String(error)
+    avatarError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   } finally {
     avatarUploading.value = false
   }
@@ -248,7 +269,7 @@ function onCropFailed(): void {
   <div v-else class="page">
     <PageHeader :title="t('device.detailTitle')" />
 
-    <main :class="chatCtaVisible ? 'p-4 pb-28' : 'p-4'">
+    <main :class="chatCtaVisible || chatCtaPending ? 'p-4 pb-28' : 'p-4'">
       <QueryState
         :status="state.status"
         :error="state.error"
@@ -256,6 +277,32 @@ function onCropFailed(): void {
         :empty-text="t('device.notFound')"
         @retry="reload()"
       >
+        <template #loading>
+          <div aria-hidden="true">
+            <section class="flex flex-col items-center pb-4">
+              <span class="h-14 w-14 rounded-full bg-surface-muted" />
+              <span class="mt-3 flex min-h-12 items-center">
+                <span class="h-6 w-1/2 rounded-small bg-surface-muted" />
+              </span>
+              <span class="mt-1 flex h-4 items-center">
+                <span class="h-3 w-2/5 rounded-small bg-surface-muted" />
+              </span>
+            </section>
+            <section class="mt-2 panel">
+              <div v-for="row in 5" :key="row" class="flex items-center px-4 py-1.5">
+                <span class="h-4 w-3/4 rounded-small bg-surface-muted" />
+              </div>
+              <div class="flex min-h-14 items-center px-4">
+                <span class="h-4 w-1/3 rounded-small bg-surface-muted" />
+              </div>
+            </section>
+            <div class="mt-3 panel">
+              <div v-for="row in 3" :key="row" class="flex min-h-14 items-center px-4">
+                <span class="h-4 w-1/2 rounded-small bg-surface-muted" />
+              </div>
+            </div>
+          </div>
+        </template>
         <template v-if="device">
           <section class="flex flex-col items-center pb-4 text-center">
             <div class="relative">
@@ -279,13 +326,15 @@ function onCropFailed(): void {
               class="hidden"
               @change="onAvatarChange"
             />
-            <div class="mt-3 h-12 w-full flex items-center justify-center">
-              <div class="relative inline-flex items-center">
-                <h2 class="text-title-compact font-semibold">{{ device.nick }}</h2>
+            <div class="mt-3 min-h-12 w-full flex items-center justify-center">
+              <div class="relative flex min-w-0 items-center justify-center">
+                <h2 class="min-w-0 break-words text-center text-title-compact font-semibold">
+                  {{ device.nick }}
+                </h2>
 
                 <button
                   type="button"
-                  class="icon-button absolute left-full top-1/2 ml-2 h-9 w-9 -translate-y-1/2 focus-visible:ring-2 focus-visible:ring-primary/40"
+                  class="icon-button ml-2 h-9 w-9 flex-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   :aria-label="t('device.editName')"
                   @click="startEditing"
                 >
@@ -301,7 +350,10 @@ function onCropFailed(): void {
 
           <section class="mt-2 overflow-hidden panel">
             <div class="flex items-center px-4 py-1.5 text-body">
-              <span class="min-w-0 flex-1 truncate">
+              <span
+                class="min-w-0 flex-1 break-words"
+                :title="device.product || t('device.notAvailable')"
+              >
                 {{ t('device.model') }}: {{ device.product || t('device.notAvailable') }}
               </span>
               <button
@@ -322,7 +374,7 @@ function onCropFailed(): void {
               <button
                 v-if="device.imei"
                 type="button"
-                class="ml-2 flex-none text-small text-text-secondary focus-visible:ring-2 focus-visible:ring-primary/40"
+                class="ml-2 inline-flex min-h-11 flex-none items-center rounded-small text-small text-text-secondary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 :aria-label="t('device.copyDeviceNumber')"
                 @click="copyText(device.imei)"
               >
@@ -340,7 +392,7 @@ function onCropFailed(): void {
               <button
                 v-if="device.userNum"
                 type="button"
-                class="ml-2 flex-none text-small text-text-secondary focus-visible:ring-2 focus-visible:ring-primary/40"
+                class="ml-2 inline-flex min-h-11 flex-none items-center rounded-small text-small text-text-secondary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 :aria-label="t('device.copyUserNumber')"
                 @click="copyText(device.userNum)"
               >
@@ -356,7 +408,7 @@ function onCropFailed(): void {
                 <button
                   v-if="device.simCard.iccid"
                   type="button"
-                  class="ml-2 flex-none text-small text-text-secondary focus-visible:ring-2 focus-visible:ring-primary/40"
+                  class="ml-2 inline-flex min-h-11 flex-none items-center rounded-small text-small text-text-secondary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   :aria-label="t('device.copyIccid')"
                   @click="copyText(device.simCard.iccid)"
                 >
@@ -401,7 +453,7 @@ function onCropFailed(): void {
               <span class="row-chevron" aria-hidden="true" />
             </RouterLink>
             <RouterLink
-              v-if="!emergencyUnsupported"
+              v-if="emergencyContactsVisible"
               :to="`/devices/${deviceId}/emergency-contacts`"
               class="min-h-14 w-full panel-row text-body"
             >
@@ -418,7 +470,8 @@ function onCropFailed(): void {
               <div class="panel-row min-h-14">
                 <span class="text-body">{{ t('device.locationShare') }}</span>
                 <ToggleSwitch
-                  :checked="device.shareLocation"
+                  :checked="shareLocationOptimistic ?? device.shareLocation"
+                  :disabled="shareLocationPending"
                   :aria-label="t('device.locationShare')"
                   @change="onShareLocationChange"
                 />
@@ -514,11 +567,13 @@ function onCropFailed(): void {
       @confirm="confirmPay"
     >
       <div class="text-center">
-        <p class="text-body font-medium">{{ confirmingOrder.productName }}</p>
-        <p class="mt-1 text-small text-text-secondary">{{ confirmingOrder.productDesc }}</p>
+        <p class="break-words text-body font-medium">{{ confirmingOrder.productName }}</p>
+        <p class="mt-1 break-words text-small text-text-secondary">
+          {{ confirmingOrder.productDesc }}
+        </p>
         <p class="mt-4 text-small text-text-secondary">{{ t('device.payAmount') }}</p>
         <p class="mt-1 text-title font-semibold text-primary">
-          {{ formatAmount(confirmingOrder.amount) }}
+          {{ formatAmount(confirmingOrder.amount, locale, t('device.notAvailable')) }}
         </p>
       </div>
     </BaseModal>
@@ -529,8 +584,10 @@ function onCropFailed(): void {
       @cancel="payingHidden = true"
     >
       <div class="text-center">
-        <p class="text-body font-medium">{{ payingOrder.productName }}</p>
-        <p class="mt-1 text-title font-semibold">{{ formatAmount(payingOrder.amount) }}</p>
+        <p class="break-words text-body font-medium">{{ payingOrder.productName }}</p>
+        <p class="mt-1 text-title font-semibold">
+          {{ formatAmount(payingOrder.amount, locale, t('device.notAvailable')) }}
+        </p>
       </div>
       <template #footer>
         <div class="space-y-3">
@@ -548,9 +605,9 @@ function onCropFailed(): void {
 
     <BaseModal v-if="successPayment" :title="t('device.paySuccess')">
       <div class="text-center">
-        <p class="text-body font-medium">{{ successPayment.order.productName }}</p>
+        <p class="break-words text-body font-medium">{{ successPayment.order.productName }}</p>
         <p class="mt-1 text-title font-semibold">
-          {{ formatAmount(successPayment.order.amount) }}
+          {{ formatAmount(successPayment.order.amount, locale, t('device.notAvailable')) }}
         </p>
         <p v-if="!successPayment.serverConfirmed" class="mt-3 text-small text-danger">
           {{ t('device.payUnconfirmed') }}
@@ -577,7 +634,9 @@ function onCropFailed(): void {
       @cancel="payment.reset()"
       @confirm="failedPayment.canRetry ? payment.retry() : payment.reset()"
     >
-      <p class="text-center text-body [text-wrap:balance]">{{ failedPayment.message }}</p>
+      <p class="break-words text-center text-body [text-wrap:balance]">
+        {{ failedPayment.message }}
+      </p>
       <template v-if="!failedPayment.canRetry" #footer>
         <div class="flex">
           <button

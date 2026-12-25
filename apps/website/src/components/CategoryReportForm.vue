@@ -9,6 +9,7 @@ import { useFormValidation } from '~/composables/useFormValidation'
 import { useWebviewBridge } from '~/composables/useWebviewBridge'
 import { weilaFetch } from '~/api/client'
 import { descriptionSchema, MAX_DESCRIPTION_LENGTH } from '~/utils/field-schema'
+import { userErrorMessage } from '~/utils/user-error'
 
 const props = defineProps<{
   endpoint: string
@@ -26,6 +27,16 @@ const { t, tm } = useI18n({ useScope: 'global' })
 const items = computed(() => {
   // SAFETY: each `<namespace>.<listKey>` locale entry is a flat string array
   return Object.values(tm(`${props.i18nNamespace}.${props.listKey}`)) as string[]
+})
+
+const rows = computed(() => {
+  const result: { item: string; index: number }[][] = []
+  for (let start = 0; start < items.value.length; start += 2) {
+    result.push(
+      items.value.slice(start, start + 2).map((item, offset) => ({ item, index: start + offset })),
+    )
+  }
+  return result
 })
 
 const schema = computed(() =>
@@ -52,6 +63,7 @@ async function handleSubmit(): Promise<void> {
   const isValid = await validate()
   if (!isValid) return
 
+  submitError.value = ''
   isSubmitting.value = true
   try {
     const response = await weilaFetch<void>(props.endpoint, {
@@ -66,7 +78,10 @@ async function handleSubmit(): Promise<void> {
     const fallback = props.successFallbackKey ? t(`modal.${props.successFallbackKey}`) : ''
     modal.value = { message: response.errmsg || fallback }
   } catch (error) {
-    submitError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   } finally {
     isSubmitting.value = false
   }
@@ -86,25 +101,23 @@ function closeModal(): void {
         <section>
           <h2 class="section-title mb-4">{{ t(`${i18nNamespace}.${sectionLabelKey}`) }}</h2>
           <div class="space-y-3">
-            <div v-for="i in Math.ceil(items.length / 2)" :key="i" class="flex">
+            <div v-for="(row, rowIndex) in rows" :key="rowIndex" class="flex">
               <button
-                v-for="(item, offset) in items.slice((i - 1) * 2, i * 2)"
-                :key="item"
+                v-for="(entry, offset) in row"
+                :key="entry.item"
                 type="button"
-                class="chip flex-1"
+                class="chip min-w-0 flex-1 h-auto min-h-10 py-2 break-words"
                 :class="[
-                  (i - 1) * 2 + offset === data.index ? 'chip-selected' : 'chip-unselected',
-                  items.length % 2 === 0 || i * 2 <= items.length ? 'mr-3' : '',
+                  entry.index === data.index ? 'chip-selected' : 'chip-unselected',
+                  offset < row.length - 1 ? 'mr-3' : '',
                 ]"
-                @click="data.index = (i - 1) * 2 + offset"
+                @click="data.index = entry.index"
               >
-                {{ item }}
+                {{ entry.item }}
               </button>
             </div>
           </div>
-          <p v-if="errors.index" class="mt-2 text-small text-danger">
-            {{ errors.index }}
-          </p>
+          <FormFieldError :message="errors.index" />
         </section>
 
         <section>
@@ -120,9 +133,7 @@ function closeModal(): void {
           <p class="text-right text-small text-text-secondary mt-2">
             {{ data.content.length }}/{{ MAX_DESCRIPTION_LENGTH }}
           </p>
-          <p v-if="errors.content" class="mt-1 text-small text-danger">
-            {{ errors.content }}
-          </p>
+          <FormFieldError :message="errors.content" />
         </section>
 
         <footer

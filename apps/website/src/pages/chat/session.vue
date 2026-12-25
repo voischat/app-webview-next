@@ -274,7 +274,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
 <template>
   <div class="page h-screen flex flex-col">
     <PageHeader :title="headerTitle">
-      <div class="flex min-w-0 flex-1 items-center pl-18 pr-3">
+      <div class="flex min-w-0 flex-1 items-center pr-3">
         <Avatar
           :name="headerTitle"
           :src="toChatDisplayUrl(selectedSession?.sessionAvatar ?? '')"
@@ -320,7 +320,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
       <div class="relative min-h-0 flex-1">
         <div
           ref="listContainer"
-          class="h-full min-w-0 overflow-x-hidden overflow-y-auto px-4 pt-3 pb-24"
+          class="h-full min-w-0 overscroll-contain overflow-x-hidden overflow-y-auto px-4 pt-3 pb-24"
           @scroll="scroll.onScroll"
         >
           <ul class="space-y-3">
@@ -382,6 +382,6 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
       />
     </template>
 
-    <ChatMediaPreview v-if="preview" :state="preview" @close="closePreview" />
+    <ChatMediaPreview :state="preview" @close="closePreview" />
   </div>
 </template>

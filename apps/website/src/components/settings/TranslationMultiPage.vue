@@ -12,6 +12,7 @@ import SearchField from '~/components/SearchField.vue'
 import ToggleSwitch from '~/components/ToggleSwitch.vue'
 import { parseAccountId, useAccountId } from '~/composables/useAccountId'
 import { usePageBack } from '~/composables/usePageBack'
+import { userErrorMessage } from '~/utils/user-error'
 import {
   initialLanguagePair,
   parseTranslationTargetType,
@@ -115,7 +116,8 @@ const { y: scrollY } = useWindowScroll()
 const showBackToTop = computed(() => scrollY.value > BACK_TO_TOP_THRESHOLD)
 
 function backToTop(): void {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' })
 }
 
 async function load(): Promise<{
@@ -151,6 +153,12 @@ const editorQuery = useQuery({
 
 const editorData = computed(() => editorQuery.state.value.data ?? null)
 const item = computed(() => editorData.value?.item ?? null)
+const itemName = computed(() => {
+  const current = item.value
+  if (!current) return ''
+  return current.name.trim() || current.number.trim() || String(current.id)
+})
+const itemNumber = computed(() => item.value?.number.trim() ?? '')
 const languages = computed(() => editorData.value?.languages ?? [])
 const viewStatus = computed(() => {
   if (inputError.value) return 'error'
@@ -243,7 +251,10 @@ async function save(nextDraft: TranslationSetting): Promise<boolean> {
     await queryCache.invalidateQueries({ key: ['translation'] })
     return true
   } catch (error) {
-    submitError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
     return false
   } finally {
     saving.value = false
@@ -276,12 +287,51 @@ async function done(): Promise<void> {
       </p>
 
       <QueryState v-else :status="viewStatus" :error="viewError" @retry="retry">
+        <template #loading>
+          <div role="status">
+            <span class="sr-only">{{ t('translation.loading') }}</span>
+            <div aria-hidden="true">
+              <div class="flex flex-col items-center py-4">
+                <span class="h-20 w-20 rounded-full bg-surface-muted" />
+                <span class="mt-3 block h-6 w-32 rounded-small bg-surface-muted" />
+                <span class="mt-1 block h-4 w-24 rounded-small bg-surface-muted" />
+              </div>
+              <div class="mt-4 card">
+                <div v-if="targetType !== 'ai'" class="min-h-12 flex items-center justify-between">
+                  <span class="h-6 w-24 rounded-small bg-surface-muted" />
+                  <span class="h-7 w-12 flex-none rounded-full bg-surface-muted" />
+                </div>
+                <div class="mt-4 flex items-center space-x-2">
+                  <span class="h-14 min-w-0 flex-1 rounded-standard bg-surface-muted" />
+                  <span class="h-10 w-10 flex-none rounded-full bg-surface-muted" />
+                  <span class="h-14 min-w-0 flex-1 rounded-standard bg-surface-muted" />
+                </div>
+              </div>
+              <div class="mt-4 card">
+                <div class="h-10 rounded-standard bg-surface-muted" />
+                <div class="mt-4 h-5 w-24 rounded-small bg-surface-muted" />
+                <div class="-mx-4 mt-2">
+                  <div v-for="row in 4" :key="row" class="min-h-14 flex items-center px-4">
+                    <span class="h-5 w-5 flex-none rounded-full bg-surface-muted" />
+                    <span class="ml-2 min-w-0 flex-1">
+                      <span class="block h-5 w-1/3 rounded-small bg-surface-muted" />
+                      <span class="block h-4 w-1/4 rounded-small bg-surface-muted" />
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+
         <template v-if="item">
           <div class="flex flex-col items-center py-4 text-center">
-            <Avatar :name="item.name" :src="item.avatar" size="xl" />
-            <span class="mt-3 text-header font-semibold">{{ item.name }}</span>
-            <span v-if="item.number" class="mt-1 text-small text-text-secondary">
-              {{ t('profile.userNumber', { id: item.number }) }}
+            <Avatar :name="itemName" :src="item.avatar" size="xl" />
+            <span class="mt-3 max-w-full break-words text-header font-semibold">{{
+              itemName
+            }}</span>
+            <span v-if="itemNumber" class="mt-1 text-small text-text-secondary">
+              {{ t('profile.userNumber', { id: itemNumber }) }}
             </span>
           </div>
 
@@ -303,7 +353,7 @@ async function done(): Promise<void> {
               <template v-for="(side, index) in sides" :key="side.key">
                 <button
                   type="button"
-                  class="min-w-0 flex-1 rounded-standard px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-primary/40"
+                  class="min-w-0 flex-1 rounded-standard px-3 py-2 text-left transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40"
                   :class="
                     step === side.key
                       ? 'bg-primary text-primary-text disabled:bg-primary-disabled disabled:text-primary-disabled-text'
@@ -323,7 +373,10 @@ async function done(): Promise<void> {
                     <span class="language-flag w-5 flex-none text-header" aria-hidden="true">
                       {{ languageFlag(side.code) }}
                     </span>
-                    <span class="ml-1.5 min-w-0 truncate text-2nd-body font-medium">
+                    <span
+                      class="ml-1.5 min-w-0 truncate text-2nd-body font-medium"
+                      :title="languageName(side.code)"
+                    >
                       {{ languageName(side.code) }}
                     </span>
                   </span>
@@ -332,7 +385,7 @@ async function done(): Promise<void> {
                 <button
                   v-if="index === 0"
                   type="button"
-                  class="h-10 w-10 flex flex-none items-center justify-center rounded-full bg-surface-muted text-text-secondary focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
+                  class="h-10 w-10 flex flex-none items-center justify-center rounded-full bg-surface-muted text-text-secondary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
                   :aria-label="t('translation.swapLanguages')"
                   :disabled="saving || !enabled"
                   @click="swapLanguages"
@@ -350,6 +403,7 @@ async function done(): Promise<void> {
             <SearchField
               v-model="search"
               name="translation-language-search"
+              inputmode="search"
               autocomplete="off"
               :placeholder="t('translation.searchLanguages')"
               :disabled="!enabled"
@@ -363,7 +417,7 @@ async function done(): Promise<void> {
               <li v-for="option in visibleOptions" :key="option.code">
                 <button
                   type="button"
-                  class="min-h-14 w-full flex items-center rounded-standard px-4 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+                  class="min-h-14 w-full flex items-center rounded-standard px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
                   :class="
                     option.code === selectedCode ? 'bg-surface-selected' : 'active:bg-surface-muted'
                   "
@@ -375,8 +429,13 @@ async function done(): Promise<void> {
                     {{ option.flag }}
                   </span>
                   <span class="ml-2 min-w-0 flex-1">
-                    <span class="block truncate text-2nd-body font-medium">{{ option.name }}</span>
-                    <span class="block truncate text-small text-text-secondary">
+                    <span class="block truncate text-2nd-body font-medium" :title="option.name">
+                      {{ option.name }}
+                    </span>
+                    <span
+                      class="block truncate text-small text-text-secondary"
+                      :title="option.nativeName"
+                    >
                       {{ option.nativeName }}
                     </span>
                   </span>

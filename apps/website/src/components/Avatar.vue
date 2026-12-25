@@ -34,7 +34,19 @@ const SIZE_CLASS = {
   '2xl': 'h-24 w-24 text-3xl',
 } satisfies Record<AvatarSize, string>
 
-const initial = computed(() => props.name.trim().slice(0, 1) || '?')
+function firstGrapheme(text: string): string {
+  if ('Segmenter' in Intl) {
+    const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    const [first] = segmenter.segment(text)
+    if (first) return first.segment
+  }
+  return Array.from(text)[0] ?? '?'
+}
+
+const initial = computed(() => {
+  const trimmed = props.name.trim()
+  return trimmed ? firstGrapheme(trimmed) : '?'
+})
 </script>
 
 <template>

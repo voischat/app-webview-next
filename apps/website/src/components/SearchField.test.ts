@@ -131,4 +131,23 @@ describe('SearchField', () => {
     expect(input.disabled).toBe(true)
     expect(submit.disabled).toBe(true)
   })
+
+  it('hints the search keyboard and turns off text aids', () => {
+    const { input } = mountField()
+
+    expect(input.getAttribute('enterkeyhint')).toBe('search')
+    expect(input.getAttribute('autocapitalize')).toBe('off')
+    expect(input.getAttribute('autocorrect')).toBe('off')
+    expect(input.getAttribute('spellcheck')).toBe('false')
+  })
+
+  it('gives the submit action press feedback', () => {
+    const { submit } = mountField()
+
+    expect(submit.classList.contains('transition-transform')).toBe(true)
+    expect(submit.classList.contains('duration-150')).toBe(true)
+    expect(submit.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+    expect(submit.classList.contains('active:scale-[0.97]')).toBe(true)
+    expect(submit.classList.contains('motion-reduce:transition-none')).toBe(true)
+  })
 })

@@ -25,6 +25,7 @@ import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocati
 import { usePointAddress } from '~/composables/usePointAddress'
 import { createPageLocationSource, useRealtimeLocation } from '~/composables/useRealtimeLocation'
 import { useSelfLocationStatus } from '~/composables/useSelfLocationStatus'
+import { useToast } from '~/composables/useToast'
 import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceTrack } from '~/api/device'
@@ -37,6 +38,7 @@ const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
 
 const route = useRoute()
 const { t } = useI18n({ useScope: 'global' })
+const { showToast } = useToast()
 
 void probeFeatureSupport()
 
@@ -65,6 +67,7 @@ const { state: trackState, refetch: reloadTrack } = useQuery({
     if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
     return getDeviceTrack(deviceId.value, selectedDate.value)
   },
+  placeholderData: (previousData) => previousData,
 })
 
 const recent = computed(() => {
@@ -340,26 +343,18 @@ function resetPointSelection(): void {
 
 watch(selectedDate, resetPointSelection)
 
-const emptyToast = shallowRef(false)
-let emptyToastTimer: ReturnType<typeof setTimeout> | undefined
-
 function showEmptyToast(): void {
-  emptyToast.value = true
-  clearTimeout(emptyToastTimer)
-  emptyToastTimer = setTimeout(() => {
-    emptyToast.value = false
-  }, 2600)
+  showToast(t('device.noTrackForDate'), { type: 'info' })
 }
 
 onUnmounted(() => {
-  clearTimeout(emptyToastTimer)
   clearPointAddress()
 })
 
 watch(
-  () => trackState.value.status,
-  (status) => {
-    if (status !== 'success') {
+  () => trackState.value.data,
+  () => {
+    if (trackState.value.status !== 'success') {
       selection.value = null
       panelCollapsed.value = true
       focus.value = null
@@ -390,7 +385,7 @@ function confirmDate(date: string): void {
       <template #action>
         <button
           type="button"
-          class="absolute right-3 top-1/2 h-11 w-11 -translate-y-1/2 flex items-center justify-center text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+          class="h-11 w-11 flex items-center justify-center rounded-small text-primary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none"
           :aria-label="t('device.selectDate')"
           @click="calendarOpen = true"
         >
@@ -479,12 +474,6 @@ function confirmDate(date: string): void {
             </template>
           </MapPointPanel>
         </Transition>
-        <p
-          v-if="emptyToast"
-          class="absolute bottom-6 left-4 right-4 z-10 mx-auto max-w-sm rounded-standard bg-surface-elevated px-4 py-3 text-center text-2nd-body text-text-secondary shadow-lg"
-        >
-          {{ t('device.noTrackForDate') }}
-        </p>
       </QueryState>
 
       <TrackPointDrawer

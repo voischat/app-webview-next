@@ -14,6 +14,7 @@ import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { usePageBack } from '~/composables/usePageBack'
 import { useToast } from '~/composables/useToast'
 import { MAX_DESCRIPTION_LENGTH } from '~/utils/field-schema'
+import { userErrorMessage } from '~/utils/user-error'
 import { getDeviceFriends, getFriends, inviteDeviceFriend, type Friend } from '~/api/device'
 import { INITIALS, sortContactsByInitial, type ContactEntry, type Initial } from '~/utils/pinyin'
 
@@ -86,13 +87,18 @@ function jumpTo(letter: string): void {
   const first = visibleFriends.value.find((entry) => entry.initial === letter)
   if (!first) return
   highlightedId.value = first.item.userId
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
   document
     .querySelector<HTMLElement>(`[data-contact-initial="${letter}"]`)
-    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    ?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
   clearTimeout(highlightTimer)
   highlightTimer = setTimeout(() => {
     highlightedId.value = null
   }, 1200)
+}
+
+function applySearch(): void {
+  keyword.value = keyword.value.trim()
 }
 
 onUnmounted(() => {
@@ -143,7 +149,10 @@ async function submit(): Promise<void> {
     showToast(t('device.applicationSent'))
     goBack()
   } catch (error) {
-    submitError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 </script>
@@ -153,13 +162,19 @@ async function submit(): Promise<void> {
     <PageHeader :title="t('device.addFromFriends')" />
 
     <main class="p-4 pb-28">
-      <SearchField v-model="keyword" :placeholder="t('device.contactSearchPlaceholder')" />
+      <SearchField
+        v-model="keyword"
+        :placeholder="t('device.contactSearchPlaceholder')"
+        inputmode="search"
+        autocomplete="off"
+        @submit="applySearch"
+      />
 
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <template v-if="state.data">
           <button
             type="button"
-            class="mt-2 min-h-12 w-full flex items-center justify-between px-4 py-3 text-left"
+            class="mt-2 min-h-12 w-full flex items-center justify-between px-4 py-3 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
             :aria-pressed="allSelected"
             :disabled="selectableFriends.length === 0"
             @click="toggleAll"
@@ -191,13 +206,15 @@ async function submit(): Promise<void> {
                 :key="entry.item.userId"
                 type="button"
                 :aria-pressed="selectedIds.includes(entry.item.userId)"
-                class="min-h-16 w-full flex items-center px-4 text-left disabled:opacity-50"
+                class="min-h-16 w-full flex items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-50 motion-reduce:transition-none"
                 :class="highlightedId === entry.item.userId ? 'bg-surface-selected' : ''"
                 :disabled="existingIds.has(entry.item.userId)"
                 @click="toggleFriend(entry.item)"
               >
                 <Avatar :name="entry.item.nick" :src="entry.item.avatar" />
-                <span class="ml-3 min-w-0 flex-1 truncate text-body">{{ entry.item.nick }}</span>
+                <span class="ml-3 min-w-0 flex-1 break-words text-body" :title="entry.item.nick">
+                  {{ entry.item.nick.trim() || entry.item.userNum }}
+                </span>
                 <span
                   v-if="existingIds.has(entry.item.userId)"
                   class="ml-2 text-small text-text-secondary"
@@ -236,7 +253,7 @@ async function submit(): Promise<void> {
         :disabled="selectedCount === 0 || inviteMutation.isLoading.value"
         @click="openConfirmation"
       >
-        {{ t('device.confirmAddContacts', { count: selectedCount }) }}
+        {{ t('device.confirmAddContacts', { count: selectedCount }, selectedCount) }}
       </button>
     </footer>
 
@@ -249,7 +266,7 @@ async function submit(): Promise<void> {
       @cancel="confirmationOpen = false"
       @confirm="submit"
     >
-      <p>{{ t('device.addContactsConfirm', { count: selectedCount }) }}</p>
+      <p>{{ t('device.addContactsConfirm', { count: selectedCount }, selectedCount) }}</p>
       <label class="mt-3 block text-body">
         {{ t('device.inviteReason') }}
         <textarea

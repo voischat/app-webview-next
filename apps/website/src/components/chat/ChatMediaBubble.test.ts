@@ -75,6 +75,21 @@ describe('ChatMediaBubble', () => {
     expect(box?.className).toContain('overflow-hidden')
   })
 
+  it('gives the media preview button press feedback', () => {
+    const host = mountMediaBubble(
+      mediaMessage(WL_IDbMsgDataType.WL_DB_MSG_DATA_IMAGE_TYPE, {
+        fileSize: 10,
+        fileName: 'photo.jpg',
+        fileUrl: 'http://uploads.test/photo.jpg',
+      }),
+    )
+
+    const classes = host.querySelector('button')?.className ?? ''
+    expect(classes).toContain('transition-transform')
+    expect(classes).toContain('active:scale-[0.97]')
+    expect(classes).toContain('motion-reduce:transition-none')
+  })
+
   it('joins the thumbnail process onto an existing query string', () => {
     const host = mountMediaBubble(
       mediaMessage(WL_IDbMsgDataType.WL_DB_MSG_DATA_IMAGE_TYPE, {

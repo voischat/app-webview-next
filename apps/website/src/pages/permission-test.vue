@@ -150,9 +150,9 @@ onMounted(() => {
         </button>
         <ul class="panel">
           <li v-for="name in GROUPS" :key="name" class="panel-row min-h-12 text-body">
-            <span class="font-mono text-2nd-body">{{ name }}</span>
+            <span class="min-w-0 pr-2 font-mono text-2nd-body">{{ name }}</span>
             <span
-              class="text-2nd-body"
+              class="flex-none whitespace-nowrap text-2nd-body"
               :class="{
                 'text-primary': grants[name] === true,
                 'text-danger': grants[name] === false,
@@ -181,7 +181,7 @@ onMounted(() => {
 
       <section class="space-y-3">
         <h2 class="section-title">{{ t('permissionTest.locationTitle') }}</h2>
-        <button class="btn-secondary w-full" @click="callStartLocation()">
+        <button class="btn-secondary min-h-18 w-full" @click="callStartLocation()">
           {{
             waitingForStart ? t('permissionTest.waitingNative') : t('permissionTest.startLocation')
           }}

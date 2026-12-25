@@ -77,6 +77,12 @@ describe('ChatServiceBubble', () => {
     const image = host.querySelector('img')
     expect(image?.getAttribute('src')).toBe('https://uploads.test/qr.png?x-oss-process=style/hw320')
     expect(image?.getAttribute('alt')).toBe('QR code')
+    expect(image?.className).toContain('h-40')
+    expect(image?.className).toContain('w-40')
+    expect(image?.className).toContain('max-w-full')
+    expect(image?.className).toContain('object-contain')
+    expect(host.firstElementChild?.className).toContain('break-words')
+    expect(host.firstElementChild?.className).not.toContain('break-all')
     expect(host.textContent).toContain('Office QR')
     expect(host.textContent).toContain('Scan to join')
 
@@ -97,7 +103,14 @@ describe('ChatServiceBubble', () => {
     expect(host.querySelector('img')).toBeNull()
     expect(host.textContent).toContain('Image failed to load')
 
-    host.querySelector('button')?.click()
+    const fallback = host.querySelector('button')
+    expect(fallback?.className).toContain('h-40')
+    expect(fallback?.className).toContain('w-40')
+    expect(fallback?.className).toContain('max-w-full')
+    expect(fallback?.className).toContain('items-center')
+    expect(fallback?.className).toContain('justify-center')
+
+    fallback?.click()
     expect(previewed).toEqual({ kind: 'image', url: 'http://uploads.test/qr.png' })
   })
 

@@ -12,6 +12,7 @@ import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { usePageBack } from '~/composables/usePageBack'
 import { useToast } from '~/composables/useToast'
+import { userErrorMessage } from '~/utils/user-error'
 import { getDeviceFriends, removeDeviceFriend, updateFriendRemark, type Friend } from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -41,6 +42,8 @@ const { state, refetch: reload } = useQuery({
 })
 
 const contact = computed<Friend | null>(() => state.value.data ?? null)
+const contactName = computed(() => contact.value?.nick.trim() || t('device.contactDetail'))
+const contactDisplayName = computed(() => contact.value?.nick.trim() || t('device.notAvailable'))
 
 const remarkMutation = useMutation({
   mutation: (value: string) => {
@@ -82,7 +85,10 @@ async function saveRemark(value: string): Promise<void> {
     await queryCache.invalidateQueries({ key: ['device-management', 'contacts'] })
     showToast(t('device.contactUpdated'))
   } catch (error) {
-    remarkError.value = error instanceof Error ? error.message : String(error)
+    remarkError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 
@@ -95,21 +101,26 @@ async function removeContact(): Promise<void> {
     showToast(t('device.contactRemoved'))
     goBack()
   } catch (error) {
-    removeError.value = error instanceof Error ? error.message : String(error)
+    removeError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 </script>
 
 <template>
   <div class="page">
-    <PageHeader :title="contact?.nick ?? t('device.contactDetail')" />
+    <PageHeader :title="contactName" />
 
     <main class="p-4">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <template v-if="contact">
           <section class="flex flex-col items-center py-4 text-center">
             <Avatar :name="contact.nick" :src="contact.avatar" size="lg" />
-            <h2 class="mt-3 text-header font-semibold">{{ contact.nick }}</h2>
+            <h2 class="mt-3 max-w-full break-words text-header font-semibold">
+              {{ contactDisplayName }}
+            </h2>
             <p class="mt-1 text-small text-text-secondary">{{ contact.userNum }}</p>
           </section>
 
@@ -125,20 +136,20 @@ async function removeContact(): Promise<void> {
           <section class="mt-4 overflow-hidden panel">
             <button
               type="button"
-              class="min-h-14 w-full flex items-center justify-between px-4 text-left"
+              class="min-h-14 w-full flex items-center justify-between px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
               @click="openRemarkEditor"
             >
               <span class="min-w-0">
                 <span class="block text-body">{{ t('device.remark') }}</span>
                 <span class="mt-0.5 block truncate text-small text-text-secondary">
-                  {{ contact.nick || t('device.remarkPlaceholder') }}
+                  {{ contact.nick.trim() || t('device.remarkPlaceholder') }}
                 </span>
               </span>
               <span class="row-chevron" aria-hidden="true" />
             </button>
             <RouterLink
               :to="{ path: '/report-user', query: { id: String(contact.userId) } }"
-              class="min-h-14 flex items-center justify-between px-4 text-body text-danger"
+              class="min-h-14 flex items-center justify-between px-4 text-body text-danger transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
             >
               <span>{{ t('profile.report') }}</span>
               <span class="row-chevron" aria-hidden="true" />
@@ -179,7 +190,11 @@ async function removeContact(): Promise<void> {
       @cancel="removeConfirmation = false"
       @confirm="removeContact"
     >
-      <p>{{ t('device.removeContactConfirm', { name: contact?.nick ?? '' }) }}</p>
+      <p class="break-words">
+        {{
+          t('device.removeContactConfirm', { name: contact?.nick.trim() || contact?.userNum || '' })
+        }}
+      </p>
       <FormFieldError :message="removeError" />
     </BaseModal>
   </div>

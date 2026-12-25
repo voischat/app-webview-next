@@ -48,6 +48,10 @@ function onSearchKeydown(event: KeyboardEvent): void {
         :name="name"
         :inputmode="inputmode"
         :autocomplete="autocomplete"
+        enterkeyhint="search"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
         :disabled="disabled"
         @keydown.enter="onSearchKeydown"
       />
@@ -63,7 +67,7 @@ function onSearchKeydown(event: KeyboardEvent): void {
     </div>
     <button
       type="submit"
-      class="ml-3 h-10 flex-none rounded-standard bg-primary px-4 text-header font-medium text-primary-text disabled:bg-primary-disabled disabled:text-primary-disabled-text"
+      class="ml-3 h-10 flex-none rounded-standard bg-primary px-4 text-header font-medium text-primary-text transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none disabled:bg-primary-disabled disabled:text-primary-disabled-text"
       :disabled="disabled"
     >
       {{ t('device.search') }}

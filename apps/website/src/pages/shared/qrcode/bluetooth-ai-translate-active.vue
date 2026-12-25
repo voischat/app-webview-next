@@ -7,6 +7,7 @@ import BaseModal from '~/components/BaseModal.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { useToast } from '~/composables/useToast'
+import { userErrorMessage } from '~/utils/user-error'
 import {
   activateBluetoothCode,
   BLUETOOTH_ACTIVATED,
@@ -77,7 +78,9 @@ async function confirmActivation(): Promise<void> {
     confirming.value = false
     showToast(t('bluetoothAiTranslateActive.activateSuccess'))
   } catch (error) {
-    showToast(error instanceof Error ? error.message : String(error), { type: 'error' })
+    showToast(userErrorMessage(error instanceof Error ? error : null, t('error.networkError')), {
+      type: 'error',
+    })
   }
 }
 
@@ -93,7 +96,7 @@ async function retry(): Promise<void> {
     <main class="p-4">
       <QueryState :status="viewStatus" :error="viewError" @retry="retry">
         <template v-if="info">
-          <h2 class="px-1 section-title">{{ info.name }}</h2>
+          <h2 class="px-1 section-title break-words">{{ info.name }}</h2>
 
           <div v-if="activated || unactivated" class="mt-4 panel px-4 py-3">
             <p
@@ -124,13 +127,18 @@ async function retry(): Promise<void> {
                 <dt class="text-2nd-body text-text-secondary">
                   {{ t('bluetoothAiTranslateActive.number') }}
                 </dt>
-                <dd class="ml-4 text-right text-2nd-body">{{ info.activeUser.number }}</dd>
+                <dd class="ml-4 min-w-0 text-right text-2nd-body break-words">
+                  {{ info.activeUser.number }}
+                </dd>
               </div>
               <div class="flex items-center justify-between px-4 py-3">
                 <dt class="text-2nd-body text-text-secondary">
                   {{ t('bluetoothAiTranslateActive.nick') }}
                 </dt>
-                <dd class="ml-4 min-w-0 truncate text-right text-2nd-body">
+                <dd
+                  class="ml-4 min-w-0 truncate text-right text-2nd-body"
+                  :title="info.activeUser.nick"
+                >
                   {{ info.activeUser.nick }}
                 </dd>
               </div>
@@ -140,7 +148,7 @@ async function retry(): Promise<void> {
           <p class="mt-6 px-1 text-small text-text-secondary">
             {{ t('bluetoothAiTranslateActive.code') }}
           </p>
-          <p class="mt-1 px-1 text-small break-all text-text-secondary">{{ info.uuid }}</p>
+          <p class="mt-1 px-1 text-small break-words text-text-secondary">{{ info.uuid }}</p>
 
           <button
             v-if="unactivated"
@@ -174,8 +182,10 @@ async function retry(): Promise<void> {
       </p>
 
       <div class="mt-2 panel px-4 py-3">
-        <p class="text-header font-medium">{{ account?.nick ?? t('translation.loading') }}</p>
-        <p class="mt-1 text-2nd-body text-text-secondary">
+        <p class="text-header font-medium break-words">
+          {{ account?.nick ?? t('translation.loading') }}
+        </p>
+        <p class="mt-1 text-2nd-body text-text-secondary break-words">
           {{ t('bluetoothAiTranslateActive.number') }}
           {{ account?.num ?? t('translation.loading') }}
         </p>

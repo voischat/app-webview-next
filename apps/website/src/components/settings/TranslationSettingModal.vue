@@ -66,6 +66,11 @@ const languageOptions = computed(() => {
 
 const isZhEn = computed(() => state.value === 1 && skill.value === 2)
 const showsLanguages = computed(() => props.memberOnly || (state.value === 1 && skill.value !== 1))
+const message = computed(() =>
+  showsLanguages.value && source.value === target.value
+    ? t('translation.languagesMustDiffer')
+    : props.error,
+)
 const canConfirm = computed(
   () =>
     !props.saving &&
@@ -144,7 +149,7 @@ function confirm(): void {
         v-for="mode in modes"
         :key="mode.label"
         type="button"
-        class="min-h-11 w-full rounded-standard px-4 text-left text-2nd-body transition-colors"
+        class="min-h-11 w-full rounded-standard px-4 text-left text-2nd-body transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none"
         :class="
           isSelected(mode)
             ? 'bg-surface-selected text-text-primary'
@@ -170,7 +175,7 @@ function confirm(): void {
       <div class="my-2 flex justify-center">
         <button
           type="button"
-          class="h-11 w-11 touch-manipulation flex items-center justify-center rounded-full bg-surface-muted text-text-secondary focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
+          class="h-11 w-11 touch-manipulation flex items-center justify-center rounded-full bg-surface-muted text-text-secondary transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
           :aria-label="t('translation.swapLanguages')"
           :disabled="saving"
           @click="swapLanguages"
@@ -186,13 +191,9 @@ function confirm(): void {
         :languages="languageOptions"
         :title="t('translation.translateTo')"
       />
-
-      <p v-if="source === target" class="mt-2 text-small text-danger" role="alert">
-        {{ t('translation.languagesMustDiffer') }}
-      </p>
     </div>
 
-    <FormFieldError :message="error" />
+    <FormFieldError :message="message" />
 
     <template #footer>
       <div class="flex space-x-3">

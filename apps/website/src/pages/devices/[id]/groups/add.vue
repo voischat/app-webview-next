@@ -12,6 +12,7 @@ import { usePageBack } from '~/composables/usePageBack'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
 import { getDeviceGroups, getManagerGroups, joinDeviceGroup, type Group } from '~/api/device'
+import { userErrorMessage } from '~/utils/user-error'
 
 interface AddGroupsData {
   managerGroups: Group[]
@@ -72,6 +73,10 @@ function isJoined(groupId: number): boolean {
   return state.value.data?.deviceGroups.some((group) => group.groupId === groupId) ?? false
 }
 
+function displayGroupName(group: Group): string {
+  return group.name.trim() || group.num.trim() || '-'
+}
+
 function isDisabled(groupId: number): boolean {
   return isJoined(groupId) || appliedIds.value.has(groupId)
 }
@@ -101,7 +106,10 @@ async function confirmJoin(detail: string): Promise<void> {
     showToast(t('device.groupAdded'))
     goBack()
   } catch (error) {
-    submitError.value = error instanceof Error ? error.message : String(error)
+    submitError.value = userErrorMessage(
+      error instanceof Error ? error : null,
+      t('error.networkError'),
+    )
   }
 }
 </script>
@@ -133,13 +141,15 @@ async function confirmJoin(detail: string): Promise<void> {
             <li v-for="group in directGroups" :key="`direct-${group.groupId}`">
               <button
                 type="button"
-                class="card w-full flex items-center text-left disabled:opacity-50"
+                class="card w-full flex items-center text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-50 motion-reduce:transition-none"
                 :disabled="isDisabled(group.groupId)"
                 @click="choose(group)"
               >
-                <Avatar :name="group.name" :src="group.avatar" />
+                <Avatar :name="displayGroupName(group)" :src="group.avatar" />
                 <span class="ml-3 min-w-0 flex-1">
-                  <span class="block truncate text-body font-medium">{{ group.name }}</span>
+                  <span class="block truncate text-body font-medium">{{
+                    displayGroupName(group)
+                  }}</span>
                   <span class="mt-0.5 block truncate text-small text-text-secondary">{{
                     group.num
                   }}</span>
@@ -176,13 +186,15 @@ async function confirmJoin(detail: string): Promise<void> {
             <li v-for="group in auditGroups" :key="`audit-${group.groupId}`">
               <button
                 type="button"
-                class="card w-full flex items-center text-left disabled:opacity-50"
+                class="card w-full flex items-center text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-50 motion-reduce:transition-none"
                 :disabled="isDisabled(group.groupId)"
                 @click="choose(group)"
               >
-                <Avatar :name="group.name" :src="group.avatar" />
+                <Avatar :name="displayGroupName(group)" :src="group.avatar" />
                 <span class="ml-3 min-w-0 flex-1">
-                  <span class="block truncate text-body font-medium">{{ group.name }}</span>
+                  <span class="block truncate text-body font-medium">{{
+                    displayGroupName(group)
+                  }}</span>
                   <span class="mt-0.5 block truncate text-small text-text-secondary">{{
                     group.num
                   }}</span>
@@ -209,7 +221,7 @@ async function confirmJoin(detail: string): Promise<void> {
 
     <JoinGroupModal
       v-if="selected"
-      :group-name="selected.name"
+      :group-name="displayGroupName(selected)"
       :needs-audit="selected.isAudit"
       :loading="joining"
       :error="submitError"

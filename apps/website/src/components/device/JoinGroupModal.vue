@@ -64,8 +64,12 @@ function confirm(): void {
         :aria-label="t('device.applyReason')"
         :disabled="loading"
         rows="3"
+        enterkeyhint="done"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
       />
-      <FormFieldError :message="auditError || props.error" />
     </label>
+    <FormFieldError :message="auditError || props.error" />
   </BaseModal>
 </template>

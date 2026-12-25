@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import { useQuery } from '@pinia/colada'
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -12,10 +13,21 @@ import { getGroupMembers, type GroupMember } from '~/api/device'
 
 type MemberSection = 'admin' | 'member'
 
+interface MemberSectionView {
+  section: MemberSection
+  members: GroupMember[]
+  total: number
+}
+
+const SECTIONS: MemberSection[] = ['admin', 'member']
+const PAGE_SIZE = 50
+const SCROLL_THRESHOLD = 240
+
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n({ useScope: 'global' })
 const search = shallowRef('')
+const visibleCount = shallowRef(PAGE_SIZE)
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 const groupId = computed(() => parseRouteParamId(route.params.groupId))
@@ -40,7 +52,7 @@ const filteredMembers = computed(() => {
 })
 
 function displayName(member: GroupMember): string {
-  return member.nickname || member.nick
+  return member.nickname.trim() || member.nick.trim() || member.userNum.trim() || '-'
 }
 
 function byDisplayName(left: GroupMember, right: GroupMember): number {
@@ -51,6 +63,36 @@ const groupedMembers = computed<Record<MemberSection, GroupMember[]>>(() => ({
   admin: filteredMembers.value.filter((member) => member.isAdmin).sort(byDisplayName),
   member: filteredMembers.value.filter((member) => !member.isAdmin).sort(byDisplayName),
 }))
+
+const sections = computed<MemberSectionView[]>(() => {
+  let remaining = visibleCount.value
+  return SECTIONS.map((section) => {
+    const members = groupedMembers.value[section]
+    const visible = members.slice(0, Math.max(remaining, 0))
+    remaining -= visible.length
+    return { section, members: visible, total: members.length }
+  })
+})
+
+watch(filteredMembers, () => {
+  visibleCount.value = PAGE_SIZE
+})
+
+function nearBottom(): boolean {
+  const scrollHeight = Math.max(
+    document.documentElement.scrollHeight,
+    document.body?.scrollHeight ?? 0,
+  )
+  return window.innerHeight + window.scrollY >= scrollHeight - SCROLL_THRESHOLD
+}
+
+function onScroll(): void {
+  if (visibleCount.value >= filteredMembers.value.length) return
+  if (!nearBottom()) return
+  visibleCount.value += PAGE_SIZE
+}
+
+useEventListener(window, 'scroll', onScroll, { passive: true })
 
 function openMember(member: GroupMember): void {
   router.push(`/devices/${deviceId.value}/groups/${groupId.value}/members/${member.userId}`)
@@ -85,17 +127,17 @@ function openMember(member: GroupMember): void {
           {{ t('device.noMatchingMembers') }}
         </div>
         <div v-else class="mt-5 space-y-5">
-          <section v-for="section in ['admin', 'member'] as const" :key="section">
-            <template v-if="groupedMembers[section].length">
+          <section v-for="view in sections" :key="view.section">
+            <template v-if="view.total > 0">
               <h2 class="mb-2 px-1 text-small font-medium text-text-secondary">
-                {{ t(`device.roles.${section}`) }}
+                {{ t(`device.roles.${view.section}`) }}
               </h2>
               <div class="overflow-hidden panel">
                 <button
-                  v-for="member in groupedMembers[section]"
+                  v-for="member in view.members"
                   :key="member.userId"
                   type="button"
-                  class="min-h-16 w-full flex items-center px-4 text-left"
+                  class="min-h-16 w-full flex items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
                   @click="openMember(member)"
                 >
                   <Avatar :name="displayName(member)" :src="member.avatar" />

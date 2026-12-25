@@ -77,6 +77,25 @@ function pttButton(host: HTMLElement): HTMLButtonElement {
   return button
 }
 
+function composerInput(host: HTMLElement): HTMLInputElement {
+  const input = host.querySelector<HTMLInputElement>('input[type="text"]')
+  if (!input) throw new Error('composer input is missing')
+  return input
+}
+
+function enterKey(options: { isComposing?: boolean; keyCode?: number } = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', {
+    key: 'Enter',
+    bubbles: true,
+    cancelable: true,
+    isComposing: options.isComposing ?? false,
+  })
+  if (options.keyCode !== undefined) {
+    Object.defineProperty(event, 'keyCode', { value: options.keyCode })
+  }
+  return event
+}
+
 describe('ChatComposer', () => {
   it('emits submit with the draft and clears through the model', async () => {
     const draft = ref('hello')
@@ -156,5 +175,86 @@ describe('ChatComposer', () => {
     expect(host.querySelector('button[aria-label="Send file"]')).not.toBeNull()
     expect(host.querySelector('button[aria-label="Send video"]')).toBeNull()
     expect(host.querySelector('input[accept="video/*"]')).not.toBeNull()
+  })
+
+  it('submits on Enter and prevents the default action', async () => {
+    const draft = ref('hello')
+    let submitted = 0
+    const host = mountComposer(draft, {}, { onSubmit: () => (submitted += 1) })
+    const input = composerInput(host)
+
+    const event = enterKey()
+    input.dispatchEvent(event)
+    await flush()
+
+    expect(input.getAttribute('enterkeyhint')).toBe('send')
+    expect(submitted).toBe(1)
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it('ignores Enter while an IME composition is active', async () => {
+    const draft = ref('hello')
+    let submitted = 0
+    const host = mountComposer(draft, {}, { onSubmit: () => (submitted += 1) })
+    const input = composerInput(host)
+
+    const composing = enterKey({ isComposing: true })
+    input.dispatchEvent(composing)
+    const legacy = enterKey({ keyCode: 229 })
+    input.dispatchEvent(legacy)
+    await flush()
+
+    expect(submitted).toBe(0)
+    expect(composing.defaultPrevented).toBe(false)
+    expect(legacy.defaultPrevented).toBe(false)
+  })
+
+  it('floats the audio notice above the footer instead of taking layout space', () => {
+    const draft = ref('')
+    const host = mountComposer(draft, { audioReady: false })
+
+    const notice = host.querySelector('p')
+    expect(notice?.textContent).toContain('Voice is unavailable on this device.')
+    expect(notice?.className).toContain('pointer-events-none')
+    expect(notice?.className).toContain('absolute')
+    expect(notice?.className).toContain('bottom-full')
+  })
+
+  it('shows disabled and press styling on the send button', () => {
+    const draft = ref('hello')
+    const host = mountComposer(draft)
+
+    const classes = sendButton(host).className
+    expect(classes).toContain('disabled:opacity-50')
+    expect(classes).toContain('disabled:pointer-events-none')
+    expect(classes).toContain('transition-transform')
+    expect(classes).toContain('active:scale-[0.97]')
+  })
+
+  it('keeps the hold-to-talk button in press feedback state without a pulse loop', () => {
+    const draft = ref('')
+    const host = mountComposer(draft, { pttStatus: 'recording', audioReady: true })
+
+    const recordingButton = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Release to send"]',
+    )
+    if (!recordingButton) throw new Error('recording ptt button is missing')
+    const classes = recordingButton.className
+    expect(classes).toContain('touch-none')
+    expect(classes).toContain('select-none')
+    expect(classes).toContain('[-webkit-touch-callout:none]')
+    expect(classes).toContain('active:scale-[0.97]')
+    expect(classes).toContain('bg-danger')
+    expect(classes).not.toContain('animate-pulse')
+  })
+
+  it('prevents the context menu on the hold-to-talk button', () => {
+    const draft = ref('')
+    const host = mountComposer(draft)
+
+    const event = new Event('contextmenu', { bubbles: true, cancelable: true })
+    pttButton(host).dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(true)
   })
 })

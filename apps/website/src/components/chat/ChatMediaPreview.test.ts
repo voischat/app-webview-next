@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vite-plus/test'
-import { createApp, h } from 'vue'
+import type { ShallowRef } from 'vue'
+import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import type { ChatPreviewState } from './chat-preview'
 import ChatMediaPreview from './ChatMediaPreview.vue'
@@ -21,14 +22,23 @@ afterEach(() => {
   active = null
 })
 
-function mountPreview(state: ChatPreviewState, onClose?: () => void): void {
+function mountPreview(
+  state: ChatPreviewState | null,
+  onClose?: () => void,
+): ShallowRef<ChatPreviewState | null> {
   const host = document.createElement('div')
   document.body.append(host)
-  const app = createApp({ render: () => h(ChatMediaPreview, { state, onClose }) })
+  const current = shallowRef<ChatPreviewState | null>(state)
+  const app = createApp({
+    render: () => h(ChatMediaPreview, { state: current.value, onClose }),
+  })
   app.use(createTestI18n())
   app.mount(host)
   active = { app, host }
+  return current
 }
+
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 100))
 
 function dialog(): HTMLElement {
   const element = document.body.querySelector<HTMLElement>('[role="dialog"]')
@@ -93,6 +103,11 @@ describe('ChatMediaPreview', () => {
     const panel = dialog().querySelector('div')
     const map = panel?.querySelector('img')
     expect(map?.getAttribute('src')).toBe('https://maps.test/static.png')
+    expect(panel?.className).toContain('max-h-[calc(var(--app-height,100vh)-2rem)]')
+    expect(panel?.className).toContain('overflow-y-auto')
+    const detailRows = [...(panel?.querySelectorAll('.space-y-1 > div') ?? [])]
+    expect(detailRows.length).toBe(3)
+    expect(detailRows.every((row) => row.className.includes('break-words'))).toBe(true)
     expect(panel?.textContent).toContain('West Lake')
     expect(panel?.textContent).toContain('Hangzhou')
     expect(panel?.textContent).toContain('30.274085, 120.15507')
@@ -114,5 +129,43 @@ describe('ChatMediaPreview', () => {
     expect(dialog().textContent).toContain('Gate')
     expect(dialog().textContent).toContain('1 Road')
     expect(dialog().textContent).toContain('30, 120')
+  })
+
+  it('stays mounted without a dialog until a preview state is set', async () => {
+    const preview = mountPreview(null)
+
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+
+    preview.value = { kind: 'image', url: 'http://uploads.test/photo.jpg' }
+    await nextTick()
+
+    expect(dialog().querySelector('img')?.getAttribute('src')).toBe(
+      'https://uploads.test/photo.jpg',
+    )
+  })
+
+  it('plays the leave transition before removing the dialog', async () => {
+    const preview = mountPreview({ kind: 'image', url: 'http://uploads.test/photo.jpg' })
+
+    preview.value = null
+    await nextTick()
+
+    const leaving = document.body.querySelector<HTMLElement>('[role="dialog"]')
+    expect(leaving).not.toBeNull()
+    expect(leaving?.className).toContain('chat-preview-leave-active')
+
+    await flush()
+    await nextTick()
+
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('ignores Escape while no preview is shown', () => {
+    let closed = 0
+    mountPreview(null, () => (closed += 1))
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+
+    expect(closed).toBe(0)
   })
 })

@@ -38,18 +38,18 @@ function openContact(contact: Friend): void {
   <div class="page">
     <PageHeader :title="t('device.contacts')" />
 
-    <main class="p-4 flex flex-col min-h-[calc(100vh-3.5rem)]">
+    <main class="p-4 flex flex-col min-h-[calc(var(--app-height,100vh)-3.5rem)]">
       <nav class="panel" :aria-label="t('device.addContact')">
         <router-link
           :to="`/devices/${deviceId}/contacts/add`"
-          class="min-h-15 flex items-center justify-between px-4 text-body"
+          class="min-h-15 flex items-center justify-between px-4 text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
         >
           <span>{{ t('device.addFromFriends') }}</span>
           <span class="row-chevron" aria-hidden="true" />
         </router-link>
         <router-link
           :to="`/devices/${deviceId}/contacts/search`"
-          class="min-h-15 flex items-center justify-between px-4 text-body"
+          class="min-h-15 flex items-center justify-between px-4 text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
         >
           <span>{{ t('device.searchContacts') }}</span>
           <span class="row-chevron" aria-hidden="true" />
@@ -69,12 +69,15 @@ function openContact(contact: Friend): void {
             <li v-for="contact in contacts" :key="contact.userId">
               <button
                 type="button"
-                class="min-h-15 w-full flex items-center text-left"
+                class="min-h-15 w-full flex items-center text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
                 @click="openContact(contact)"
               >
                 <Avatar :name="contact.nick" :src="contact.avatar" />
-                <span class="ml-3 min-w-0 flex-1 truncate text-body font-medium">
-                  {{ contact.nick }}
+                <span
+                  class="ml-3 min-w-0 flex-1 truncate text-body font-medium"
+                  :title="contact.nick"
+                >
+                  {{ contact.nick.trim() || contact.userNum }}
                 </span>
               </button>
             </li>

@@ -109,6 +109,38 @@ describe('MapPointPanel address line', () => {
     expect(line.getAttribute('aria-busy')).toBe('true')
   })
 
+  it('reserves two address lines and uses static skeleton bars', async () => {
+    mountPanel({ addressPending: true })
+    await flush()
+
+    const line = addressLine()
+    for (const token of ['min-h-12', 'break-words', 'text-body', 'font-medium']) {
+      expect(line.classList.contains(token), token).toBe(true)
+    }
+    const skeleton = line.querySelector<HTMLElement>('[data-address-skeleton]')
+    expect(skeleton?.classList.contains('flex')).toBe(true)
+    expect(skeleton?.classList.contains('flex-col')).toBe(true)
+    expect(skeleton?.querySelectorAll('.animate-pulse')).toHaveLength(0)
+
+    const lines = [...(skeleton?.children ?? [])].filter(
+      (child): child is HTMLElement => child instanceof HTMLElement,
+    )
+    expect(lines).toHaveLength(2)
+    for (const box of lines) {
+      expect(box.classList.contains('min-h-6')).toBe(true)
+      expect(box.classList.contains('flex')).toBe(true)
+      expect(box.classList.contains('items-center')).toBe(true)
+    }
+    const bars = lines
+      .map((box) => box.firstElementChild)
+      .filter((bar): bar is HTMLElement => bar instanceof HTMLElement)
+    expect(bars.map((bar) => bar.classList.contains('h-3.5'))).toEqual([true, true])
+    expect(bars.map((bar) => bar.classList.contains('rounded-standard'))).toEqual([true, true])
+    expect(bars.map((bar) => bar.classList.contains('bg-surface-muted'))).toEqual([true, true])
+    expect(bars[0]?.classList.contains('w-[70%]')).toBe(true)
+    expect(bars[1]?.classList.contains('w-[40%]')).toBe(true)
+  })
+
   it('announces the address once it is resolved', async () => {
     mountPanel({ address: '88 Century Avenue, Pudong' })
     await flush()
@@ -117,6 +149,20 @@ describe('MapPointPanel address line', () => {
     expect(line.querySelector('[data-address-skeleton]')).toBeNull()
     expect(line.textContent?.trim()).toContain('88 Century Avenue')
     expect(line.getAttribute('aria-busy')).toBe('false')
+  })
+})
+
+describe('MapPointPanel body', () => {
+  it('caps the panel content to a scrollable drawer body', async () => {
+    mountPanel({})
+    await flush()
+
+    const body = panelEl().querySelector<HTMLElement>('.overflow-y-auto')
+    expect(body).not.toBeNull()
+    expect(body?.classList.contains('max-h-[70vh]')).toBe(true)
+    expect(body?.classList.contains('overscroll-contain')).toBe(true)
+    expect(body?.classList.contains('px-4')).toBe(true)
+    expect(body?.classList.contains('pb-4')).toBe(true)
   })
 })
 
@@ -143,6 +189,17 @@ describe('MapPointPanel title line', () => {
     await flush()
 
     expect(addressLine().previousElementSibling?.textContent).toContain('1/3')
+  })
+
+  it('reserves two title lines and aligns the step counter digits', async () => {
+    mountPanel({ title: 'Device location', step: { index: 0, count: 3 } })
+    await flush()
+
+    const titleLine = addressLine().previousElementSibling
+    expect(titleLine?.classList.contains('min-h-8')).toBe(true)
+    expect(titleLine?.classList.contains('min-h-6')).toBe(false)
+    const counter = titleLine?.querySelector<HTMLElement>('.tabular-nums')
+    expect(counter?.textContent).toContain('1/3')
   })
 
   it('shows the title above the address', async () => {
@@ -253,6 +310,23 @@ describe('MapPointPanel stepping', () => {
 
     next?.click()
     expect(emits.next).toBe(1)
+  })
+
+  it('gives the step buttons press feedback', async () => {
+    mountPanel({ step: { index: 1, count: 3 } })
+    await flush()
+
+    const buttons = [...panelEl().querySelectorAll<HTMLButtonElement>('button')].filter(
+      (button) => button.textContent?.includes('Previous') || button.textContent?.includes('Next'),
+    )
+    expect(buttons).toHaveLength(2)
+    for (const button of buttons) {
+      expect(button.classList.contains('transition-transform')).toBe(true)
+      expect(button.classList.contains('duration-150')).toBe(true)
+      expect(button.classList.contains('ease-[var(--ease-out)]')).toBe(true)
+      expect(button.classList.contains('active:scale-[0.97]')).toBe(true)
+      expect(button.classList.contains('motion-reduce:transition-none')).toBe(true)
+    }
   })
 })
 
