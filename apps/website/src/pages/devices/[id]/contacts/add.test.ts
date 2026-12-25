@@ -52,7 +52,7 @@ async function mountAddContacts() {
 
 function visibleNames(host: HTMLElement): string[] {
   return [...host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
-    .map((button) => button.querySelector('.truncate')?.textContent?.trim() ?? '')
+    .map((button) => button.querySelector('span[title]')?.textContent?.trim() ?? '')
     .filter(Boolean)
 }
 
