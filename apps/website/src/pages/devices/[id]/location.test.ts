@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { DEVICE_LOCATION_POLL_MS } from '~/composables/useDeviceRealtimeLocation'
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
@@ -120,6 +120,12 @@ const NAMED_SHARED_URL = `${SHARED_URL}&address-name=Riverside`
 
 let mounted: MountedPage | null = null
 
+const originalInnerWidth = window.innerWidth
+
+beforeEach(() => {
+  window.innerWidth = 375
+})
+
 afterEach(() => {
   if (mounted) disposePage(mounted)
   mounted = null
@@ -130,6 +136,7 @@ afterEach(() => {
   toastMock.showToast.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
   vi.useRealTimers()
+  window.innerWidth = originalInnerWidth
 })
 
 function deviceMarker(calls: FakeAmapCalls): MarkerCall | undefined {

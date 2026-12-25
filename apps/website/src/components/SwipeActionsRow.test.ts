@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h } from 'vue'
+import SWIPE_ROW_SOURCE from './SwipeActionsRow.vue?raw'
 import SwipeActionsRow from './SwipeActionsRow.vue'
 
 const REVEAL = 72
+const REFERENCE_WIDTH = 375
+const originalInnerWidth = window.innerWidth
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
 let clock = 1000
@@ -12,6 +15,7 @@ afterEach(() => {
   active?.app.unmount()
   active?.host.remove()
   active = null
+  window.innerWidth = originalInnerWidth
   vi.restoreAllMocks()
 })
 
@@ -32,13 +36,14 @@ interface MountedRow {
   childClick: ReturnType<typeof vi.fn>
 }
 
-function mountRows(count = 1): MountedRow[] {
+function mountRows(count = 1, viewportWidth = REFERENCE_WIDTH): MountedRow[] {
   const rows = Array.from({ length: count }, () => ({
     onSelect: vi.fn(),
     childClick: vi.fn(),
   }))
   const host = document.createElement('div')
   document.body.append(host)
+  window.innerWidth = viewportWidth
   const app = createApp({
     render: () =>
       rows.map((row) =>
@@ -113,6 +118,13 @@ function translateX(row: MountedRow): number {
 }
 
 describe('SwipeActionsRow', () => {
+  it('binds the reveal width as ui units and scales the drag fallback with them', () => {
+    expect(SWIPE_ROW_SOURCE).toContain(
+      'calc(${props.actions.length * ACTION_WIDTH} * var(--ui-unit))',
+    )
+    expect(SWIPE_ROW_SOURCE).toContain('ACTION_WIDTH * uiScale()')
+  })
+
   it('keeps the action buttons in the DOM and keyboard focusable with labels', () => {
     mountRows()
     const button = document.querySelector<HTMLButtonElement>('button[aria-label="Delete"]')
@@ -207,6 +219,26 @@ describe('SwipeActionsRow', () => {
     expect(isOpen(row)).toBe(false)
     row.content.querySelector<HTMLButtonElement>('.row-content')?.click()
     expect(row.childClick).toHaveBeenCalled()
+  })
+
+  it('scales the rubber band with the viewport at 414px', async () => {
+    useClock()
+    const row = mountRows()[0]!
+    window.innerWidth = 414
+    const reveal = REVEAL * (414 / 375)
+
+    row.content.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: -40, clientY: 100 }))
+    const overshoot = 140 - reveal
+    expect(translateX(row)).toBeCloseTo(
+      -reveal - (overshoot * reveal * 0.55) / (reveal + 0.55 * overshoot),
+      1,
+    )
+
+    window.dispatchEvent(pointerEvent('pointerup'))
+    await flush()
+    expect(isOpen(row)).toBe(true)
+    expect(row.content.style.transform).toBe('')
   })
 
   it('rubber-bands past the reveal width instead of exceeding it', async () => {

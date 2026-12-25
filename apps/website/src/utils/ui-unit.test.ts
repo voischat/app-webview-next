@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { UI_UNIT, scaleCssLengths } from './ui-unit'
+import { UI_UNIT, scaleCssLengths, uiScale } from './ui-unit'
 
 function atOnePxUnit(value: string): string {
   let out = value.replaceAll(UI_UNIT, '1px')
@@ -111,5 +111,28 @@ describe('scaleCssLengths', () => {
     for (const sample of samples) {
       expect(atOnePxUnit(scaleCssLengths(sample))).toBe(toDesignPx(sample))
     }
+  })
+})
+
+describe('uiScale', () => {
+  it('matches the CSS clamp band', () => {
+    expect(uiScale(200)).toBe(320 / 375)
+    expect(uiScale(320)).toBe(320 / 375)
+    expect(uiScale(374.5)).toBeCloseTo(374.5 / 375, 12)
+    expect(uiScale(375)).toBe(1)
+    expect(uiScale(414)).toBeCloseTo(414 / 375, 12)
+    expect(uiScale(440)).toBe(440 / 375)
+    expect(uiScale(1280)).toBe(440 / 375)
+  })
+
+  it('is exactly 1 at the 375px reference width so scaled math matches physical math', () => {
+    expect(63 * uiScale(375)).toBe(63)
+  })
+
+  it('falls back to the reference scale on non-finite or non-positive widths', () => {
+    expect(uiScale(Number.NaN)).toBe(1)
+    expect(uiScale(Number.POSITIVE_INFINITY)).toBe(1)
+    expect(uiScale(0)).toBe(1)
+    expect(uiScale(-100)).toBe(1)
   })
 })

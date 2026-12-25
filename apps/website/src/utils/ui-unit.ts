@@ -1,11 +1,22 @@
 export const UI_UNIT = 'var(--ui-unit)'
 
+const REFERENCE_WIDTH = 375
+const MIN_VIEWPORT_WIDTH = 320
+const MAX_VIEWPORT_WIDTH = 440
+
 const REM_DESIGN_PX = 18
 
 const SENTINEL_LENGTH = 1000
 
 const LENGTH_TOKEN = /(-?(?:\d+\.?\d*|\.\d+))(rem|px)(?!\w)/g
 const PROTECTED_START = /(["']|url\(|env\()/g
+
+export function uiScale(viewportWidth: number = window.innerWidth): number {
+  if (!Number.isFinite(viewportWidth) || viewportWidth <= 0) return 1
+  if (viewportWidth <= MIN_VIEWPORT_WIDTH) return MIN_VIEWPORT_WIDTH / REFERENCE_WIDTH
+  if (viewportWidth >= MAX_VIEWPORT_WIDTH) return MAX_VIEWPORT_WIDTH / REFERENCE_WIDTH
+  return viewportWidth / REFERENCE_WIDTH
+}
 
 export function scaleCssLengths(value: string): string {
   if (!value.includes('rem') && !value.includes('px')) return value

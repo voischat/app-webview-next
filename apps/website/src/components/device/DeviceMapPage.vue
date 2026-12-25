@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@pinia/colada'
-import { useResizeObserver } from '@vueuse/core'
+import { useResizeObserver, useWindowSize } from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -36,6 +36,7 @@ import { circleFocus, pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/geo/shared-points'
 import { buildDayTrack, formatTrackPoint, formatTrackTime } from '~/utils/geo/track'
+import { uiScale } from '~/utils/ui-unit'
 
 type PanelKey = 'me' | 'device' | 'fence' | 'old' | 'sos'
 type PanelSelection = { key: PanelKey; index?: number }
@@ -92,12 +93,15 @@ const sharedView = computed(() => sharedPoints.value.length > 0)
 const FALLBACK_PANEL_HEIGHT = 338
 const DRAWER_PEEK = 44
 const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
+const { width: viewportWidth } = useWindowSize()
+const drawerPeek = computed(() => DRAWER_PEEK * uiScale(viewportWidth.value))
+const fallbackPanelHeight = computed(() => FALLBACK_PANEL_HEIGHT * uiScale(viewportWidth.value))
 
 function panelHeight(): number {
   const element = panelRef.value?.$el
-  if (!(element instanceof HTMLElement)) return FALLBACK_PANEL_HEIGHT
+  if (!(element instanceof HTMLElement)) return fallbackPanelHeight.value
   const { height } = element.getBoundingClientRect()
-  return height > 0 ? height : FALLBACK_PANEL_HEIGHT
+  return height > 0 ? height : fallbackPanelHeight.value
 }
 
 const focus = shallowRef<MapFocus | null>(null)
@@ -162,7 +166,7 @@ useResizeObserver(panelEl, () => {
   drawerHeight.value = panelEl.value ? Math.ceil(panelEl.value.getBoundingClientRect().height) : 0
 })
 const bottomInset = computed(() =>
-  collapsed.value ? DRAWER_PEEK : drawerHeight.value || panelHeight(),
+  collapsed.value ? drawerPeek.value : drawerHeight.value || fallbackPanelHeight.value,
 )
 
 const meSubject = computed<MapSubject | null>(() => {

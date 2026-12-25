@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
+import { useWindowSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import BaseDrawer from '~/components/BaseDrawer.vue'
 import { useListReveal } from '~/composables/useListReveal'
 import { formatTrackPoint, formatTrackTime, type TrackMapPoint } from '~/utils/geo/track'
+import { uiScale } from '~/utils/ui-unit'
 
 const props = defineProps<{
   points: TrackMapPoint[]
@@ -25,6 +27,8 @@ const WINDOW_OVERSCAN_ROWS = 20
 
 const { locale, t } = useI18n({ useScope: 'global' })
 const scroller = useTemplateRef<HTMLElement>('scroller')
+const { width: viewportWidth } = useWindowSize()
+const rowHeight = computed(() => ROW_HEIGHT * uiScale(viewportWidth.value))
 
 interface PointRow {
   index: number
@@ -71,9 +75,9 @@ const renderedWindow = computed(() => {
 const renderedRows = computed(() =>
   rows.value.slice(renderedWindow.value.start, renderedWindow.value.end),
 )
-const topSpacerHeight = computed(() => renderedWindow.value.start * ROW_HEIGHT)
+const topSpacerHeight = computed(() => renderedWindow.value.start * rowHeight.value)
 const bottomSpacerHeight = computed(
-  () => Math.max(0, rows.value.length - renderedWindow.value.end) * ROW_HEIGHT,
+  () => Math.max(0, rows.value.length - renderedWindow.value.end) * rowHeight.value,
 )
 
 function showWindow(start: number, size: number): void {
@@ -93,9 +97,10 @@ function revealIndex(index: number): void {
 
 function syncWindow(box: HTMLElement): void {
   if (fullRender.value) return
-  const visible = Math.max(1, Math.ceil(box.clientHeight / ROW_HEIGHT))
+  const height = rowHeight.value
+  const visible = Math.max(1, Math.ceil(box.clientHeight / height))
   const size = Math.max(WINDOW_MIN_ROWS, visible + WINDOW_OVERSCAN_ROWS * 2)
-  const first = Math.floor(Math.max(0, box.scrollTop) / ROW_HEIGHT)
+  const first = Math.floor(Math.max(0, box.scrollTop) / height)
   showWindow(first - WINDOW_OVERSCAN_ROWS, size)
 }
 

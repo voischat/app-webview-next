@@ -35,6 +35,7 @@ import { pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { buildAmapNavigationUrl } from '~/utils/geo/shared-points'
 import { buildDayTrack, formatTrackPoint, formatTrackTime, toMapPoint } from '~/utils/geo/track'
+import { uiScale } from '~/utils/ui-unit'
 
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
 
@@ -90,14 +91,14 @@ const panelCollapsed = shallowRef(true)
 const listCollapsed = shallowRef(false)
 const focus = shallowRef<MapFocus | null>(null)
 const FALLBACK_PANEL_HEIGHT = 404
-const bottomInset = shallowRef(FALLBACK_PANEL_HEIGHT)
+const bottomInset = shallowRef(FALLBACK_PANEL_HEIGHT * uiScale())
 const panelRef = useTemplateRef<ComponentPublicInstance>('panel')
 
 function panelHeight(): number {
   const element = panelRef.value?.$el
-  if (!(element instanceof HTMLElement)) return FALLBACK_PANEL_HEIGHT
+  if (!(element instanceof HTMLElement)) return FALLBACK_PANEL_HEIGHT * uiScale()
   const { height } = element.getBoundingClientRect()
-  return height > 0 ? height : FALLBACK_PANEL_HEIGHT
+  return height > 0 ? height : FALLBACK_PANEL_HEIGHT * uiScale()
 }
 const listOpen = shallowRef(false)
 const {

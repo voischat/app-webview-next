@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, useTemplateRef } from 'vue'
+import { uiScale } from '~/utils/ui-unit'
 
 defineProps<{
   label: string
@@ -57,7 +58,8 @@ function onGrabberPointerDown(event: PointerEvent): void {
   activePointerId = event.pointerId
   element.setPointerCapture(event.pointerId)
   sheetHeight = element.getBoundingClientRect().height
-  baseY = presentationOffset(element) ?? (collapsed.value ? sheetHeight - PEEK_HEIGHT : 0)
+  baseY =
+    presentationOffset(element) ?? (collapsed.value ? sheetHeight - PEEK_HEIGHT * uiScale() : 0)
   startY = event.clientY
   dragDelta = 0
   moved = false
@@ -157,7 +159,7 @@ onUnmounted(removeDragListeners)
   transition: transform 180ms var(--ease-out);
 }
 .base-drawer-collapsed {
-  transform: translateY(calc(100% - 44px));
+  transform: translateY(calc(100% - calc(44 * var(--ui-unit))));
 }
 .base-drawer-hidden {
   transform: translateY(100%);

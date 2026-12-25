@@ -123,6 +123,11 @@ describe('BaseDrawer', () => {
     )
   })
 
+  it('keeps the collapsed peek in ui units on the CSS and the drag math side', () => {
+    expect(BASE_DRAWER_SOURCE).toContain('translateY(calc(100% - calc(44 * var(--ui-unit))))')
+    expect(BASE_DRAWER_SOURCE).toContain('PEEK_HEIGHT * uiScale()')
+  })
+
   it('names the sheet, renders its content and discloses itself from the grabber', async () => {
     mountDrawer()
     await flush()

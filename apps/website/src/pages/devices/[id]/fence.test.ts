@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick } from 'vue'
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
@@ -112,6 +112,12 @@ const DEVICE_FIX: TrackPoint = {
 
 let mounted: MountedPage | null = null
 
+const originalInnerWidth = window.innerWidth
+
+beforeEach(() => {
+  window.innerWidth = 375
+})
+
 afterEach(() => {
   if (mounted) disposePage(mounted)
   mounted = null
@@ -123,6 +129,7 @@ afterEach(() => {
   navigateToMock.mockReset()
   navigateFeature.supported = 'unknown'
   for (const mock of Object.values(apiMocks)) mock.mockReset()
+  window.innerWidth = originalInnerWidth
 })
 
 function meMarkers(calls: FakeAmapCalls): MarkerCall[] {
