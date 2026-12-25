@@ -1219,10 +1219,13 @@ describe('fence location view and edit loop', () => {
     confirm?.click()
     await flush()
     await flush()
+    await flush()
 
     expect(apiMocks.deleteDeviceFence).toHaveBeenCalledWith(1848581, 7)
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Device location')
+    expect(tabLabels()).toEqual(['My location', 'Device location'])
     expect(drawerButton(fenceTabpanel(), 'Delete fence')).toBeUndefined()
-    expect(drawerButton(fenceTabpanel(), 'Save')).toBeDefined()
+    expect(drawerButton(fenceTabpanel(), 'Save')).toBeUndefined()
   })
 
   it('clears the circle and the draft at once when the delete confirms', async () => {
@@ -1247,15 +1250,48 @@ describe('fence location view and edit loop', () => {
 
     expect(apiMocks.deleteDeviceFence).toHaveBeenCalledWith(1848581, 7)
     expect(greenCircles()).toHaveLength(greenBefore)
-    const tabpanel = fenceTabpanel()
-    const name = tabpanel?.querySelector<HTMLInputElement>('input[maxlength="16"]')
-    expect(name?.value).toBe('')
-    expect(drawerButton(tabpanel, 'Delete fence')).toBeUndefined()
-    expect(drawerButton(tabpanel, 'Cancel')).toBeUndefined()
-    const save = drawerButton(tabpanel, 'Save')
-    expect(save).toBeDefined()
-    expect(save?.disabled).toBe(true)
-    expect(tabpanel?.querySelector('input[type="range"]')).not.toBeNull()
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Device location')
+    expect(tabLabels()).toEqual(['My location', 'Device location'])
+    expect(drawerRegion()?.querySelector('input[maxlength="16"]')).toBeNull()
+    expect(drawerRegion()?.querySelector('input[type="range"]')).toBeNull()
+  })
+
+  it('keeps the fence tab hidden after the post-delete refetch and restarts the add flow', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    apiMocks.deleteDeviceFence.mockResolvedValue(undefined)
+    await enterEdit()
+
+    apiMocks.getDeviceFence.mockResolvedValue(null)
+    drawerButton(fenceTabpanel(), 'Delete fence')?.click()
+    await flush()
+    const confirm = [...(document.body.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Confirm',
+    )
+    confirm?.click()
+    await flush()
+    await flush()
+    await flush()
+
+    expect(tabLabels()).toEqual(['My location', 'Device location'])
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Device location')
+    expect(drawerButton(fenceTabpanel(), 'Save')).toBeUndefined()
+    expect(drawerButton(fenceTabpanel(), 'Delete fence')).toBeUndefined()
+
+    drawerRegion()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+    await flush()
+    mounted?.host.querySelector<HTMLButtonElement>('button[aria-label="Add fence"]')?.click()
+    await flush()
+    const addConfirm = [
+      ...(document.body.querySelectorAll<HTMLButtonElement>('button') ?? []),
+    ].find((button) => button.textContent?.trim() === 'Confirm')
+    addConfirm?.click()
+    await flush()
+    await flush()
+
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location')
+    expect(drawerButton(fenceTabpanel(), 'Save')).toBeDefined()
+    expect(drawerButton(fenceTabpanel(), 'Delete fence')).toBeUndefined()
   })
 
   it('maps a generic removal failure to the network message in the confirmation modal', async () => {

@@ -40,6 +40,8 @@ vi.mock('~/composables/useRealtimeLocation', async (importOriginal) => {
 const apiMocks = vi.hoisted(() => ({
   getDeviceDetail: vi.fn(),
   getDeviceFence: vi.fn(),
+  setDeviceFence: vi.fn(),
+  deleteDeviceFence: vi.fn(),
   getDeviceTrackMode: vi.fn(),
   getDeviceRealtimeLocation: vi.fn(),
   getRecentTrackPoint: vi.fn(),
@@ -426,7 +428,7 @@ describe('location page plain view', () => {
     const panel = panelEl()
     expect(panel).not.toBeNull()
     expect(panel?.getAttribute('aria-label')).toBe('Device location')
-    expect(tabLabels(panel)).toEqual(['My location', 'Device location', 'Fence location'])
+    expect(tabLabels(panel)).toEqual(['My location', 'Device location'])
     expect(panel?.textContent).toContain('10:05:00')
     expect(panel?.querySelectorAll('.modal-action')).toHaveLength(1)
     expect(panel?.textContent).toContain('Navigate to them')
@@ -542,6 +544,40 @@ describe('location page plain view', () => {
     expect(tabLabels(drawer)).toEqual(['My location', 'Device location', 'Fence location'])
   })
 
+  it('drops the fence tab after a delete and falls back to the device tab', async () => {
+    const fence: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+    await mountLocation({ fence })
+    apiMocks.deleteDeviceFence.mockResolvedValue(undefined)
+
+    clickRail('Edit fence')
+    await flush()
+    const edit = [
+      ...(panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button') ?? []),
+    ].find((button) => button.textContent?.trim() === 'Edit')
+    edit?.click()
+    await flush()
+
+    const remove = [...(panelEl()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Delete fence',
+    )
+    remove?.click()
+    await flush()
+    apiMocks.getDeviceFence.mockResolvedValue(null)
+    const confirm = [...(document.body.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Confirm',
+    )
+    confirm?.click()
+    await flush()
+    await flush()
+    await flush()
+
+    expect(apiMocks.deleteDeviceFence).toHaveBeenCalledWith(1848581, 7)
+    expect(tabLabels(panelEl())).toEqual(['My location', 'Device location'])
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Device location')
+    expect(panelEl()?.querySelector('input[type="range"]')).toBeNull()
+    expect(panelEl()?.querySelector('input[maxlength="16"]')).toBeNull()
+  })
+
   it('opens the My location tab from the viewer dot', async () => {
     const fake = await mountLocation()
     fake.calls.markers.find((marker) => marker.title === 'My location')?.clickHandlers[0]?.()
@@ -557,7 +593,7 @@ describe('location page plain view', () => {
   it('keeps the My location tab first without a realtime fix', async () => {
     await mountLocation({ source: createEmptyLocationSource() })
 
-    expect(tabLabels(panelEl())).toEqual(['My location', 'Device location', 'Fence location'])
+    expect(tabLabels(panelEl())).toEqual(['My location', 'Device location'])
   })
 
   it('opens the My location drawer with retry while tracking without a fix', async () => {
