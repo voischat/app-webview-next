@@ -87,6 +87,7 @@ it('registers every template rule', () => {
     'no-markup-comments',
     'no-scoped-slot-selector',
     'no-template-inset',
+    'no-unsupported-motion',
   ])
 })
 
@@ -187,6 +188,169 @@ tester.run('no-css-layer', templateRules.rules['no-css-layer'], {
         '<style>@layer base { .a { top: 0 } } @layer ui-sdk { .b { top: 1px } }</style>',
       ),
       errors: [{ messageId: 'cssLayer' }, { messageId: 'cssLayer' }],
+    },
+  ],
+})
+
+tester.run('no-unsupported-motion', templateRules.rules['no-unsupported-motion'], {
+  valid: [
+    sfcWithStyle('<style>.x { transition: transform 320ms var(--ease-drawer); }</style>'),
+    sfcWithStyle('<style>.x { transition: opacity 200ms ease; }</style>'),
+    sfcWithStyle('<style>.x { transition-property: transform, opacity; }</style>'),
+    sfcWithStyle('<style>.x { transition-timing-function: linear; }</style>'),
+    sfcWithStyle('<style>.x { background: linear-gradient(180deg, red, blue); }</style>'),
+    sfcWithStyle('<style>.x { background-image: repeating-linear-gradient(red, blue); }</style>'),
+    sfcWithStyle('<style>.x { transform: translateY(4px) rotate(2deg) scale(0.97); }</style>'),
+    sfcWithStyle('<style>.x { translate: none; }</style>'),
+    sfcWithStyle('<style>.x { translate: none !important; }</style>'),
+    sfcWithStyle('<style>.x[data-starting-style] { opacity: 0; }</style>'),
+    sfcWithStyle(
+      '<style>/* @starting-style translate: 0 scale: 1 linear(0, 1) transition: all */ .x { color: red }</style>',
+    ),
+    sfcWithStyle('<style scoped>.x { transition: opacity 200ms var(--ease-out); }</style>'),
+    sfc('<div class="transition-transform ease-[var(--ease-out)]" />'),
+    sfc('<div :class="\'transition-colors duration-150\'" />'),
+    sfc('<div class="duration-150 active:scale-[0.97] motion-reduce:transition-none" />'),
+    sfc('<div class="bg-[url(starting:foo)]" />'),
+    sfc('<div style="transition: transform 200ms var(--ease-out)" />'),
+    sfc('<div :style="{ transition: \'transform 200ms var(--ease-out)\' }" />'),
+    sfc('<div :style="{ transform: \'translateY(2px)\' }" />'),
+    sfc('<div style="translate: none" />'),
+  ],
+  invalid: [
+    {
+      ...sfcWithStyle('<style>@starting-style { .x { opacity: 0 } }</style>'),
+      errors: [{ messageId: 'startingStyle' }],
+    },
+    {
+      ...sfcWithStyle('<style scoped>@starting-style { .x { opacity: 0 } }</style>'),
+      errors: [{ messageId: 'startingStyle' }],
+    },
+    {
+      ...sfcWithStyle(
+        "<style>@property --fade { syntax: '<number>'; inherits: false; initial-value: 0 }</style>",
+      ),
+      errors: [{ messageId: 'propertyRule' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { transition-behavior: allow-discrete; }</style>'),
+      errors: [{ messageId: 'discreteTransition' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { transition: opacity 200ms allow-discrete; }</style>'),
+      errors: [{ messageId: 'discreteTransition' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { animation-timeline: scroll(); }</style>'),
+      errors: [{ messageId: 'timeline' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { scroll-timeline-name: --fade; }</style>'),
+      errors: [{ messageId: 'timeline' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { view-timeline: --fade block; }</style>'),
+      errors: [{ messageId: 'timeline' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { view-transition-name: card; }</style>'),
+      errors: [{ messageId: 'timeline' }],
+    },
+    {
+      ...sfcWithStyle('<style>@view-transition { navigation: auto; }</style>'),
+      errors: [{ messageId: 'timeline' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { transition: transform 200ms linear(0, 0.5, 1); }</style>'),
+      errors: [{ messageId: 'linearEasing' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { animation-timing-function: linear(0, 1); }</style>'),
+      errors: [{ messageId: 'linearEasing' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { transition: all 200ms ease; }</style>'),
+      errors: [{ messageId: 'transitionAll' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { transition-property: all; }</style>'),
+      errors: [{ messageId: 'transitionAll' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { transition: opacity 200ms, all 100ms; }</style>'),
+      errors: [{ messageId: 'transitionAll' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { translate: 0 10px; }</style>'),
+      errors: [{ messageId: 'transformProperty' }],
+    },
+    {
+      ...sfcWithStyle('<style scoped>.x { scale: 0.97; }</style>'),
+      errors: [{ messageId: 'transformProperty' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { rotate: 5deg; }</style>'),
+      errors: [{ messageId: 'transformProperty' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { translate: none; scale: 0.9; }</style>'),
+      errors: [{ messageId: 'transformProperty' }],
+    },
+    {
+      ...sfc('<div class="starting:opacity-0" />'),
+      errors: [{ messageId: 'startingStyle' }],
+    },
+    {
+      ...sfc('<div class="hover:starting:opacity-0" />'),
+      errors: [{ messageId: 'startingStyle' }],
+    },
+    {
+      ...sfc('<div class="duration-150 starting:opacity-0" />'),
+      errors: [{ messageId: 'startingStyle' }],
+    },
+    {
+      ...sfc('<div :class="\'starting:opacity-0\'" />'),
+      errors: [{ messageId: 'startingStyle' }],
+    },
+    {
+      ...sfc('<div :class="`hover:starting:opacity-0`" />'),
+      errors: [{ messageId: 'startingStyle' }],
+    },
+    {
+      ...sfc('<div :class="{ \'md:starting:opacity-0\': open }" />'),
+      errors: [{ messageId: 'startingStyle' }],
+    },
+    {
+      ...sfc('<div style="transition: all 200ms" />'),
+      errors: [{ messageId: 'transitionAll' }],
+    },
+    {
+      ...sfc('<div :style="\'transition: all 200ms\'" />'),
+      errors: [{ messageId: 'transitionAll' }],
+    },
+    {
+      ...sfc('<div :style="{ transition: \'all 200ms\' }" />'),
+      errors: [{ messageId: 'transitionAll' }],
+    },
+    {
+      ...sfc('<div :style="{ scale: 1.1 }" />'),
+      errors: [{ messageId: 'transformProperty' }],
+    },
+    {
+      ...sfc('<div style="transition-timing-function: linear(0, 0.5, 1)" />'),
+      errors: [{ messageId: 'linearEasing' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { animation-composition: add; }</style>'),
+      errors: [{ messageId: 'timeline' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { animation-range: entry 25% cover 50%; }</style>'),
+      errors: [{ messageId: 'timeline' }],
+    },
+    {
+      ...sfcWithStyle('<style>.x { timeline-scope: --fade; }</style>'),
+      errors: [{ messageId: 'timeline' }],
     },
   ],
 })

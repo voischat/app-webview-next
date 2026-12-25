@@ -61,9 +61,12 @@ interface TemplateVisitor {
 function templateBodyVisitor(
   context: Rule.RuleContext,
   visitor: TemplateVisitor,
+  scriptVisitor: Rule.RuleListener = {},
 ): Rule.RuleListener {
   const services = context.sourceCode.parserServices
-  return services.defineTemplateBodyVisitor ? services.defineTemplateBodyVisitor(visitor) : {}
+  return services.defineTemplateBodyVisitor
+    ? services.defineTemplateBodyVisitor(visitor, scriptVisitor)
+    : scriptVisitor
 }
 
 const STYLE_BLOCK = /<style\b([^>]*)>([\s\S]*?)<\/style>/g
@@ -76,9 +79,34 @@ export const CSS_LAYER_PATTERNS: [RegExp, 'cssLayer' | 'layeredSdkCss'][] = [
   [/@ui-sdk\/core\/(?:layer|web)\.css/g, 'layeredSdkCss'],
 ]
 
-function blankComments(css: string): string {
+export function blankCssComments(css: string): string {
   return css.replace(CSS_COMMENT, (comment) => ' '.repeat(comment.length))
 }
+
+export type UnsupportedMotionMessageId =
+  | 'startingStyle'
+  | 'propertyRule'
+  | 'discreteTransition'
+  | 'timeline'
+  | 'linearEasing'
+  | 'transitionAll'
+  | 'transformProperty'
+
+export const UNSUPPORTED_MOTION_PATTERNS: [RegExp, UnsupportedMotionMessageId][] = [
+  [/@starting-style\b/g, 'startingStyle'],
+  [/@property\b/g, 'propertyRule'],
+  [/\btransition-behavior\b(?:\s*:\s*allow-discrete)?|\ballow-discrete\b/g, 'discreteTransition'],
+  [
+    /(?:animation-timeline|animation-composition|animation-range(?:-start|-end)?|scroll-timeline|view-timeline|timeline-scope|view-transition-[a-z-]+)\b|@view-transition\b/g,
+    'timeline',
+  ],
+  [/(?<![\w-])linear\s*\(/g, 'linearEasing'],
+  [/(?:^|[;{])\s*(transition(?:-property)?\s*:[^;{}]*?(?<![\w-])all\b)/gi, 'transitionAll'],
+  [
+    /(?:^|[;{])\s*((?:scale|rotate)\s*:|translate\s*:(?!\s*none\s*(?:!\s*important\s*)?(?:\s*[;}]|$)))/gi,
+    'transformProperty',
+  ],
+]
 
 const noTemplateInset: Rule.RuleModule = {
   meta: {
@@ -152,7 +180,7 @@ const noScopedSlotSelector: Rule.RuleModule = {
           const [, attributes = '', body = ''] = block
           if (!SCOPED_ATTRIBUTE.test(attributes)) continue
           const bodyStart = (block.index ?? 0) + block[0].indexOf('>') + 1
-          for (const match of blankComments(body).matchAll(SLOT_SELECTOR)) {
+          for (const match of blankCssComments(body).matchAll(SLOT_SELECTOR)) {
             const loc = source.getLocFromIndex(bodyStart + match.index)
             context.report({ loc: { start: loc, end: loc }, messageId: 'scopedSlot' })
           }
@@ -180,7 +208,7 @@ const noCssLayer: Rule.RuleModule = {
       Program() {
         for (const block of source.text.matchAll(STYLE_BLOCK)) {
           const bodyStart = (block.index ?? 0) + block[0].indexOf('>') + 1
-          const body = blankComments(block[2] ?? '')
+          const body = blankCssComments(block[2] ?? '')
           const report = (messageId: string, match: RegExpExecArray) => {
             const loc = source.getLocFromIndex(bodyStart + match.index)
             context.report({ loc: { start: loc, end: loc }, messageId })
@@ -191,6 +219,97 @@ const noCssLayer: Rule.RuleModule = {
         }
       },
     }
+  },
+}
+
+function hasStartingVariant(token: string): boolean {
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < token.length; i++) {
+    const char = token[i]
+    if (char === '[') depth++
+    else if (char === ']') depth--
+    else if (char === ':' && depth === 0) {
+      if (token.slice(start, i) === 'starting') return true
+      start = i + 1
+    }
+  }
+  return false
+}
+
+const noUnsupportedMotion: Rule.RuleModule = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Disallow motion CSS and utilities that Chrome 70 cannot run.' },
+    schema: [],
+    messages: {
+      startingStyle:
+        '`@starting-style` and the `starting:` variant need Chrome 117, and Chrome 70 ignores them. Toggle a data attribute with a transition instead.',
+      propertyRule:
+        '`@property` needs Chrome 85, and Chrome 70 drops the rule. Declare plain custom properties in `src/styles/base.css`.',
+      discreteTransition:
+        '`transition-behavior: allow-discrete` needs Chrome 117, and Chrome 70 ignores it. Toggle the element state with a transition instead.',
+      timeline:
+        'Animation timelines, composition, ranges, scroll/view timelines, view transitions and timeline-scope need Chrome 112-115+, and Chrome 70 ignores them. Use WAAPI `element.animate()` or a CSS transition instead.',
+      linearEasing:
+        'CSS `linear()` easing needs Chrome 113, and Chrome 70 drops the whole timing function. Use `cubic-bezier()` or the `--ease-*` tokens.',
+      transitionAll:
+        '`transition: all` animates every changing property. List the properties (transform, opacity, color) or use `press`, `press-tint`, `transition-transform`, or `transition-colors`.',
+      transformProperty:
+        'Independent `translate`, `scale`, and `rotate` need Chrome 104, and Chrome 70 ignores them. Use `transform`; `translate: none` is the only allowed reset.',
+    },
+  },
+  create(context) {
+    const source = context.sourceCode
+    return templateBodyVisitor(
+      context,
+      {
+        VAttribute(node) {
+          const name = attributeName(node)
+          const value = node.value
+          if (!value) return
+          const strings: string[] = []
+          if (name === 'class' && value.type === 'VLiteral') strings.push(value.value)
+          if (name === 'bind:class' && value.type === 'VExpressionContainer') {
+            strings.push(...stringsIn(expressionText(context, value)))
+          }
+          for (const text of strings) {
+            for (const token of text.split(/\s+/).filter(Boolean)) {
+              if (hasStartingVariant(token)) {
+                context.report({ loc: node.loc, messageId: 'startingStyle' })
+              }
+            }
+          }
+          const inlineStyles: string[] = []
+          if (name === 'style' && value.type === 'VLiteral') inlineStyles.push(value.value)
+          if (name === 'bind:style' && value.type === 'VExpressionContainer') {
+            const text = expressionText(context, value)
+            inlineStyles.push(text, ...stringsIn(text))
+          }
+          for (const inlineStyle of inlineStyles) {
+            for (const [pattern, messageId] of UNSUPPORTED_MOTION_PATTERNS) {
+              if (inlineStyle.match(pattern) !== null) {
+                context.report({ loc: node.loc, messageId })
+              }
+            }
+          }
+        },
+      },
+      {
+        Program() {
+          for (const block of source.text.matchAll(STYLE_BLOCK)) {
+            const bodyStart = (block.index ?? 0) + block[0].indexOf('>') + 1
+            const body = blankCssComments(block[2] ?? '')
+            for (const [pattern, messageId] of UNSUPPORTED_MOTION_PATTERNS) {
+              for (const match of body.matchAll(pattern)) {
+                const loc = source.getLocFromIndex(bodyStart + match.index)
+                context.report({ loc: { start: loc, end: loc }, messageId })
+              }
+            }
+          }
+        },
+      },
+    )
   },
 }
 
@@ -239,5 +358,6 @@ export const templateRules = {
     'no-template-inset': noTemplateInset,
     'no-scoped-slot-selector': noScopedSlotSelector,
     'no-css-layer': noCssLayer,
+    'no-unsupported-motion': noUnsupportedMotion,
   },
 }

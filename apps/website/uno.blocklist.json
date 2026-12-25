@@ -8,5 +8,41 @@
   {
     "pattern": "^text-xs(\\/|$)",
     "message": "Use the text scale (text-small and up); text-xs is not part of it."
+  },
+  {
+    "pattern": "(?<![\\w-])transition-all$",
+    "message": "`transition: all` animates every changing property. Use `transition-transform`, `transition-colors`, or the `press` shortcuts."
+  },
+  {
+    "pattern": "(?<![\\w-])transition-\\[[^\\]]*\\ball(?![a-z])",
+    "message": "`transition: all` animates every changing property. Name the exact properties or use the `press` shortcuts."
+  },
+  {
+    "pattern": "(?<![\\w-])transition-property-(?:all(?![a-z])|\\[[^\\]]*\\ball(?![a-z]))",
+    "message": "`transition-property: all` animates every changing property. Name the exact properties or use the `press` shortcuts."
+  },
+  {
+    "pattern": "(?<![\\w-])\\[transition(?:-property)?:[^\\]]*\\ball(?![a-z])",
+    "message": "An arbitrary `transition` property with `all` animates every changing property. Use `transition-transform`, `transition-colors`, or the `press` shortcuts."
+  },
+  {
+    "pattern": "(?<![\\w-])transition-discrete$",
+    "message": "`transition-discrete` emits `transition-behavior: allow-discrete`, which needs Chrome 117. Toggle the state with a transition instead."
+  },
+  {
+    "pattern": "(?<![\\w-])(?:(?:transition|animate)-)?ease-\\[[^\\]]*linear\\s*\\(",
+    "message": "CSS `linear()` easing needs Chrome 113. Use `ease-[var(--ease-out)]`, `ease-[var(--ease-in-out)]`, or `ease-[var(--ease-drawer)]`."
+  },
+  {
+    "pattern": "(?<![\\w-])\\[(?:transition|animation)[a-z-]*:[^\\]]*linear\\s*\\(",
+    "message": "CSS `linear()` easing needs Chrome 113. Use `cubic-bezier()` or the `--ease-*` tokens."
+  },
+  {
+    "pattern": "(?<![\\w-])\\[(?:translate|scale|rotate):(?!none\\b)",
+    "message": "Independent `translate`, `scale`, and `rotate` need Chrome 104. Use `transform`; `translate: none` is the only allowed reset."
+  },
+  {
+    "pattern": "(?<![\\w-])\\[(?:transition-behavior|animation-timeline|animation-composition|animation-range(?:-start|-end)?|scroll-timeline(?:-name|-axis)?|view-timeline(?:-name|-inset)?|view-transition-[a-z-]+|timeline-scope):",
+    "message": "This motion property needs Chrome 112-117 and Chrome 70 ignores it. Use WAAPI `element.animate()` or a CSS transition instead."
   }
 ]
