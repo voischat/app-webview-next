@@ -1,5 +1,6 @@
 import { defineConfig } from 'unocss'
 import { presetAttributify, presetIcons, presetWind3 } from 'unocss'
+import { scaleCssLengths } from './src/utils/ui-unit.ts'
 import blocklist from './uno.blocklist.json' with { type: 'json' }
 
 type BlocklistEntry = [pattern: RegExp, meta: { message: string }]
@@ -24,6 +25,15 @@ export default defineConfig({
     }),
   ],
   blocklist: BLOCKED_UTILITIES,
+  postprocess: [
+    (util) => {
+      for (const entry of util.entries) {
+        const value = entry[1]
+        if (value === undefined) continue
+        entry[1] = scaleCssLengths(`${value}`)
+      }
+    },
+  ],
   preflights: [
     {
       getCSS: () => `
