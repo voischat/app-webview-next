@@ -5,13 +5,14 @@
 > 2026-12-04：设备详情新增底部「发起聊天」CTA，`open-session` 协议已定义；原生 Android 5.1.0+510 / iOS 5.0.3 尚未实现该 type，当前构建点击提示升级 App。详见 `docs/native/bridge-contract.md` 第 3.10 节。
 > 2026-12-11：CTA 改按 `get-feature-support` 的 `open-session` flag 门控，仅明确 `true` 显示（unknown/false 隐藏）；同一规范覆盖 `navigate-to`（unknown 直接网页回退）。原生 5.1.1（code 511）实测 probe 回 `true`。
 > 2026-12-24：设备列表新增「添加设备 → 输入配对码」入口与配对码绑定页（复用 Weila Web SDK 的绑定命令，只做配对码，不含扫码/BLE）。生产 WebView 仍缺 SDK 会话凭据，页面显示「绑定不可用」；完成路径需真机配对码验证。详见 `docs/engineering/device-chat-parts.md` 的凭据结论。
+> 2026-12-25：「添加设备」入口目前只在 DevServer 显示（`import.meta.env.DEV`），正式构建隐藏；等 Web SDK 会话凭据打通后再放开。
 
 ## 已完成（按屏，数值为实测）
 
 ### 设备列表
 
 - 根 tab 页**无返回键**；「已连接设备」分组标题下逐行列设备，行 = 头像 + 昵称 + 型号，整行可点。Header 右上角「待续费设备」进入待续费列表，始终显示。
-- 顶部新增「添加设备」分组和「输入配对码」行，进入 `#/devices/bind`；列表为空时入口仍然显示。
+- 顶部新增「添加设备」分组和「输入配对码」行，进入 `#/devices/bind`；列表为空时入口仍然显示。该分组目前只在 DevServer 显示，正式构建隐藏。
 
 ### 设备绑定（配对码）
 

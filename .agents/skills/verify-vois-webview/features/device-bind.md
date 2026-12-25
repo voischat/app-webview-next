@@ -1,10 +1,10 @@
 # Device pairing
 
-The device list's 添加设备 section opens a 配对码 page: the user enters the 6-digit code shown on a hardware device, taps 配对, and waits until the device accepts or rejects the binding. Acceptance returns to the previous page and refreshes the device list; rejection and errors return to the editable form with the reason shown.
+The device list's dev-server-only 添加设备 section opens a 配对码 page: the user enters the 6-digit code shown on a hardware device, taps 配对, and waits until the device accepts or rejects the binding. Acceptance returns to the previous page and refreshes the device list; rejection and errors return to the editable form with the reason shown.
 
 ## Sub-features
 
-- `bind-entry` is the 添加设备 section above 已连接设备 on the device list: its 输入配对码 row opens `#/devices/bind`.
+- `bind-entry` is the 添加设备 section above 已连接设备 on the device list, rendered only on the DevServer (`import.meta.env.DEV`): its 输入配对码 row opens `#/devices/bind`. Production builds hide the entry.
 - `bind-form` is the 配对码 page: title 配对码, heading 手动设置, six numeric code boxes (accessible group name 6位配对码), the hint 输入设备上显示的6位配对码, and the full-width 配对 button. The first empty box is focused on open; digits only, focus advances as digits are typed, Backspace clears and moves back, and a pasted or autofilled code spreads across the boxes.
 - `bind-incomplete` shows the inline alert 绑定设备验证码不完整 and outlines every box in error when 配对 is submitted with fewer than six digits; no request leaves the page and the first empty box is focused.
 - `bind-waiting` shows the status 等待设备接受… with the boxes and 配对 button disabled from submit until the device answers.
@@ -15,8 +15,8 @@ The device list's 添加设备 section opens a 配对码 page: the user enters t
 
 ## How to get to it (user POV)
 
-- In-app link: 设备管理 (`#/`) → 设备 (`#/devices`) → 添加设备 → 输入配对码 (`#/devices/bind`).
-- In-app link: open `#/devices` directly, then choose 输入配对码.
+- In-app link (DevServer only): 设备管理 (`#/`) → 设备 (`#/devices`) → 添加设备 → 输入配对码 (`#/devices/bind`).
+- In-app link (DevServer only): open `#/devices` directly, then choose 输入配对码.
 - Native launch URL: open `#/devices/bind` directly.
 - Use the header 返回 to leave the page.
 
@@ -42,5 +42,5 @@ Preconditions:
 - `000000` is accepted by client validation as six digits; the 验证码错误 message comes from the real gateway (result code 30), not from the form. Never type a guessed code that could be active: a valid code sends a real bind request to the device.
 - The waiting state ends only when the device answers; there is no client timeout after the request ack. Leaving the page drops the listener.
 - The gateway answer can arrive before the submit promise settles; the page subscribes before submitting, so a wait-then-subscribe flow is not equivalent.
-- Production WebView currently has no Weila session credential, so this page only reaches the form in dev/debug builds. The 绑定不可用 copy is the expected production state until the credential path lands.
+- Production WebView currently has no Weila session credential, so this page only reaches the form in dev/debug builds, and the device list hides its 添加设备 entry outside the DevServer (`import.meta.env.DEV`). The 绑定不可用 copy remains the expected state for a direct `#/devices/bind` visit in production until the credential path lands.
 - The shared browser profile injects a translation extension toolbar into every snapshot; those nodes are not app UI.

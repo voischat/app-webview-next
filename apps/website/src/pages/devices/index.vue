@@ -9,6 +9,7 @@ import { getConnectedDevices, type Device } from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
 const router = useRouter()
+const showAddDevice = import.meta.env.DEV
 
 const { state, refetch: reload } = useQuery({
   key: ['device-management', 'devices'],
@@ -39,13 +40,15 @@ function openRechargeDevices(): void {
     </PageHeader>
 
     <main class="p-4">
-      <h2 class="mb-3 text-2nd-body font-semibold text-text-secondary">
-        {{ t('device.addDevice') }}
-      </h2>
-      <RouterLink to="/devices/bind" class="mb-6 min-h-12 nav-item">
-        <span class="flex-1">{{ t('device.bindEntry') }}</span>
-        <span class="row-chevron" aria-hidden="true" />
-      </RouterLink>
+      <template v-if="showAddDevice">
+        <h2 class="mb-3 text-2nd-body font-semibold text-text-secondary">
+          {{ t('device.addDevice') }}
+        </h2>
+        <RouterLink to="/devices/bind" class="mb-6 min-h-12 nav-item">
+          <span class="flex-1">{{ t('device.bindEntry') }}</span>
+          <span class="row-chevron" aria-hidden="true" />
+        </RouterLink>
+      </template>
 
       <h2 class="mb-3 text-2nd-body font-semibold text-text-secondary">
         {{ t('device.connectedDevices') }}
