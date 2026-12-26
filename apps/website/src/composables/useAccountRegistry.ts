@@ -5,6 +5,7 @@ import { mergeAccount } from '~/auth/accounts'
 import {
   ACCOUNT_SESSIONS_KEY,
   BRIDGE_ACCOUNT_KEY,
+  LOGIN_ACCOUNTS_HISTORY_KEY,
   SAVED_ACCOUNTS_KEY,
   SAVED_LOGIN_CREDENTIALS_KEY,
 } from '~/auth/constants'
@@ -30,6 +31,12 @@ export const useAccountRegistry = createGlobalState(() => {
     },
   )
   const bridgeAccountKey = useSessionStorage(BRIDGE_ACCOUNT_KEY, '', { shallow: true, deep: false })
+  const loginHistory = useStorage<Record<string, string[]>>(
+    LOGIN_ACCOUNTS_HISTORY_KEY,
+    {},
+    undefined,
+    { shallow: true, deep: false },
+  )
   const { session } = useCredentialSession()
   const currentKey = computed(() => {
     if (session.value?.userId !== undefined) return `user:${session.value.userId}`
@@ -79,6 +86,15 @@ export const useAccountRegistry = createGlobalState(() => {
     for (const related of relatedKeys) delete remainingSessions[related]
     sessions.value = remainingSessions
     if (bridgeAccountKey.value === key) bridgeAccountKey.value = ''
+    if (target.account) {
+      const history = { ...loginHistory.value }
+      for (const code of Object.keys(history)) {
+        const names = history[code].filter((name) => name !== target.account)
+        if (names.length === 0) delete history[code]
+        else history[code] = names
+      }
+      loginHistory.value = history
+    }
   }
 
   return { savedCredentials, accounts, sessions, currentKey, rememberAccount, forgetAccount }

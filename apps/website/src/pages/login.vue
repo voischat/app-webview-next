@@ -9,7 +9,11 @@ import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { usePageBack } from '~/composables/usePageBack'
 import { useAccounts } from '~/composables/useAccounts'
 import { userErrorMessage } from '~/utils/user-error'
-import { ACCOUNT_COUNTRY_CODE, PHONE_COUNTRY_CODE } from '~/auth/constants'
+import {
+  ACCOUNT_COUNTRY_CODE,
+  LOGIN_ACCOUNTS_HISTORY_KEY,
+  PHONE_COUNTRY_CODE,
+} from '~/auth/constants'
 
 const loginEnabled = import.meta.env.DEV || isWebviewDebug()
 
@@ -21,10 +25,15 @@ const account = shallowRef('')
 const password = shallowRef('')
 const error = shallowRef('')
 const submitting = shallowRef(false)
-const accountHistory = useStorage<Record<string, string[]>>('vois-login-accounts', {}, undefined, {
-  shallow: true,
-  deep: false,
-})
+const accountHistory = useStorage<Record<string, string[]>>(
+  LOGIN_ACCOUNTS_HISTORY_KEY,
+  {},
+  undefined,
+  {
+    shallow: true,
+    deep: false,
+  },
+)
 const savedAccounts = computed(() => [
   ...new Set([
     ...savedCredentials.value.map((saved) => saved.account),
