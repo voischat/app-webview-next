@@ -203,39 +203,41 @@ onUnmounted(removeDragListeners)
               :data-dir="slideDirection"
               @pointerdown="onPointerDown"
             >
-              <Transition name="cal-month-slide">
-                <div :key="viewMonth" class="cal-panel" :style="panelStyle">
-                  <div class="flex items-center justify-between px-2">
-                    <CalendarPrevious
-                      class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
-                    >
-                      <span class="i-ph-caret-left" aria-hidden="true" />
-                    </CalendarPrevious>
-                    <CalendarHeading class="text-header font-medium" />
-                    <CalendarNext
-                      class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
-                    >
-                      <span class="i-ph-caret-right" aria-hidden="true" />
-                    </CalendarNext>
-                  </div>
+              <div class="flex items-center justify-between px-2">
+                <CalendarPrevious
+                  class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
+                >
+                  <span class="i-ph-caret-left" aria-hidden="true" />
+                </CalendarPrevious>
+                <CalendarHeading class="text-header font-medium" />
+                <CalendarNext
+                  class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
+                >
+                  <span class="i-ph-caret-right" aria-hidden="true" />
+                </CalendarNext>
+              </div>
 
-                  <CalendarGrid class="mt-4 w-full border-collapse">
-                    <CalendarWeekdays v-slot="{ index }">
-                      <CalendarWeekday
-                        :index="index"
-                        class="h-9 text-center text-small font-normal text-text-secondary"
-                      />
-                    </CalendarWeekdays>
-                    <CalendarWeeks v-slot="{ cell }">
-                      <CalendarDay
-                        :value="cell.date"
-                        class="track-calendar-day h-11 p-0 text-center text-body"
-                        >{{ Number(cell.date.slice(-2)) }}</CalendarDay
-                      >
-                    </CalendarWeeks>
-                  </CalendarGrid>
-                </div>
-              </Transition>
+              <div class="cal-stage">
+                <Transition name="cal-month-slide">
+                  <div :key="viewMonth" class="cal-panel" :style="panelStyle">
+                    <CalendarGrid class="mt-4 w-full border-collapse">
+                      <CalendarWeekdays v-slot="{ index }">
+                        <CalendarWeekday
+                          :index="index"
+                          class="h-9 text-center text-small font-normal text-text-secondary"
+                        />
+                      </CalendarWeekdays>
+                      <CalendarWeeks v-slot="{ cell }">
+                        <CalendarDay
+                          :value="cell.date"
+                          class="track-calendar-day h-11 p-0 text-center text-body"
+                          >{{ Number(cell.date.slice(-2)) }}</CalendarDay
+                        >
+                      </CalendarWeeks>
+                    </CalendarGrid>
+                  </div>
+                </Transition>
+              </div>
             </div>
           </Calendar>
         </div>
@@ -280,6 +282,11 @@ onUnmounted(removeDragListeners)
 .cal-viewport[data-dir='prev'] {
   --cal-enter-from: -100%;
   --cal-leave-to: 100%;
+}
+
+.cal-stage {
+  position: relative;
+  overflow: hidden;
 }
 
 .cal-panel {

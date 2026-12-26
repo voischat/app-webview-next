@@ -424,21 +424,53 @@ describe('TrackCalendarModal', () => {
     expect(navButton('i-ph-caret-right').hasAttribute('data-disabled')).toBe(true)
     expect(navButton('i-ph-caret-left').hasAttribute('data-disabled')).toBe(false)
 
+    const viewport = calendarViewport()
+    const heading = viewport.querySelector('h2')
+    expect(heading).not.toBeNull()
+
     navButton('i-ph-caret-left').click()
     await nextTick()
 
-    const viewport = calendarViewport()
     expect(viewport.getAttribute('data-dir')).toBe('prev')
+    expect(viewport.querySelector('h2')).toBe(heading)
     expect(viewport.querySelector('.cal-month-slide-enter-from')).not.toBeNull()
-    expect(viewport.querySelectorAll('.cal-panel')).toHaveLength(2)
+    expect(viewport.querySelector('.cal-month-slide-leave-active')).not.toBeNull()
+    expect(viewport.querySelector('.cal-month-slide-leave-from')).not.toBeNull()
+    const panels = viewport.querySelectorAll('.cal-panel')
+    expect(panels).toHaveLength(2)
+    const stage = viewport.querySelector('.cal-stage')
+    expect(stage).not.toBeNull()
+    for (const panel of panels) {
+      expect(panel.parentElement).toBe(stage)
+      expect(panel.querySelector('h2')).toBeNull()
+      expect(panel.querySelector('button')).toBeNull()
+    }
 
     await flush()
     await flush()
 
     expect(calendarHeadingText()).toContain('October 2026')
+    expect(viewport.querySelector('h2')).toBe(heading)
     expect(hasCalendarDay('2026-10-05')).toBe(true)
     expect(calendarDay('2026-11-05').hasAttribute('data-outside')).toBe(true)
     expect(calendarViewport().querySelectorAll('.cal-panel')).toHaveLength(1)
+  })
+
+  it('renders one fixed nav row outside the sliding grid panel', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    const viewport = calendarViewport()
+    const headings = viewport.querySelectorAll('h2')
+    expect(headings).toHaveLength(1)
+    const navRow = headings[0].parentElement
+    expect(navRow?.querySelectorAll('button')).toHaveLength(2)
+
+    const panel = viewport.querySelector('.cal-panel')
+    expect(panel).not.toBeNull()
+    expect(panel?.querySelector('h2')).toBeNull()
+    expect(panel?.querySelector('button')).toBeNull()
+    expect(panel?.querySelector('table')).not.toBeNull()
   })
 
   it('slides forward into a past month from the next button and keeps future months shut', async () => {
@@ -479,6 +511,8 @@ describe('TrackCalendarModal', () => {
     expect(viewport.querySelector<HTMLElement>('.cal-panel')?.style.transform).toBe(
       'translateX(16.8px)',
     )
+    expect(viewport.querySelector('.cal-panel')?.closest('.cal-stage')).not.toBeNull()
+    expect(viewport.querySelector('h2')?.hasAttribute('style')).toBe(false)
 
     window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1, clientX: 228, clientY: 240 }))
     await flush()
