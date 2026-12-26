@@ -46,6 +46,8 @@ function downlevelChunks(target: string): Plugin {
 
 const voisConfigDir = join(homedir(), '.vois')
 
+const tailscaleServeHosts = ['vois-kvoon.tail828f5b.ts.net', 'kais-mbp.tail828f5b.ts.net']
+
 export default defineConfig(async ({ isPreview, command, mode }) => {
   const env = loadEnv(mode, voisConfigDir, 'VITE_')
   const apiTarget = env.VITE_API_TARGET || 'https://api.voischat.cn'
@@ -93,6 +95,7 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
     server: {
       host: true,
       port: 3021,
+      allowedHosts: tailscaleServeHosts,
       forwardConsole: true,
       proxy: {
         '/v2': {
@@ -109,6 +112,7 @@ export default defineConfig(async ({ isPreview, command, mode }) => {
     preview: {
       host: true,
       port: 5173,
+      allowedHosts: tailscaleServeHosts,
       proxy: {
         '/v2': {
           target: apiTarget,
