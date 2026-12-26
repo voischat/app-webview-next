@@ -26,6 +26,8 @@ Every `/v2` route goes to the real backend (`https://api.voischat.cn`); the loca
   2. **Native launch URLs** — documented in `docs/native/android/v5.0.4+504/entry-points.md` (`/help`, `/settings`, `/settings/friends/multi-translation`, `/report-user`, `/report-group`, `/shared/qrcode/…`). Native opens these; the SPA may not link them.
   3. **URL-only routes** — no in-app link and not in the documented native list: `/devices/:id/contacts`, `/emergency-contacts`, `/location`, `/track`, `/recharge*`. They render, but nothing in this repo proves a user can reach them. Say which kind a journey used.
 - Choose selectors by role and accessible name (`loc=role:button[name*="…"]`); fall back to `loc=css:…` and snapshot refs. Text is Simplified Chinese as rendered.
+- The whole UI scales with the viewport width around a 375px design reference (clamped between 320 and 440, so 320 renders at 320/375 and 440+ at 440/375): measure geometry at 375×812, and read fixed px figures elsewhere in this map as 375-width design values.
+- A failed fetch (a raw `TypeError` or an empty error message) renders the localized 无法连接服务器，请检查网络后重试。 with 重试 through `QueryState`; a session-expired answer replaces the screen with a full-page error and 关闭.
 - Wait for the `/v2` call that feeds a screen, not for a fixed sleep. `page.evaluate()` staying quiet plus the capture growing is the signal.
 - Capture the action, the resulting state, and the side effect together. A DOM change alone is not proof.
 - Read-only by default. Anything that writes needs a safe observation or a reversible target (see the skill's Evidence section); the mock backend no longer exists.

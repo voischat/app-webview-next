@@ -23,9 +23,11 @@ controlled 聊天不可用 screen with retry.
 1. **List render.** `http://localhost:3021/#/chat` → title 消息; rows sorted most-recent-first,
    each a flat row (no card border): 48px avatar, bold name, right-aligned time (今天 HH:MM /
    昨天 / yy/M/d), second line preview with a right-aligned unread badge (accent pill, 99+
-   capped, hidden at 0). Long-press (~500ms) opens the delete confirm; there is no trash
-   button. SDK labels come from `translateWeilaUi`; row strings from the app `chat.*` locale
-   namespace. Empty list renders 暂无频道.
+   capped, hidden at 0). Each row carries a visible trash button (`aria-label` 删除会话,
+   disabled while its delete is in flight) beside the tap area; long-press (~500ms) opens the
+   same confirm. Both open the dialog 删除该会话？ with the session name and 取消 / 删除频道;
+   confirming runs the SDK delete (a failure toasts 删除会话失败。). SDK labels come from
+   `translateWeilaUi`; row strings from the app `chat.*` locale namespace. Empty list renders 暂无频道.
 2. **Open a session.** Click a row → `/chat/session` for that id; header shows the session
    avatar and name; history bubbles render (self right on accent green, others left on
    gray; group sessions add sender avatar + name above received bubbles only); centered
@@ -33,7 +35,8 @@ controlled 聊天不可用 screen with retry.
    circle, waveform bars, and the real duration `N"` (elapsed/total clock while playing).
    Received messages above the entry-time `readMsgId` watermark carry a 新消息 label under
    the bubble. A `lastMsgData` without a usable timestamp renders no time (never an epoch
-   date).3. **Send text.** Type in the composer, press Enter or the paper-plane button → the bubble
+   date). When earlier history exists above the viewport a round arrow button appears at
+   the bottom-left (`aria-label` 回到底部); tapping it scrolls to the newest message.3. **Send text.** Type in the composer, press Enter or the paper-plane button → the bubble
    lands in the list. Side effect in the capture: `[MOD:session] 发送消息成功,返回结果id: …`.
    The gate sequence is check → clear → send; the composer clears before the send
    resolves.
