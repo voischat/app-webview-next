@@ -6,6 +6,8 @@ VOIS app webview (Vue 3 + Vite+).
 
 [Live Preview](https://vois-app-webview-next.pages.dev)
 
+[Tailscale Preview](https://vois-kvoon.tail828f5b.ts.net:8443/) · [setup](docs/engineering/tailscale-preview.md)
+
 [Docs](https://docs.vois-app-webview-next.workers.dev)
 
 [Website](https://api.voischat.cn/vois-app-webview-next)
