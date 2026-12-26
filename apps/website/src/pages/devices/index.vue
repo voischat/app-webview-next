@@ -64,23 +64,26 @@ function openRechargeDevices(): void {
         @retry="reload()"
       >
         <template #loading>
-          <ul class="space-y-3" aria-hidden="true">
-            <li
-              v-for="n in 3"
-              :key="n"
-              class="rounded-standard bg-surface-elevated p-4 flex items-center"
-            >
-              <span class="h-11 w-11 flex-none rounded-full bg-surface-muted" />
-              <span class="ml-3 min-w-0 flex-1">
-                <span class="flex h-6 items-center">
-                  <span class="h-4 w-1/2 rounded-small bg-surface-muted" />
+          <div role="status">
+            <span class="sr-only">{{ t('translation.loading') }}</span>
+            <ul class="space-y-3" aria-hidden="true">
+              <li
+                v-for="n in 3"
+                :key="n"
+                class="rounded-standard bg-surface-elevated p-4 flex items-center"
+              >
+                <span class="h-11 w-11 flex-none rounded-full bg-surface-muted" />
+                <span class="ml-3 min-w-0 flex-1">
+                  <span class="flex h-6 items-center">
+                    <span class="h-4 w-1/2 rounded-small bg-surface-muted" />
+                  </span>
+                  <span class="mt-1 flex h-6 items-center">
+                    <span class="h-4 w-1/3 rounded-small bg-surface-muted" />
+                  </span>
                 </span>
-                <span class="mt-1 flex h-6 items-center">
-                  <span class="h-4 w-1/3 rounded-small bg-surface-muted" />
-                </span>
-              </span>
-            </li>
-          </ul>
+              </li>
+            </ul>
+          </div>
         </template>
         <ul class="space-y-3" :class="{ 'list-reveal': revealing }">
           <DeviceListItem

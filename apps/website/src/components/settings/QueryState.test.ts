@@ -77,6 +77,7 @@ function mountState(
         en: {
           translation: { loading: 'Loading…', retry: 'Try again' },
           modal: { close: 'Close' },
+          error: { networkError: 'Network trouble' },
         },
       },
     }),
@@ -176,6 +177,33 @@ describe('QueryState state table', () => {
       new AppBridgeError('BRIDGE_UNAVAILABLE', 'Open this page in the App'),
     )
     expect(host.querySelector('button')?.textContent?.trim()).toBe('Try again')
+  })
+
+  it('maps a raw fetch failure to the localized network error', () => {
+    const host = mountState(
+      { status: 'error', optional: false, empty: false },
+      () => {},
+      new TypeError('Failed to fetch'),
+    )
+    expect(host.querySelector('p')?.textContent).toBe('Network trouble')
+  })
+
+  it('keeps an app-authored error message', () => {
+    const host = mountState(
+      { status: 'error', optional: false, empty: false },
+      () => {},
+      new Error('The device is invalid.'),
+    )
+    expect(host.querySelector('p')?.textContent).toBe('The device is invalid.')
+  })
+
+  it('keeps a server-provided message for API errors', () => {
+    const host = mountState(
+      { status: 'error', optional: false, empty: false },
+      () => {},
+      new WeilaApiError(1, 'server boom', 'Server said no'),
+    )
+    expect(host.querySelector('p')?.textContent).toBe('Server said no')
   })
 
   it('covers the page with a close-only overlay when the session has expired', () => {

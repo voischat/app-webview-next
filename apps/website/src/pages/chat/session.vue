@@ -428,7 +428,7 @@ function onPickFile(file: File, kind: 'file' | 'image' | 'video'): void {
           v-if="scroll.showScrollButton.value"
           type="button"
           class="icon-button absolute left-4 bottom-3 h-10 w-10 rounded-full bg-surface-elevated text-text-primary shadow-lg focus-visible:ring-2 focus-visible:ring-chat-accent/40 motion-reduce:active:scale-100"
-          :aria-label="t('nav.backToTop')"
+          :aria-label="t('chat.backToBottom')"
           @click="scroll.scrollToBottom()"
         >
           <span class="i-ph-arrow-down text-xl" aria-hidden="true" />

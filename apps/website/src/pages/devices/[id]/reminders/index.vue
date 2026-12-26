@@ -133,7 +133,7 @@ async function removeReminder(): Promise<void> {
               >
                 <span class="block text-title font-semibold">{{ reminder.time }}</span>
                 <span class="mt-1 block truncate text-body">{{ reminder.content }}</span>
-                <span class="mt-1 block text-2nd-body text-text-secondary">
+                <span class="mt-1 block truncate text-2nd-body text-text-secondary">
                   {{ reminderRepeatLabel(t, reminder.repeat, reminder.repeatDays) }}
                 </span>
               </button>

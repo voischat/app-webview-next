@@ -110,12 +110,16 @@ describe('SearchField', () => {
     const plain = mountField()
     await type(plain.input, 'fr')
     expect(plain.clear()).toBeNull()
+    expect(plain.input.classList.contains('pr-4')).toBe(true)
 
     const clearable = mountField({ clearable: true })
     expect(clearable.clear()).toBeNull()
+    expect(clearable.input.classList.contains('pr-13')).toBe(true)
     await type(clearable.input, 'fr')
     const clear = clearable.clear()
     if (!clear) throw new Error('clear action is missing')
+    expect(clear.classList.contains('h-10')).toBe(true)
+    expect(clear.classList.contains('w-10')).toBe(true)
 
     clear.click()
     await nextTick()

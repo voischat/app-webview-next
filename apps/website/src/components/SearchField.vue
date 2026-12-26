@@ -42,7 +42,7 @@ function onSearchKeydown(event: KeyboardEvent): void {
         v-model="model"
         type="search"
         class="h-10 w-full text-ellipsis rounded-standard bg-surface-field pl-11 text-body text-text-primary outline-none opacity-75 transition-opacity duration-150 ease-[var(--ease-out)] placeholder:text-text-secondary focus:opacity-100 motion-reduce:transition-none"
-        :class="clearable ? 'pr-11' : 'pr-4'"
+        :class="clearable ? 'pr-13' : 'pr-4'"
         :placeholder="placeholder"
         :aria-label="placeholder"
         :name="name"
@@ -58,7 +58,7 @@ function onSearchKeydown(event: KeyboardEvent): void {
       <button
         v-if="clearable && model"
         type="button"
-        class="icon-button absolute right-2 top-1/2 h-9 w-9 -translate-y-1/2"
+        class="icon-button absolute right-2 top-1/2 h-10 w-10 -translate-y-1/2"
         :aria-label="t('device.clearSearch')"
         @click="model = ''"
       >

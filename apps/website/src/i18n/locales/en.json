@@ -8,7 +8,9 @@
     "unavailableTitle": "Chat unavailable",
     "unavailableNoCredentials": "Chat is not available in this build.",
     "deleteSessionTitle": "Delete this session?",
+    "deleteSession": "Delete conversation",
     "deleteFailed": "Could not delete the session.",
+    "backToBottom": "Back to bottom",
     "invalidBadge": "Unavailable",
     "audioPlay": "Play voice message",
     "audioPause": "Pause voice message",
@@ -90,7 +92,11 @@
     "switching": "Switching…",
     "addAccount": "Add account",
     "appAccount": "App account",
-    "sessionExpired": "Sign in again"
+    "sessionExpired": "Sign in again",
+    "removeAccount": "Remove account",
+    "removeAccountTitle": "Remove account",
+    "removeAccountConfirm": "Remove {name}'s saved sign-in from this device?",
+    "accountRemoved": "Account removed"
   },
   "modal": {
     "cancel": "Cancel",

@@ -261,9 +261,9 @@ function createTestI18n() {
           sessionUnavailable: 'This channel is unavailable',
           newMessage: 'New',
           closePreview: 'Close preview',
+          backToBottom: 'Back to bottom',
         },
         translation: { loading: 'Loading…', retry: 'Try again' },
-        nav: { backToTop: 'Back to top' },
       },
     },
   })
@@ -671,6 +671,11 @@ describe('chat session page', () => {
     )
     expect(reducedMotion).toContain('animation: chat-message-enter-fade 200ms var(--ease-out);')
     expect(reducedMotion).not.toContain('transform')
+  })
+
+  it('labels the scroll button as back to bottom since it scrolls toward the newest message', () => {
+    expect(SESSION_SOURCE).toContain("t('chat.backToBottom')")
+    expect(SESSION_SOURCE).not.toContain("t('nav.backToTop')")
   })
 
   it('leaves back-button clearance to the header instead of the title slot', async () => {

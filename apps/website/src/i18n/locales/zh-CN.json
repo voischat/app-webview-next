@@ -8,7 +8,9 @@
     "unavailableTitle": "聊天不可用",
     "unavailableNoCredentials": "当前环境暂不支持聊天。",
     "deleteSessionTitle": "删除该会话？",
+    "deleteSession": "删除会话",
     "deleteFailed": "删除会话失败。",
+    "backToBottom": "回到底部",
     "invalidBadge": "已失效",
     "audioPlay": "播放语音",
     "audioPause": "暂停播放",
@@ -90,7 +92,11 @@
     "switching": "切换中…",
     "addAccount": "添加账号",
     "appAccount": "App 账号",
-    "sessionExpired": "请重新登录"
+    "sessionExpired": "请重新登录",
+    "removeAccount": "移除帐号",
+    "removeAccountTitle": "移除帐号",
+    "removeAccountConfirm": "确定移除「{name}」的登录记录吗？",
+    "accountRemoved": "已移除帐号"
   },
   "modal": {
     "cancel": "取消",

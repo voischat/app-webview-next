@@ -114,22 +114,25 @@ function chargeStatusText(charge: RenewChargeState): string {
         @retry="retryList"
       >
         <template #loading>
-          <ul class="space-y-3" aria-hidden="true">
-            <li v-for="n in 3" :key="n" class="card">
-              <div class="flex h-6 items-center justify-between">
-                <span class="h-5 w-1/2 rounded-small bg-surface-muted" />
-                <span class="ml-3 h-5 w-16 flex-none rounded-small bg-surface-muted" />
-              </div>
-              <div class="mt-2 flex h-4 items-center justify-between">
-                <span class="h-3 w-1/4 rounded-small bg-surface-muted" />
-                <span class="h-3 w-1/3 rounded-small bg-surface-muted" />
-              </div>
-              <div v-for="row in 4" :key="row" class="mt-1 flex h-4 items-center justify-between">
-                <span class="h-3 w-1/4 rounded-small bg-surface-muted" />
-                <span class="h-3 w-1/3 rounded-small bg-surface-muted" />
-              </div>
-            </li>
-          </ul>
+          <div role="status">
+            <span class="sr-only">{{ t('translation.loading') }}</span>
+            <ul class="space-y-3" aria-hidden="true">
+              <li v-for="n in 3" :key="n" class="card">
+                <div class="flex h-6 items-center justify-between">
+                  <span class="h-5 w-1/2 rounded-small bg-surface-muted" />
+                  <span class="ml-3 h-5 w-16 flex-none rounded-small bg-surface-muted" />
+                </div>
+                <div class="mt-2 flex h-4 items-center justify-between">
+                  <span class="h-3 w-1/4 rounded-small bg-surface-muted" />
+                  <span class="h-3 w-1/3 rounded-small bg-surface-muted" />
+                </div>
+                <div v-for="row in 4" :key="row" class="mt-1 flex h-4 items-center justify-between">
+                  <span class="h-3 w-1/4 rounded-small bg-surface-muted" />
+                  <span class="h-3 w-1/3 rounded-small bg-surface-muted" />
+                </div>
+              </li>
+            </ul>
+          </div>
         </template>
         <ul class="space-y-3" :class="{ 'list-reveal': revealing }">
           <li

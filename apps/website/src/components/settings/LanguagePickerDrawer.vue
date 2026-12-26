@@ -99,6 +99,7 @@ function selectLanguage(code: string): void {
       <div class="flex-none px-4 py-2">
         <SearchField
           v-model="query"
+          clearable
           name="translation-language-search"
           inputmode="search"
           autocomplete="off"

@@ -220,6 +220,7 @@ function durationLabel(seconds: number): string {
 }
 
 function timesLabel(count: number): string {
+  if (count === 0) return t('device.reminderOnce')
   return t('device.reminderTimes', { n: count })
 }
 
@@ -314,9 +315,13 @@ function rowText(row: FormRow): string {
   return match ? match.text : t('device.notAvailable')
 }
 
+function isRowDisabled(row: FormRow): boolean {
+  return row.key === 'repeatInterval' && repeatCount.value < 2
+}
+
 function openRow(row: FormRow): void {
   if (row.key === 'content') openContentEditor()
-  else activeRow.value = row
+  else if (!isRowDisabled(row)) activeRow.value = row
 }
 
 function chooseOption(value: string | number): void {
@@ -388,7 +393,8 @@ const headerTitle = computed(() =>
           <template v-for="row in formRows" :key="row.key">
             <button
               type="button"
-              class="min-h-14 w-full panel-row rounded-standard bg-surface-elevated text-body press-tint active:bg-surface-field"
+              class="min-h-14 w-full panel-row rounded-standard bg-surface-elevated text-body press-tint active:bg-surface-field disabled:opacity-50"
+              :disabled="isRowDisabled(row)"
               @click="openRow(row)"
             >
               <span>{{ row.label }}</span>

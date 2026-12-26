@@ -8,7 +8,8 @@ import type { SavedAccount } from '~/auth/types'
 let selectionSeq = 0
 
 export function useAccounts() {
-  const { savedCredentials, accounts, sessions, currentKey, rememberAccount } = useAccountRegistry()
+  const { savedCredentials, accounts, sessions, currentKey, rememberAccount, forgetAccount } =
+    useAccountRegistry()
   const { session, selectSession } = useCredentialSession()
   const queryCache = useQueryCache()
 
@@ -60,5 +61,14 @@ export function useAccounts() {
     clearQueries()
   }
 
-  return { savedCredentials, accounts, sessions, currentKey, session, signIn, selectAccount }
+  return {
+    savedCredentials,
+    accounts,
+    sessions,
+    currentKey,
+    session,
+    signIn,
+    selectAccount,
+    forgetAccount,
+  }
 }

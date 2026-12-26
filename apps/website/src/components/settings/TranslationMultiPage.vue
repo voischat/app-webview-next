@@ -402,6 +402,7 @@ async function done(): Promise<void> {
           <div class="mt-4 card overflow-hidden">
             <SearchField
               v-model="search"
+              clearable
               name="translation-language-search"
               inputmode="search"
               autocomplete="off"

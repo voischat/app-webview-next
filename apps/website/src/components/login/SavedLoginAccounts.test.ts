@@ -7,7 +7,52 @@ import { WeilaApiError } from '~/api/client'
 import type { CredentialSession, SavedAccount } from '~/auth/types'
 import SavedLoginAccounts from './SavedLoginAccounts.vue'
 
-const mocks = vi.hoisted(() => ({ selectAccount: vi.fn() }))
+function createAnimationStub() {
+  return {
+    cancel() {},
+    pause() {},
+    commitStyles() {},
+    currentTime: 0,
+    startTime: 0,
+    onfinish: null,
+  }
+}
+
+if (!('getAnimations' in Element.prototype)) {
+  Object.defineProperty(Element.prototype, 'getAnimations', {
+    configurable: true,
+    value: () => [],
+  })
+}
+
+if (!('animate' in Element.prototype)) {
+  Object.defineProperty(Element.prototype, 'animate', {
+    configurable: true,
+    value: () => createAnimationStub(),
+  })
+}
+
+Element.prototype.scrollIntoView = () => {}
+Element.prototype.checkVisibility = () => true
+
+class ResizeObserverStub implements ResizeObserver {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
+window.ResizeObserver = ResizeObserverStub
+
+const testingStyles = document.createElement('style')
+testingStyles.setAttribute('data-ui-sdk-testing', '')
+testingStyles.textContent = '[popover][data-open]{display:block!important}'
+document.head.append(testingStyles)
+
+const mocks = vi.hoisted(() => ({
+  selectAccount: vi.fn(),
+  forgetAccount: vi.fn(),
+  showToast: vi.fn(),
+}))
 
 const accounts = shallowRef<SavedAccount[]>([])
 const sessions = shallowRef<Record<string, CredentialSession>>({})
@@ -19,7 +64,12 @@ vi.mock('~/composables/useAccounts', () => ({
     sessions,
     currentKey,
     selectAccount: mocks.selectAccount,
+    forgetAccount: mocks.forgetAccount,
   }),
+}))
+
+vi.mock('~/composables/useToast', () => ({
+  useToast: () => ({ showToast: mocks.showToast, dismissToast: vi.fn() }),
 }))
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
@@ -32,6 +82,8 @@ afterEach(() => {
   sessions.value = {}
   currentKey.value = ''
   mocks.selectAccount.mockReset()
+  mocks.forgetAccount.mockReset()
+  mocks.showToast.mockReset()
 })
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
@@ -57,7 +109,12 @@ function createTestI18n() {
           addAccount: 'Add account',
           appAccount: 'App account',
           sessionExpired: 'Sign in again',
+          removeAccount: 'Remove account',
+          removeAccountTitle: 'Remove account',
+          removeAccountConfirm: "Remove {name}'s saved sign-in?",
+          accountRemoved: 'Account removed',
         },
+        modal: { cancel: 'Cancel', confirm: 'Confirm' },
       },
     },
   })
@@ -94,7 +151,25 @@ function sectionRoot(host: HTMLElement): HTMLElement {
 }
 
 function rowButtons(host: HTMLElement): HTMLButtonElement[] {
-  return [...host.querySelectorAll<HTMLButtonElement>('ul > li > button')]
+  return [...host.querySelectorAll<HTMLButtonElement>('ul > li > button.nav-item')]
+}
+
+function removeButtons(host: HTMLElement): HTMLButtonElement[] {
+  return [...host.querySelectorAll<HTMLButtonElement>('ul > li > button[aria-label]')]
+}
+
+function dialogContent(): HTMLElement {
+  const content = document.querySelector<HTMLElement>('[data-slot="dialog-content"]')
+  if (!content) throw new Error('dialog content is missing')
+  return content
+}
+
+function modalButton(label: string): HTMLButtonElement {
+  const button = [...dialogContent().querySelectorAll<HTMLButtonElement>('footer button')].find(
+    (element) => element.textContent?.trim() === label,
+  )
+  if (!button) throw new Error(`${label} button is missing`)
+  return button
 }
 
 function statusSlot(button: HTMLElement): HTMLElement {
@@ -273,5 +348,71 @@ describe('SavedLoginAccounts', () => {
       'Account switch failed',
     )
     expect(host.querySelector('a[href="/login"]')).not.toBeNull()
+  })
+
+  it('shows a remove button on non-current rows only', async () => {
+    accounts.value = [
+      savedAccount({ key: 'user:1', userId: 1, account: 'alice', num: '10001', nick: 'Alice' }),
+      savedAccount({ key: 'credentials:bob', account: 'bob' }),
+      savedAccount({ key: 'user:2', userId: 2 }),
+    ]
+    currentKey.value = 'user:1'
+    const host = await mountAccounts()
+
+    expect(rowButtons(host)).toHaveLength(3)
+    const removes = removeButtons(host)
+    expect(removes).toHaveLength(2)
+    for (const remove of removes) {
+      expect(remove.getAttribute('aria-label')).toBe('Remove account')
+      expect(remove.querySelector('.i-ph-trash')).not.toBeNull()
+      expect(rowButtons(host).includes(remove)).toBe(false)
+    }
+    expect(
+      removes.find((remove) => remove.closest('li') === rowButtons(host)[0].closest('li')),
+    ).toBeUndefined()
+  })
+
+  it('removes the account after the dialog is confirmed', async () => {
+    accounts.value = [
+      savedAccount({ key: 'user:1', userId: 1, account: 'alice', num: '10001', nick: 'Alice' }),
+      savedAccount({ key: 'credentials:bob', account: 'bob' }),
+    ]
+    currentKey.value = 'user:1'
+    const host = await mountAccounts()
+
+    removeButtons(host)[0].click()
+    await flush()
+
+    expect(dialogContent().querySelector('[data-slot="dialog-title"]')?.textContent).toContain(
+      'Remove account',
+    )
+    expect(dialogContent().textContent).toContain("Remove bob's saved sign-in?")
+
+    modalButton('Remove account').click()
+    await flush()
+
+    expect(mocks.forgetAccount).toHaveBeenCalledOnce()
+    expect(mocks.forgetAccount).toHaveBeenCalledWith('credentials:bob')
+    expect(mocks.showToast).toHaveBeenCalledWith('Account removed')
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+  })
+
+  it('keeps the account when the remove dialog is cancelled', async () => {
+    accounts.value = [
+      savedAccount({ key: 'user:1', userId: 1, account: 'alice', num: '10001', nick: 'Alice' }),
+      savedAccount({ key: 'credentials:bob', account: 'bob' }),
+    ]
+    currentKey.value = 'user:1'
+    const host = await mountAccounts()
+
+    removeButtons(host)[0].click()
+    await flush()
+    modalButton('Cancel').click()
+    await flush()
+
+    expect(mocks.forgetAccount).not.toHaveBeenCalled()
+    expect(mocks.showToast).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+    expect(rowButtons(host)).toHaveLength(2)
   })
 })

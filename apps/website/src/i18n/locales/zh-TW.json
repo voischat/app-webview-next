@@ -8,7 +8,9 @@
     "unavailableTitle": "聊天無法使用",
     "unavailableNoCredentials": "目前環境暫不支援聊天。",
     "deleteSessionTitle": "刪除此會話？",
+    "deleteSession": "刪除會話",
     "deleteFailed": "刪除會話失敗。",
+    "backToBottom": "回到底部",
     "invalidBadge": "已失效",
     "audioPlay": "播放語音",
     "audioPause": "暫停播放",
@@ -90,7 +92,11 @@
     "switching": "切換中…",
     "addAccount": "新增帳號",
     "appAccount": "App 帳號",
-    "sessionExpired": "請重新登入"
+    "sessionExpired": "請重新登入",
+    "removeAccount": "移除帳號",
+    "removeAccountTitle": "移除帳號",
+    "removeAccountConfirm": "確定移除「{name}」的登入記錄嗎？",
+    "accountRemoved": "已移除帳號"
   },
   "modal": {
     "cancel": "取消",

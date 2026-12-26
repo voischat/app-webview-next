@@ -55,5 +55,31 @@ export const useAccountRegistry = createGlobalState(() => {
     if (login.source === 'bridge') bridgeAccountKey.value = account.key
   }
 
-  return { savedCredentials, accounts, sessions, currentKey, rememberAccount }
+  function forgetAccount(key: string): void {
+    const target = accounts.value.find((saved) => saved.key === key)
+    if (!target) return
+    const relatedKeys = new Set(
+      [
+        key,
+        target.userId === undefined ? undefined : `user:${target.userId}`,
+        target.account ? `credentials:${target.account}` : undefined,
+      ].filter((entry): entry is string => entry !== undefined),
+    )
+    profiles.value = profiles.value.filter(
+      (saved) =>
+        !relatedKeys.has(saved.key) &&
+        (target.account === undefined || saved.account !== target.account),
+    )
+    savedCredentials.value = savedCredentials.value.filter(
+      (saved) =>
+        (target.userId === undefined || saved.userId !== target.userId) &&
+        (target.account === undefined || saved.account !== target.account),
+    )
+    const remainingSessions = { ...sessions.value }
+    for (const related of relatedKeys) delete remainingSessions[related]
+    sessions.value = remainingSessions
+    if (bridgeAccountKey.value === key) bridgeAccountKey.value = ''
+  }
+
+  return { savedCredentials, accounts, sessions, currentKey, rememberAccount, forgetAccount }
 })

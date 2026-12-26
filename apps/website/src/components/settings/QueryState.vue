@@ -18,7 +18,13 @@ defineEmits<{
   retry: []
 }>()
 
-const errorMessage = computed(() => props.error?.message ?? '')
+const errorMessage = computed(() => {
+  const error = props.error
+  if (error === null || error === undefined || error instanceof TypeError) {
+    return t('error.networkError')
+  }
+  return error.message || t('error.networkError')
+})
 const canClosePage = computed(() => isClosableBridgeError(props.error))
 const sessionExpired = computed(() => isSessionExpiredError(props.error))
 </script>

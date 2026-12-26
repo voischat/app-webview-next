@@ -278,27 +278,30 @@ function onCropFailed(): void {
         @retry="reload()"
       >
         <template #loading>
-          <div aria-hidden="true">
-            <section class="flex flex-col items-center pb-4">
-              <span class="h-14 w-14 rounded-full bg-surface-muted" />
-              <span class="mt-3 flex min-h-12 items-center">
-                <span class="h-6 w-1/2 rounded-small bg-surface-muted" />
-              </span>
-              <span class="mt-1 flex h-4 items-center">
-                <span class="h-3 w-2/5 rounded-small bg-surface-muted" />
-              </span>
-            </section>
-            <section class="mt-2 panel">
-              <div v-for="row in 5" :key="row" class="flex items-center px-4 py-1.5">
-                <span class="h-4 w-3/4 rounded-small bg-surface-muted" />
-              </div>
-              <div class="flex min-h-14 items-center px-4">
-                <span class="h-4 w-1/3 rounded-small bg-surface-muted" />
-              </div>
-            </section>
-            <div class="mt-3 panel">
-              <div v-for="row in 3" :key="row" class="flex min-h-14 items-center px-4">
-                <span class="h-4 w-1/2 rounded-small bg-surface-muted" />
+          <div role="status">
+            <span class="sr-only">{{ t('translation.loading') }}</span>
+            <div aria-hidden="true">
+              <section class="flex flex-col items-center pb-4">
+                <span class="h-14 w-14 rounded-full bg-surface-muted" />
+                <span class="mt-3 flex min-h-12 items-center">
+                  <span class="h-6 w-1/2 rounded-small bg-surface-muted" />
+                </span>
+                <span class="mt-1 flex h-4 items-center">
+                  <span class="h-3 w-2/5 rounded-small bg-surface-muted" />
+                </span>
+              </section>
+              <section class="mt-2 panel">
+                <div v-for="row in 5" :key="row" class="flex items-center px-4 py-1.5">
+                  <span class="h-4 w-3/4 rounded-small bg-surface-muted" />
+                </div>
+                <div class="flex min-h-14 items-center px-4">
+                  <span class="h-4 w-1/3 rounded-small bg-surface-muted" />
+                </div>
+              </section>
+              <div class="mt-3 panel">
+                <div v-for="row in 3" :key="row" class="flex min-h-14 items-center px-4">
+                  <span class="h-4 w-1/2 rounded-small bg-surface-muted" />
+                </div>
               </div>
             </div>
           </div>

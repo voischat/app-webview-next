@@ -102,4 +102,16 @@ describe('devices list page', () => {
     expect(items[0]?.style.getPropertyValue('--reveal-delay')).toBe('0ms')
     expect(items[1]?.style.getPropertyValue('--reveal-delay')).toBe('24ms')
   })
+
+  it('announces the loading skeleton to screen readers while devices are pending', async () => {
+    vi.stubEnv('DEV', false)
+    vi.mocked(getConnectedDevices).mockImplementationOnce(() => new Promise(() => {}))
+
+    const { host } = await mountDevicesPage()
+
+    const status = host.querySelector('[role="status"]')
+    expect(status).not.toBeNull()
+    expect(status?.querySelector('.sr-only')?.textContent).toBe('Loading…')
+    expect(status?.querySelector('ul')?.getAttribute('aria-hidden')).toBe('true')
+  })
 })

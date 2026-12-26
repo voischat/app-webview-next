@@ -164,6 +164,7 @@ async function submit(): Promise<void> {
     <main class="p-4 pb-28">
       <SearchField
         v-model="keyword"
+        clearable
         :placeholder="t('device.contactSearchPlaceholder')"
         inputmode="search"
         autocomplete="off"

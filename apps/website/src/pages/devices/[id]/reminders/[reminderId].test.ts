@@ -323,6 +323,51 @@ describe('reminder custom repeat', () => {
   })
 })
 
+describe('reminder repeat count and interval gating', () => {
+  it('labels repeat count 0 as 只响一次 in the row and the option sheet', async () => {
+    const page = await mountReminder('/devices/1/reminders/7', { ...EXISTING, repeatCount: 0 })
+
+    const countRow = rowButton(page.host, '重复响铃次数')
+    expect(countRow.textContent).toContain('只响一次')
+
+    countRow.click()
+    await flush()
+    const options = [
+      ...(document.querySelector('[data-slot="dialog-content"]')?.querySelectorAll('button') ?? []),
+    ].map((item) => item.textContent?.trim())
+    expect(options).toContain('只响一次')
+    expect(options).toContain('1次')
+    expect(options).not.toContain('0次')
+
+    dialogButton('取消').click()
+    await flush()
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+  })
+
+  it('disables the interval row while repeat count is below 2 and re-enables at 2', async () => {
+    const page = await mountReminder('/devices/1/reminders/7', { ...EXISTING, repeatCount: 1 })
+
+    const intervalRow = rowButton(page.host, '重复响铃间隔')
+    expect(intervalRow.hasAttribute('disabled')).toBe(true)
+    expect(intervalRow.classList.contains('disabled:opacity-50')).toBe(true)
+
+    intervalRow.click()
+    await flush()
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+
+    rowButton(page.host, '重复响铃次数').click()
+    await flush()
+    dialogButton('2次').click()
+    await flush()
+
+    const reEnabled = rowButton(page.host, '重复响铃间隔')
+    expect(reEnabled.hasAttribute('disabled')).toBe(false)
+    reEnabled.click()
+    await flush()
+    expect(document.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
+  })
+})
+
 describe('reminder press and color motion', () => {
   it('gives the save action the shared press feedback with reduced-motion neutralization', async () => {
     const page = await mountReminder('/devices/1/reminders/7')

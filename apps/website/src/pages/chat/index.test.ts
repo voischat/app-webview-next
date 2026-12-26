@@ -76,6 +76,7 @@ function createTestI18n() {
           sessionEnded: 'Session ended',
           invalidBadge: 'Unavailable',
           deleteSessionTitle: 'Delete session',
+          deleteSession: 'Delete conversation',
           deleteFailed: 'Delete failed',
           yesterday: 'Yesterday',
         },
@@ -154,5 +155,23 @@ describe('chat index page', () => {
     const items = Array.from(host.querySelectorAll<HTMLElement>('ul > li'))
     expect(items).toHaveLength(1)
     expect(items[0]?.style.getPropertyValue('--reveal-delay')).toBe('0ms')
+  })
+
+  it('opens the delete confirm dialog from the visible row delete button', async () => {
+    state.session.sessionAvatar = ''
+
+    const host = await mountIndex()
+
+    const deleteButtons = host.querySelectorAll<HTMLButtonElement>('ul li button:last-child')
+    expect(deleteButtons).toHaveLength(1)
+    expect(deleteButtons[0]?.getAttribute('aria-label')).toBe('Delete conversation')
+
+    deleteButtons[0]?.click()
+    await settle()
+
+    const dialog = document.body.querySelector('[role="dialog"]')
+    expect(dialog).not.toBeNull()
+    expect(dialog?.textContent).toContain('Delete session')
+    expect(dialog?.textContent).toContain('Watch')
   })
 })

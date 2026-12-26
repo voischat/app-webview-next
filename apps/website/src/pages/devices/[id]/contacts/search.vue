@@ -104,6 +104,7 @@ async function confirmApply(): Promise<void> {
     <main class="p-4">
       <SearchField
         v-model="keyword"
+        clearable
         :placeholder="t('device.contactNumberPlaceholder')"
         inputmode="search"
         autocomplete="off"

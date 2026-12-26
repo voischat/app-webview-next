@@ -68,10 +68,10 @@ onBeforeUnmount(cancelPress)
 </script>
 
 <template>
-  <li>
+  <li class="flex items-center">
     <button
       type="button"
-      class="relative flex w-full min-w-0 select-none items-center overflow-hidden p-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+      class="relative flex min-w-0 flex-1 select-none items-center overflow-hidden p-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
       :class="invalid ? 'opacity-60' : undefined"
       @click="onClick"
       @pointerdown="startPress"
@@ -109,6 +109,15 @@ onBeforeUnmount(cancelPress)
           </span>
         </span>
       </span>
+    </button>
+    <button
+      type="button"
+      class="icon-button h-11 w-11 flex-none text-danger-soft-text focus-visible:ring-2 focus-visible:ring-danger-soft-text/40"
+      :aria-label="t('chat.deleteSession')"
+      :disabled="deleting"
+      @click="emit('delete')"
+    >
+      <span class="i-ph-trash text-lg" aria-hidden="true" />
     </button>
   </li>
 </template>

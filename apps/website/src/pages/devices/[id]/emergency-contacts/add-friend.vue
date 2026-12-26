@@ -87,6 +87,7 @@ async function addFriend(friendId: number): Promise<void> {
     <main class="p-4">
       <SearchField
         v-model="keyword"
+        clearable
         :placeholder="t('device.contactSearchPlaceholder')"
         inputmode="search"
         autocomplete="off"

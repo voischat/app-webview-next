@@ -117,4 +117,22 @@ describe('reminders list swipe delete', () => {
     expect(dialogContent().textContent).toContain('无法连接服务器，请检查网络后重试。')
     expect(dialogContent().textContent).not.toContain('Failed to fetch')
   })
+
+  it('keeps the repeat-rule line on one line with truncate', async () => {
+    apiMocks.getDeviceReminders.mockResolvedValue([
+      { ...reminderFixture, repeat: 'custom', repeatDays: [1, 2, 3, 4, 5, 6, 7] },
+    ])
+    mounted = await mountPage(RemindersPage, {
+      path: '/devices/:id/reminders',
+      url: '/devices/1/reminders',
+      locale: 'zh-CN',
+    })
+    await flush()
+
+    const ruleLine = [...mounted.host.querySelectorAll('span')].find((item) =>
+      item.textContent?.includes('周一'),
+    )
+    if (!ruleLine) throw new Error('repeat-rule line is missing')
+    expect(ruleLine.classList.contains('truncate')).toBe(true)
+  })
 })

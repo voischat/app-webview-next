@@ -11,7 +11,7 @@ function createTestI18n() {
     locale: 'en',
     messages: {
       en: {
-        chat: { invalidBadge: 'Unavailable' },
+        chat: { invalidBadge: 'Unavailable', deleteSession: 'Delete conversation' },
       },
     },
   })
@@ -57,8 +57,14 @@ function mountRow(props: RowProps): void {
 }
 
 function rowButton(): HTMLButtonElement {
-  const button = active?.host.querySelector('button')
+  const button = active?.host.querySelector<HTMLButtonElement>('li > button:first-child')
   if (!button) throw new Error('row button is missing')
+  return button
+}
+
+function deleteButton(): HTMLButtonElement {
+  const button = active?.host.querySelector<HTMLButtonElement>('li > button:last-child')
+  if (!button) throw new Error('delete button is missing')
   return button
 }
 
@@ -113,6 +119,48 @@ describe('ChatSessionRow', () => {
     await flush()
 
     expect(clicked).toBe(1)
+  })
+
+  it('shows a visible delete button that deletes without opening the session', async () => {
+    let clicked = 0
+    let deleted = 0
+    mountRow({
+      name: 'Watch',
+      preview: '',
+      time: '',
+      onClick: () => (clicked += 1),
+      onDelete: () => (deleted += 1),
+    })
+
+    const button = deleteButton()
+    expect(button.getAttribute('aria-label')).toBe('Delete conversation')
+    expect(button.querySelector('.i-ph-trash')).not.toBeNull()
+    expect(button.querySelector('span[aria-hidden="true"]')).not.toBeNull()
+
+    button.click()
+    await flush()
+
+    expect(deleted).toBe(1)
+    expect(clicked).toBe(0)
+  })
+
+  it('disables the delete button while the session is deleting', async () => {
+    let deleted = 0
+    mountRow({
+      name: 'Watch',
+      preview: '',
+      time: '',
+      deleting: true,
+      onDelete: () => (deleted += 1),
+    })
+
+    const button = deleteButton()
+    expect(button.disabled).toBe(true)
+
+    button.click()
+    await flush()
+
+    expect(deleted).toBe(0)
   })
 
   it('emits delete after a long press and suppresses the follow-up click', async () => {

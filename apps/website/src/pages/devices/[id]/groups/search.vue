@@ -41,6 +41,7 @@ const { state, refetch: reload } = useQuery({
   key: () => ['device-management', 'group-search', deviceId.value, searchedKeyword.value],
   query: loadResults,
   enabled: () => searchedKeyword.value.length > 0,
+  placeholderData: (previousData) => previousData,
 })
 
 const { state: joinedState } = useQuery({

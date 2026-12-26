@@ -3,8 +3,10 @@ import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import Avatar from '~/components/Avatar.vue'
+import BaseModal from '~/components/BaseModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
 import { useAccounts } from '~/composables/useAccounts'
+import { useToast } from '~/composables/useToast'
 import type { SavedAccount } from '~/auth/types'
 
 type AccountStatus = 'switching' | 'current' | 'expired' | 'available'
@@ -14,14 +16,17 @@ interface AccountRow {
   name: string
   detail: string
   status: AccountStatus
+  removable: boolean
 }
 
 const props = defineProps<{ canAddAccount: boolean }>()
 
 const { t } = useI18n({ useScope: 'global' })
-const { accounts, sessions, currentKey, selectAccount } = useAccounts()
+const { accounts, sessions, currentKey, selectAccount, forgetAccount } = useAccounts()
+const { showToast } = useToast()
 const switchingAccount = shallowRef('')
 const error = shallowRef('')
+const removeTarget = shallowRef<SavedAccount | null>(null)
 
 const reservedHeightClass = computed(() => {
   if (accounts.value.length) return ''
@@ -49,8 +54,11 @@ const rows = computed<AccountRow[]>(() =>
     name: accountName(saved),
     detail: accountDetail(saved),
     status: accountStatus(saved),
+    removable: currentKey.value !== saved.key,
   })),
 )
+
+const removeTargetName = computed(() => (removeTarget.value ? accountName(removeTarget.value) : ''))
 
 async function switchAccount(account: SavedAccount): Promise<void> {
   if (switchingAccount.value || currentKey.value === account.key) return
@@ -64,6 +72,18 @@ async function switchAccount(account: SavedAccount): Promise<void> {
     switchingAccount.value = ''
   }
 }
+
+function cancelRemove(): void {
+  removeTarget.value = null
+}
+
+function confirmRemove(): void {
+  const target = removeTarget.value
+  if (!target) return
+  forgetAccount(target.key)
+  removeTarget.value = null
+  showToast(t('login.accountRemoved'))
+}
 </script>
 
 <template>
@@ -75,10 +95,10 @@ async function switchAccount(account: SavedAccount): Promise<void> {
     <template v-if="accounts.length">
       <h2 class="text-2nd-body text-text-secondary">{{ t('login.savedAccounts') }}</h2>
       <ul class="space-y-2" :aria-busy="Boolean(switchingAccount)">
-        <li v-for="row in rows" :key="row.saved.key">
+        <li v-for="row in rows" :key="row.saved.key" class="relative flex items-center">
           <button
             type="button"
-            class="nav-item min-h-12 w-full disabled:opacity-60"
+            class="nav-item min-h-12 min-w-0 flex-1 disabled:opacity-60"
             :class="{ 'bg-surface-selected': currentKey === row.saved.key }"
             :aria-pressed="currentKey === row.saved.key"
             :disabled="Boolean(switchingAccount) || row.status === 'expired'"
@@ -131,6 +151,15 @@ async function switchAccount(account: SavedAccount): Promise<void> {
               </span>
             </span>
           </button>
+          <button
+            v-if="row.removable && !switchingAccount"
+            type="button"
+            class="icon-button absolute right-9 top-1/2 h-10 w-10 -translate-y-1/2 focus-visible:ring-2 focus-visible:ring-primary/40"
+            :aria-label="t('login.removeAccount')"
+            @click="removeTarget = row.saved"
+          >
+            <span class="i-ph-trash text-xl" aria-hidden="true" />
+          </button>
         </li>
       </ul>
       <FormFieldError :message="error" class="break-words" />
@@ -138,5 +167,16 @@ async function switchAccount(account: SavedAccount): Promise<void> {
     <RouterLink v-if="canAddAccount" to="/login" class="btn-primary">
       {{ t('login.addAccount') }}
     </RouterLink>
+    <BaseModal
+      v-if="removeTarget"
+      :title="t('login.removeAccountTitle')"
+      :cancel-text="t('modal.cancel')"
+      :confirm-text="t('login.removeAccount')"
+      tone="danger"
+      @cancel="cancelRemove"
+      @confirm="confirmRemove"
+    >
+      <p>{{ t('login.removeAccountConfirm', { name: removeTargetName }) }}</p>
+    </BaseModal>
   </section>
 </template>
