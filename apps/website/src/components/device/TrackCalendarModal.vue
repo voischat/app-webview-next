@@ -178,71 +178,65 @@ onUnmounted(removeDragListeners)
 
 <template>
   <Transition name="sheet">
-    <BaseDrawer v-if="open" :label="t('device.selectDate')" class="z-30 max-h-[70%]">
-      <div class="flex min-h-0 flex-1 flex-col px-4">
-        <h2 class="flex-none pt-2 text-center text-subtitle font-semibold">
-          {{ t('device.selectDate') }}
-        </h2>
-
-        <div class="track-calendar-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <Calendar
-            class="track-calendar-body mt-4"
-            :value="selectedDate"
-            :month="viewMonth"
-            :locale="locale"
-            :fixed-weeks="true"
-            :max="maxDate"
-            :unavailable="{ after: maxDate }"
-            @value-change="handleValueChange"
-            @update:month="setMonth"
+    <BaseDrawer v-if="open" :label="t('device.selectDate')" class="z-30">
+      <div class="flex flex-col px-4">
+        <Calendar
+          class="track-calendar-body mt-4"
+          :value="selectedDate"
+          :month="viewMonth"
+          :locale="locale"
+          :fixed-weeks="true"
+          :max="maxDate"
+          :unavailable="{ after: maxDate }"
+          @value-change="handleValueChange"
+          @update:month="setMonth"
+        >
+          <div
+            ref="viewport"
+            class="cal-viewport"
+            :class="{ 'cal-dragging': dragging }"
+            :data-dir="slideDirection"
+            @pointerdown="onPointerDown"
           >
-            <div
-              ref="viewport"
-              class="cal-viewport"
-              :class="{ 'cal-dragging': dragging }"
-              :data-dir="slideDirection"
-              @pointerdown="onPointerDown"
-            >
-              <div class="flex items-center justify-between px-2">
-                <CalendarPrevious
-                  class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
-                >
-                  <span class="i-ph-caret-left" aria-hidden="true" />
-                </CalendarPrevious>
-                <CalendarHeading class="text-header font-medium" />
-                <CalendarNext
-                  class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
-                >
-                  <span class="i-ph-caret-right" aria-hidden="true" />
-                </CalendarNext>
-              </div>
-
-              <div class="cal-stage">
-                <Transition name="cal-month-slide">
-                  <div :key="viewMonth" class="cal-panel" :style="panelStyle">
-                    <CalendarGrid class="mt-4 w-full border-collapse">
-                      <CalendarWeekdays v-slot="{ index }">
-                        <CalendarWeekday
-                          :index="index"
-                          class="h-9 text-center text-small font-normal text-text-secondary"
-                        />
-                      </CalendarWeekdays>
-                      <CalendarWeeks v-slot="{ cell }">
-                        <CalendarDay
-                          :value="cell.date"
-                          class="track-calendar-day h-11 p-0 text-center text-body"
-                          >{{ Number(cell.date.slice(-2)) }}</CalendarDay
-                        >
-                      </CalendarWeeks>
-                    </CalendarGrid>
-                  </div>
-                </Transition>
-              </div>
+            <div class="flex items-center justify-between px-2">
+              <CalendarPrevious
+                class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
+              >
+                <span class="i-ph-caret-left" aria-hidden="true" />
+              </CalendarPrevious>
+              <CalendarHeading class="text-header font-medium" />
+              <CalendarNext
+                class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
+              >
+                <span class="i-ph-caret-right" aria-hidden="true" />
+              </CalendarNext>
             </div>
-          </Calendar>
-        </div>
 
-        <footer class="track-calendar-footer mt-4 flex flex-none space-x-3 pb-1">
+            <div class="cal-stage">
+              <Transition name="cal-month-slide">
+                <div :key="viewMonth" class="cal-panel" :style="panelStyle">
+                  <CalendarGrid class="mt-4 w-full border-collapse">
+                    <CalendarWeekdays v-slot="{ index }">
+                      <CalendarWeekday
+                        :index="index"
+                        class="h-9 text-center text-small font-normal text-text-secondary"
+                      />
+                    </CalendarWeekdays>
+                    <CalendarWeeks v-slot="{ cell }">
+                      <CalendarDay
+                        :value="cell.date"
+                        class="track-calendar-day h-11 p-0 text-center text-body"
+                        >{{ Number(cell.date.slice(-2)) }}</CalendarDay
+                      >
+                    </CalendarWeeks>
+                  </CalendarGrid>
+                </div>
+              </Transition>
+            </div>
+          </div>
+        </Calendar>
+
+        <footer class="track-calendar-footer mt-4 flex space-x-3 pb-1">
           <button
             type="button"
             class="press h-12 flex-1 rounded-button bg-surface-muted text-header font-medium"
@@ -264,13 +258,6 @@ onUnmounted(removeDragListeners)
 </template>
 
 <style scoped>
-.track-calendar-scroll {
-  scrollbar-width: none;
-}
-.track-calendar-scroll::-webkit-scrollbar {
-  display: none;
-}
-
 .cal-viewport {
   --cal-enter-from: 100%;
   --cal-leave-to: -100%;

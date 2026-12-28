@@ -124,8 +124,13 @@ describe('BaseDrawer', () => {
   })
 
   it('keeps the collapsed peek in ui units on the CSS and the drag math side', () => {
-    expect(BASE_DRAWER_SOURCE).toContain('translateY(calc(100% - calc(44 * var(--ui-unit))))')
+    expect(BASE_DRAWER_SOURCE).toContain('translateY(calc(100% - calc(32 * var(--ui-unit))))')
     expect(BASE_DRAWER_SOURCE).toContain('PEEK_HEIGHT * uiScale()')
+  })
+
+  it('keeps the grabber band slim but tappable and the bottom inset thin', () => {
+    expect(BASE_DRAWER_SOURCE).toContain('h-8 w-full flex flex-none touch-none')
+    expect(BASE_DRAWER_SOURCE).toContain('pb-[calc(env(safe-area-inset-bottom,0px)+0.25rem)]')
   })
 
   it('names the sheet, renders its content and discloses itself from the grabber', async () => {

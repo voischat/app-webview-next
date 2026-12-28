@@ -9,7 +9,7 @@ defineProps<{
 
 const collapsed = defineModel<boolean>('collapsed', { default: false })
 
-const PEEK_HEIGHT = 44
+const PEEK_HEIGHT = 32
 const TAP_SLOP = 8
 const EXPAND_DRAG = 24
 const COLLAPSE_DRAG = 40
@@ -125,14 +125,14 @@ onUnmounted(removeDragListeners)
 <template>
   <section
     ref="root"
-    class="base-drawer flex flex-col absolute inset-x-0 bottom-0 z-20 rounded-t-[20px] bg-surface-elevated pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] shadow-xl"
+    class="base-drawer flex flex-col absolute inset-x-0 bottom-0 z-20 rounded-t-[20px] bg-surface-elevated pb-[calc(env(safe-area-inset-bottom,0px)+0.25rem)] shadow-xl"
     :class="{ 'base-drawer-collapsed': collapsed, 'base-drawer-hidden': hidden }"
     role="region"
     :aria-label="label"
   >
     <button
       type="button"
-      class="h-11 w-full flex flex-none touch-none items-center justify-center"
+      class="h-8 w-full flex flex-none touch-none items-center justify-center"
       :aria-label="label"
       :aria-expanded="!collapsed"
       :tabindex="hidden ? -1 : undefined"
@@ -159,7 +159,7 @@ onUnmounted(removeDragListeners)
   transition: transform 180ms var(--ease-out);
 }
 .base-drawer-collapsed {
-  transform: translateY(calc(100% - calc(44 * var(--ui-unit))));
+  transform: translateY(calc(100% - calc(32 * var(--ui-unit))));
 }
 .base-drawer-hidden {
   transform: translateY(100%);
