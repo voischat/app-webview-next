@@ -21,6 +21,8 @@ const props = defineProps<{
   value: string | null
 }>()
 
+const collapsed = defineModel<boolean>('collapsed', { default: false })
+
 const emit = defineEmits<{
   cancel: []
   confirm: [date: string]
@@ -178,7 +180,12 @@ onUnmounted(removeDragListeners)
 
 <template>
   <Transition name="sheet">
-    <BaseDrawer v-if="open" :label="t('device.selectDate')" class="z-30">
+    <BaseDrawer
+      v-if="open"
+      v-model:collapsed="collapsed"
+      :label="t('device.selectDate')"
+      class="z-30"
+    >
       <div class="flex flex-col px-4">
         <Calendar
           class="track-calendar-body mt-4"

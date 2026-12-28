@@ -672,6 +672,27 @@ describe('track page date pill', () => {
       `${now.getMonth() + 1}/${now.getDate()}/${now.getFullYear()}`,
     )
   })
+
+  it('expands the folded calendar when the pill is clicked', async () => {
+    await mountTrack()
+
+    const calendarSheet = () => document.querySelector('section[aria-label="Select date"]')
+    calendarSheet()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+    await flush()
+    expect(calendarSheet()?.classList.contains('base-drawer-collapsed')).toBe(true)
+
+    datePill()?.click()
+    await flush()
+    await flush()
+
+    expect(calendarSheet()).not.toBeNull()
+    expect(calendarSheet()?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(
+      calendarSheet()
+        ?.querySelector<HTMLButtonElement>('button[aria-expanded]')
+        ?.getAttribute('aria-expanded'),
+    ).toBe('true')
+  })
 })
 
 describe('track page rail settings', () => {
