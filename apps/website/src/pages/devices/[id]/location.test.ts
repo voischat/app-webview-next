@@ -282,7 +282,7 @@ describe('location page plain view', () => {
     expect(fenceButton?.textContent).toContain('Fence')
 
     const settingsButton = mounted?.host.querySelector<HTMLButtonElement>(
-      'button[aria-label="Track reporting settings"]',
+      'button[aria-label="Fence reporting settings"]',
     )
     expect(settingsButton?.textContent).toContain('Settings')
     expect(settingsButton?.getAttribute('aria-haspopup')).toBe('dialog')
@@ -290,20 +290,20 @@ describe('location page plain view', () => {
     expect(mounted?.host.querySelector('[aria-label="Share"]')).toBeNull()
   })
 
-  it('opens the track reporting modal in place from the rail settings button', async () => {
-    apiMocks.getDeviceTrackMode.mockResolvedValue('mid')
-    await mountLocation()
+  it('opens the fence reporting modal in place from the rail settings button', async () => {
+    await mountLocation({ mode: 'low' })
 
-    clickRail('Track reporting settings')
+    clickRail('Fence reporting settings')
     await flush()
     await flush()
 
     expect(mounted?.router.currentRoute.value.path).toBe('/devices/1848581/location')
     const group = [...document.body.querySelectorAll<HTMLElement>('[role="radiogroup"]')].find(
-      (element) => element.getAttribute('aria-label') === 'Track reporting settings',
+      (element) => element.getAttribute('aria-label') === 'Fence reporting settings',
     )
     expect(group).toBeDefined()
-    expect(apiMocks.getDeviceTrackMode).toHaveBeenCalledWith(1848581)
+    expect(apiMocks.getDeviceFenceAlertMode).toHaveBeenCalledWith(1848581)
+    expect(apiMocks.getDeviceTrackMode).not.toHaveBeenCalled()
   })
 
   it('keeps rail labels inside the button and gives the rail press feedback', async () => {
@@ -313,7 +313,7 @@ describe('location page plain view', () => {
       'button[aria-label="Add fence"]',
     )
     const settingsButton = mounted?.host.querySelector<HTMLButtonElement>(
-      'button[aria-label="Track reporting settings"]',
+      'button[aria-label="Fence reporting settings"]',
     )
     for (const control of [fenceButton, settingsButton]) {
       expect(control).not.toBeNull()
@@ -555,11 +555,7 @@ describe('location page plain view', () => {
     const tabpanel = drawer?.querySelector<HTMLElement>('[role="tabpanel"]')
     expect(
       [...(tabpanel?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim()),
-    ).toEqual([
-      'Fence reporting settingsHigh-frequency alerts (battery drain)',
-      'Edit',
-      'Navigate to them',
-    ])
+    ).toEqual(['Edit', 'Navigate to them'])
     expect(mounted?.host.querySelectorAll('[role="region"]')).toHaveLength(1)
     expect(tabLabels(drawer)).toEqual(['My location', 'Device location', 'Fence location'])
   })
@@ -585,6 +581,12 @@ describe('location page plain view', () => {
     apiMocks.setDeviceFenceAlertMode.mockResolvedValue(undefined)
 
     clickRail('Edit fence')
+    await flush()
+    const edit = [
+      ...(panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button') ?? []),
+    ].find((button) => button.textContent?.trim() === 'Edit')
+    edit?.click()
+    await flush()
     await flush()
 
     const row = [
@@ -995,7 +997,7 @@ describe('location page shared view', () => {
     expect(mounted?.host.querySelector('button[aria-label="Location"]')).not.toBeNull()
     expect(mounted?.host.querySelector('button[aria-label="Share"]')).not.toBeNull()
     expect(mounted?.host.querySelector('button[aria-label="Add fence"]')).toBeNull()
-    expect(mounted?.host.querySelector('button[aria-label="Track reporting settings"]')).toBeNull()
+    expect(mounted?.host.querySelector('button[aria-label="Fence reporting settings"]')).toBeNull()
   })
 
   it('keeps the entry camera on the first shared point when a fence lands after the map', async () => {

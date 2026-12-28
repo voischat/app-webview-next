@@ -361,11 +361,7 @@ describe('fence editor location wiring', () => {
     const tabpanel = fenceTabpanel()
     expect(
       [...(tabpanel?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim()),
-    ).toEqual([
-      'Fence reporting settingsHigh-frequency alerts (battery drain)',
-      'Edit',
-      'Navigate to them',
-    ])
+    ).toEqual(['Edit', 'Navigate to them'])
     expect(drawerButton(tabpanel, 'Save')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Delete fence')).toBeUndefined()
     expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
@@ -378,7 +374,7 @@ describe('fence editor location wiring', () => {
 
     drawerRegion()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
     await flush()
-    expect(mounted?.host.querySelector('button[aria-label="Track reporting settings"]')).toBeNull()
+    expect(mounted?.host.querySelector('button[aria-label="Fence reporting settings"]')).toBeNull()
 
     await enterEdit()
 
