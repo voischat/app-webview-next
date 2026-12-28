@@ -9,6 +9,7 @@ import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-pa
 import type { BridgeLocation } from '~/bridge/location-bridge'
 import { LOCATION_ERR_PERMISSION_DENIED } from '~/bridge/location-bridge'
 import { circleBounds, wgs84ToGcj02 } from '~/utils/geo/coords'
+import { DRAWER_PEEK } from '~/utils/ui-unit'
 import { WeilaApiError } from '~/api/client'
 import type { DeviceFence, TrackPoint } from '~/api/device'
 import FencePage from './fence.vue'
@@ -782,7 +783,12 @@ describe('fence editor fit band', () => {
       await flush()
       await flush()
 
-      expectCircleFit({ calls: fake }, { lng: 114.061, lat: 22.648, radius: 300 }, [40, 56, 40, 40])
+      expectCircleFit({ calls: fake }, { lng: 114.061, lat: 22.648, radius: 300 }, [
+        40,
+        DRAWER_PEEK + 12,
+        40,
+        40,
+      ])
     })
   })
 })

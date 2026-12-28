@@ -125,7 +125,7 @@ describe('BaseDrawer', () => {
 
   it('keeps the collapsed peek in ui units on the CSS and the drag math side', () => {
     expect(BASE_DRAWER_SOURCE).toContain('translateY(calc(100% - calc(32 * var(--ui-unit))))')
-    expect(BASE_DRAWER_SOURCE).toContain('PEEK_HEIGHT * uiScale()')
+    expect(BASE_DRAWER_SOURCE).toContain('DRAWER_PEEK * uiScale()')
   })
 
   it('keeps the grabber band slim but tappable and the bottom inset thin', () => {

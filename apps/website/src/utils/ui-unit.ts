@@ -1,5 +1,7 @@
 export const UI_UNIT = 'var(--ui-unit)'
 
+export const DRAWER_PEEK = 32
+
 const REFERENCE_WIDTH = 375
 const MIN_VIEWPORT_WIDTH = 320
 const MAX_VIEWPORT_WIDTH = 440
