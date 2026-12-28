@@ -41,15 +41,27 @@ Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ Comma
 
 `apps/website/vite.config.ts` 的 `server.allowedHosts` 与 `preview.allowedHosts` 列出 `tailscaleServeHosts`：`vois-kvoon.tail828f5b.ts.net` 和 `kais-mbp.tail828f5b.ts.net`。Vite 的主机检查会 403 掉 Tailscale Serve 转发来的 Host 头；只列精确主机名，不用 `.ts.net` 通配，避免其他 tailnet 的节点名绕过检查。
 
-## 自动部署
+## 自动部署（CI runner）
 
-循环脚本（`web-preview.ps1`，每 30s 一轮）在站点健康时检查 `origin/main`：HEAD 落后就自动 detach 到 `origin/main` → `vp install` → `vp build --outDir dist-next`（构建期间旧 `dist` 继续服务）→ 成功后 `dist-next` 原子换名为 `dist` 并重启 4173 上的 preview（换名瞬间之外不停机）。构建失败保留旧 `dist` 继续服务，只写日志；`git fetch` 失败同样只记日志、下次再试。自动部署不等 CI——与之前 Cloudflare Pages 的 Git 集成语义一致，CI 只是并行信号。
+main push → `ci.yml` 的 `deploy-tailscale` job（`needs: check-and-test`，只在 main push 触发）跑在 vois-kvoon 上的 self-hosted runner（名字 `VOIS-KVOON`，非管理员安装于 `C:\Users\a1176\actions-runner`，登录自启走 Startup 的 `gh-runner.cmd`，里面是一个防崩循环）：`vp install` → `vp run website#build` → `robocopy /MIR` 把 dist 镜像进 serve worktree → 刷新 web-preview 依赖 → 弹 4173 上的 preview。构建期间旧 `dist` 继续服务，弹服务器之外不停机。并发由 `concurrency: deploy-tailscale` 收敛（新 push 取消旧部署）；runner 离线时 job 排队，机器上线后按 push 时的 SHA 补部署。部署不等 CI 之外的签名/审批。
 
-手动触发一次部署（先停旧 loop 进程，避免两个脚本同时跑 git/构建）：
+**为什么不用 30s 轮询脚本**：轮询版部署过一版（2026-12-28 上午），被 CI runner 方案替代——部署历史/重试在 Actions UI、`needs` 天然实现「CI 绿才部署」、且部署跑在真正运行站点的那台机器上，GitHub↔tailnet 不需要任何凭据。轮询版被证明的问题是它会把 `web-preview` worktree 的 git 状态当作部署状态源，与手动操作竞争。
+
+## keep-alive 循环（仅保活，不再部署）
+
+`web-preview.ps1` 只负责保活：4173 没有监听就 `vp preview`，30s 一轮。手动触发部署（CI 故障时的逃生门）：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\a1176\.vois\web-preview.ps1 -DeployNow
+cd C:\Users\a1176\voischat\web-preview
+git fetch origin main
+git checkout --detach origin/main
+vp install --frozen-lockfile --prefer-offline
+cd apps\website
+vp build
+# 然后重启 4173 上的 node（循环会自动拉起），或整台机器重启后登录即恢复
 ```
+
+runner 离线排查：`C:\Users\a1176\actions-runner\_diag\*.log`；进程 `Runner.Listener.exe`；自启脚本 `gh-runner.cmd` 内置 5s 重启循环，父进程是 WMI（脱离登录会话）。
 
 ## 手动更新
 
