@@ -34,6 +34,7 @@ const schema = computed(() =>
     targetId: pipe(number(), integer(), minValue(1), safeInteger()),
     reasonIndex: pipe(number(), minValue(0), maxValue(reasons.value.length - 1)),
     content: descriptionSchema({
+      required: t('validation.required'),
       tooLong: t('validation.descriptionTooLong', { max: MAX_DESCRIPTION_LENGTH }),
     }),
   }),
