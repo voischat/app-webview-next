@@ -822,6 +822,26 @@
         ]
       }
     },
+    "POST /v2/subuser/geofence-get-mode": {
+      "name": "获取围栏上报模式",
+      "request": {
+        "bodyExample": [
+          "{",
+          "    \"user_id\": 1254036",
+          "}"
+        ]
+      },
+      "responses": {
+        "成功": [
+          [
+            "mode",
+            "number",
+            "轨迹模式 0 关闭 1 低频 2 中频 3 高频",
+            1
+          ]
+        ]
+      }
+    },
     "POST /v2/subuser/geofence-set": {
       "name": "设置围栏",
       "request": {
@@ -832,6 +852,31 @@
           "    \"latitude\": 23.64604219018539,",
           "    \"longitude\": 115.0621442030462,",
           "    \"radius\": 300",
+          "}"
+        ]
+      }
+    },
+    "POST /v2/subuser/geofence-set-mode": {
+      "name": "设置轨迹上报模式",
+      "request": {
+        "body": [
+          [
+            "mode",
+            "number",
+            "轨迹模式 0 关闭 1 低频 2 中频 3 高频",
+            1
+          ],
+          [
+            "user_id",
+            "number",
+            "设备用户ID",
+            1
+          ]
+        ],
+        "bodyExample": [
+          "{",
+          "    \"user_id\": 1254036,",
+          "    \"mode\": 1 // 0 关闭 1 ",
           "}"
         ]
       }
