@@ -47,6 +47,7 @@ const { showToast } = useToast()
 void probeFeatureSupport()
 
 const calendarOpen = shallowRef(true)
+const calendarCollapsed = shallowRef(false)
 const settingOpen = shallowRef(false)
 const selectedDate = shallowRef<string | null>(null)
 const awaitingDate = shallowRef<string | null>(null)
@@ -384,6 +385,11 @@ watch(
   },
 )
 
+function openCalendar(): void {
+  calendarCollapsed.value = false
+  calendarOpen.value = true
+}
+
 function confirmDate(date: string): void {
   const unchanged = date === selectedDate.value
   awaitingDate.value = date
@@ -409,7 +415,7 @@ function confirmDate(date: string): void {
             pillCue ? (pillCueAlt ? 'date-pill-cue-b' : 'date-pill-cue-a') : null,
           ]"
           :aria-label="t('device.selectDate')"
-          @click="calendarOpen = true"
+          @click="openCalendar"
         >
           <span class="i-ph-calendar-blank flex-none" aria-hidden="true" />
           <span class="truncate text-2nd-body font-medium">{{ dateLabel }}</span>
@@ -507,6 +513,7 @@ function confirmDate(date: string): void {
 
       <TrackCalendarModal
         :open="calendarOpen"
+        v-model:collapsed="calendarCollapsed"
         :value="selectedDate"
         @cancel="calendarOpen = false"
         @confirm="confirmDate"
