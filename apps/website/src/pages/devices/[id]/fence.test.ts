@@ -55,6 +55,8 @@ const apiMocks = vi.hoisted(() => ({
   deleteDeviceFence: vi.fn(),
   getDeviceFenceAlertMode: vi.fn(),
   setDeviceFenceAlertMode: vi.fn(),
+  getDeviceTrackMode: vi.fn(),
+  setDeviceTrackMode: vi.fn(),
 }))
 
 vi.mock('~/api/device', () => apiMocks)

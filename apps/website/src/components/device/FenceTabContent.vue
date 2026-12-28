@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { Frequency } from '~/api/device'
 import FormFieldError from '~/components/FormFieldError.vue'
 import { MAX_RADIUS, MIN_RADIUS, RADIUS_STEP, type FenceEditor } from '~/composables/useFenceEditor'
-import { FENCE_ALERT_LABELS } from '~/utils/fence-alert'
+import { FENCE_ALERT_LABELS } from '~/utils/frequency-setting'
 import { MAX_NAME_LENGTH } from '~/utils/field-schema'
 
 const props = withDefaults(

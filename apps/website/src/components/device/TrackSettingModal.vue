@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import BaseModal from '~/components/BaseModal.vue'
-import TrackSettingPanel from '~/components/device/TrackSettingPanel.vue'
+import FrequencySettingPanel from '~/components/device/FrequencySettingPanel.vue'
+import { TRACK_FREQUENCY_SETTING } from '~/utils/frequency-setting'
 
 defineProps<{
   deviceId: number | null
@@ -16,7 +17,7 @@ const { t } = useI18n({ useScope: 'global' })
 
 <template>
   <BaseModal :title="t('device.trackSetting')" @cancel="emit('cancel')">
-    <TrackSettingPanel :device-id="deviceId" />
+    <FrequencySettingPanel :device-id="deviceId" :config="TRACK_FREQUENCY_SETTING" />
     <template #footer>
       <div class="flex">
         <button

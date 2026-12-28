@@ -14,8 +14,8 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
-import FenceAlertPanel from '~/components/device/FenceAlertPanel.vue'
 import FenceTabContent from '~/components/device/FenceTabContent.vue'
+import FrequencySettingPanel from '~/components/device/FrequencySettingPanel.vue'
 import MapCanvas from '~/components/device/MapCanvas.vue'
 import MapPointPanel from '~/components/device/MapPointPanel.vue'
 import MapRailButton from '~/components/device/MapRailButton.vue'
@@ -33,6 +33,7 @@ import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceFenceAlertMode, type Frequency } from '~/api/device'
 import { openExternalUrl } from '~/utils/external-navigation'
+import { FENCE_ALERT_SETTING } from '~/utils/frequency-setting'
 import { circleFocus, pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/geo/shared-points'
@@ -701,7 +702,7 @@ function confirmAddFence(): void {
       :title="t('device.fenceAlertSetting')"
       @cancel="alertSettingOpen = false"
     >
-      <FenceAlertPanel :device-id="deviceId" />
+      <FrequencySettingPanel :device-id="deviceId" :config="FENCE_ALERT_SETTING" />
       <template #footer>
         <div class="flex">
           <button
