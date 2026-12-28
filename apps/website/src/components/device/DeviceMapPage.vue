@@ -11,9 +11,10 @@ import {
   type ComponentPublicInstance,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
+import FenceAlertPanel from '~/components/device/FenceAlertPanel.vue'
 import FenceTabContent from '~/components/device/FenceTabContent.vue'
 import MapCanvas from '~/components/device/MapCanvas.vue'
 import MapPointPanel from '~/components/device/MapPointPanel.vue'
@@ -30,7 +31,7 @@ import { useSelfLocationStatus } from '~/composables/useSelfLocationStatus'
 import { useToast } from '~/composables/useToast'
 import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
-import { getDeviceDetail, getDeviceTrackMode, type TrackFrequency } from '~/api/device'
+import { getDeviceDetail, getDeviceFenceAlertMode, type Frequency } from '~/api/device'
 import { openExternalUrl } from '~/utils/external-navigation'
 import { circleFocus, pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
@@ -53,11 +54,11 @@ const deviceId = computed(() => parseRouteParamId(route.params.id))
 
 const editor = useFenceEditor(deviceId, t)
 
-const { state: modeState } = useQuery({
-  key: () => ['device-management', 'device', 'track-mode', deviceId.value],
+const { state: alertModeState } = useQuery({
+  key: () => ['device-management', 'device', 'fence-mode', deviceId.value],
   query: () => {
     if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
-    return getDeviceTrackMode(deviceId.value)
+    return getDeviceFenceAlertMode(deviceId.value)
   },
 })
 
@@ -70,7 +71,7 @@ const { state: deviceState } = useQuery({
 })
 const device = computed(() => deviceState.value.data ?? null)
 
-const reportFrequency = computed<TrackFrequency | null>(() => modeState.value.data ?? null)
+const fenceAlertMode = computed<Frequency | null>(() => alertModeState.value.data ?? null)
 
 const deviceRealtime = useDeviceRealtimeLocation(deviceId)
 const deviceFix = deviceRealtime.lastFix
@@ -107,10 +108,16 @@ function panelHeight(): number {
 const focus = shallowRef<MapFocus | null>(null)
 
 const fenceWarning = computed(() => {
-  if (reportFrequency.value === 'off') return t('device.fenceDisabledTip')
-  if (reportFrequency.value === 'low') return t('device.fenceLowFrequencyTip')
+  if (fenceAlertMode.value === 'off') return t('device.fenceAlertOffTip')
+  if (fenceAlertMode.value === 'high') return t('device.fenceAlertHighTip')
   return ''
 })
+
+const alertSettingOpen = shallowRef(false)
+
+function openAlertSetting(): void {
+  alertSettingOpen.value = true
+}
 
 const realtime = useRealtimeLocation({
   source: createPageLocationSource({ lng: 114.0668, lat: 22.6305 }),
@@ -614,8 +621,10 @@ function confirmAddFence(): void {
               v-if="activeIsFence"
               :editor="editor"
               :can-edit="!sharedView"
+              :alert-mode="fenceAlertMode"
               @edit="openFenceEdit"
               @navigate="navigateToFence"
+              @alert-setting="openAlertSetting"
             />
             <template v-if="activeShowsNavigate" #actions>
               <button
@@ -677,16 +686,36 @@ function confirmAddFence(): void {
         </div>
 
         <div class="bottom-[10.625rem] left-4 right-4 z-2 absolute">
-          <RouterLink
+          <button
             v-if="fenceWarning && deviceId != null && !sharedView"
-            :to="`/devices/${deviceId}/track-setting`"
-            class="block w-full rounded-large bg-surface-elevated px-4 py-3 text-2nd-body shadow-lg"
+            type="button"
+            class="block w-full rounded-large bg-surface-elevated px-4 py-3 text-left text-2nd-body shadow-lg"
+            @click="openAlertSetting"
           >
             {{ fenceWarning }}
-          </RouterLink>
+          </button>
         </div>
       </QueryState>
     </main>
+
+    <BaseModal
+      v-if="alertSettingOpen"
+      :title="t('device.fenceAlertSetting')"
+      @cancel="alertSettingOpen = false"
+    >
+      <FenceAlertPanel :device-id="deviceId" />
+      <template #footer>
+        <div class="flex">
+          <button
+            type="button"
+            class="modal-action bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
+            @click="alertSettingOpen = false"
+          >
+            {{ t('modal.cancel') }}
+          </button>
+        </div>
+      </template>
+    </BaseModal>
 
     <BaseModal
       v-if="addConfirmation"

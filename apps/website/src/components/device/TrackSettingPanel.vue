@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import FormFieldError from '~/components/FormFieldError.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { useToast } from '~/composables/useToast'
-import { getDeviceTrackMode, setDeviceTrackMode, type TrackFrequency } from '~/api/device'
+import { getDeviceTrackMode, setDeviceTrackMode, type Frequency } from '~/api/device'
 import { userErrorMessage } from '~/utils/user-error'
 
 const props = defineProps<{
@@ -15,10 +15,10 @@ const props = defineProps<{
 const { t } = useI18n({ useScope: 'global' })
 const queryCache = useQueryCache()
 const { showToast } = useToast()
-const frequency = shallowRef<TrackFrequency>('off')
+const frequency = shallowRef<Frequency>('off')
 const submitError = shallowRef('')
 
-const options: Array<{ value: TrackFrequency; label: string }> = [
+const options: Array<{ value: Frequency; label: string }> = [
   { value: 'off', label: 'device.frequencyOff' },
   { value: 'low', label: 'device.frequencyLow' },
   { value: 'mid', label: 'device.frequencyMid' },
@@ -42,13 +42,13 @@ watch(
 )
 
 const { mutateAsync: saveFrequency, isLoading: saving } = useMutation({
-  mutation: (value: TrackFrequency) => {
+  mutation: (value: Frequency) => {
     if (props.deviceId == null) throw new Error(t('device.invalidDevice'))
     return setDeviceTrackMode(props.deviceId, value)
   },
 })
 
-async function choose(next: TrackFrequency): Promise<void> {
+async function choose(next: Frequency): Promise<void> {
   if (saving.value || next === frequency.value) return
   submitError.value = ''
   const previous = frequency.value

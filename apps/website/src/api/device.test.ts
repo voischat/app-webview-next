@@ -14,6 +14,7 @@ import {
   getConnectedDevices,
   getDeviceDetail,
   getDeviceFence,
+  getDeviceFenceAlertMode,
   getDeviceFriends,
   getDeviceGroups,
   getDeviceRealtimeLocation,
@@ -39,6 +40,7 @@ import {
   searchDeviceUsers,
   searchGroups,
   setDeviceFence,
+  setDeviceFenceAlertMode,
   setDeviceTrackMode,
   transferGroupOwner,
   unbindDevice,
@@ -486,6 +488,43 @@ describe('device API', () => {
         weilaFetch.mockClear()
         await setDeviceTrackMode(9, frequency)
         expect(weilaFetch).toHaveBeenCalledWith('/v2/subuser/track-set-mode', {
+          body: { user_id: 9, mode },
+        })
+      }
+    })
+
+    it('reads the wire fence alert mode from geo_mode with a mode fallback', async () => {
+      const cases = [
+        [0, 'off'],
+        [1, 'low'],
+        [2, 'mid'],
+        [3, 'high'],
+      ] as const
+
+      for (const [mode, expected] of cases) {
+        weilaFetch.mockResolvedValueOnce(ok({ geo_mode: mode }))
+        await expect(getDeviceFenceAlertMode(9)).resolves.toBe(expected)
+      }
+      weilaFetch.mockResolvedValueOnce(ok({ mode: 2 }))
+      await expect(getDeviceFenceAlertMode(9)).resolves.toBe('mid')
+      expect(weilaFetch).toHaveBeenCalledWith('/v2/subuser/geofence-get-mode', {
+        body: { user_id: 9 },
+      })
+    })
+
+    it('writes fence alert frequencies back as wire mode numbers', async () => {
+      weilaFetch.mockResolvedValue(ok({}))
+      const cases = [
+        ['off', 0],
+        ['low', 1],
+        ['mid', 2],
+        ['high', 3],
+      ] as const
+
+      for (const [frequency, mode] of cases) {
+        weilaFetch.mockClear()
+        await setDeviceFenceAlertMode(9, frequency)
+        expect(weilaFetch).toHaveBeenCalledWith('/v2/subuser/geofence-set-mode', {
           body: { user_id: 9, mode },
         })
       }
