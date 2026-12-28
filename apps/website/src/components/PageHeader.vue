@@ -10,15 +10,25 @@ const BaseModal = defineAsyncComponent(() => import('~/components/BaseModal.vue'
 
 const { t } = useI18n()
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title: string
     back?: boolean
+    onBack?: () => void
   }>(),
   { back: true },
 )
 
+const emit = defineEmits<{
+  back: []
+}>()
+
 const { goBack } = usePageBack()
+
+function onBackClick(): void {
+  if (props.onBack) emit('back')
+  else goBack()
+}
 
 const debugPreview = isWebviewDebug()
 const urlDialogOpen = shallowRef(false)
@@ -53,7 +63,7 @@ function confirmUrl(): void {
           type="button"
           class="press h-11 w-11 flex items-center justify-center"
           :aria-label="t('nav.back')"
-          @click="goBack()"
+          @click="onBackClick"
         >
           <span class="i-ph-arrow-left text-xl text-text-primary" aria-hidden="true" />
         </button>

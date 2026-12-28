@@ -68,10 +68,6 @@ vi.mock('~/composables/useToast', () => ({
   useToast: () => ({ showToast }),
 }))
 
-const openExternalUrlMock = vi.hoisted(() => vi.fn())
-
-vi.mock('~/utils/external-navigation', () => ({ openExternalUrl: openExternalUrlMock }))
-
 const navigateFeature = vi.hoisted(() => {
   let supported: boolean | 'unknown' = 'unknown'
   return {
@@ -129,7 +125,6 @@ afterEach(() => {
   fakeAmapHolder.current = null
   locationSource.current = null
   showToast.mockReset()
-  openExternalUrlMock.mockReset()
   navigateToMock.mockReset()
   navigateFeature.supported = 'unknown'
   for (const mock of Object.values(apiMocks)) mock.mockReset()
@@ -1460,7 +1455,10 @@ describe('fence location navigation', () => {
     drawerButton(fenceTabpanel(), 'Navigate to them')?.click()
     await flush()
 
-    expect(openExternalUrlMock).toHaveBeenCalledWith(
+    const iframe = mounted?.host.querySelector<HTMLIFrameElement>(
+      'iframe[src*="uri.amap.com/navigation"]',
+    )
+    expect(iframe?.getAttribute('src')).toBe(
       'https://uri.amap.com/navigation?to=114.070000,22.650000&from=114.061000,22.648000&mode=car&policy=0&src=vois-webview&callnative=0',
     )
   })
@@ -1472,9 +1470,27 @@ describe('fence location navigation', () => {
     drawerButton(fenceTabpanel(), 'Navigate to them')?.click()
     await flush()
 
-    expect(openExternalUrlMock).toHaveBeenCalledWith(
+    const iframe = mounted?.host.querySelector<HTMLIFrameElement>(
+      'iframe[src*="uri.amap.com/navigation"]',
+    )
+    expect(iframe?.getAttribute('src')).toBe(
       'https://uri.amap.com/navigation?to=114.070000,22.650000&mode=car&policy=0&src=vois-webview&callnative=0',
     )
+  })
+
+  it('closes the AMap fallback overlay from its header back button', async () => {
+    navigateFeature.supported = false
+    await mountFence({ fix: DEVICE_FIX, fence: STORED })
+
+    drawerButton(fenceTabpanel(), 'Navigate to them')?.click()
+    await flush()
+
+    const overlay = mounted?.host.querySelector<HTMLElement>('div.fixed.inset-0.z-50')
+    expect(overlay?.querySelector('h1')?.textContent).toContain('Navigate to them')
+    overlay?.querySelector<HTMLButtonElement>('button[aria-label="Back"]')?.click()
+    await flush()
+
+    expect(mounted?.host.querySelector('iframe[src*="uri.amap.com/navigation"]')).toBeNull()
   })
 
   it('hands the stored fence to the native navigate bridge when supported', async () => {
@@ -1492,7 +1508,7 @@ describe('fence location navigation', () => {
       name: 'Home',
       address: '114.07000, 22.65000',
     })
-    expect(openExternalUrlMock).not.toHaveBeenCalled()
+    expect(mounted?.host.querySelector('iframe[src*="uri.amap.com/navigation"]')).toBeNull()
   })
 })
 

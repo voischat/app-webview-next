@@ -46,10 +46,6 @@ const apiMocks = vi.hoisted(() => ({
 
 vi.mock('~/api/device', () => apiMocks)
 
-const openExternalUrlMock = vi.hoisted(() => vi.fn())
-
-vi.mock('~/utils/external-navigation', () => ({ openExternalUrl: openExternalUrlMock }))
-
 const showToast = vi.hoisted(() => vi.fn())
 
 vi.mock('~/composables/useToast', () => ({
@@ -123,7 +119,6 @@ afterEach(() => {
   mounted = null
   loadAMapMock.mockReset()
   locationSource.current = null
-  openExternalUrlMock.mockReset()
   navigateFeature.supported = 'unknown'
   showToast.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
@@ -544,9 +539,31 @@ describe('track page location wiring', () => {
     navigate?.click()
     await flush()
 
-    expect(openExternalUrlMock).toHaveBeenCalledWith(
+    const iframe = mounted?.host.querySelector<HTMLIFrameElement>(
+      'iframe[src*="uri.amap.com/navigation"]',
+    )
+    expect(iframe?.getAttribute('src')).toBe(
       'https://uri.amap.com/navigation?to=114.060500,22.647500&from=114.061000,22.648000&mode=car&policy=0&src=vois-webview&callnative=0',
     )
+  })
+
+  it('closes the AMap fallback overlay from its header back button', async () => {
+    const fake = await mountTrackDay()
+    tapFirstTrackPoint(fake)
+    await flush()
+
+    const navigate = [
+      ...(panelEl()?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? []),
+    ].find((button) => button.textContent?.includes('Navigate to them'))
+    navigate?.click()
+    await flush()
+
+    const overlay = mounted?.host.querySelector<HTMLElement>('div.fixed.inset-0.z-50')
+    expect(overlay?.querySelector('h1')?.textContent).toContain('Navigate to them')
+    overlay?.querySelector<HTMLButtonElement>('button[aria-label="Back"]')?.click()
+    await flush()
+
+    expect(mounted?.host.querySelector('iframe[src*="uri.amap.com/navigation"]')).toBeNull()
   })
 })
 

@@ -52,10 +52,6 @@ const apiMocks = vi.hoisted(() => ({
 
 vi.mock('~/api/device', () => apiMocks)
 
-const openExternalUrlMock = vi.hoisted(() => vi.fn())
-
-vi.mock('~/utils/external-navigation', () => ({ openExternalUrl: openExternalUrlMock }))
-
 const navigateFeature = vi.hoisted(() => {
   let supported: boolean | 'unknown' = 'unknown'
   return {
@@ -136,7 +132,6 @@ afterEach(() => {
   mounted = null
   loadAMapMock.mockReset()
   locationSource.current = null
-  openExternalUrlMock.mockReset()
   navigateFeature.supported = 'unknown'
   toastMock.showToast.mockReset()
   for (const mock of Object.values(apiMocks)) mock.mockReset()
@@ -1206,7 +1201,10 @@ describe('location page shared view', () => {
     clickAction(panelEl(), 'Navigate to them')
     await flush()
 
-    expect(openExternalUrlMock).toHaveBeenCalledWith(
+    const iframe = mounted?.host.querySelector<HTMLIFrameElement>(
+      'iframe[src*="uri.amap.com/navigation"]',
+    )
+    expect(iframe?.getAttribute('src')).toBe(
       'https://uri.amap.com/navigation?to=114.066800,22.630500&from=114.050000,22.660000&mode=car&policy=0&src=vois-webview&callnative=0',
     )
   })
@@ -1217,9 +1215,26 @@ describe('location page shared view', () => {
     clickAction(panelEl(), 'Navigate to them')
     await flush()
 
-    expect(openExternalUrlMock).toHaveBeenCalledWith(
+    const iframe = mounted?.host.querySelector<HTMLIFrameElement>(
+      'iframe[src*="uri.amap.com/navigation"]',
+    )
+    expect(iframe?.getAttribute('src')).toBe(
       'https://uri.amap.com/navigation?to=114.066800,22.630500&mode=car&policy=0&src=vois-webview&callnative=0',
     )
+  })
+
+  it('closes the AMap fallback overlay from its header back button', async () => {
+    await mountLocation({ url: SHARED_URL })
+
+    clickAction(panelEl(), 'Navigate to them')
+    await flush()
+
+    const overlay = mounted?.host.querySelector<HTMLElement>('div.fixed.inset-0.z-50')
+    expect(overlay?.querySelector('h1')?.textContent).toContain('Navigate to them')
+    overlay?.querySelector<HTMLButtonElement>('button[aria-label="Back"]')?.click()
+    await flush()
+
+    expect(mounted?.host.querySelector('iframe[src*="uri.amap.com/navigation"]')).toBeNull()
   })
 
   it('hides the fence warning in the shared view', async () => {

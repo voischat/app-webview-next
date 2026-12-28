@@ -12,6 +12,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import AmapNavigationFrame from '~/components/device/AmapNavigationFrame.vue'
 import FrequencySettingModal from '~/components/device/FrequencySettingModal.vue'
 import MapCanvas from '~/components/device/MapCanvas.vue'
 import MapPointPanel from '~/components/device/MapPointPanel.vue'
@@ -30,7 +31,6 @@ import { useToast } from '~/composables/useToast'
 import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceTrack } from '~/api/device'
-import { openExternalUrl } from '~/utils/external-navigation'
 import { FENCE_ALERT_SETTING } from '~/utils/frequency-setting'
 import { pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
@@ -329,6 +329,7 @@ const activeAddressPending = computed(() =>
 )
 
 const navigating = shallowRef(false)
+const amapFallbackUrl = shallowRef<string | null>(null)
 
 async function navigateToPoint(): Promise<void> {
   if (navigating.value) return
@@ -346,7 +347,7 @@ async function navigateToPoint(): Promise<void> {
       })
       if (result.ok) return
     }
-    openExternalUrl(buildAmapNavigationUrl(subject.point, myMarker.value))
+    amapFallbackUrl.value = buildAmapNavigationUrl(subject.point, myMarker.value)
   } finally {
     navigating.value = false
   }
@@ -525,6 +526,12 @@ function confirmDate(date: string): void {
       :device-id="deviceId"
       :config="FENCE_ALERT_SETTING"
       @cancel="settingOpen = false"
+    />
+
+    <AmapNavigationFrame
+      v-if="amapFallbackUrl !== null"
+      :url="amapFallbackUrl"
+      @close="amapFallbackUrl = null"
     />
   </div>
 </template>
