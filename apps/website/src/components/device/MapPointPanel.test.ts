@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vite-plus/test'
-import { createApp, h, type VNode } from 'vue'
+import { createApp, h, reactive, type VNode } from 'vue'
 import { createI18n } from 'vue-i18n'
 import MapPointPanel from './MapPointPanel.vue'
 
@@ -278,6 +278,67 @@ describe('MapPointPanel tabs', () => {
 
     expect(emits.select).toEqual(['device'])
     expect(document.activeElement?.id).toBe(tabs[1]?.id)
+  })
+
+  it('scrolls the tab strip only as far as the active tab needs', async () => {
+    const state = reactive({
+      tabs: [
+        { key: 'me', label: 'My location' },
+        { key: 'device', label: 'Device location' },
+        { key: 'fence', label: 'Fence location' },
+        { key: 'old', label: 'Fence location (old)' },
+      ],
+      active: 'fence',
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const app = createApp({
+      render: () =>
+        h(MapPointPanel, {
+          tabs: state.tabs,
+          active: state.active,
+          address: '',
+          addressPending: false,
+          rows: ROWS,
+        }),
+    })
+    app.use(createTestI18n())
+    app.mount(host)
+    active = { app, host }
+
+    const list = panelEl().querySelector<HTMLElement>('[role="tablist"]')
+    if (!list) throw new Error('tablist is missing')
+    const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+    const geometry = [
+      [0, 90],
+      [94, 90],
+      [188, 90],
+      [282, 120],
+    ] as const
+    tabs.forEach((tab, index) => {
+      Object.defineProperty(tab, 'offsetLeft', { value: geometry[index]?.[0], configurable: true })
+      Object.defineProperty(tab, 'offsetWidth', { value: geometry[index]?.[1], configurable: true })
+    })
+    Object.defineProperty(list, 'clientWidth', { value: 343, configurable: true })
+    let scrollLeft = 0
+    Object.defineProperty(list, 'scrollLeft', {
+      get: () => scrollLeft,
+      set: (value: number) => {
+        scrollLeft = value
+      },
+      configurable: true,
+    })
+    await flush()
+
+    expect(list.scrollLeft).toBe(0)
+
+    state.active = 'old'
+    await flush()
+    expect(list.scrollLeft).toBe(59)
+
+    state.active = 'me'
+    await flush()
+    expect(list.scrollLeft).toBe(0)
   })
 })
 
