@@ -126,7 +126,7 @@ function hasCalendarDay(value: string): boolean {
 }
 
 function calendarHeadingText(): string {
-  const heading = drawer()?.querySelectorAll('h2')[1]
+  const heading = drawer()?.querySelector<HTMLElement>('.cal-viewport h2')
   if (!heading) throw new Error('calendar heading is missing')
   return heading.textContent?.trim() ?? ''
 }
@@ -208,13 +208,15 @@ function braceBlock(style: string, start: number): string {
 }
 
 describe('TrackCalendarModal', () => {
-  it('opens as the standard map drawer with heading, grabber and footer', async () => {
+  it('opens as the standard map drawer with grabber and footer and no title heading', async () => {
     mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
     const sheet = drawer()
     expect(sheet).not.toBeNull()
-    expect(sheet?.querySelector('h2')?.textContent).toContain('Select date')
+    const headings = sheet?.querySelectorAll('h2') ?? []
+    expect(headings).toHaveLength(1)
+    expect(headings[0]?.textContent?.trim()).not.toBe('Select date')
     const grabber = sheet?.querySelector<HTMLButtonElement>('button[aria-expanded]')
     expect(grabber?.getAttribute('aria-expanded')).toBe('true')
     expect(sheetButton('Cancel')).not.toBeNull()
@@ -324,13 +326,16 @@ describe('TrackCalendarModal', () => {
     expect(drawer()?.classList.contains('base-drawer-collapsed')).toBe(false)
   })
 
-  it('sits above the other map drawers and caps its height', async () => {
+  it('sits above the other map drawers and lets the calendar set the sheet height', async () => {
     mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
-    const tokens = classTokens(drawer()!)
+    const sheet = drawer()
+    const tokens = classTokens(sheet!)
     expect(tokens).toContain('z-30')
-    expect(tokens).toContain('max-h-[70%]')
+    expect(tokens.some((token) => token.startsWith('max-h-'))).toBe(false)
+    expect(sheet?.querySelector('.track-calendar-scroll')).toBeNull()
+    expect(sheet?.querySelector('.overflow-y-auto')).toBeNull()
   })
 
   it('gates the month navigation hover fill to fine pointers and adds pressed feedback', async () => {
