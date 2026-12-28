@@ -19,3 +19,40 @@ jobs:
       # The website's vitest config carries the sdk mock wiring; the root run
       # cannot load it, so the website suite runs with its own config.
       - run: pnpm --filter website exec vp test
+
+  # Deploys the Tailscale preview (docs/engineering/tailscale-preview.md) from
+  # the self-hosted runner on vois-kvoon — the machine that serves the site, so
+  # no tailnet credentials live in GitHub. main pushes only; pull_request never
+  # reaches this runner.
+  deploy-tailscale:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check-and-test
+    runs-on: [self-hosted, vois-kvoon]
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-tailscale
+      cancel-in-progress: true
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v7
+      # The preview server reads C:\Users\a1176\.vois\.env through envDir, so no
+      # VITE_* secrets are needed here.
+      - name: Install dependencies
+        run: C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe install --frozen-lockfile --prefer-offline
+      - name: Build
+        run: C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe run website#build
+      # Zero-downtime swap: the keep-alive loop (web-preview.ps1) serves the old
+      # dist until the bounce below.
+      - name: Copy dist into the serve worktree
+        run: |
+          robocopy "apps\website\dist" "C:\Users\a1176\voischat\web-preview\apps\website\dist" /MIR /NJH /NJS /NP
+          if ($LASTEXITCODE -le 7) { exit 0 } else { exit $LASTEXITCODE }
+      - name: Refresh serve dependencies and bounce the preview
+        run: |
+          C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe install --frozen-lockfile --prefer-offline
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning::serve worktree install failed; restarting with previous deps" }
+          Get-NetTCPConnection -State Listen -LocalPort 4173 -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty OwningProcess -Unique |
+            ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
