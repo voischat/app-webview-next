@@ -58,7 +58,10 @@ watch(
     const list = tablist.value
     const tab = document.getElementById(tabId(props.active))
     if (!list || !tab) return
-    list.scrollLeft = Math.max(0, tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2)
+    const left = tab.offsetLeft
+    const right = left + tab.offsetWidth
+    if (left < list.scrollLeft) list.scrollLeft = left
+    else if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth
   },
   { immediate: true, flush: 'post' },
 )
