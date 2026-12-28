@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, useTemplateRef } from 'vue'
-import { uiScale } from '~/utils/ui-unit'
+import { DRAWER_PEEK, uiScale } from '~/utils/ui-unit'
 
 defineProps<{
   label: string
@@ -9,7 +9,6 @@ defineProps<{
 
 const collapsed = defineModel<boolean>('collapsed', { default: false })
 
-const PEEK_HEIGHT = 32
 const TAP_SLOP = 8
 const EXPAND_DRAG = 24
 const COLLAPSE_DRAG = 40
@@ -59,7 +58,7 @@ function onGrabberPointerDown(event: PointerEvent): void {
   element.setPointerCapture(event.pointerId)
   sheetHeight = element.getBoundingClientRect().height
   baseY =
-    presentationOffset(element) ?? (collapsed.value ? sheetHeight - PEEK_HEIGHT * uiScale() : 0)
+    presentationOffset(element) ?? (collapsed.value ? sheetHeight - DRAWER_PEEK * uiScale() : 0)
   startY = event.clientY
   dragDelta = 0
   moved = false
