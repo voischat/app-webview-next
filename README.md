@@ -6,7 +6,9 @@ VOIS app webview (Vue 3 + Vite+).
 
 [Live Preview](https://vois-app-webview-next.pages.dev)
 
-[Tailscale Preview](https://vois-kvoon.tail828f5b.ts.net:8443/) · [setup](docs/engineering/tailscale-preview.md)
+[Tailscale Preview](https://preview.tail828f5b.ts.net/) · [setup](docs/engineering/tailscale-preview.md)
+
+(Rename pending — until the 切换 runbook in setup runs on the Windows box, the working address is still https://vois-kvoon.tail828f5b.ts.net:8443/)
 
 [Docs](https://docs.vois-app-webview-next.workers.dev)
 

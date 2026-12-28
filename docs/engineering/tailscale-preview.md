@@ -1,8 +1,10 @@
 # Tailscale 预览站
 
-`main` 的构建产物由 vois-kvoon（Windows，大陆网络）上的 Vite preview 提供，经 Tailscale Serve 暴露给 tailnet：
+`main` 的构建产物由 vois-kvoon（Windows，大陆网络）上的 Vite preview 提供，经 Tailscale Serve 暴露给 tailnet。目标地址（主机名缩短 + 去掉端口）：
 
-https://vois-kvoon.tail828f5b.ts.net:8443/
+https://preview.tail828f5b.ts.net/
+
+**切换尚未执行**：机器上的改名与 serve 调整（见下方「切换 runbook」）还没跑。跑完之前唯一可用地址仍是旧地址 `https://vois-kvoon.tail828f5b.ts.net:8443/`；跑完之后旧主机名立即停止解析，书签要移到新地址。
 
 ## 为什么不用 Cloudflare Pages
 
@@ -19,17 +21,17 @@ Tailscale Serve 只对 tailnet 开放，没有开 Funnel：调试服务器会把
 
 | 项 | 值 |
 | --- | --- |
-| 主机 | vois-kvoon（`100.125.104.104`，MagicDNS `vois-kvoon.tail828f5b.ts.net`） |
+| 主机 | vois-kvoon（`100.125.104.104`；Windows 机器名不变，MagicDNS 改名后为 `preview.tail828f5b.ts.net`，见「切换 runbook」） |
 | 部署目录 | `C:\Users\a1176\voischat\web-preview`（worktree） |
 | 本地地址 | `http://127.0.0.1:4173` |
-| tailnet 地址 | `https://vois-kvoon.tail828f5b.ts.net:8443` → `http://127.0.0.1:4173` |
+| tailnet 地址 | 目标 `https://preview.tail828f5b.ts.net` → `http://127.0.0.1:4173`；runbook 跑完前为 `https://vois-kvoon.tail828f5b.ts.net:8443` |
 | 启动命令 | `vp preview --host 127.0.0.1 --port 4173 --strictPort --debug`（工作目录 `apps\website`） |
 | 循环启动脚本 | `C:\Users\a1176\.vois\web-preview.ps1`（每轮先看 4173 有没有监听，没有才启动；退出 3 秒后重试） |
 | 登录自启 | Startup 文件夹的 `vois-web-preview.cmd` 隐藏运行上面的 ps1 |
 | 日志 | `C:\Users\a1176\.vois\web-preview.log`（含 vite 解析后的配置，按本机日志对待） |
-| Tailscale 配置 | `tailscale serve --bg --https=8443 http://127.0.0.1:4173` |
+| Tailscale 配置 | 当前 `tailscale serve --bg --https=8443 http://127.0.0.1:4173`；目标映射见「切换 runbook」 |
 
-443 已被 magpie 网关占用，所以站点挂在 8443；Tailscale 的三个既有条目（443 / 7443 / 30215）不要动。
+443 上是 magpie 网关（tailscale serve 的 443 条目，2026-12-28 实测返回 401 JSON，证书也是本节点签发的），所以站点挂在 8443。切换 runbook 会把 443 条目改指预览——这是破坏性一步，执行前确认 tailnet 内无人依赖 magpie 的 tailnet 入口，并抄下原目标用于回滚。7443 与 30215 两个条目任何情况下都不要动。
 
 `schtasks /Create /SC ONLOGON` 在这台机器上非管理员会被拒绝（Access is denied），所以常驻依赖 Startup 文件夹。从 T3 会话里手动拉起循环时用 WMI 创建进程，避免进程随会话结束被杀：
 
@@ -37,9 +39,62 @@ Tailscale Serve 只对 tailnet 开放，没有开 Funnel：调试服务器会把
 Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\Users\a1176\.vois\web-preview.ps1"' }
 ```
 
+## 切换 runbook：preview.tail828f5b.ts.net（去掉端口）
+
+在 vois-kvoon 上用 PowerShell 粘贴执行（本节 commands 均未执行过，写成可直接粘贴的形式）。改名影响三条：旧主机名 `vois-kvoon.tail828f5b.ts.net` 在第 3 步后立即停止解析，先通知使用者再改名；GitHub runner `VOIS-KVOON` 与 `deploy-tailscale` 流水线不受影响（label 存在 runner 本地配置，与 tailscale 主机名无关）；节点 IP `100.125.104.104` 不变，serve 条目保留，证书按新名字重新签发（首次访问新名字会慢几秒）。
+
+第 0 步（仓库侧前置）：`apps/website/vite.config.ts` 的 `tailscaleServeHosts` 必须已包含 `preview.tail828f5b.ts.net` 且已合入 main——未合入时新 URL 会被 Vite 主机检查 403。截至本文该改动尚未入库，须先落 main 再跑本 runbook。
+
+```powershell
+# 1. 让 serve worktree 用上允许新主机名的配置（CI 只镜像 dist，不改 worktree 源码，所以要手动 git 更新）
+cd C:\Users\a1176\voischat\web-preview
+git fetch origin main
+git checkout --detach origin/main
+Get-NetTCPConnection -State Listen -LocalPort 4173 -ErrorAction SilentlyContinue |
+  Select-Object -ExpandProperty OwningProcess -Unique |
+  ForEach-Object { Stop-Process -Id $_ -Force }
+# keep-alive 循环 30s 内拉起新配置；确认旧地址仍 200：
+curl.exe -s -o NUL -w "%{http_code}`n" https://vois-kvoon.tail828f5b.ts.net:8443/
+
+# 2. 读取当前 serve 配置，把 443 条目的目标抄下来（回滚要用）
+tailscale serve status
+
+# 3. 改名 vois-kvoon → preview；旧主机名从此停止解析，书签移到新地址
+tailscale set --hostname=preview
+curl.exe -s -o NUL -w "%{http_code}`n" https://preview.tail828f5b.ts.net:8443/
+
+# 4. 【破坏性】443 条目从 magpie 网关改指预览；8443 保留不动作过渡回退
+tailscale serve --bg --https=443 http://127.0.0.1:4173
+
+# 5. 从另一台 tailnet 设备验证（不是这台 Windows）：
+# curl -s -o /dev/null -w '%{http_code}\n' https://preview.tail828f5b.ts.net/
+# curl -s -o /dev/null -w '%{http_code}\n' https://preview.tail828f5b.ts.net/__vois-bridge/access-token
+# 两条都应 200。不要把 token 内容打到终端或文档里。
+
+# 6. 新 URL 确认后移除 8443 过渡监听（off 只删这一个条目，其余条目不动）：
+tailscale serve --bg --https=8443 off
+```
+
+回滚（每条都可单独粘贴）：
+
+```powershell
+# 443 还给 magpie 网关：把第 2 步抄下的目标原样放回（同端口重设即覆盖该条目）
+tailscale serve --bg --https=443 <第 2 步抄下的目标>
+# 覆盖未生效就先 off 再设：
+# tailscale serve --bg --https=443 off
+
+# 恢复 8443 过渡监听：
+tailscale serve --bg --https=8443 http://127.0.0.1:4173
+
+# 改名回退（证书按旧名字重新签回，旧 URL 恢复解析）：
+tailscale set --hostname=vois-kvoon
+```
+
+不要使用 `tailscale serve reset`——它会清掉全部 serve 条目，包括 magpie 网关、7443 与 30215。
+
 ## 仓库侧要求
 
-`apps/website/vite.config.ts` 的 `server.allowedHosts` 与 `preview.allowedHosts` 列出 `tailscaleServeHosts`：`vois-kvoon.tail828f5b.ts.net` 和 `kais-mbp.tail828f5b.ts.net`。Vite 的主机检查会 403 掉 Tailscale Serve 转发来的 Host 头；只列精确主机名，不用 `.ts.net` 通配，避免其他 tailnet 的节点名绕过检查。
+`apps/website/vite.config.ts` 的 `server.allowedHosts` 与 `preview.allowedHosts` 列出 `tailscaleServeHosts`：目前是 `vois-kvoon.tail828f5b.ts.net` 和 `kais-mbp.tail828f5b.ts.net`，切换 runbook 第 1 步还要求其中已有 `preview.tail828f5b.ts.net`（截至本文尚未加入）。Vite 的主机检查会 403 掉 Tailscale Serve 转发来的 Host 头；只列精确主机名，不用 `.ts.net` 通配，避免其他 tailnet 的节点名绕过检查。
 
 ## 自动部署（CI runner）
 
@@ -78,9 +133,11 @@ vp run website#build
 
 ## 验证
 
+目标地址（runbook 跑完之前，把主机名换成 `https://vois-kvoon.tail828f5b.ts.net:8443`）：
+
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' https://vois-kvoon.tail828f5b.ts.net:8443/
-curl -s -o /dev/null -w '%{http_code}\n' https://vois-kvoon.tail828f5b.ts.net:8443/__vois-bridge/access-token
+curl -s -o /dev/null -w '%{http_code}\n' https://preview.tail828f5b.ts.net/
+curl -s -o /dev/null -w '%{http_code}\n' https://preview.tail828f5b.ts.net/__vois-bridge/access-token
 ```
 
 两条都应返回 200。不要把 token 内容打到终端或文档里。
