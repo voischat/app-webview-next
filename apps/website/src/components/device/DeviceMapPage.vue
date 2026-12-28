@@ -450,9 +450,7 @@ async function navigateToPoint(): Promise<void> {
   }
 }
 
-const fenceEditing = computed(
-  () => editor.editing.value && !sharedView.value && (activeIsFence.value || activeIsOld.value),
-)
+const fenceEditing = computed(() => editor.editing.value && !sharedView.value)
 
 function reveal(next: PanelSelection): void {
   const wasCollapsed = collapsed.value
