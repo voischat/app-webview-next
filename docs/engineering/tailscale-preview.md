@@ -41,9 +41,19 @@ Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ Comma
 
 `apps/website/vite.config.ts` 的 `server.allowedHosts` 与 `preview.allowedHosts` 列出 `tailscaleServeHosts`：`vois-kvoon.tail828f5b.ts.net` 和 `kais-mbp.tail828f5b.ts.net`。Vite 的主机检查会 403 掉 Tailscale Serve 转发来的 Host 头；只列精确主机名，不用 `.ts.net` 通配，避免其他 tailnet 的节点名绕过检查。
 
-## 更新
+## 自动部署
 
-在 vois-kvoon 上：
+循环脚本（`web-preview.ps1`，每 30s 一轮）在站点健康时检查 `origin/main`：HEAD 落后就自动 detach 到 `origin/main` → `vp install` → `vp build --outDir dist-next`（构建期间旧 `dist` 继续服务）→ 成功后 `dist-next` 原子换名为 `dist` 并重启 4173 上的 preview（换名瞬间之外不停机）。构建失败保留旧 `dist` 继续服务，只写日志；`git fetch` 失败同样只记日志、下次再试。自动部署不等 CI——与之前 Cloudflare Pages 的 Git 集成语义一致，CI 只是并行信号。
+
+手动触发一次部署（先停旧 loop 进程，避免两个脚本同时跑 git/构建）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\a1176\.vois\web-preview.ps1 -DeployNow
+```
+
+## 手动更新
+
+先停 loop 进程（`Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'web-preview\.ps1' }` 找到后 Stop-Process），再：
 
 ```powershell
 cd C:\Users\a1176\voischat\web-preview
@@ -52,7 +62,7 @@ git checkout --detach origin/main
 vp run website#build
 ```
 
-`vp preview` 每次请求都从 `dist` 读文件，构建完刷新页面即可，不用重启服务。部署 worktree 现在停在 `deploy/web-preview` 分支并带一个 `allowedHosts` 补丁提交；补丁合并进 `main` 后用上面的 `git checkout --detach origin/main` 切回主线即可。
+`vp preview` 每次请求都从 `dist` 读文件，构建完刷新页面即可，不用重启服务。改完 loop 脚本或手动操作后，用上面「自动部署」前的 `Invoke-CimMethod` 命令把循环拉起。
 
 ## 验证
 
