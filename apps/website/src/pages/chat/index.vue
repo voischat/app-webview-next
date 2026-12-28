@@ -12,6 +12,7 @@ import BaseModal from '~/components/BaseModal.vue'
 import ChatSessionRow from '~/components/chat/ChatSessionRow.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import SwipeActionsRow, { type SwipeAction } from '~/components/SwipeActionsRow.vue'
 import { useListReveal } from '~/composables/useListReveal'
 import { useToast } from '~/composables/useToast'
 import { formatChatListTime } from '~/weila/chat-time'
@@ -40,7 +41,19 @@ function unreadCount(session: WL_IDbSession): number {
   return Math.max(0, lastMsgId - session.readMsgId)
 }
 
-const rows = computed(() =>
+interface SessionRow {
+  session: WL_IDbSession
+  key: string
+  name: string
+  avatar: string
+  preview: string
+  time: string
+  unread: number
+  invalid: boolean
+  deleting: boolean
+}
+
+const rows = computed<SessionRow[]>(() =>
   sessions.value.map((session) => {
     const described = describeSession({ session, t: weila.t })
     return {
@@ -92,6 +105,18 @@ function openSession(session: WL_IDbSession): void {
   })
 }
 
+function sessionActions(row: SessionRow): SwipeAction[] {
+  return [
+    {
+      icon: 'i-ph-trash-simple',
+      label: t('chat.deleteSession'),
+      tone: 'danger',
+      disabled: row.deleting,
+      onSelect: () => requestDelete(row.session),
+    },
+  ]
+}
+
 function requestDelete(session: WL_IDbSession): void {
   deleteTarget.value = session
 }
@@ -140,20 +165,19 @@ async function confirmDelete(): Promise<void> {
         @retry="refresh()"
       >
         <ul class="space-y-1" :class="{ 'list-reveal': revealing }">
-          <ChatSessionRow
-            v-for="(row, index) in rows"
-            :key="row.key"
-            :style="revealStyle(index)"
-            :name="row.name"
-            :avatar="row.avatar"
-            :preview="row.preview"
-            :time="row.time"
-            :unread="row.unread"
-            :invalid="row.invalid"
-            :deleting="row.deleting"
-            @click="openSession(row.session)"
-            @delete="requestDelete(row.session)"
-          />
+          <li v-for="(row, index) in rows" :key="row.key" :style="revealStyle(index)">
+            <SwipeActionsRow :actions="sessionActions(row)">
+              <ChatSessionRow
+                :name="row.name"
+                :avatar="row.avatar"
+                :preview="row.preview"
+                :time="row.time"
+                :unread="row.unread"
+                :invalid="row.invalid"
+                @click="openSession(row.session)"
+              />
+            </SwipeActionsRow>
+          </li>
         </ul>
       </QueryState>
     </main>

@@ -41,6 +41,7 @@ const state = vi.hoisted(() => {
       userType: 0,
       created: 0,
     }),
+    weila_deleteSession: vi.fn(async () => true),
     weila_onEvent: (callback: (eventId: number) => void) => {
       eventCallbacks.add(callback)
     },
@@ -157,21 +158,32 @@ describe('chat index page', () => {
     expect(items[0]?.style.getPropertyValue('--reveal-delay')).toBe('0ms')
   })
 
-  it('opens the delete confirm dialog from the visible row delete button', async () => {
+  it('opens the delete confirm dialog from the swipe action and deletes on confirm', async () => {
     state.session.sessionAvatar = ''
 
     const host = await mountIndex()
 
-    const deleteButtons = host.querySelectorAll<HTMLButtonElement>('ul li button:last-child')
-    expect(deleteButtons).toHaveLength(1)
-    expect(deleteButtons[0]?.getAttribute('aria-label')).toBe('Delete conversation')
+    const swipeButtons = host.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label="Delete conversation"]',
+    )
+    expect(swipeButtons).toHaveLength(1)
 
-    deleteButtons[0]?.click()
+    swipeButtons[0]?.click()
     await settle()
 
-    const dialog = document.body.querySelector('[role="dialog"]')
+    const dialog = document.body.querySelector<HTMLElement>('[role="dialog"]')
     expect(dialog).not.toBeNull()
     expect(dialog?.textContent).toContain('Delete session')
     expect(dialog?.textContent).toContain('Watch')
+
+    const confirmButton = [
+      ...(dialog?.querySelectorAll<HTMLButtonElement>('footer button') ?? []),
+    ].find((item) => item.textContent?.trim() !== 'Cancel')
+    confirmButton?.click()
+    await settle()
+    await settle()
+
+    expect(state.core.weila_deleteSession).toHaveBeenCalledWith('9001', 1)
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
   })
 })
