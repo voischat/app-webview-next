@@ -43,6 +43,7 @@ const schema = computed(() =>
   object({
     index: pipe(number(), minValue(0), maxValue(items.value.length - 1)),
     content: descriptionSchema({
+      required: t('validation.required'),
       tooLong: t('validation.descriptionTooLong', { max: MAX_DESCRIPTION_LENGTH }),
     }),
   }),

@@ -54,6 +54,13 @@ function submitForm(page: MountedPage): void {
   form.dispatchEvent(new Event('submit', { cancelable: true }))
 }
 
+async function fillContent(page: MountedPage, value: string): Promise<void> {
+  const textarea = first<HTMLTextAreaElement>(page.host, 'textarea')
+  textarea.value = value
+  textarea.dispatchEvent(new Event('input'))
+  await flush()
+}
+
 function chipRows(page: MountedPage): HTMLButtonElement[][] {
   return [...page.host.querySelectorAll<HTMLDivElement>('form .space-y-3 > div')].map((row) => [
     ...row.querySelectorAll<HTMLButtonElement>('button'),
@@ -120,9 +127,46 @@ describe('CategoryReportForm', () => {
     expect(weilaFetch).not.toHaveBeenCalled()
   })
 
+  it('blocks an empty submit and shows the required error under the textarea', async () => {
+    const page = await mountFeedback()
+
+    const textarea = first<HTMLTextAreaElement>(page.host, 'textarea')
+    textarea.dispatchEvent(new Event('blur'))
+    await flush()
+    const section = page.host.querySelectorAll('section')[1]
+    expect(section?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Please fill in this field.',
+    )
+
+    submitForm(page)
+    await flush()
+
+    expect(section?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Please fill in this field.',
+    )
+    expect(weilaFetch).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+  })
+
+  it('blocks a whitespace-only submit the same way', async () => {
+    const page = await mountFeedback()
+    await fillContent(page, '   \n\t ')
+
+    submitForm(page)
+    await flush()
+
+    const section = page.host.querySelectorAll('section')[1]
+    expect(section?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Please fill in this field.',
+    )
+    expect(weilaFetch).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+  })
+
   it('maps a raw fetch failure to the localized network message in the footer', async () => {
     weilaFetch.mockRejectedValue(new TypeError('Failed to fetch'))
     const page = await mountFeedback()
+    await fillContent(page, 'A problem')
 
     submitForm(page)
     await flush()
@@ -136,6 +180,7 @@ describe('CategoryReportForm', () => {
   it('keeps the Weila API error message in the footer', async () => {
     weilaFetch.mockRejectedValue(new WeilaApiError(5, 'too many', 'Too many feedback submissions'))
     const page = await mountFeedback()
+    await fillContent(page, 'A problem')
 
     submitForm(page)
     await flush()

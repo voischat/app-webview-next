@@ -41,6 +41,14 @@ function submitForm(page: MountedPage): void {
   form.dispatchEvent(new Event('submit', { cancelable: true }))
 }
 
+async function fillRemark(page: MountedPage, value: string): Promise<void> {
+  const textarea = page.host.querySelector('textarea')
+  if (!textarea) throw new Error('textarea is missing')
+  textarea.value = value
+  textarea.dispatchEvent(new Event('input'))
+  await flush()
+}
+
 describe('ReportTargetForm submit errors', () => {
   it('renders the invalid-id alert in the fixed footer and keeps the form flow stable', async () => {
     installJsdomStubs()
@@ -69,16 +77,55 @@ describe('ReportTargetForm submit errors', () => {
   it('keeps the success ResultModal on a successful submit', async () => {
     weilaFetch.mockResolvedValue({ errmsg: '' })
     const page = await mountReportForm('/report/user?id=42')
+    await fillRemark(page, 'Report content')
 
     submitForm(page)
     await flush()
 
     expect(weilaFetch).toHaveBeenCalledWith(
       '/v2/feedback/report-user',
-      expect.objectContaining({ body: { id: 42, type: expect.any(String), content: '' } }),
+      expect.objectContaining({
+        body: { id: 42, type: expect.any(String), content: 'Report content' },
+      }),
     )
     expect(page.host.querySelector('[role="alert"]')).toBeNull()
     expect(document.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
+  })
+
+  it('blocks an empty submit and shows the required error under the remark textarea', async () => {
+    const page = await mountReportForm('/report/user?id=42')
+
+    const textarea = page.host.querySelector('textarea')
+    textarea?.dispatchEvent(new Event('blur'))
+    await flush()
+    expect(textarea?.nextElementSibling?.querySelector('[role="alert"]')?.textContent).toContain(
+      '此项不能为空。',
+    )
+
+    submitForm(page)
+    await flush()
+
+    expect(textarea?.nextElementSibling?.querySelector('[role="alert"]')?.textContent).toContain(
+      '此项不能为空。',
+    )
+    expect(page.host.querySelector('footer [role="alert"]')).toBeNull()
+    expect(weilaFetch).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+  })
+
+  it('blocks a whitespace-only submit the same way', async () => {
+    const page = await mountReportForm('/report/user?id=42')
+    await fillRemark(page, '   \n\t ')
+
+    submitForm(page)
+    await flush()
+
+    const textarea = page.host.querySelector('textarea')
+    expect(textarea?.nextElementSibling?.querySelector('[role="alert"]')?.textContent).toContain(
+      '此项不能为空。',
+    )
+    expect(weilaFetch).not.toHaveBeenCalled()
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
   })
 
   it('renders the 18px input-field size on the remark textarea', async () => {
@@ -92,6 +139,7 @@ describe('ReportTargetForm submit errors', () => {
   it('maps a raw fetch failure to the localized network message in the footer', async () => {
     weilaFetch.mockRejectedValue(new TypeError('Failed to fetch'))
     const page = await mountReportForm('/report/user?id=42')
+    await fillRemark(page, 'Report content')
 
     submitForm(page)
     await flush()
@@ -104,6 +152,7 @@ describe('ReportTargetForm submit errors', () => {
   it('keeps the Weila API error message in the footer', async () => {
     weilaFetch.mockRejectedValue(new WeilaApiError(5, 'too frequent', '举报太频繁'))
     const page = await mountReportForm('/report/user?id=42')
+    await fillRemark(page, 'Report content')
 
     submitForm(page)
     await flush()
