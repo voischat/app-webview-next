@@ -14,6 +14,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
+import AmapNavigationFrame from '~/components/device/AmapNavigationFrame.vue'
 import FenceTabContent from '~/components/device/FenceTabContent.vue'
 import FrequencySettingModal from '~/components/device/FrequencySettingModal.vue'
 import MapCanvas from '~/components/device/MapCanvas.vue'
@@ -32,7 +33,6 @@ import { useToast } from '~/composables/useToast'
 import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceFenceAlertMode, type Frequency } from '~/api/device'
-import { openExternalUrl } from '~/utils/external-navigation'
 import { FENCE_ALERT_SETTING } from '~/utils/frequency-setting'
 import { circleFocus, pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
@@ -427,6 +427,7 @@ const activeRows = computed(() => {
 })
 
 const navigating = shallowRef(false)
+const amapFallbackUrl = shallowRef<string | null>(null)
 
 async function navigateToPoint(): Promise<void> {
   if (navigating.value) return
@@ -444,7 +445,7 @@ async function navigateToPoint(): Promise<void> {
       })
       if (result.ok) return
     }
-    openExternalUrl(buildAmapNavigationUrl(subject.point, myMarker.value))
+    amapFallbackUrl.value = buildAmapNavigationUrl(subject.point, myMarker.value)
   } finally {
     navigating.value = false
   }
@@ -540,7 +541,7 @@ async function navigateToFence(): Promise<void> {
       })
       if (result.ok) return
     }
-    openExternalUrl(buildAmapNavigationUrl(point, myMarker.value))
+    amapFallbackUrl.value = buildAmapNavigationUrl(point, myMarker.value)
   } finally {
     navigating.value = false
   }
@@ -730,5 +731,11 @@ function confirmAddFence(): void {
       <p>{{ t('device.fenceDeleteConfirm') }}</p>
       <FormFieldError :message="editor.removeError.value" />
     </BaseModal>
+
+    <AmapNavigationFrame
+      v-if="amapFallbackUrl !== null"
+      :url="amapFallbackUrl"
+      @close="amapFallbackUrl = null"
+    />
   </div>
 </template>
