@@ -361,13 +361,40 @@ describe('fence editor location wiring', () => {
     expect(
       [...(tabpanel?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim()),
     ).toEqual([
-      'Fence alert settingsHigh-frequency alerts (battery drain)',
+      'Fence reporting settingsHigh-frequency alerts (battery drain)',
       'Edit',
       'Navigate to them',
     ])
     expect(drawerButton(tabpanel, 'Save')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Delete fence')).toBeUndefined()
     expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
+  })
+
+  it('hides the track settings rail tool and opens the alert modal from the edit state', async () => {
+    await mountFence({
+      fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
+    })
+
+    drawerRegion()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+    await flush()
+    expect(mounted?.host.querySelector('button[aria-label="Track reporting settings"]')).toBeNull()
+
+    await enterEdit()
+
+    const row = [...(fenceTabpanel()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.includes('Fence reporting settings'),
+    )
+    expect(row?.textContent).toContain('High-frequency alerts (battery drain)')
+    row?.click()
+    await flush()
+    await flush()
+
+    const group = [...document.body.querySelectorAll<HTMLElement>('[role="radiogroup"]')].find(
+      (element) => element.getAttribute('aria-label') === 'Fence reporting settings',
+    )
+    expect(group).toBeDefined()
+    expect(apiMocks.getDeviceFenceAlertMode).toHaveBeenCalledWith(1848581)
+    expect(apiMocks.getDeviceTrackMode).not.toHaveBeenCalled()
   })
 
   it('switches the drawer between the fence and my location tabs', async () => {

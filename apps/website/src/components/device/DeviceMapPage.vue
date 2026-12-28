@@ -15,7 +15,7 @@ import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
 import FenceTabContent from '~/components/device/FenceTabContent.vue'
-import FrequencySettingPanel from '~/components/device/FrequencySettingPanel.vue'
+import FrequencySettingModal from '~/components/device/FrequencySettingModal.vue'
 import MapCanvas from '~/components/device/MapCanvas.vue'
 import MapPointPanel from '~/components/device/MapPointPanel.vue'
 import MapRailButton from '~/components/device/MapRailButton.vue'
@@ -33,7 +33,7 @@ import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceFenceAlertMode, type Frequency } from '~/api/device'
 import { openExternalUrl } from '~/utils/external-navigation'
-import { FENCE_ALERT_SETTING } from '~/utils/frequency-setting'
+import { FENCE_ALERT_SETTING, TRACK_FREQUENCY_SETTING } from '~/utils/frequency-setting'
 import { circleFocus, pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/geo/shared-points'
@@ -119,6 +119,8 @@ const alertSettingOpen = shallowRef(false)
 function openAlertSetting(): void {
   alertSettingOpen.value = true
 }
+
+const trackSettingOpen = shallowRef(false)
 
 const realtime = useRealtimeLocation({
   source: createPageLocationSource({ lng: 114.0668, lat: 22.6305 }),
@@ -675,11 +677,12 @@ function confirmAddFence(): void {
               @click="openFence"
             />
             <MapRailButton
-              v-if="deviceId != null"
+              v-if="deviceId != null && !fenceEntry"
               icon="i-ph-sliders-horizontal"
               :label="t('device.trackSettingShort')"
               :aria-label="t('device.trackSetting')"
-              :to="`/devices/${deviceId}/track-setting`"
+              aria-haspopup="dialog"
+              @click="trackSettingOpen = true"
             />
           </template>
         </div>
@@ -697,24 +700,19 @@ function confirmAddFence(): void {
       </QueryState>
     </main>
 
-    <BaseModal
+    <FrequencySettingModal
       v-if="alertSettingOpen"
-      :title="t('device.fenceAlertSetting')"
+      :device-id="deviceId"
+      :config="FENCE_ALERT_SETTING"
       @cancel="alertSettingOpen = false"
-    >
-      <FrequencySettingPanel :device-id="deviceId" :config="FENCE_ALERT_SETTING" />
-      <template #footer>
-        <div class="flex">
-          <button
-            type="button"
-            class="modal-action bg-surface-field text-text-primary focus-visible:ring-2 focus-visible:ring-primary/40"
-            @click="alertSettingOpen = false"
-          >
-            {{ t('modal.cancel') }}
-          </button>
-        </div>
-      </template>
-    </BaseModal>
+    />
+
+    <FrequencySettingModal
+      v-if="trackSettingOpen"
+      :device-id="deviceId"
+      :config="TRACK_FREQUENCY_SETTING"
+      @cancel="trackSettingOpen = false"
+    />
 
     <BaseModal
       v-if="addConfirmation"

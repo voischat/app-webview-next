@@ -321,7 +321,7 @@
     "fenceOldLocation": "Fence location (old)",
     "coordinateTypes": "Coordinate types",
     "mapUnavailable": "The map could not be loaded. Check the network or map configuration.",
-    "fenceAlertSetting": "Fence alert settings",
+    "fenceAlertSetting": "Fence reporting settings",
     "fenceAlertOff": "Off",
     "fenceAlertLow": "Low-frequency alerts",
     "fenceAlertMid": "Medium-frequency alerts",

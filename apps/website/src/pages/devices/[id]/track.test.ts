@@ -227,6 +227,7 @@ async function mountTrack(
   }
   apiMocks.getRecentTrackPoint.mockResolvedValue(options.fallbackFix ?? null)
   apiMocks.getDeviceTrackMode.mockResolvedValue('high')
+  apiMocks.getDeviceFenceAlertMode.mockResolvedValue('low')
   locationSource.current = options.source ?? createFakeLocationSource(FIX)
   mounted = await mountPage(TrackPage, {
     path: '/devices/:id/track',
@@ -580,6 +581,11 @@ describe('track page date pill', () => {
     const pill = datePill()
     expect(pill).not.toBeNull()
     expect(pill?.textContent?.trim()).toBe('Select date')
+    const tokens = (pill?.getAttribute('class') ?? '').split(/\s+/)
+    expect(tokens).toContain('bg-danger')
+    expect(tokens).toContain('text-danger-text')
+    expect(tokens).not.toContain('bg-white')
+    expect(tokens).not.toContain('text-black')
     expect(pill?.querySelector('.i-ph-calendar-blank')).not.toBeNull()
     expect(mounted?.host.querySelector('header button[aria-label="Select date"]')).toBeNull()
     expect(mounted?.host.querySelector('p.bottom-6')).toBeNull()
@@ -625,6 +631,11 @@ describe('track page date pill', () => {
     expect(datePill()?.textContent?.trim()).toBe(
       `${now.getMonth() + 1}/${now.getDate()}/${now.getFullYear()}`,
     )
+    const chosenTokens = (datePill()?.getAttribute('class') ?? '').split(/\s+/)
+    expect(chosenTokens).toContain('bg-white')
+    expect(chosenTokens).toContain('text-black')
+    expect(chosenTokens).not.toContain('bg-danger')
+    expect(chosenTokens).not.toContain('text-danger-text')
     expect(
       mounted?.host
         .querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
@@ -664,12 +675,12 @@ describe('track page date pill', () => {
 })
 
 describe('track page rail settings', () => {
-  it('opens the settings modal in place without navigating', async () => {
+  it('opens the fence reporting modal in place without navigating', async () => {
     await mountTrack()
-    expect(dialogWithTitle('Track reporting settings')).toBeNull()
+    expect(dialogWithTitle('Fence reporting settings')).toBeNull()
 
     const button = mounted?.host.querySelector<HTMLButtonElement>(
-      'button[aria-label="Track reporting settings"]',
+      'button[aria-label="Fence reporting settings"]',
     )
     expect(button).not.toBeNull()
     expect(button?.getAttribute('aria-haspopup')).toBe('dialog')
@@ -678,34 +689,35 @@ describe('track page rail settings', () => {
     await flush()
 
     expect(mounted?.router.currentRoute.value.path).toBe('/devices/1848581/track')
-    const dialog = dialogWithTitle('Track reporting settings')
+    const dialog = dialogWithTitle('Fence reporting settings')
     expect(dialog).not.toBeNull()
     expect(dialog?.querySelector('[role="radiogroup"]')).not.toBeNull()
-    expect(apiMocks.getDeviceTrackMode).toHaveBeenCalledWith(1848581)
+    expect(apiMocks.getDeviceFenceAlertMode).toHaveBeenCalledWith(1848581)
+    expect(apiMocks.getDeviceTrackMode).not.toHaveBeenCalled()
   })
 
   it('closes from the cancel button and mounts a fresh modal when reopened', async () => {
     await mountTrack()
 
     mounted?.host
-      .querySelector<HTMLButtonElement>('button[aria-label="Track reporting settings"]')
+      .querySelector<HTMLButtonElement>('button[aria-label="Fence reporting settings"]')
       ?.click()
     await flush()
     await flush()
-    expect(apiMocks.getDeviceTrackMode).toHaveBeenCalledTimes(1)
+    expect(apiMocks.getDeviceFenceAlertMode).toHaveBeenCalledTimes(1)
 
-    await cancelDialog('Track reporting settings')
-    expect(dialogWithTitle('Track reporting settings')).toBeNull()
+    await cancelDialog('Fence reporting settings')
+    expect(dialogWithTitle('Fence reporting settings')).toBeNull()
 
     mounted?.host
-      .querySelector<HTMLButtonElement>('button[aria-label="Track reporting settings"]')
+      .querySelector<HTMLButtonElement>('button[aria-label="Fence reporting settings"]')
       ?.click()
     await flush()
     await flush()
 
-    expect(dialogWithTitle('Track reporting settings')).not.toBeNull()
+    expect(dialogWithTitle('Fence reporting settings')).not.toBeNull()
     expect(
-      dialogWithTitle('Track reporting settings')?.querySelector('[role="radiogroup"]'),
+      dialogWithTitle('Fence reporting settings')?.querySelector('[role="radiogroup"]'),
     ).not.toBeNull()
   })
 })
