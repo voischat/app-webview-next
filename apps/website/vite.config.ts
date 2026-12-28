@@ -46,7 +46,11 @@ function downlevelChunks(target: string): Plugin {
 
 const voisConfigDir = join(homedir(), '.vois')
 
-const tailscaleServeHosts = ['vois-kvoon.tail828f5b.ts.net', 'kais-mbp.tail828f5b.ts.net']
+const tailscaleServeHosts = [
+  'vois-kvoon.tail828f5b.ts.net',
+  'kais-mbp.tail828f5b.ts.net',
+  'preview.tail828f5b.ts.net',
+]
 
 export default defineConfig(async ({ isPreview, command, mode }) => {
   const env = loadEnv(mode, voisConfigDir, 'VITE_')

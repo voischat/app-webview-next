@@ -43,7 +43,7 @@ Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ Comma
 
 在 vois-kvoon 上用 PowerShell 粘贴执行（本节 commands 均未执行过，写成可直接粘贴的形式）。改名影响三条：旧主机名 `vois-kvoon.tail828f5b.ts.net` 在第 3 步后立即停止解析，先通知使用者再改名；GitHub runner `VOIS-KVOON` 与 `deploy-tailscale` 流水线不受影响（label 存在 runner 本地配置，与 tailscale 主机名无关）；节点 IP `100.125.104.104` 不变，serve 条目保留，证书按新名字重新签发（首次访问新名字会慢几秒）。
 
-第 0 步（仓库侧前置）：`apps/website/vite.config.ts` 的 `tailscaleServeHosts` 必须已包含 `preview.tail828f5b.ts.net` 且已合入 main——未合入时新 URL 会被 Vite 主机检查 403。截至本文该改动尚未入库，须先落 main 再跑本 runbook。
+第 0 步（仓库侧前置）：`apps/website/vite.config.ts` 的 `tailscaleServeHosts` 必须已包含 `preview.tail828f5b.ts.net` 且已合入 main——未合入时新 URL 会被 Vite 主机检查 403。本 lane 已加入该名单（随本 lane 合入 main 后生效），serve worktree 在第 1 步 git 更新到携带名单的 main 即可用。
 
 ```powershell
 # 1. 让 serve worktree 用上允许新主机名的配置（CI 只镜像 dist，不改 worktree 源码，所以要手动 git 更新）
@@ -94,7 +94,7 @@ tailscale set --hostname=vois-kvoon
 
 ## 仓库侧要求
 
-`apps/website/vite.config.ts` 的 `server.allowedHosts` 与 `preview.allowedHosts` 列出 `tailscaleServeHosts`：目前是 `vois-kvoon.tail828f5b.ts.net` 和 `kais-mbp.tail828f5b.ts.net`，切换 runbook 第 1 步还要求其中已有 `preview.tail828f5b.ts.net`（截至本文尚未加入）。Vite 的主机检查会 403 掉 Tailscale Serve 转发来的 Host 头；只列精确主机名，不用 `.ts.net` 通配，避免其他 tailnet 的节点名绕过检查。
+`apps/website/vite.config.ts` 的 `server.allowedHosts` 与 `preview.allowedHosts` 列出 `tailscaleServeHosts`：目前是 `vois-kvoon.tail828f5b.ts.net`、`kais-mbp.tail828f5b.ts.net` 和 `preview.tail828f5b.ts.net`（最后一个为本 lane 为改名 runbook 加入）。Vite 的主机检查会 403 掉 Tailscale Serve 转发来的 Host 头；只列精确主机名，不用 `.ts.net` 通配，避免其他 tailnet 的节点名绕过检查。
 
 ## 自动部署（CI runner）
 
