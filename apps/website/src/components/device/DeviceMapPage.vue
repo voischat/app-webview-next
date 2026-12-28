@@ -33,7 +33,7 @@ import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceFenceAlertMode, type Frequency } from '~/api/device'
 import { openExternalUrl } from '~/utils/external-navigation'
-import { FENCE_ALERT_SETTING, TRACK_FREQUENCY_SETTING } from '~/utils/frequency-setting'
+import { FENCE_ALERT_SETTING } from '~/utils/frequency-setting'
 import { circleFocus, pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { buildAmapNavigationUrl, parseSharedPoints } from '~/utils/geo/shared-points'
@@ -118,8 +118,6 @@ const alertSettingOpen = shallowRef(false)
 function openAlertSetting(): void {
   alertSettingOpen.value = true
 }
-
-const trackSettingOpen = shallowRef(false)
 
 const realtime = useRealtimeLocation({
   source: createPageLocationSource({ lng: 114.0668, lat: 22.6305 }),
@@ -679,9 +677,9 @@ function confirmAddFence(): void {
               v-if="deviceId != null && !fenceEntry"
               icon="i-ph-sliders-horizontal"
               :label="t('device.trackSettingShort')"
-              :aria-label="t('device.trackSetting')"
+              :aria-label="t('device.fenceAlertSetting')"
               aria-haspopup="dialog"
-              @click="trackSettingOpen = true"
+              @click="openAlertSetting"
             />
           </template>
         </div>
@@ -704,13 +702,6 @@ function confirmAddFence(): void {
       :device-id="deviceId"
       :config="FENCE_ALERT_SETTING"
       @cancel="alertSettingOpen = false"
-    />
-
-    <FrequencySettingModal
-      v-if="trackSettingOpen"
-      :device-id="deviceId"
-      :config="TRACK_FREQUENCY_SETTING"
-      @cancel="trackSettingOpen = false"
     />
 
     <BaseModal
