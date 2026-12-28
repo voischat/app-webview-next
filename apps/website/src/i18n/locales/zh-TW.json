@@ -321,7 +321,7 @@
     "fenceOldLocation": "圍欄位置（舊）",
     "coordinateTypes": "座標類型",
     "mapUnavailable": "地圖暫時無法載入，請檢查網路或地圖設定。",
-    "fenceAlertSetting": "圍欄告警設定",
+    "fenceAlertSetting": "圍欄上報設定",
     "fenceAlertOff": "關閉",
     "fenceAlertLow": "低頻告警",
     "fenceAlertMid": "中頻告警",

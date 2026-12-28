@@ -321,7 +321,7 @@
     "fenceOldLocation": "围栏位置（旧）",
     "coordinateTypes": "坐标类型",
     "mapUnavailable": "地图暂时无法加载，请检查网络或地图配置。",
-    "fenceAlertSetting": "围栏告警设置",
+    "fenceAlertSetting": "围栏上报设置",
     "fenceAlertOff": "关闭",
     "fenceAlertLow": "低频告警",
     "fenceAlertMid": "中频告警",

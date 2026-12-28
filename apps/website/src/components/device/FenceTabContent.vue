@@ -97,6 +97,19 @@ watch(
     </label>
     <FormFieldError :message="editor.errors.value.name || editor.submitError.value" />
 
+    <button
+      v-if="canEdit"
+      type="button"
+      class="press mt-3 min-h-12 flex w-full items-center justify-between rounded-standard bg-surface-muted px-4 text-left"
+      @click="emit('alertSetting')"
+    >
+      <span class="text-2nd-body">{{ t('device.fenceAlertSetting') }}</span>
+      <span class="flex items-center text-2nd-body text-text-secondary">
+        {{ alertMode ? t(FENCE_ALERT_LABELS[alertMode]) : '' }}
+        <span class="i-ph-caret-right ml-1" aria-hidden="true" />
+      </span>
+    </button>
+
     <div v-if="editor.fence.value || editor.pending.value" class="mt-3 flex space-x-3">
       <button
         type="button"

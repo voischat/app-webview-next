@@ -494,13 +494,6 @@ function onCropFailed(): void {
                 <span>{{ t('device.trackRecords') }}</span>
                 <span class="row-chevron" aria-hidden="true" />
               </RouterLink>
-              <RouterLink
-                :to="`/devices/${deviceId}/track-setting`"
-                class="min-h-14 w-full panel-row text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
-              >
-                <span>{{ t('device.trackSetting') }}</span>
-                <span class="row-chevron" aria-hidden="true" />
-              </RouterLink>
             </template>
             <RouterLink
               v-if="device.reminderSupport"

@@ -60,7 +60,7 @@ const settings = [
       'Medium-frequency alerts',
       'High-frequency alerts (battery drain)',
     ] as const,
-    ariaLabel: 'Fence alert settings',
+    ariaLabel: 'Fence reporting settings',
     updatedToast: 'Fence alert frequency updated.',
     load: apiMocks.getDeviceFenceAlertMode,
     save: apiMocks.setDeviceFenceAlertMode,

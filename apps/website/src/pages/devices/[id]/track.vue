@@ -12,12 +12,12 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import FrequencySettingModal from '~/components/device/FrequencySettingModal.vue'
 import MapCanvas from '~/components/device/MapCanvas.vue'
 import MapPointPanel from '~/components/device/MapPointPanel.vue'
 import MapRailButton from '~/components/device/MapRailButton.vue'
 import TrackCalendarModal from '~/components/device/TrackCalendarModal.vue'
 import TrackPointDrawer from '~/components/device/TrackPointDrawer.vue'
-import TrackSettingModal from '~/components/device/TrackSettingModal.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
@@ -31,6 +31,7 @@ import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { navigateTo } from '~/bridge/navigation-bridge'
 import { getDeviceDetail, getDeviceTrack } from '~/api/device'
 import { openExternalUrl } from '~/utils/external-navigation'
+import { FENCE_ALERT_SETTING } from '~/utils/frequency-setting'
 import { pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { buildAmapNavigationUrl } from '~/utils/geo/shared-points'
@@ -112,6 +113,8 @@ const {
   clear: clearPointAddress,
   clearCache: clearPointAddressCache,
 } = usePointAddress()
+
+const dateMissing = computed(() => selectedDate.value == null)
 
 const dateLabel = computed(() => {
   if (selectedDate.value == null) return t('device.selectDatePlaceholder')
@@ -400,8 +403,11 @@ function confirmDate(date: string): void {
       <div class="absolute left-1/2 top-3 z-10 -translate-x-1/2">
         <button
           type="button"
-          class="date-pill press h-9 flex flex-none items-center space-x-1.5 rounded-full bg-white px-4 text-black shadow-lg focus-visible:ring-2 focus-visible:ring-primary/40"
-          :class="pillCue ? (pillCueAlt ? 'date-pill-cue-b' : 'date-pill-cue-a') : null"
+          class="date-pill press h-9 flex flex-none items-center space-x-1.5 rounded-full px-4 shadow-lg focus-visible:ring-2 focus-visible:ring-primary/40"
+          :class="[
+            dateMissing ? 'bg-danger text-danger-text' : 'bg-white text-black',
+            pillCue ? (pillCueAlt ? 'date-pill-cue-b' : 'date-pill-cue-a') : null,
+          ]"
           :aria-label="t('device.selectDate')"
           @click="calendarOpen = true"
         >
@@ -423,7 +429,7 @@ function confirmDate(date: string): void {
           v-if="deviceId != null"
           icon="i-ph-sliders-horizontal"
           :label="t('device.trackSettingShort')"
-          :aria-label="t('device.trackSetting')"
+          :aria-label="t('device.fenceAlertSetting')"
           aria-haspopup="dialog"
           @click="settingOpen = true"
         />
@@ -507,7 +513,12 @@ function confirmDate(date: string): void {
       />
     </main>
 
-    <TrackSettingModal v-if="settingOpen" :device-id="deviceId" @cancel="settingOpen = false" />
+    <FrequencySettingModal
+      v-if="settingOpen"
+      :device-id="deviceId"
+      :config="FENCE_ALERT_SETTING"
+      @cancel="settingOpen = false"
+    />
   </div>
 </template>
 
@@ -522,8 +533,6 @@ function confirmDate(date: string): void {
 
 @keyframes date-pill-cue-a {
   0% {
-    background-color: var(--color-danger);
-    color: var(--color-danger-text);
     transform: translateX(calc(-6 * var(--ui-unit)));
   }
 
@@ -542,8 +551,6 @@ function confirmDate(date: string): void {
 
 @keyframes date-pill-cue-b {
   0% {
-    background-color: var(--color-danger);
-    color: var(--color-danger-text);
     transform: translateX(calc(-6 * var(--ui-unit)));
   }
 
@@ -560,17 +567,10 @@ function confirmDate(date: string): void {
   }
 }
 
-@keyframes date-pill-cue-color {
-  0% {
-    background-color: var(--color-danger);
-    color: var(--color-danger-text);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .date-pill-cue-a,
   .date-pill-cue-b {
-    animation-name: date-pill-cue-color;
+    animation: none;
   }
 }
 </style>
