@@ -22,7 +22,6 @@ import {
 } from '~/composables/useAMap'
 import ringUrl from '~/assets/map/icon_user_share_location_circle.png'
 import devicePinUrl from '~/assets/map/ic_location_marker.png'
-import compassUrl from '~/assets/map/ic_compass.png'
 import myLocationUrl from '~/assets/map/ic_my_location.png'
 import type { DeviceFence } from '~/api/device'
 import { boundsOf, circleBounds, distanceMeters } from '~/utils/geo/coords'
@@ -909,12 +908,6 @@ onUnmounted(() => {
   <div class="map-surface relative z-0 h-full w-full overflow-hidden bg-surface-muted">
     <div ref="container" class="relative z-0 h-full w-full" />
 
-    <img
-      :src="compassUrl"
-      alt=""
-      aria-hidden="true"
-      class="left-4 top-4 h-10 w-10 absolute drop-shadow"
-    />
     <button
       type="button"
       class="press bottom-20 left-4 h-12 w-12 absolute flex items-center justify-center rounded-xl bg-surface-elevated shadow-lg"
