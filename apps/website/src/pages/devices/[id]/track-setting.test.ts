@@ -6,6 +6,8 @@ import TrackSettingPage from './track-setting.vue'
 const apiMocks = vi.hoisted(() => ({
   getDeviceTrackMode: vi.fn(),
   setDeviceTrackMode: vi.fn(),
+  getDeviceFenceAlertMode: vi.fn(),
+  setDeviceFenceAlertMode: vi.fn(),
 }))
 
 vi.mock('~/api/device', () => apiMocks)

@@ -5,60 +5,55 @@ import { useI18n } from 'vue-i18n'
 import FormFieldError from '~/components/FormFieldError.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { useToast } from '~/composables/useToast'
-import { getDeviceTrackMode, setDeviceTrackMode, type Frequency } from '~/api/device'
+import type { Frequency } from '~/api/device'
+import type { FrequencySettingConfig } from '~/utils/frequency-setting'
 import { userErrorMessage } from '~/utils/user-error'
 
 const props = defineProps<{
   deviceId: number | null
+  config: FrequencySettingConfig
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
 const queryCache = useQueryCache()
 const { showToast } = useToast()
-const frequency = shallowRef<Frequency>('off')
+const mode = shallowRef<Frequency>('off')
 const submitError = shallowRef('')
 
-const options: Array<{ value: Frequency; label: string }> = [
-  { value: 'off', label: 'device.frequencyOff' },
-  { value: 'low', label: 'device.frequencyLow' },
-  { value: 'mid', label: 'device.frequencyMid' },
-  { value: 'high', label: 'device.frequencyHigh' },
-]
-
 const { state, refetch: reload } = useQuery({
-  key: () => ['device-management', 'device', 'track-mode', props.deviceId],
+  key: () => [...props.config.cacheKey, props.deviceId],
   query: () => {
     if (props.deviceId == null) throw new Error(t('device.invalidDevice'))
-    return getDeviceTrackMode(props.deviceId)
+    return props.config.load(props.deviceId)
   },
 })
 
 watch(
   () => state.value.data,
   (value) => {
-    if (value) frequency.value = value
+    if (value) mode.value = value
   },
   { immediate: true },
 )
 
-const { mutateAsync: saveFrequency, isLoading: saving } = useMutation({
+const { mutateAsync: saveMode, isLoading: saving } = useMutation({
   mutation: (value: Frequency) => {
     if (props.deviceId == null) throw new Error(t('device.invalidDevice'))
-    return setDeviceTrackMode(props.deviceId, value)
+    return props.config.save(props.deviceId, value)
   },
 })
 
 async function choose(next: Frequency): Promise<void> {
-  if (saving.value || next === frequency.value) return
+  if (saving.value || next === mode.value) return
   submitError.value = ''
-  const previous = frequency.value
-  frequency.value = next
+  const previous = mode.value
+  mode.value = next
   try {
-    await saveFrequency(next)
-    await queryCache.invalidateQueries({ key: ['device-management', 'device', 'track-mode'] })
-    showToast(t('device.trackSettingUpdated'))
+    await saveMode(next)
+    await queryCache.invalidateQueries({ key: props.config.cacheKey })
+    showToast(t(props.config.updatedKey))
   } catch (error) {
-    frequency.value = previous
+    mode.value = previous
     submitError.value = userErrorMessage(
       error instanceof Error ? error : null,
       t('error.networkError'),
@@ -87,22 +82,22 @@ async function choose(next: Frequency): Promise<void> {
       v-if="state.data !== undefined"
       class="panel overflow-hidden"
       role="radiogroup"
-      :aria-label="t('device.trackSetting')"
+      :aria-label="t(config.ariaLabelKey)"
     >
       <button
-        v-for="option in options"
+        v-for="option in config.options"
         :key="option.value"
         type="button"
         class="panel-row min-h-16 w-full text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-60 motion-reduce:transition-none"
-        :aria-checked="frequency === option.value"
+        :aria-checked="mode === option.value"
         role="radio"
         :disabled="saving"
         @click="choose(option.value)"
       >
-        <span class="text-header">{{ t(option.label) }}</span>
+        <span class="text-header">{{ t(option.labelKey) }}</span>
         <span
           class="radio"
-          :class="frequency === option.value ? 'radio-on' : 'radio-off'"
+          :class="mode === option.value ? 'radio-on' : 'radio-off'"
           aria-hidden="true"
         />
       </button>

@@ -6,7 +6,7 @@ import { messages } from '~/i18n'
 import { installJsdomStubs } from '~/test/jsdom'
 import TrackSettingModal from './TrackSettingModal.vue'
 
-vi.mock('~/components/device/TrackSettingPanel.vue', async () => {
+vi.mock('~/components/device/FrequencySettingPanel.vue', async () => {
   const { defineComponent } = await import('vue')
   return {
     default: defineComponent({
