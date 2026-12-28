@@ -81,6 +81,9 @@ function stubStorage(initial: Record<string, string> = {}): void {
   })
 }
 
+const NAVIGATE_UNSUPPORTED =
+  'override(navigate-to, {"type":"navigate-to","errcode":-1,"errmsg":"Unsupported type: navigate-to","data":{}})'
+
 beforeEach(async () => {
   await probeFeatureSupport()
 })
@@ -128,11 +131,11 @@ describe('shouldSimulate', () => {
 })
 
 describe('simScript', () => {
-  test('empty inputs leave every state untouched', () => {
+  test('defaults navigate-to to unsupported so the H5 fallback runs', () => {
     expect(simScript({})).toEqual({
       location: undefined,
       permissions: {},
-      overrides: {},
+      overrides: { navigateTo: 'unsupported' },
       features: {},
     })
   })
@@ -170,8 +173,18 @@ describe('simScript', () => {
     ).toEqual({ openSession: 'unsupported', navigateTo: 'fail' })
   })
 
-  test('an unrecognized failure mode keeps the built-in answer', () => {
-    expect(simScript({ 'sim-open-session': 'banana' }).overrides).toEqual({})
+  test('an unrecognized open-session mode keeps the built-in answer', () => {
+    expect(simScript({ 'sim-open-session': 'banana' }).overrides).toEqual({
+      navigateTo: 'unsupported',
+    })
+  })
+
+  test('sim-navigate=success restores the simulated native success answer', () => {
+    expect(simScript({ 'sim-navigate': 'success' }).overrides.navigateTo).toBe('success')
+  })
+
+  test('an unrecognized sim-navigate value falls back to unsupported', () => {
+    expect(simScript({ 'sim-navigate': 'banana' }).overrides.navigateTo).toBe('unsupported')
   })
 })
 
@@ -186,7 +199,7 @@ describe('applySimScript', () => {
     const sim = recordingSimulator()
     applySimScript(sim, simScript({ 'sim-location': '22.63,114.07', 'sim-noloc': '1' }))
     expect(sim.lastLocation).toBeNull()
-    expect(sim.log).toEqual(['setLocation(null)'])
+    expect(sim.log).toEqual(['setLocation(null)', NAVIGATE_UNSUPPORTED])
   })
 
   test('overrides open-session with the framework unsupported envelope', () => {
@@ -194,6 +207,7 @@ describe('applySimScript', () => {
     applySimScript(sim, simScript({ 'sim-open-session': 'unsupported' }))
     expect(sim.log).toEqual([
       'override(open-session, {"type":"open-session","errcode":-1,"errmsg":"Unsupported type: open-session","data":{}})',
+      NAVIGATE_UNSUPPORTED,
     ])
   })
 
@@ -205,10 +219,18 @@ describe('applySimScript', () => {
     ])
   })
 
-  test('empty script leaves the handle untouched', () => {
+  test('overrides navigate-to with the native success envelope when asked', () => {
+    const sim = recordingSimulator()
+    applySimScript(sim, simScript({ 'sim-navigate': 'success' }))
+    expect(sim.log).toEqual([
+      'override(navigate-to, {"type":"navigate-to","errcode":0,"errmsg":"","data":{}})',
+    ])
+  })
+
+  test('an empty script still scripts navigate-to as unsupported', () => {
     const sim = recordingSimulator()
     applySimScript(sim, simScript({}))
-    expect(sim.log).toEqual([])
+    expect(sim.log).toEqual([NAVIGATE_UNSUPPORTED])
   })
 })
 
@@ -218,7 +240,7 @@ describe('replaySimScript', () => {
     atUrl('/')
     window.__voisBridgeSim__ = sim
     replaySimScript()
-    expect(sim.log).toEqual(['resetScript()', 'setEnabled(true)'])
+    expect(sim.log).toEqual(['resetScript()', 'setEnabled(true)', NAVIGATE_UNSUPPORTED])
   })
 
   test('scripts non-reset state again after the reset on every replay', () => {
@@ -230,6 +252,7 @@ describe('replaySimScript', () => {
       'resetScript()',
       'setEnabled(true)',
       'setPermissions({"location":true})',
+      NAVIGATE_UNSUPPORTED,
     ])
   })
 
@@ -238,7 +261,7 @@ describe('replaySimScript', () => {
     atUrl('/#/x?sim=0')
     window.__voisBridgeSim__ = sim
     replaySimScript()
-    expect(sim.log).toEqual(['resetScript()', 'setEnabled(false)'])
+    expect(sim.log).toEqual(['resetScript()', 'setEnabled(false)', NAVIGATE_UNSUPPORTED])
   })
 
   test('without a handle it does nothing', () => {
@@ -324,6 +347,7 @@ describe('installDebugSimulator', () => {
       'resetScript()',
       'setEnabled(true)',
       'setPermissions({"location":true})',
+      NAVIGATE_UNSUPPORTED,
     ])
   })
 })

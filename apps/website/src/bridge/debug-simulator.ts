@@ -49,10 +49,12 @@ export function shouldSimulate(search: string, hash: string): boolean {
   return !layers.some((layer) => layer.get('sim') === '0')
 }
 
+export type NavigateSimMode = 'unsupported' | 'fail' | 'success'
+
 export interface SimScript {
   location: { latitude: number; longitude: number } | null | undefined
   permissions: Record<string, boolean>
-  overrides: { openSession?: string; navigateTo?: string }
+  overrides: { openSession?: string; navigateTo?: NavigateSimMode }
   features: Record<string, boolean>
 }
 
@@ -79,6 +81,20 @@ interface NativeFailureEnvelope {
 const nativeFailure = (errmsg: string): NativeFailureEnvelope => ({
   errcode: -1,
   errmsg,
+  data: {},
+})
+
+interface NativeSuccessEnvelope {
+  type: string
+  errcode: 0
+  errmsg: ''
+  data: Record<string, never>
+}
+
+const nativeSuccess = (type: string): NativeSuccessEnvelope => ({
+  type,
+  errcode: 0,
+  errmsg: '',
   data: {},
 })
 
@@ -131,8 +147,9 @@ export function simScript(inputs: SimInputs): SimScript {
   else if (openSession === 'fail') script.overrides.openSession = 'fail'
 
   const navigate = inputs['sim-navigate']
-  if (navigate === 'unsupported') script.overrides.navigateTo = 'unsupported'
-  else if (navigate === 'fail') script.overrides.navigateTo = 'fail'
+  if (navigate === 'fail') script.overrides.navigateTo = 'fail'
+  else if (navigate === 'success') script.overrides.navigateTo = 'success'
+  else script.overrides.navigateTo = 'unsupported'
 
   return script
 }
@@ -148,10 +165,12 @@ export function applySimScript(simulator: DebugSimulator, script: SimScript): vo
     simulator.override('open-session', nativeFailure('session unavailable'))
   }
 
-  if (script.overrides.navigateTo === 'unsupported') {
-    simulator.override('navigate-to', unsupportedEnvelope('navigate-to'))
-  } else if (script.overrides.navigateTo === 'fail') {
+  if (script.overrides.navigateTo === 'fail') {
     simulator.override('navigate-to', nativeFailure('navigation unavailable'))
+  } else if (script.overrides.navigateTo === 'success') {
+    simulator.override('navigate-to', nativeSuccess('navigate-to'))
+  } else if (script.overrides.navigateTo === 'unsupported') {
+    simulator.override('navigate-to', unsupportedEnvelope('navigate-to'))
   }
 }
 
