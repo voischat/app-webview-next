@@ -89,6 +89,10 @@ const apiMocks = vi.hoisted(() => ({
   updateDeviceAvatar: vi.fn(),
   updateDeviceNick: vi.fn(),
   updateDeviceShareLocation: vi.fn(),
+  getDeviceTrackMode: vi.fn(),
+  setDeviceTrackMode: vi.fn(),
+  getDeviceFenceAlertMode: vi.fn(),
+  setDeviceFenceAlertMode: vi.fn(),
 }))
 
 vi.mock('~/api/device', () => apiMocks)
@@ -187,6 +191,42 @@ async function mountDetail(options: MountDetailOptions = {}): Promise<MountedPag
   await flush()
   return mounted
 }
+
+describe('device detail reporting settings rows', () => {
+  it('opens the track and fence reporting modals in place', async () => {
+    apiMocks.getDeviceTrackMode.mockResolvedValue('high')
+    apiMocks.getDeviceFenceAlertMode.mockResolvedValue('off')
+    const page = await mountDetail()
+
+    const trackRow = [...page.host.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Track reporting settings',
+    )
+    trackRow?.click()
+    await flush()
+    await flush()
+    let group = [...document.body.querySelectorAll<HTMLElement>('[role="radiogroup"]')].find(
+      (element) => element.getAttribute('aria-label') === 'Track reporting settings',
+    )
+    expect(group).toBeDefined()
+    expect(apiMocks.getDeviceTrackMode).toHaveBeenCalledWith(1848581)
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === 'Cancel')
+      ?.click()
+    await flush()
+
+    const fenceRow = [...page.host.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Fence reporting settings',
+    )
+    fenceRow?.click()
+    await flush()
+    await flush()
+    group = [...document.body.querySelectorAll<HTMLElement>('[role="radiogroup"]')].find(
+      (element) => element.getAttribute('aria-label') === 'Fence reporting settings',
+    )
+    expect(group).toBeDefined()
+    expect(apiMocks.getDeviceFenceAlertMode).toHaveBeenCalledWith(1848581)
+  })
+})
 
 describe('device detail chat CTA visibility', () => {
   it('hides the CTA and reserves its space when the probe cannot answer (unknown)', async () => {
