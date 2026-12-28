@@ -62,10 +62,10 @@ export interface GroupMember {
   nickname: string
 }
 
-export type TrackFrequency = 'off' | 'low' | 'mid' | 'high'
+export type Frequency = 'off' | 'low' | 'mid' | 'high'
 
-const TRACK_MODES = { off: 0, low: 1, mid: 2, high: 3 } as const satisfies Record<
-  TrackFrequency,
+const FREQUENCY_MODES = { off: 0, low: 1, mid: 2, high: 3 } as const satisfies Record<
+  Frequency,
   number
 >
 
@@ -445,19 +445,30 @@ export async function getDeviceRealtimeLocation(deviceId: number): Promise<Track
   })
 }
 
-export async function getDeviceTrackMode(deviceId: number): Promise<TrackFrequency> {
+export async function getDeviceTrackMode(deviceId: number): Promise<Frequency> {
   const response = await weilaFetch<{ mode: number }>('/v2/subuser/track-get-mode', {
     body: { user_id: deviceId },
   })
-  return toTrackMode(response.data.mode)
+  return toFrequency(response.data.mode)
 }
 
-export async function setDeviceTrackMode(
-  deviceId: number,
-  frequency: TrackFrequency,
-): Promise<void> {
+export async function setDeviceTrackMode(deviceId: number, frequency: Frequency): Promise<void> {
   await weilaFetch<EmptyData>('/v2/subuser/track-set-mode', {
-    body: { user_id: deviceId, mode: TRACK_MODES[frequency] },
+    body: { user_id: deviceId, mode: FREQUENCY_MODES[frequency] },
+  })
+}
+
+export async function getDeviceFenceAlertMode(deviceId: number): Promise<Frequency> {
+  const response = await weilaFetch<{ geo_mode?: number; mode?: number }>(
+    '/v2/subuser/geofence-get-mode',
+    { body: { user_id: deviceId } },
+  )
+  return toFrequency(response.data.geo_mode ?? response.data.mode ?? 0)
+}
+
+export async function setDeviceFenceAlertMode(deviceId: number, mode: Frequency): Promise<void> {
+  await weilaFetch<EmptyData>('/v2/subuser/geofence-set-mode', {
+    body: { user_id: deviceId, mode: FREQUENCY_MODES[mode] },
   })
 }
 
@@ -916,7 +927,7 @@ function toDeviceFence(fence: DeviceFenceDto): DeviceFence {
   }
 }
 
-function toTrackMode(mode: number): TrackFrequency {
+function toFrequency(mode: number): Frequency {
   if (mode === 1) return 'low'
   if (mode === 2) return 'mid'
   if (mode === 3) return 'high'

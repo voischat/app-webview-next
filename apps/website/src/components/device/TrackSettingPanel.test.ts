@@ -6,7 +6,7 @@ import { createApp, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { messages } from '~/i18n'
 import { installJsdomStubs } from '~/test/jsdom'
-import type { TrackFrequency } from '~/api/device'
+import type { Frequency } from '~/api/device'
 import TrackSettingPanel from './TrackSettingPanel.vue'
 
 const apiMocks = vi.hoisted(() => ({
@@ -33,7 +33,7 @@ const OPTION_LABELS = [
 ]
 const NETWORK_ERROR = 'Could not reach the server. Check your connection and try again.'
 
-let current: TrackFrequency = 'low'
+let current: Frequency = 'low'
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
 
 afterEach(() => {
@@ -102,7 +102,7 @@ describe('TrackSettingPanel', () => {
   })
 
   it('shows the loading skeleton before the mode arrives', async () => {
-    apiMocks.getDeviceTrackMode.mockReturnValue(new Promise<TrackFrequency>(() => {}))
+    apiMocks.getDeviceTrackMode.mockReturnValue(new Promise<Frequency>(() => {}))
     mountPanel()
     await flush()
     await flush()
@@ -144,7 +144,7 @@ describe('TrackSettingPanel', () => {
     apiMocks.getDeviceTrackMode.mockImplementation(() => Promise.resolve(current))
     let resolveSave: () => void = () => {}
     apiMocks.setDeviceTrackMode.mockImplementation(
-      (_deviceId: number, mode: TrackFrequency) =>
+      (_deviceId: number, mode: Frequency) =>
         new Promise<void>((resolve) => {
           resolveSave = () => {
             current = mode

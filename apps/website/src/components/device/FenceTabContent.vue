@@ -1,21 +1,25 @@
 <script setup lang="ts">
 import { nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { Frequency } from '~/api/device'
 import FormFieldError from '~/components/FormFieldError.vue'
 import { MAX_RADIUS, MIN_RADIUS, RADIUS_STEP, type FenceEditor } from '~/composables/useFenceEditor'
+import { FENCE_ALERT_LABELS } from '~/utils/fence-alert'
 import { MAX_NAME_LENGTH } from '~/utils/field-schema'
 
 const props = withDefaults(
   defineProps<{
     editor: FenceEditor
     canEdit?: boolean
+    alertMode?: Frequency | null
   }>(),
-  { canEdit: true },
+  { canEdit: true, alertMode: null },
 )
 
 const emit = defineEmits<{
   edit: []
   navigate: []
+  alertSetting: []
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
@@ -131,21 +135,35 @@ watch(
       {{ t('device.fenceDelete') }}
     </button>
   </template>
-  <div v-else class="mt-3 flex space-x-3">
+  <template v-else>
     <button
       v-if="canEdit"
       type="button"
-      class="press h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
-      @click="emit('edit')"
+      class="press mt-3 min-h-12 flex w-full items-center justify-between rounded-standard bg-surface-muted px-4 text-left"
+      @click="emit('alertSetting')"
     >
-      {{ t('device.edit') }}
+      <span class="text-2nd-body">{{ t('device.fenceAlertSetting') }}</span>
+      <span class="flex items-center text-2nd-body text-text-secondary">
+        {{ alertMode ? t(FENCE_ALERT_LABELS[alertMode]) : '' }}
+        <span class="i-ph-caret-right ml-1" aria-hidden="true" />
+      </span>
     </button>
-    <button
-      type="button"
-      class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
-      @click="emit('navigate')"
-    >
-      {{ t('device.navigateTo') }}
-    </button>
-  </div>
+    <div class="mt-3 flex space-x-3">
+      <button
+        v-if="canEdit"
+        type="button"
+        class="press h-12 flex-1 rounded-button bg-surface-muted text-2nd-body font-medium"
+        @click="emit('edit')"
+      >
+        {{ t('device.edit') }}
+      </button>
+      <button
+        type="button"
+        class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+        @click="emit('navigate')"
+      >
+        {{ t('device.navigateTo') }}
+      </button>
+    </div>
+  </template>
 </template>

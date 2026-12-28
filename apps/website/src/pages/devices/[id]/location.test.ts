@@ -8,7 +8,7 @@ import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-pa
 import type { BridgeLocation } from '~/bridge/location-bridge'
 import { LOCATION_ERR_PERMISSION_DENIED } from '~/bridge/location-bridge'
 import { circleBounds, wgs84ToGcj02 } from '~/utils/geo/coords'
-import type { Device, DeviceFence, TrackFrequency, TrackPoint } from '~/api/device'
+import type { Device, DeviceFence, Frequency, TrackPoint } from '~/api/device'
 import LocationPage from './location.vue'
 
 const loadAMapMock = vi.hoisted(() => vi.fn())
@@ -42,7 +42,8 @@ const apiMocks = vi.hoisted(() => ({
   getDeviceFence: vi.fn(),
   setDeviceFence: vi.fn(),
   deleteDeviceFence: vi.fn(),
-  getDeviceTrackMode: vi.fn(),
+  getDeviceFenceAlertMode: vi.fn(),
+  setDeviceFenceAlertMode: vi.fn(),
   getDeviceRealtimeLocation: vi.fn(),
   getRecentTrackPoint: vi.fn(),
 }))
@@ -176,7 +177,7 @@ function createEmptyLocationSource(): RealtimeLocationSource {
 
 async function mountLocation(
   options: {
-    mode?: TrackFrequency
+    mode?: Frequency
     url?: string
     fix?: TrackPoint | null
     source?: RealtimeLocationSource
@@ -210,7 +211,7 @@ async function mountLocation(
     }
   }
   apiMocks.getRecentTrackPoint.mockResolvedValue(options.fallbackFix ?? null)
-  apiMocks.getDeviceTrackMode.mockResolvedValue(options.mode ?? 'high')
+  apiMocks.getDeviceFenceAlertMode.mockResolvedValue(options.mode ?? 'high')
   locationSource.current = options.source ?? createFakeLocationSource(FIX)
   mounted = await mountPage(LocationPage, {
     path: '/devices/:id/location',
@@ -329,7 +330,7 @@ describe('location page plain view', () => {
     loadAMapMock.mockResolvedValue(fake.amap)
     apiMocks.getDeviceDetail.mockResolvedValue(DEVICE)
     apiMocks.getDeviceFence.mockResolvedValue(null)
-    apiMocks.getDeviceTrackMode.mockResolvedValue('high')
+    apiMocks.getDeviceFenceAlertMode.mockResolvedValue('high')
     apiMocks.getDeviceRealtimeLocation.mockResolvedValue(RECENT)
     locationSource.current = createFakeLocationSource(FIX)
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
@@ -434,18 +435,51 @@ describe('location page plain view', () => {
     expect(panel?.textContent).toContain('Navigate to them')
   })
 
-  it('shows the fence warning while reporting is off', async () => {
+  it('shows the fence warning while alerts are off and opens the settings modal on tap', async () => {
     await mountLocation({ mode: 'off' })
 
-    expect(mounted?.host.textContent).toContain(
-      'Track reporting is off, so the electronic fence cannot take effect.',
+    const warning = [...(mounted?.host.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) =>
+        button.textContent?.trim() ===
+        'Fence alerts are off, so the electronic fence cannot take effect. Tap to change the fence alert frequency.',
     )
+    expect(warning).toBeDefined()
+
+    warning?.click()
+    await flush()
+    await flush()
+
+    const group = [...document.body.querySelectorAll<HTMLElement>('[role="radiogroup"]')].find(
+      (element) => element.getAttribute('aria-label') === 'Fence alert settings',
+    )
+    expect(group).toBeDefined()
+    expect(document.body.textContent).toContain('Off')
+    expect(document.body.textContent).toContain('Low-frequency alerts')
+  })
+
+  it('shows the fence warning while alerts are on high frequency', async () => {
+    await mountLocation({ mode: 'high' })
+
+    expect(mounted?.host.textContent).toContain(
+      'This fence is on high-frequency alerts, which drains battery in standby. Tap to change the fence alert frequency.',
+    )
+  })
+
+  it('shows no fence warning for low and mid frequencies', async () => {
+    for (const mode of ['low', 'mid'] as const) {
+      await mountLocation({ mode })
+      const text = mounted?.host.textContent ?? ''
+      expect(text).not.toContain('Fence alerts are off')
+      expect(text).not.toContain('This fence is on high-frequency alerts')
+      if (mounted) disposePage(mounted)
+      mounted = null
+    }
   })
 
   it('lifts the fence warning card above the zoom controls', async () => {
     await mountLocation({ mode: 'off' })
-    const warning = [...(mounted?.host.querySelectorAll<HTMLAnchorElement>('a') ?? [])].find(
-      (link) => link.textContent?.includes('Track reporting is off'),
+    const warning = [...(mounted?.host.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent?.includes('Fence alerts are off'),
     )
     expect(warning?.parentElement?.classList.contains('bottom-[10.625rem]')).toBe(true)
     expect(warning?.parentElement?.classList.contains('bottom-36')).toBe(false)
@@ -502,7 +536,11 @@ describe('location page plain view', () => {
     const tabpanel = drawer?.querySelector<HTMLElement>('[role="tabpanel"]')
     expect(
       [...(tabpanel?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim()),
-    ).toEqual(['Edit', 'Navigate to them'])
+    ).toEqual([
+      'Fence alert settingsHigh-frequency alerts (battery drain)',
+      'Edit',
+      'Navigate to them',
+    ])
     expect(mounted?.host.querySelectorAll('[role="region"]')).toHaveLength(1)
     expect(tabLabels(drawer)).toEqual(['My location', 'Device location', 'Fence location'])
   })
@@ -520,6 +558,41 @@ describe('location page plain view', () => {
     expect(drawer?.querySelector('input[type="range"]')).toBeNull()
     expect(drawer?.textContent).toContain('Home')
     expect(mounted?.host.querySelectorAll('[role="region"]')).toHaveLength(1)
+  })
+
+  it('opens the fence alert settings from the fence tab row and saves a new mode', async () => {
+    const fence: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+    await mountLocation({ fence, mode: 'low' })
+    apiMocks.setDeviceFenceAlertMode.mockResolvedValue(undefined)
+
+    clickRail('Edit fence')
+    await flush()
+
+    const row = [
+      ...(panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button') ?? []),
+    ].find((button) => button.textContent?.includes('Fence alert settings'))
+    expect(row?.textContent).toContain('Low-frequency alerts')
+    row?.click()
+    await flush()
+    await flush()
+
+    const group = [...document.body.querySelectorAll<HTMLElement>('[role="radiogroup"]')].find(
+      (element) => element.getAttribute('aria-label') === 'Fence alert settings',
+    )
+    expect(group).toBeDefined()
+    const radios = [...(group?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? [])]
+    expect(
+      radios
+        .filter((radio) => radio.getAttribute('aria-checked') === 'true')
+        .map((radio) => radio.textContent?.trim()),
+    ).toEqual(['Low-frequency alerts'])
+
+    const mid = radios.find((radio) => radio.textContent?.trim() === 'Medium-frequency alerts')
+    mid?.click()
+    await flush()
+    await flush()
+
+    expect(apiMocks.setDeviceFenceAlertMode).toHaveBeenCalledWith(1848581, 'mid')
   })
 
   it('enters the drawer edit state after the add-fence confirmation', async () => {
@@ -1102,7 +1175,7 @@ describe('location page shared view', () => {
   it('hides the fence warning in the shared view', async () => {
     await mountLocation({ url: SHARED_URL, mode: 'off' })
 
-    expect(mounted?.host.textContent).not.toContain('Track reporting is off')
+    expect(mounted?.host.textContent).not.toContain('Fence alerts are off')
   })
 
   it('draws the pins although the device data fails', async () => {

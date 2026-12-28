@@ -53,7 +53,8 @@ const apiMocks = vi.hoisted(() => ({
   getDeviceFence: vi.fn(),
   setDeviceFence: vi.fn(),
   deleteDeviceFence: vi.fn(),
-  getDeviceTrackMode: vi.fn(),
+  getDeviceFenceAlertMode: vi.fn(),
+  setDeviceFenceAlertMode: vi.fn(),
 }))
 
 vi.mock('~/api/device', () => apiMocks)
@@ -271,7 +272,7 @@ async function mountFence(
   fakeAmapHolder.current = fake
   loadAMapMock.mockResolvedValue(fake.amap)
   apiMocks.getDeviceFence.mockResolvedValue(options.fence ?? null)
-  apiMocks.getDeviceTrackMode.mockResolvedValue('high')
+  apiMocks.getDeviceFenceAlertMode.mockResolvedValue('high')
   if (options.realtimeError) {
     apiMocks.getDeviceRealtimeLocation.mockRejectedValue(new Error('404'))
   } else {
@@ -357,7 +358,11 @@ describe('fence editor location wiring', () => {
     const tabpanel = fenceTabpanel()
     expect(
       [...(tabpanel?.querySelectorAll('button') ?? [])].map((button) => button.textContent?.trim()),
-    ).toEqual(['Edit', 'Navigate to them'])
+    ).toEqual([
+      'Fence alert settingsHigh-frequency alerts (battery drain)',
+      'Edit',
+      'Navigate to them',
+    ])
     expect(drawerButton(tabpanel, 'Save')).toBeUndefined()
     expect(drawerButton(tabpanel, 'Delete fence')).toBeUndefined()
     expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
