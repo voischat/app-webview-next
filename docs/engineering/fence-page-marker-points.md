@@ -102,7 +102,7 @@ type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
 | --- | --- | --- | --- | --- |
 | 普通 | 位置 | `i-ph-map-pin` | 设备面板，先刷新一次；没有位置时 toast | `useDeviceRealtimeLocation` |
 | 普通 | 围栏 | `i-ph-crosshair` | 添加 / 修改围栏 | `getDeviceFence` |
-| 普通 | 设置 | `i-ph-sliders-horizontal` | `#/devices/<id>/track-setting` | 无 |
+| 普通 | 设置 | `i-ph-sliders-horizontal` | 原地打开轨迹上报设置 modal（fence-entry 模式不显示此按钮） | 无 |
 | 共享 | 位置 | `i-ph-map-pin` | 主点的坐标点面板 | `sharedPoints[0]` |
 | 共享 | 共享 | `i-ph-share-network` | 设备面板 | `useDeviceRealtimeLocation` 的最后一个实时位置，路由不可用时回退当天轨迹最后一点；两者都没有时禁用 |
 
@@ -117,7 +117,7 @@ type PopupTarget = { kind: 'device' } | { kind: 'shared'; index: number }
 - 共享位置模式进入时即展开坐标点面板并停在主点（SOS 位置 1/n），相机对准主点；普通模式和轨迹页仍从底部条起手。
 - 点地图上的传入点，或点「位置」工具，打开坐标点面板。
 - 点设备标记，或点「共享」工具，打开设备面板。
-- 共享位置模式隐藏围栏警告。它链到轨迹上报设置，不是 SOS 接收人要操作的东西。
+- 共享位置模式隐藏围栏警告，也不显示设置按钮（两者都不是 SOS 接收人要操作的东西）。
 - 「我的实时位置」状态条保留，「用户位置」依赖同一个实时定位循环。
 
 ### 两个动作
