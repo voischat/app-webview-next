@@ -1758,6 +1758,63 @@ describe('unified fence tab state', () => {
     expect(drawerRegion()?.classList.contains('base-drawer-collapsed')).toBe(false)
     expect(fenceTabpanel()?.querySelector('input[type="range"]')).not.toBeNull()
   })
+
+  it('keeps fence editing active on the device tab and saves the long-press pick', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    apiMocks.setDeviceFence.mockResolvedValue(undefined)
+
+    selectTab('Device location')
+    await flush()
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Device location')
+
+    fake.calls.mapHandlers.click?.[0]?.()
+    await flush()
+    expect(drawerRegion()?.classList.contains('base-drawer-collapsed')).toBe(false)
+
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location')
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
+    expect(tabLabels()).toEqual([
+      'My location',
+      'Device location',
+      'Fence location',
+      'Fence location (old)',
+    ])
+    const tabpanel = fenceTabpanel()
+    expect(drawerButton(tabpanel, 'Cancel')).toBeDefined()
+    const save = drawerButton(tabpanel, 'Save')
+    expect(save).toBeDefined()
+    expect(save?.disabled).toBe(false)
+
+    save?.click()
+    await flush()
+    await flush()
+
+    expect(apiMocks.setDeviceFence).toHaveBeenCalledWith(1848581, {
+      lat: 22.65,
+      lng: 114.07,
+      radius: 300,
+      name: 'Home',
+    })
+  })
+
+  it('does not change the fence on a long press from another tab outside edit mode', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    selectTab('Device location')
+    await flush()
+    expect(drawerRegion()?.getAttribute('aria-label')).toBe('Device location')
+
+    longPressPick(fake, { lng: 114.07, lat: 22.65 })
+    await flush()
+
+    expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([STORED.lng, STORED.lat])
+    expect(tabLabels()).toEqual(['My location', 'Device location', 'Fence location'])
+    expect(drawerButton(fenceTabpanel(), 'Save')).toBeUndefined()
+    expect(apiMocks.setDeviceFence).not.toHaveBeenCalled()
+  })
 })
 
 describe('fence editor entry focus', () => {
