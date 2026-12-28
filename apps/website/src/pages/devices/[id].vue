@@ -7,6 +7,7 @@ import Avatar from '~/components/Avatar.vue'
 import BaseModal from '~/components/BaseModal.vue'
 import FieldEditModal from '~/components/FieldEditModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
+import FrequencySettingModal from '~/components/device/FrequencySettingModal.vue'
 import IconEdit from '~/components/icons/IconEdit.vue'
 import ImageCropper from '~/components/ImageCropper.vue'
 import PageHeader from '~/components/PageHeader.vue'
@@ -24,6 +25,7 @@ import { copyToClipboard } from '~/bridge/clipboard-bridge'
 import { featureSupported, probeFeatureSupport } from '~/bridge/feature-bridge'
 import { SESSION_TYPES } from '~/bridge/session-bridge'
 import { formatAmount } from '~/utils/format'
+import { FENCE_ALERT_SETTING, TRACK_FREQUENCY_SETTING } from '~/utils/frequency-setting'
 import { userErrorMessage } from '~/utils/user-error'
 import {
   getDeviceDetail,
@@ -50,6 +52,9 @@ const unbindError = shallowRef('')
 const avatarError = shallowRef('')
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
+
+const trackSettingOpen = shallowRef(false)
+const fenceSettingOpen = shallowRef(false)
 
 const { state, refetch: reload } = useQuery({
   key: () => ['device-management', 'device', deviceId.value],
@@ -494,6 +499,22 @@ function onCropFailed(): void {
                 <span>{{ t('device.trackRecords') }}</span>
                 <span class="row-chevron" aria-hidden="true" />
               </RouterLink>
+              <button
+                type="button"
+                class="min-h-14 w-full panel-row text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+                @click="trackSettingOpen = true"
+              >
+                <span>{{ t('device.trackSetting') }}</span>
+                <span class="row-chevron" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="min-h-14 w-full panel-row text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+                @click="fenceSettingOpen = true"
+              >
+                <span>{{ t('device.fenceAlertSetting') }}</span>
+                <span class="row-chevron" aria-hidden="true" />
+              </button>
             </template>
             <RouterLink
               v-if="device.reminderSupport"
@@ -645,6 +666,20 @@ function onCropFailed(): void {
         </div>
       </template>
     </BaseModal>
+
+    <FrequencySettingModal
+      v-if="trackSettingOpen"
+      :device-id="deviceId"
+      :config="TRACK_FREQUENCY_SETTING"
+      @cancel="trackSettingOpen = false"
+    />
+
+    <FrequencySettingModal
+      v-if="fenceSettingOpen"
+      :device-id="deviceId"
+      :config="FENCE_ALERT_SETTING"
+      @cancel="fenceSettingOpen = false"
+    />
 
     <ImageCropper
       v-if="avatarFile"

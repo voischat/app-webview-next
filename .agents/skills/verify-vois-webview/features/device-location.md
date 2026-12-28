@@ -17,7 +17,7 @@ A device's location page pins the device's realtime fix (polled every 10 s) and 
 
 - Device detail → 位置和围栏 (in-app link) → `#/devices/<id>/location`.
 - Device detail → 轨迹记录 (in-app link) → `#/devices/<id>/track`.
-- 围栏上报设置 opens from both map rails' 设置 buttons and from the 围栏上报设置 row inside the fence edit state (edit state only); the location fence warning also taps into the same modal in place. The `/devices/<id>/track-setting` route no longer exists and 轨迹上报设置 has no entry.
+- 围栏上报设置 opens from both map rails' 设置 buttons and from the 围栏上报设置 row inside the fence edit state (edit state only); the location fence warning also taps into the same modal in place. 轨迹上报设置 opens from the device detail card 3 row; the `/devices/<id>/track-setting` route no longer exists.
 - Native launch URL — an SOS message opens `#/devices/fence?hardware-id=<deviceId>&markers=<lng,lat;…>&time=<unix ms>&coord=<gcj02|wgs84>&address-name=<url-encoded place name>`; the entry rewrites to `#/devices/<id>/fence?markers=…` and keeps the points and the name.
 - Open any of these by URL directly; native may deep-link this way.
 
