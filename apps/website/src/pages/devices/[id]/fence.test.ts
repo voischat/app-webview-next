@@ -777,6 +777,56 @@ describe('fence editor fit band', () => {
   })
 })
 
+describe('fence drawer radius control', () => {
+  it('keeps the radius slider and step buttons inside the fence tab panel', async () => {
+    await mountFence({
+      fix: DEVICE_FIX,
+      fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
+    })
+
+    await enterEdit()
+    const panel = drawerRegion()
+    const tabpanel = panel?.querySelector<HTMLElement>('[role="tabpanel"]')
+    expect(tabpanel).not.toBeNull()
+    const slider = tabpanel?.querySelector<HTMLInputElement>('input[type="range"]')
+    const minus = tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="-50"]')
+    const plus = tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')
+    expect(slider?.getAttribute('aria-label')).toBe('Fence radius')
+    expect(slider?.value).toBe('300')
+    expect(minus).not.toBeNull()
+    expect(plus).not.toBeNull()
+    expect(panel?.contains(slider ?? null)).toBe(true)
+    expect(panel?.contains(minus ?? null)).toBe(true)
+    expect(panel?.contains(plus ?? null)).toBe(true)
+    expect(mounted?.host.querySelectorAll('section')).toHaveLength(1)
+  })
+
+  it('steps the radius from the drawer controls and redraws the fence circle', async () => {
+    const fake = await mountFence({
+      fix: DEVICE_FIX,
+      fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
+    })
+
+    await enterEdit()
+    const tabpanel = fenceTabpanel()
+    const slider = () => tabpanel?.querySelector<HTMLInputElement>('input[type="range"]')
+
+    tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
+    await flush()
+
+    expect(slider()?.value).toBe('350')
+    expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(350)
+
+    const minus = tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="-50"]')
+    minus?.click()
+    minus?.click()
+    await flush()
+
+    expect(slider()?.value).toBe('250')
+    expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(250)
+  })
+})
+
 describe('fence editor old location tab', () => {
   const STORED: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
 
@@ -855,6 +905,7 @@ describe('fence editor old location tab', () => {
     return fake.calls.markers.find(
       (marker) =>
         marker.title === '' &&
+        !(marker.content instanceof HTMLElement) &&
         marker.position[0] === STORED.lng &&
         marker.position[1] === STORED.lat,
     )
@@ -1346,7 +1397,12 @@ describe('fence tab press feedback', () => {
     expect(edit?.classList.contains('press')).toBe(true)
 
     await enterEdit()
-    const buttons = [drawerButton(tabpanel, 'Cancel'), drawerButton(tabpanel, 'Save')]
+    const buttons = [
+      tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="-50"]'),
+      tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]'),
+      drawerButton(tabpanel, 'Cancel'),
+      drawerButton(tabpanel, 'Save'),
+    ]
     for (const button of buttons) {
       expect(button).not.toBeNull()
       expect(button?.classList.contains('press')).toBe(true)
