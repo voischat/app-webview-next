@@ -649,7 +649,50 @@
     "statusPaid": "已充值",
     "statusFailed": "失敗"
   },
-  "emergencyRechargeB": {},
+  "emergencyRechargeB": {
+    "title": "通知次數充值 · 餘額儀表",
+    "meter": {
+      "title": "餘額概覽",
+      "remainingLabel": "剩餘通知次數",
+      "usedLabel": "已使用",
+      "purchasedLabel": "累計充值"
+    },
+    "stepper": {
+      "title": "選擇充值檔位",
+      "decrease": "上一檔",
+      "increase": "下一檔",
+      "countLabel": "充值 {count} 次",
+      "bonus": "送 {count} 次",
+      "unitPrice": "約 {price}/次",
+      "prevTier": "比上一檔多 {count} 次，{price}",
+      "badgeRecommend": "推薦"
+    },
+    "cta": {
+      "payNow": "立即充值 {price}"
+    },
+    "confirm": {
+      "title": "確認充值",
+      "channel": "支付方式：微信支付",
+      "mockNote": "示範環境模擬支付，不會真實扣款"
+    },
+    "paying": {
+      "title": "支付中",
+      "hint": "正在確認支付結果，請稍候…"
+    },
+    "success": {
+      "title": "充值成功",
+      "remaining": "當前剩餘 {count} 次"
+    },
+    "records": {
+      "title": "用量記錄",
+      "empty": "暫無充值記錄",
+      "statusPaid": "已支付",
+      "statusFailed": "支付失敗"
+    },
+    "error": {
+      "submit": "支付失敗，請稍後重試"
+    }
+  },
   "emergencyRechargeC": {
     "title": "緊急通知充值 · 守護訂閱",
     "subtitle": "選擇守護週期，次數按週期一次性到帳，通知按次扣減。",
@@ -716,7 +759,30 @@
       "otherPackage": "其他充值 · {n} 次"
     }
   },
-  "emergencyRechargeD": {},
+  "emergencyRechargeD": {
+    "title": "快捷充值",
+    "tiersTitle": "充值檔位",
+    "quotaRemaining": "剩餘 {count} 次",
+    "countUnit": "{count} 次",
+    "badgeRecommend": "推薦",
+    "badgeValue": "划算",
+    "morePackages": "更多套餐",
+    "collapsePackages": "收起",
+    "channelTitle": "支付方式",
+    "channelWechat": "微信支付",
+    "channelAlipay": "支付寶",
+    "payNow": "立即支付",
+    "paying": "支付中",
+    "quickCaption": "一鍵完成充值",
+    "successTitle": "充值成功",
+    "successCredited": "到帳 {count} 次",
+    "done": "完成",
+    "payFailed": "支付未完成，請再試一次。",
+    "recentTitle": "最近充值",
+    "recordLine": "到帳 {count} 次 · {date} · {status}",
+    "statusPaid": "已充值",
+    "statusFailed": "充值失敗"
+  },
   "emergencyRechargeE": {
     "title": "守護中心",
     "heroHeadline": "為 TA 的安全多一份保障",

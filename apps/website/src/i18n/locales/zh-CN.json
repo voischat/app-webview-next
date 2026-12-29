@@ -649,7 +649,50 @@
     "statusPaid": "已充值",
     "statusFailed": "失败"
   },
-  "emergencyRechargeB": {},
+  "emergencyRechargeB": {
+    "title": "通知次数充值 · 余额仪表",
+    "meter": {
+      "title": "余额概览",
+      "remainingLabel": "剩余通知次数",
+      "usedLabel": "已使用",
+      "purchasedLabel": "累计充值"
+    },
+    "stepper": {
+      "title": "选择充值档位",
+      "decrease": "上一档",
+      "increase": "下一档",
+      "countLabel": "充值 {count} 次",
+      "bonus": "送 {count} 次",
+      "unitPrice": "约 {price}/次",
+      "prevTier": "比上一档多 {count} 次，{price}",
+      "badgeRecommend": "推荐"
+    },
+    "cta": {
+      "payNow": "立即充值 {price}"
+    },
+    "confirm": {
+      "title": "确认充值",
+      "channel": "支付方式：微信支付",
+      "mockNote": "演示环境模拟支付，不会真实扣款"
+    },
+    "paying": {
+      "title": "支付中",
+      "hint": "正在确认支付结果，请稍候…"
+    },
+    "success": {
+      "title": "充值成功",
+      "remaining": "当前剩余 {count} 次"
+    },
+    "records": {
+      "title": "用量记录",
+      "empty": "暂无充值记录",
+      "statusPaid": "已支付",
+      "statusFailed": "支付失败"
+    },
+    "error": {
+      "submit": "支付失败，请稍后重试"
+    }
+  },
   "emergencyRechargeC": {
     "title": "紧急通知充值 · 守护订阅",
     "subtitle": "选择守护周期，次数按周期一次性到账，通知按次扣减。",
@@ -716,7 +759,30 @@
       "otherPackage": "其他充值 · {n} 次"
     }
   },
-  "emergencyRechargeD": {},
+  "emergencyRechargeD": {
+    "title": "快捷充值",
+    "tiersTitle": "充值档位",
+    "quotaRemaining": "剩余 {count} 次",
+    "countUnit": "{count} 次",
+    "badgeRecommend": "推荐",
+    "badgeValue": "划算",
+    "morePackages": "更多套餐",
+    "collapsePackages": "收起",
+    "channelTitle": "支付方式",
+    "channelWechat": "微信支付",
+    "channelAlipay": "支付宝",
+    "payNow": "立即支付",
+    "paying": "支付中",
+    "quickCaption": "一键完成充值",
+    "successTitle": "充值成功",
+    "successCredited": "到账 {count} 次",
+    "done": "完成",
+    "payFailed": "支付未完成，请重试。",
+    "recentTitle": "最近充值",
+    "recordLine": "到账 {count} 次 · {date} · {status}",
+    "statusPaid": "已充值",
+    "statusFailed": "充值失败"
+  },
   "emergencyRechargeE": {
     "title": "守护中心",
     "heroHeadline": "为 TA 的安全多一份保障",
