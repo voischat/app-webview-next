@@ -650,7 +650,72 @@
     "statusFailed": "失败"
   },
   "emergencyRechargeB": {},
-  "emergencyRechargeC": {},
+  "emergencyRechargeC": {
+    "title": "紧急通知充值 · 守护订阅",
+    "subtitle": "选择守护周期，次数按周期一次性到账，通知按次扣减。",
+    "quota": {
+      "remaining": "当前剩余通知次数",
+      "usedSummary": "已使用 {n} 次"
+    },
+    "grant": "{n} 次到账",
+    "perCredit": "约 {amount}/次",
+    "yearlySave": "年省 {amount}",
+    "badge": {
+      "recommend": "推荐"
+    },
+    "plans": {
+      "title": "守护方案",
+      "monthly": {
+        "name": "月度守护",
+        "periodUnit": "/月",
+        "period": "每月到账"
+      },
+      "yearly": {
+        "name": "年度守护",
+        "periodUnit": "/年",
+        "period": "每年到账"
+      },
+      "single": {
+        "name": "单次加充",
+        "period": "无订阅 · 单次到账"
+      }
+    },
+    "benefits": {
+      "lowAlert": "次数不足短信提醒",
+      "balanceAlert": "余额变动通知",
+      "expireAlert": "到期提醒",
+      "noAutoCharge": "无自动扣款，用完再买"
+    },
+    "compare": {
+      "title": "价格对比",
+      "hint": "按每次通知折算",
+      "bareLabel": "单买定价"
+    },
+    "cta": "立即订阅",
+    "confirm": {
+      "title": "确认订阅",
+      "grantLabel": "到账次数",
+      "priceLabel": "订阅价格",
+      "demoNote": "演示说明：本次为模拟支付，仅扣款一次，不会自动续订。"
+    },
+    "paying": {
+      "title": "支付中",
+      "hint": "正在模拟支付，请稍候…"
+    },
+    "success": {
+      "title": "订阅成功",
+      "grant": "已到账 {n} 次"
+    },
+    "records": {
+      "toggle": "查看充值记录",
+      "collapse": "收起充值记录",
+      "title": "充值记录",
+      "empty": "暂无充值记录",
+      "statusPaid": "已充值",
+      "statusFailed": "失败",
+      "otherPackage": "其他充值 · {n} 次"
+    }
+  },
   "emergencyRechargeD": {},
   "emergencyRechargeE": {}
 }

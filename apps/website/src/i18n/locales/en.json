@@ -650,7 +650,72 @@
     "statusFailed": "Failed"
   },
   "emergencyRechargeB": {},
-  "emergencyRechargeC": {},
+  "emergencyRechargeC": {
+    "title": "Notification top-up · Care subscription",
+    "subtitle": "Pick a care period; credits arrive in one grant per period and each notification deducts one credit.",
+    "quota": {
+      "remaining": "Notifications remaining",
+      "usedSummary": "{n} notifications used"
+    },
+    "grant": "{n} credits credited",
+    "perCredit": "≈ {amount}/notification",
+    "yearlySave": "Save {amount}/yr",
+    "badge": {
+      "recommend": "Recommended"
+    },
+    "plans": {
+      "title": "Care plans",
+      "monthly": {
+        "name": "Monthly care",
+        "periodUnit": "/mo",
+        "period": "Credited monthly"
+      },
+      "yearly": {
+        "name": "Yearly care",
+        "periodUnit": "/yr",
+        "period": "Credited yearly"
+      },
+      "single": {
+        "name": "One-time top-up",
+        "period": "No subscription · single credit"
+      }
+    },
+    "benefits": {
+      "lowAlert": "SMS reminder when credits run low",
+      "balanceAlert": "Balance change notice",
+      "expireAlert": "Expiry reminder",
+      "noAutoCharge": "No auto-charge; buy again when you need it"
+    },
+    "compare": {
+      "title": "Price comparison",
+      "hint": "Cost per notification",
+      "bareLabel": "One-off price"
+    },
+    "cta": "Subscribe now",
+    "confirm": {
+      "title": "Confirm subscription",
+      "grantLabel": "Credits credited",
+      "priceLabel": "Price",
+      "demoNote": "Demo note: this mock payment charges once and never renews automatically."
+    },
+    "paying": {
+      "title": "Paying",
+      "hint": "Processing the simulated payment, please wait…"
+    },
+    "success": {
+      "title": "Subscribed",
+      "grant": "{n} credits credited"
+    },
+    "records": {
+      "toggle": "View recharge records",
+      "collapse": "Hide recharge records",
+      "title": "Recharge records",
+      "empty": "No recharge records yet",
+      "statusPaid": "Paid",
+      "statusFailed": "Failed",
+      "otherPackage": "Other top-up · {n} credits"
+    }
+  },
   "emergencyRechargeD": {},
   "emergencyRechargeE": {}
 }
