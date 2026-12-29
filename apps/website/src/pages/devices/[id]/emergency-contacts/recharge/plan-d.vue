@@ -269,10 +269,10 @@ function finish(): void {
               @click="channel = 'wechat'"
             >
               <span
-                class="flex h-7 w-7 flex-none items-center justify-center rounded-small bg-surface-field"
+                class="flex h-7 w-7 flex-none items-center justify-center rounded-small bg-surface-field text-small font-medium text-text-primary"
                 aria-hidden="true"
               >
-                <span class="i-ph-wechat-logo h-5 w-5 text-text-primary" />
+                微
               </span>
               <span class="ml-3 min-w-0 flex-1 text-body">
                 {{ t('emergencyRechargeD.channelWechat') }}
