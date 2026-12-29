@@ -650,7 +650,72 @@
     "statusFailed": "失敗"
   },
   "emergencyRechargeB": {},
-  "emergencyRechargeC": {},
+  "emergencyRechargeC": {
+    "title": "緊急通知充值 · 守護訂閱",
+    "subtitle": "選擇守護週期，次數按週期一次性到帳，通知按次扣減。",
+    "quota": {
+      "remaining": "當前剩餘通知次數",
+      "usedSummary": "已使用 {n} 次"
+    },
+    "grant": "{n} 次到帳",
+    "perCredit": "約 {amount}/次",
+    "yearlySave": "年省 {amount}",
+    "badge": {
+      "recommend": "推薦"
+    },
+    "plans": {
+      "title": "守護方案",
+      "monthly": {
+        "name": "月度守護",
+        "periodUnit": "/月",
+        "period": "每月到帳"
+      },
+      "yearly": {
+        "name": "年度守護",
+        "periodUnit": "/年",
+        "period": "每年到帳"
+      },
+      "single": {
+        "name": "單次加充",
+        "period": "無訂閱 · 單次到帳"
+      }
+    },
+    "benefits": {
+      "lowAlert": "次數不足短信提醒",
+      "balanceAlert": "餘額變動通知",
+      "expireAlert": "到期提醒",
+      "noAutoCharge": "無自動扣款，用完再買"
+    },
+    "compare": {
+      "title": "價格對比",
+      "hint": "按每次通知折算",
+      "bareLabel": "單買定價"
+    },
+    "cta": "立即訂閱",
+    "confirm": {
+      "title": "確認訂閱",
+      "grantLabel": "到帳次數",
+      "priceLabel": "訂閱價格",
+      "demoNote": "演示說明：本次為模擬支付，僅扣款一次，不會自動續訂。"
+    },
+    "paying": {
+      "title": "支付中",
+      "hint": "正在模擬支付，請稍候…"
+    },
+    "success": {
+      "title": "訂閱成功",
+      "grant": "已到帳 {n} 次"
+    },
+    "records": {
+      "toggle": "查看充值記錄",
+      "collapse": "收起充值記錄",
+      "title": "充值記錄",
+      "empty": "暫無充值記錄",
+      "statusPaid": "已充值",
+      "statusFailed": "失敗",
+      "otherPackage": "其他充值 · {n} 次"
+    }
+  },
   "emergencyRechargeD": {},
   "emergencyRechargeE": {}
 }
