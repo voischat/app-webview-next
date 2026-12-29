@@ -1,10 +1,24 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nextTick } from 'vue'
 import { WeilaApiError } from '~/api/client'
 import type { DeviceReminder } from '~/api/device'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
 import ReminderPage from './[reminderId].vue'
+
+const TEST_DIR_URL = import.meta.url
+const UNO_CONFIG = readFileSync(
+  fileURLToPath(new URL('../../../../../uno.config.ts', TEST_DIR_URL)),
+  'utf8',
+)
+
+function shortcut(name: string): string {
+  const match = new RegExp(`['"]?${name}['"]?:\\s*'([^']+)'`).exec(UNO_CONFIG)
+  if (match === null) throw new Error(`uno.config.ts is missing the ${name} shortcut`)
+  return match[1]
+}
 
 const apiMocks = vi.hoisted(() => ({
   getDeviceReminders: vi.fn(),
@@ -408,10 +422,9 @@ describe('reminder press and color motion', () => {
     expect(option.classList.contains('active:scale-[0.97]')).toBe(false)
 
     const radio = option.querySelector<HTMLElement>('.radio')
-    expect(radio?.classList.contains('transition-colors')).toBe(true)
-    expect(radio?.classList.contains('duration-150')).toBe(true)
-    expect(radio?.classList.contains('ease-[var(--ease-out)]')).toBe(true)
-    expect(radio?.classList.contains('motion-reduce:transition-none')).toBe(true)
+    expect(radio?.classList.contains('radio')).toBe(true)
+    expect(shortcut('radio')).toContain('transition-colors duration-150 ease-[var(--ease-out)]')
+    expect(shortcut('radio')).toContain('motion-reduce:transition-none')
   })
 })
 

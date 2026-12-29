@@ -448,7 +448,7 @@ const headerTitle = computed(() =>
         >
           <span class="text-body">{{ option.text }}</span>
           <span
-            class="radio transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none"
+            class="radio"
             :class="option.value === activeRow?.current() ? 'radio-on' : 'radio-off'"
             aria-hidden="true"
           />

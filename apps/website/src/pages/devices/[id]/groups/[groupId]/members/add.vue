@@ -154,7 +154,7 @@ async function submit(): Promise<void> {
                 </span>
                 <span
                   v-else
-                  class="radio ml-3 transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none"
+                  class="radio ml-3"
                   :class="selectedIds.includes(candidate.userId) ? 'radio-on' : 'radio-off'"
                   aria-hidden="true"
                 />
