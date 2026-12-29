@@ -649,7 +649,50 @@
     "statusPaid": "Paid",
     "statusFailed": "Failed"
   },
-  "emergencyRechargeB": {},
+  "emergencyRechargeB": {
+    "title": "Notification top-up · Balance meter",
+    "meter": {
+      "title": "Balance overview",
+      "remainingLabel": "Notifications remaining",
+      "usedLabel": "Used",
+      "purchasedLabel": "Total purchased"
+    },
+    "stepper": {
+      "title": "Choose a top-up tier",
+      "decrease": "Previous tier",
+      "increase": "Next tier",
+      "countLabel": "Top up {count} notifications",
+      "bonus": "Includes {count} bonus",
+      "unitPrice": "About {price} each",
+      "prevTier": "{count} more than the previous tier, {price}",
+      "badgeRecommend": "Recommended"
+    },
+    "cta": {
+      "payNow": "Top up now {price}"
+    },
+    "confirm": {
+      "title": "Confirm top-up",
+      "channel": "Payment method: WeChat Pay",
+      "mockNote": "Simulated demo payment — no real charge."
+    },
+    "paying": {
+      "title": "Paying",
+      "hint": "Confirming the payment, please wait…"
+    },
+    "success": {
+      "title": "Top-up successful",
+      "remaining": "{count} notifications remaining"
+    },
+    "records": {
+      "title": "Usage records",
+      "empty": "No top-up records yet",
+      "statusPaid": "Paid",
+      "statusFailed": "Payment failed"
+    },
+    "error": {
+      "submit": "Payment failed, please try again later"
+    }
+  },
   "emergencyRechargeC": {
     "title": "Notification top-up · Care subscription",
     "subtitle": "Pick a care period; credits arrive in one grant per period and each notification deducts one credit.",
@@ -716,7 +759,30 @@
       "otherPackage": "Other top-up · {n} credits"
     }
   },
-  "emergencyRechargeD": {},
+  "emergencyRechargeD": {
+    "title": "Quick top-up",
+    "tiersTitle": "Top-up tiers",
+    "quotaRemaining": "{count} notifications left",
+    "countUnit": "{count} notifications",
+    "badgeRecommend": "Recommended",
+    "badgeValue": "Best value",
+    "morePackages": "More packages",
+    "collapsePackages": "Collapse",
+    "channelTitle": "Payment method",
+    "channelWechat": "WeChat Pay",
+    "channelAlipay": "Alipay",
+    "payNow": "Pay now",
+    "paying": "Paying",
+    "quickCaption": "One tap to finish",
+    "successTitle": "Top-up successful",
+    "successCredited": "{count} notifications credited",
+    "done": "Done",
+    "payFailed": "Payment did not go through. Please try again.",
+    "recentTitle": "Recent top-ups",
+    "recordLine": "{count} notifications credited · {date} · {status}",
+    "statusPaid": "Paid",
+    "statusFailed": "Failed"
+  },
   "emergencyRechargeE": {
     "title": "Keeping them safe",
     "heroHeadline": "One more layer of safety for them",
