@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { debugUrlPageParams, mergeDebugPageParams } from './debug-page-params'
+import { urlPageParams, mergeDebugPageParams } from './debug-page-params'
 
-describe('debugUrlPageParams', () => {
+describe('urlPageParams', () => {
   it('keeps every field native itself can answer', () => {
     expect(
-      debugUrlPageParams(
+      urlPageParams(
         '?theme=light&lang=zh-CN&login-id=441&device-type=android&pkg-name=com.vois.app&wxpay-appid=wx1&pay-method=2',
         '#/route',
       ),
@@ -20,31 +20,31 @@ describe('debugUrlPageParams', () => {
   })
 
   it('drops page-owned ids and unknown keys', () => {
-    expect(debugUrlPageParams('?uuid=x&hardware-id=9&name=n&id=7&a=1', '#/route')).toEqual({})
+    expect(urlPageParams('?uuid=x&hardware-id=9&name=n&id=7&a=1', '#/route')).toEqual({})
   })
 
   it('lets the hash query win over the outer search', () => {
-    expect(debugUrlPageParams('?theme=light&lang=zh-CN', '#/route?theme=dark')).toEqual({
+    expect(urlPageParams('?theme=light&lang=zh-CN', '#/route?theme=dark')).toEqual({
       theme: 'dark',
       lang: 'zh-CN',
     })
   })
 
   it('keeps the last of a repeated key', () => {
-    expect(debugUrlPageParams('?theme=light&theme=dark', '#/route?theme=blue&theme=dark')).toEqual({
+    expect(urlPageParams('?theme=light&theme=dark', '#/route?theme=blue&theme=dark')).toEqual({
       theme: 'dark',
     })
   })
 
   it('never injects auth keys', () => {
     expect(
-      debugUrlPageParams('?access-token=t&accessToken=c&token=p&login-id=441', '#/route?token=h'),
+      urlPageParams('?access-token=t&accessToken=c&token=p&login-id=441', '#/route?token=h'),
     ).toEqual({ 'login-id': '441' })
   })
 
   it('handles an empty or query-less hash', () => {
-    expect(debugUrlPageParams('', '')).toEqual({})
-    expect(debugUrlPageParams('', '#/route')).toEqual({})
+    expect(urlPageParams('', '')).toEqual({})
+    expect(urlPageParams('', '#/route')).toEqual({})
   })
 })
 
@@ -111,7 +111,7 @@ describe('mergeDebugPageParams', () => {
   })
 
   it('never injects page ids or auth fields from a URL, even when requested', () => {
-    const url = debugUrlPageParams(
+    const url = urlPageParams(
       '?token=x&uuid=y&hardware-id=9&theme=dark&login-id=441',
       '#/route?access-token=z',
     )

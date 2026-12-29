@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { Bridge } from '@vois/webview-bridge'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { nativeLang, nativeTheme } from '~/composables/useNativePreferences'
@@ -8,7 +9,10 @@ import {
   type PageParamsBridgeSource,
 } from './usePageParams'
 
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  window.history.replaceState(null, '', '/')
+})
 
 function bridgeWithNative(answer: (type: string) => string | undefined): Bridge {
   return Bridge.create((type, _data, onResponse) => {
@@ -99,10 +103,20 @@ describe('fetchPageParams', () => {
     expect(sent).toHaveBeenCalledOnce()
   })
 
-  it('rejects with unavailable when the app never handed over a bridge', async () => {
+  it('resolves query params when the app never handed over a bridge', async () => {
+    window.history.replaceState(null, '', '/?theme=dark#/a?lang=zh-CN&login-id=441')
     await expect(
       fetchPageParams({ supported: () => true, whenReady: async () => undefined }, '/a'),
-    ).rejects.toMatchObject({ reason: 'unavailable' })
+    ).resolves.toEqual({ theme: 'dark', lang: 'zh-CN', 'login-id': '441' })
+  })
+
+  it('resolves query params in an unsupported environment', async () => {
+    const source: PageParamsBridgeSource = {
+      supported: () => false,
+      whenReady: async () => Bridge.create(() => {}),
+    }
+    window.history.replaceState(null, '', '/?theme=light&hardware-id=9')
+    await expect(fetchPageParams(source, '/a')).resolves.toEqual({ theme: 'light' })
   })
 
   it('rejects with timeout when native never answers', async () => {

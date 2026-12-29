@@ -14,6 +14,7 @@ import { computed, effectScope, shallowRef, watch, type ComputedRef, type Shallo
 import { useRoute, useRouter, type Router } from 'vue-router'
 import { whenWebviewBridge } from '~/composables/useWebviewBridge'
 import { nativeLang, nativeTheme } from '~/composables/useNativePreferences'
+import { urlPageParams } from '~/bridge/debug-page-params'
 import { useCredentialSession } from '~/auth'
 import { ACCESS_TOKEN_TIMEOUT_MS } from '~/bridge/constants'
 
@@ -27,7 +28,7 @@ export type PageParamsStatus = 'pending' | 'ready' | 'error'
 
 const BASE_PAGE_PARAM_NAMES = ['theme', 'lang'] as const
 
-export type PageParamsErrorReason = 'timeout' | 'invalid' | 'native' | 'unavailable'
+export type PageParamsErrorReason = 'timeout' | 'invalid' | 'native'
 
 export class PageParamsError extends Error {
   readonly reason: PageParamsErrorReason
@@ -62,7 +63,7 @@ export async function fetchPageParams(
   params: readonly string[] = [],
   timeoutMs: number = PAGE_PARAMS_TIMEOUT_MS,
 ): Promise<PageParams> {
-  if (!source.supported()) return {}
+  if (!source.supported()) return urlPageParams(window.location.search, window.location.hash)
 
   let answer: unknown
   try {
@@ -90,7 +91,13 @@ export async function fetchPageParams(
 
 async function askNative(source: PageParamsBridgeSource, page: string, params: readonly string[]) {
   const bridge = await source.whenReady()
-  if (!bridge) throw new PageParamsError('unavailable', '请在 App 中打开本页面。')
+  if (!bridge) {
+    return {
+      errcode: 0,
+      errmsg: '',
+      data: urlPageParams(window.location.search, window.location.hash),
+    }
+  }
   return bridge.request('get-page-params', {
     page,
     params: [...params],
