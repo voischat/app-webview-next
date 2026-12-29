@@ -828,31 +828,12 @@
     }
   },
   "emergencyRechargeF": {
-<<<<<<< HEAD
-    "meter": {
-      "remainingLabel": "Notifications remaining",
-      "usedLabel": "Used",
-      "purchasedLabel": "Total purchased"
-    },
-    "grid": {
-      "countLabel": "{count} credits",
-      "bonusTag": "{count} bonus",
-      "perCredit": "About {price}/credit",
-      "badgeRecommend": "Recommended",
-      "badgeValue": "Best value",
-      "morePackages": "More packages",
-      "collapsePackages": "Collapse"
-    },
-||||||| parent of 4d8b827a (feat(website): emergency recharge package grid component)
     "meter": {
       "title": "Balance overview",
       "remainingLabel": "Notifications remaining",
       "usedLabel": "Used",
       "purchasedLabel": "Total purchased"
     },
-    "grid": {},
-=======
-    "meter": {},
     "grid": {
       "countLabel": "{count} credits",
       "bonusTag": "{count} bonus",
@@ -862,8 +843,11 @@
       "morePackages": "More packages",
       "collapsePackages": "Collapse"
     },
->>>>>>> 4d8b827a (feat(website): emergency recharge package grid component)
-    "channel": {},
+    "channel": {
+      "title": "Payment method",
+      "wechat": "WeChat Pay",
+      "alipay": "Alipay"
+    },
     "page": {}
   }
 }
