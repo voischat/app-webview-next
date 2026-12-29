@@ -828,31 +828,12 @@
     }
   },
   "emergencyRechargeF": {
-<<<<<<< HEAD
-    "meter": {
-      "remainingLabel": "剩餘通知次數",
-      "usedLabel": "已使用",
-      "purchasedLabel": "累計充值"
-    },
-    "grid": {
-      "countLabel": "{count} 次",
-      "bonusTag": "送 {count} 次",
-      "perCredit": "約 {price}/次",
-      "badgeRecommend": "推薦",
-      "badgeValue": "划算",
-      "morePackages": "更多套餐",
-      "collapsePackages": "收起"
-    },
-||||||| parent of 4d8b827a (feat(website): emergency recharge package grid component)
     "meter": {
       "title": "餘額概覽",
       "remainingLabel": "剩餘通知次數",
       "usedLabel": "已使用",
       "purchasedLabel": "累計充值"
     },
-    "grid": {},
-=======
-    "meter": {},
     "grid": {
       "countLabel": "{count} 次",
       "bonusTag": "送 {count} 次",
@@ -862,8 +843,11 @@
       "morePackages": "更多套餐",
       "collapsePackages": "收起"
     },
->>>>>>> 4d8b827a (feat(website): emergency recharge package grid component)
-    "channel": {},
+    "channel": {
+      "title": "支付方式",
+      "wechat": "微信支付",
+      "alipay": "支付寶"
+    },
     "page": {}
   }
 }
