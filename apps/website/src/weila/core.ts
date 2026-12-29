@@ -2,6 +2,9 @@ import type { WeilaCore, WL_ExtEventID, WL_IDbUserInfo } from '@vois/weila-sdk-c
 import { shallowRef } from 'vue'
 import { safeParse } from 'valibot'
 import { weilaUpload } from '~/api/client'
+import { useCredentialSession } from '~/auth'
+import { countryCodeFor } from '~/auth/constants'
+import { useAccountRegistry } from '~/composables/useAccountRegistry'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { installAudioWorkletPolyfill } from '@vois/polyfill'
 import {
@@ -11,6 +14,12 @@ import {
 } from '~/weila/device-bind'
 
 export type WeilaFailureReason = 'no-credentials' | 'init-failed' | 'login-failed' | 'kicked'
+
+export interface WeilaCredentials {
+  account: string
+  password: string
+  countryCode: string
+}
 
 export type WeilaLoginState =
   | { kind: 'idle' }
@@ -50,13 +59,31 @@ export function onDeviceBindAnswer(listener: (answer: DeviceBindAnswer) => void)
   }
 }
 
-function debugCredentials(): { account: string; password: string; countryCode: string } | null {
+function debugCredentials(): WeilaCredentials | null {
   const debugAllowed = import.meta.env.DEV || isWebviewDebug()
   if (!debugAllowed) return null
   const account = import.meta.env.VITE_DEBUG_CHAT_ACCOUNT
   const password = import.meta.env.VITE_DEBUG_CHAT_PASSWORD
   if (!account || !password) return null
   return { account, password, countryCode: import.meta.env.VITE_DEBUG_CHAT_COUNTRY_CODE || '0' }
+}
+
+function resolveCredentials(explicit?: WeilaCredentials): WeilaCredentials | null {
+  if (explicit) return explicit
+  const account = useCredentialSession().session.value?.account
+  if (account) {
+    const saved = useAccountRegistry().savedCredentials.value.find(
+      (entry) => entry.account === account,
+    )
+    if (saved) {
+      return {
+        account: saved.account,
+        password: saved.password,
+        countryCode: countryCodeFor(account),
+      }
+    }
+  }
+  return debugCredentials()
 }
 
 async function ensureCore(attempt: number): Promise<WeilaCore | null> {
@@ -171,7 +198,7 @@ function isBusy(state: WeilaLoginState): boolean {
   return state.kind === 'initializing' || state.kind === 'login-pending'
 }
 
-export function startWeilaSession(): Promise<void> {
+export function startWeilaSession(credentials?: WeilaCredentials): Promise<void> {
   if (pending) return pending
   const current = loginState.value
   if (current.kind === 'ready' || isBusy(current)) return Promise.resolve()
@@ -179,8 +206,8 @@ export function startWeilaSession(): Promise<void> {
   const attempt = ++nextAttempt
   activeAttempt = attempt
   const task = (async () => {
-    const credentials = debugCredentials()
-    if (!credentials) {
+    const resolved = resolveCredentials(credentials)
+    if (!resolved) {
       loginState.value = { kind: 'failed', reason: 'no-credentials' }
       return
     }
@@ -189,12 +216,9 @@ export function startWeilaSession(): Promise<void> {
       const instance = await ensureCore(attempt)
       if (instance === null || activeAttempt !== attempt) return
       loginState.value = { kind: 'login-pending' }
-      await instance.weila_login(
-        credentials.account,
-        credentials.password,
-        credentials.countryCode,
-        { md5: true },
-      )
+      await instance.weila_login(resolved.account, resolved.password, resolved.countryCode, {
+        md5: true,
+      })
       if (activeAttempt !== attempt) return
       loginUserInfo.value = instance.getLoginUserInfo()
       loginState.value = { kind: 'ready' }

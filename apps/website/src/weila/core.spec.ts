@@ -11,6 +11,7 @@ import type {
   WL_FileUploader,
   WL_InitOptions,
 } from '@vois/weila-sdk-core'
+import { CREDENTIAL_SESSION_KEY, SAVED_LOGIN_CREDENTIALS_KEY } from '~/auth/constants'
 
 interface FakeAudioHandlers {
   setInitialized?: (initialized: boolean) => void
@@ -31,6 +32,7 @@ const fakes = vi.hoisted(() => {
   let loginCalls = 0
   let initCalls = 0
   let initOptions: WL_InitOptions[] = []
+  let loginArgs: [account: string, password: string, countryCode: string][] = []
   let uploader: WL_FileUploader | null = null
   let failLogin = false
   let failInit = false
@@ -48,6 +50,9 @@ const fakes = vi.hoisted(() => {
     },
     get initOptions() {
       return initOptions
+    },
+    get loginArgs() {
+      return loginArgs
     },
     get uploader() {
       return uploader
@@ -75,8 +80,13 @@ const fakes = vi.hoisted(() => {
     setUploader(next: WL_FileUploader): void {
       uploader = next
     },
-    async coreLogin(): Promise<{ userId: number; nick: string }> {
+    async coreLogin(
+      account: string,
+      password: string,
+      countryCode: string,
+    ): Promise<{ userId: number; nick: string }> {
       loginCalls += 1
+      loginArgs.push([account, password, countryCode])
       if (loginGate) {
         const gate = loginGate
         loginGate = null
@@ -117,6 +127,7 @@ const fakes = vi.hoisted(() => {
       loginCalls = 0
       initCalls = 0
       initOptions = []
+      loginArgs = []
       uploader = null
       failLogin = false
       failInit = false
@@ -174,8 +185,8 @@ vi.mock('@vois/weila-sdk-core', () => ({
       fakes.captureEventCallback(callback)
     }
 
-    weila_login() {
-      return fakes.coreLogin()
+    weila_login(account: string, password: string, countryCode: string) {
+      return fakes.coreLogin(account, password, countryCode)
     }
 
     getLoginUserInfo() {
@@ -202,6 +213,18 @@ async function freshModule() {
 function stubDebugCredentials(): void {
   vi.stubEnv('VITE_DEBUG_CHAT_ACCOUNT', 'debug-account')
   vi.stubEnv('VITE_DEBUG_CHAT_PASSWORD', 'debug-password')
+  vi.stubEnv('VITE_DEBUG_CHAT_COUNTRY_CODE', '0')
+}
+
+function seedCredentialSession(account: string): void {
+  sessionStorage.setItem(
+    CREDENTIAL_SESSION_KEY,
+    JSON.stringify({ token: 'session-token', account, source: 'credentials' }),
+  )
+}
+
+function seedSavedCredentials(account: string, password: string): void {
+  localStorage.setItem(SAVED_LOGIN_CREDENTIALS_KEY, JSON.stringify([{ account, password }]))
 }
 
 beforeEach(() => {
@@ -210,10 +233,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs()
-})
-
-afterEach(() => {
-  vi.unstubAllEnvs()
+  localStorage.clear()
+  sessionStorage.clear()
 })
 
 describe('weila core bootstrap', () => {
@@ -496,5 +517,66 @@ describe('weila core bootstrap', () => {
     unsubscribe()
     fakes.eventCallback?.(26, payload)
     expect(listener).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('weila credential resolution', () => {
+  it('logs in with the saved credentials of the current session', async () => {
+    const weila = await freshModule()
+    vi.stubEnv('DEV', false)
+    seedCredentialSession('13800138000')
+    seedSavedCredentials('13800138000', 'saved-pass')
+
+    await weila.startWeilaSession()
+
+    expect(weila.loginState.value).toEqual({ kind: 'ready' })
+    expect(fakes.loginArgs[0]).toEqual(['13800138000', 'saved-pass', '86'])
+  })
+
+  it('prefers the current session credentials over the debug account', async () => {
+    const weila = await freshModule()
+    stubDebugCredentials()
+    seedCredentialSession('user-a')
+    seedSavedCredentials('user-a', 'saved-pass')
+
+    await weila.startWeilaSession()
+
+    expect(fakes.loginArgs[0]).toEqual(['user-a', 'saved-pass', '0'])
+  })
+
+  it('uses explicit credentials over the session and debug sources', async () => {
+    const weila = await freshModule()
+    stubDebugCredentials()
+    seedCredentialSession('user-a')
+    seedSavedCredentials('user-a', 'saved-pass')
+
+    await weila.startWeilaSession({
+      account: 'user-b',
+      password: 'explicit-pass',
+      countryCode: '86',
+    })
+
+    expect(fakes.loginArgs[0]).toEqual(['user-b', 'explicit-pass', '86'])
+  })
+
+  it('falls back to the debug account when the session has no saved credentials', async () => {
+    const weila = await freshModule()
+    stubDebugCredentials()
+    seedCredentialSession('user-a')
+
+    await weila.startWeilaSession()
+
+    expect(fakes.loginArgs[0]).toEqual(['debug-account', 'debug-password', '0'])
+  })
+
+  it('fails with no-credentials when the session has no saved credentials outside dev', async () => {
+    const weila = await freshModule()
+    vi.stubEnv('DEV', false)
+    seedCredentialSession('user-a')
+
+    await weila.startWeilaSession()
+
+    expect(weila.loginState.value).toEqual({ kind: 'failed', reason: 'no-credentials' })
+    expect(fakes.loginCalls).toBe(0)
   })
 })

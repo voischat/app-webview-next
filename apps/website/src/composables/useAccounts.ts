@@ -2,7 +2,8 @@ import { useQueryCache } from '@pinia/colada'
 import { loginWithCredentials } from '@vois/webview-bridge/debug'
 import { useCredentialSession } from '~/auth'
 import { useAccountRegistry } from '~/composables/useAccountRegistry'
-import { ACCOUNT_COUNTRY_CODE, PHONE_COUNTRY_CODE } from '~/auth/constants'
+import { countryCodeFor } from '~/auth/constants'
+import { startWeilaSession } from '~/weila/core'
 import type { SavedAccount } from '~/auth/types'
 
 let selectionSeq = 0
@@ -14,7 +15,7 @@ export function useAccounts() {
   const queryCache = useQueryCache()
 
   async function signIn(account: string, password: string): Promise<void> {
-    const countryCode = /^1[3-9]\d{9}$/.test(account) ? PHONE_COUNTRY_CODE : ACCOUNT_COUNTRY_CODE
+    const countryCode = countryCodeFor(account)
     const seq = ++selectionSeq
     const login = await loginWithCredentials({ account, password, countryCode })
     if (seq !== selectionSeq) return
@@ -41,6 +42,7 @@ export function useAccounts() {
       ...savedCredentials.value.filter((saved) => saved.account !== account),
     ].slice(0, 20)
     clearQueries()
+    void startWeilaSession({ account, password, countryCode })
   }
 
   function clearQueries(): void {

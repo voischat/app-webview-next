@@ -11,6 +11,7 @@ import { useAccounts } from '~/composables/useAccounts'
 import { userErrorMessage } from '~/utils/user-error'
 import {
   ACCOUNT_COUNTRY_CODE,
+  countryCodeFor,
   LOGIN_ACCOUNTS_HISTORY_KEY,
   PHONE_COUNTRY_CODE,
 } from '~/auth/constants'
@@ -65,7 +66,7 @@ async function submit(): Promise<void> {
     error.value = t('validation.required')
     return
   }
-  const code = /^1[3-9]\d{9}$/.test(name) ? PHONE_COUNTRY_CODE : ACCOUNT_COUNTRY_CODE
+  const code = countryCodeFor(name)
   const submittedPassword = password.value
 
   submitting.value = true
