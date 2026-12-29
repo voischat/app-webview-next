@@ -22,7 +22,6 @@ import {
 } from '~/composables/useAMap'
 import ringUrl from '~/assets/map/icon_user_share_location_circle.png'
 import devicePinUrl from '~/assets/map/ic_location_marker.png'
-import myLocationUrl from '~/assets/map/ic_my_location.png'
 import type { DeviceFence } from '~/api/device'
 import { boundsOf, circleBounds, distanceMeters } from '~/utils/geo/coords'
 import type { MapFocus } from '~/utils/geo/map-focus'
@@ -914,7 +913,7 @@ onUnmounted(() => {
       :aria-label="t('device.myLocation')"
       @click="onMyLocationClick"
     >
-      <img :src="myLocationUrl" alt="" class="h-6 w-6" />
+      <span class="i-ph-crosshair-simple-bold text-2xl text-text-primary" aria-hidden="true" />
     </button>
     <div class="right-4 bottom-16 absolute flex flex-col space-y-1.5">
       <button
