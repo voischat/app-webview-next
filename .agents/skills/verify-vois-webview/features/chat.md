@@ -1,6 +1,6 @@
 # Chat（设备聊天页）
 
-Routes: `#/chat`（会话列表） and `#/chat/session?sessionId=…&sessionType=…`（聊天页）. Behavior comes from `@vois/weila-sdk-ui` `./parts`; visuals are local. The chat SDK logs in as the fixed debug account in dev/debug builds (env `VITE_DEBUG_CHAT_*` from `~/.vois/.env`); production without native-delivered chat credentials renders the controlled 聊天不可用 screen with retry. Lane doc: `docs/engineering/device-chat-parts.md`.
+Routes: `#/chat`（会话列表） and `#/chat/session?sessionId=…&sessionType=…`（聊天页）. Behavior comes from `@vois/weila-sdk-ui` `./parts`; visuals are local. The chat SDK logs in with the current session's saved password credentials when they exist (a password sign-in starts the weila session with those same credentials), and otherwise falls back to the fixed debug account (env `VITE_DEBUG_CHAT_*` from `~/.vois/.env`) in dev/debug builds; an entry with neither renders the controlled 聊天不可用 screen with retry. Lane doc: `docs/engineering/device-chat-parts.md`.
 
 ## Sub-features
 

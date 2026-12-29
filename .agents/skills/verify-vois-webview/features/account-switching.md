@@ -37,7 +37,7 @@ Preconditions:
 ## Gotchas
 
 - Every saved-account row on `#/` is a switch button, and switching is a session write (it re-signs the account on the TCP gateway). A read-only run reads the rows but never clicks them; only 添加账号 navigates.
-- Signing in is a session write: it re-signs the account on the TCP gateway and changes which account the page serves. Do not submit the login form during verification; the form's fields and the home list are what a read-only run can prove.
+- Signing in is a session write: it re-signs the account on the TCP gateway, starts the weila chat session with the submitted credentials, and changes which account the page serves. Do not submit the login form during verification; the form's fields and the home list are what a read-only run can prove.
 - The saved-account list lives in browser storage, not in an API response, so a fresh profile shows fewer accounts and the list is not reproducible across machines.
 - 移除帐号 is client-local cleanup: the capture gains no network call when an account is removed, and the current account cannot be removed from the UI (its row carries no trash button). Removing another account also drops its cached tab sessions and the login page's suggestion entry, so it can only return through a fresh sign-in.
 - Account tokens are tab-scoped (`sessionStorage`), so a new tab can be signed out while this one is signed in. Do not "fix" that by clearing storage.
