@@ -278,6 +278,7 @@ watch([collapsed, () => props.hidden], () => {
 }
 .map-point-tab-pill {
   pointer-events: none;
+  transform-origin: left;
 }
 
 .tab-forward-enter-active,
