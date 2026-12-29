@@ -261,10 +261,12 @@ async function finishSuccess(): Promise<void> {
           class="i-ph-spinner mx-auto block h-8 w-8 animate-spin text-text-secondary"
           aria-hidden="true"
         />
-        <p class="mt-3 break-words text-body font-medium">
+      </div>
+      <template #footer>
+        <p class="break-words text-center text-small text-text-secondary">
           {{ t('emergencyRechargeF.page.payingHint') }}
         </p>
-      </div>
+      </template>
     </BaseModal>
 
     <BaseModal v-if="successRecord" :title="t('emergencyRechargeF.page.paySuccessTitle')">
