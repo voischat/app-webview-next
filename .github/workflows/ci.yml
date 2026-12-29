@@ -71,6 +71,8 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: [self-hosted, vois-kvoon]
     timeout-minutes: 30
+    permissions:
+      pull-requests: write
     concurrency:
       group: deploy-tailscale-pr-${{ github.event.repository.name }}-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -123,6 +125,54 @@ jobs:
         run: |
           robocopy "apps\website\dist" "C:\Users\a1176\voischat\web-preview\previews\${{ github.event.repository.name }}\pr-${{ github.event.pull_request.number }}" /MIR /NJH /NJS /NP
           if ($LASTEXITCODE -le 7) { exit 0 } else { exit $LASTEXITCODE }
+      # One comment per PR: the marker comment is found and patched in place so
+      # repeated pushes refresh one comment instead of piling up new ones.
+      - name: Post the preview URL comment
+        if: github.event.action != 'closed'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $marker = '<!-- vois-tailscale-preview -->'
+          $body = (@(
+            $marker,
+            "🚀 Tailscale preview: https://vois-kvoon.tail828f5b.ts.net:7444/${{ github.event.repository.name }}/pr-${{ github.event.pull_request.number }}/",
+            "Build: ${{ github.event.pull_request.head.sha }}",
+            "Deployed: $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')) UTC"
+          ) -join "`n")
+          $headers = @{
+            Authorization = "Bearer $env:GITHUB_TOKEN"
+            Accept        = 'application/vnd.github+json'
+          }
+          $issueComments = "https://api.github.com/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments?per_page=100"
+          $existing = Invoke-RestMethod -Uri $issueComments -Headers $headers
+          $old = $existing | Where-Object { $_.body -like "*$marker*" } | Select-Object -First 1
+          $payload = @{ body = $body } | ConvertTo-Json
+          if ($old) {
+            Invoke-RestMethod -Method Patch -Uri "https://api.github.com/repos/${{ github.repository }}/issues/comments/$($old.id)" -Headers $headers -ContentType 'application/json' -Body $payload
+          } else {
+            Invoke-RestMethod -Method Post -Uri $issueComments -Headers $headers -ContentType 'application/json' -Body $payload
+          }
+      - name: Mark the preview comment removed
+        if: github.event.action == 'closed'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $marker = '<!-- vois-tailscale-preview -->'
+          $headers = @{
+            Authorization = "Bearer $env:GITHUB_TOKEN"
+            Accept        = 'application/vnd.github+json'
+          }
+          $issueComments = "https://api.github.com/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments?per_page=100"
+          try {
+            $existing = Invoke-RestMethod -Uri $issueComments -Headers $headers
+            $old = $existing | Where-Object { $_.body -like "*$marker*" } | Select-Object -First 1
+            if ($old) {
+              $payload = @{ body = "$marker`n🗑️ Preview removed (PR closed)." } | ConvertTo-Json
+              Invoke-RestMethod -Method Patch -Uri "https://api.github.com/repos/${{ github.repository }}/issues/comments/$($old.id)" -Headers $headers -ContentType 'application/json' -Body $payload
+            }
+          } catch {
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "preview comment cleanup failed: $_" -ErrorAction SilentlyContinue
+          }
       - name: Delete the PR preview directory
         if: github.event.action == 'closed'
         run: Remove-Item -LiteralPath "C:\Users\a1176\voischat\web-preview\previews\${{ github.event.repository.name }}\pr-${{ github.event.pull_request.number }}" -Recurse -Force -ErrorAction SilentlyContinue
