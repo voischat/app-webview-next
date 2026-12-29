@@ -17,14 +17,7 @@ const fraction = computed(() => {
   return Math.min(1, Math.max(0, (props.modelValue - props.min) / span))
 })
 
-const roundedPositionPercent = computed(() => Math.round(fraction.value * 10000) / 100)
-
-const fillStyle = computed(() => ({ width: `${roundedPositionPercent.value}%` }))
-
-const thumbStyle = computed(() => ({
-  left: `${roundedPositionPercent.value}%`,
-  transform: 'translate(-50%, -50%)',
-}))
+const fillStyle = computed(() => ({ width: `${Math.round(fraction.value * 10000) / 100}%` }))
 
 function onInput(event: Event): void {
   const input = event.target
@@ -35,16 +28,9 @@ function onInput(event: Event): void {
 
 <template>
   <div
-    class="press relative h-6 w-full rounded-full focus-within:ring-2 focus-within:ring-primary/40"
+    class="press relative h-6 w-full overflow-hidden rounded-full bg-fill focus-within:ring-2 focus-within:ring-primary/40"
   >
-    <div class="absolute top-1/2 h-1.5 w-full -translate-y-1/2 rounded-full bg-fill">
-      <div data-fill class="h-full rounded-full bg-primary" :style="fillStyle" />
-    </div>
-    <div
-      data-thumb
-      class="absolute top-1/2 h-6 w-6 rounded-full border border-surface bg-surface-elevated shadow"
-      :style="thumbStyle"
-    />
+    <div data-fill class="absolute inset-y-0 left-0 bg-primary" :style="fillStyle" />
     <input
       type="range"
       :min="props.min"
