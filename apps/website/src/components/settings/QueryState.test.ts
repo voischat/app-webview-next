@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, type VNodeChild } from 'vue'
 import { createI18n } from 'vue-i18n'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { WeilaApiError } from '~/api/client'
 import { AppBridgeError } from '~/bridge/errors'
 import { closePage } from '~/bridge/close-page-bridge'
@@ -77,9 +78,18 @@ function mountState(
         en: {
           translation: { loading: 'Loading…', retry: 'Try again' },
           modal: { close: 'Close' },
+          login: { title: 'Sign in' },
           error: { networkError: 'Network trouble' },
         },
       },
+    }),
+  )
+  app.use(
+    createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/:pathMatch(.*)*', component: () => Promise.resolve({ render: () => null }) },
+      ],
     }),
   )
   app.mount(host)
@@ -157,17 +167,18 @@ describe('QueryState state table', () => {
     expect(optional.querySelector('button')).toBeNull()
   })
 
-  it('offers closing the page instead of retrying for bridge auth failures', () => {
+  it('offers closing the page instead of retrying for other bridge failures', () => {
     let retries = 0
     const host = mountState(
       { status: 'error', optional: false, empty: false },
       () => retries++,
-      new AppBridgeError('AUTH_REQUIRED', 'Login info unavailable'),
+      new AppBridgeError('NATIVE_ERROR', 'The page failed inside the app'),
     )
     const button = host.querySelector('button')
     expect(button?.textContent?.trim()).toBe('Close')
     button?.click()
     expect(retries).toBe(0)
+    expect(vi.mocked(closePage)).toHaveBeenCalledTimes(1)
   })
 
   it('keeps retry for BRIDGE_UNAVAILABLE where there is no page to close', () => {
@@ -206,23 +217,28 @@ describe('QueryState state table', () => {
     expect(host.querySelector('p')?.textContent).toBe('Server said no')
   })
 
-  it('covers the page with a close-only overlay when the session has expired', () => {
-    let retries = 0
+  it('routes a rejected bridge session to the login page', () => {
     const host = mountState(
       { status: 'error', optional: false, empty: false },
-      () => retries++,
+      () => {},
+      new AppBridgeError('AUTH_REQUIRED', 'Login info unavailable'),
+    )
+    const link = host.querySelector('a')
+    expect(link?.getAttribute('href')).toBe('/login')
+    expect(link?.textContent?.trim()).toBe('Sign in')
+    expect(host.querySelector('button')).toBeNull()
+  })
+
+  it('routes an expired API session to the login page', () => {
+    const host = mountState(
+      { status: 'error', optional: false, empty: false },
+      () => {},
       new WeilaApiError(31, '', 'Your session has expired. Please reopen the page.'),
     )
-    const overlay = document.body.querySelector('.fixed.inset-0')
-    expect(overlay).not.toBeNull()
-    expect(overlay?.parentElement).toBe(document.body)
-    expect(overlay?.querySelector('p')?.classList.contains('break-words')).toBe(true)
+    const link = host.querySelector('a')
+    expect(link?.getAttribute('href')).toBe('/login')
+    expect(document.body.querySelector('.fixed.inset-0')).toBeNull()
     expect(host.querySelector('button')).toBeNull()
-    const button = overlay?.querySelector<HTMLButtonElement>('button')
-    expect(button?.textContent?.trim()).toBe('Close')
-    button?.click()
-    expect(retries).toBe(0)
-    expect(vi.mocked(closePage)).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the inline retry for a session-expiring error code other than 31', () => {
@@ -231,7 +247,6 @@ describe('QueryState state table', () => {
       () => {},
       new WeilaApiError(1, 'boom', 'boom'),
     )
-    expect(document.body.querySelector('.fixed.inset-0')).toBeNull()
     expect(
       [...host.querySelectorAll('button')].map((button) => button.textContent?.trim()),
     ).toContain('Try again')
@@ -246,15 +261,15 @@ describe('QueryState state table', () => {
     expect(buttons[0]?.classList.contains('active:scale-[0.97]')).toBe(false)
   })
 
-  it('presses the close-only overlay action through the shared press shortcut', () => {
-    mountState(
+  it('presses the login action through the shared press shortcut', () => {
+    const host = mountState(
       { status: 'error', optional: false, empty: false },
       () => {},
       new WeilaApiError(31, '', 'Your session has expired. Please reopen the page.'),
     )
-    const button = document.body.querySelector('.fixed.inset-0 button')
-    expect(button?.classList.contains('press')).toBe(true)
-    expect(button?.classList.contains('transition-transform')).toBe(false)
-    expect(button?.classList.contains('active:scale-[0.97]')).toBe(false)
+    const link = host.querySelector('a')
+    expect(link?.classList.contains('press')).toBe(true)
+    expect(link?.classList.contains('transition-transform')).toBe(false)
+    expect(link?.classList.contains('active:scale-[0.97]')).toBe(false)
   })
 })
