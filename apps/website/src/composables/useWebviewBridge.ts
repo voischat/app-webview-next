@@ -3,7 +3,7 @@ import type {} from '@vois/webview-bridge/vois'
 import { emitBridgeDebugEvent, type BridgeDebugEvent } from 'vite-plugin-vois-webview-debug/bridge'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { mergeDebugFeatureAnswer } from '~/bridge/debug-feature-support'
-import { debugUrlPageParams, mergeDebugPageParams } from '~/bridge/debug-page-params'
+import { urlPageParams, mergeDebugPageParams } from '~/bridge/debug-page-params'
 
 let bridge: WebviewBridge | undefined
 let pending: Promise<WebviewBridge> | undefined
@@ -70,7 +70,7 @@ export function mirrored(
           ? mergeDebugPageParams(
               response,
               args[1],
-              debugUrlPageParams(window.location.search, window.location.hash),
+              urlPageParams(window.location.search, window.location.hash),
             )
           : args[0] === 'get-feature-support'
             ? mergeDebugFeatureAnswer(response)

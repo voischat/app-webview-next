@@ -10,7 +10,7 @@ const DEBUG_PAGE_PARAM_KEYS: ReadonlySet<string> = new Set([
   'pay-method',
 ])
 
-export function debugUrlPageParams(search: string, hash: string): Record<string, string> {
+export function urlPageParams(search: string, hash: string): Record<string, string> {
   const layers = [new URLSearchParams(search)]
   const separator = hash.indexOf('?')
   if (separator >= 0) layers.push(new URLSearchParams(hash.slice(separator + 1)))
