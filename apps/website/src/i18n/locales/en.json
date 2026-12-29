@@ -717,5 +717,48 @@
     }
   },
   "emergencyRechargeD": {},
-  "emergencyRechargeE": {}
+  "emergencyRechargeE": {
+    "title": "Keeping them safe",
+    "heroHeadline": "One more layer of safety for them",
+    "heroSub": "Emergency alerts stand by around the clock, and a healthy reserve keeps them getting through.",
+    "heroRemainingLabel": "Care reserve",
+    "heroRemainingUnit": "credits",
+    "heroLowNote": "The reserve is running low — top up soon so their protection never pauses.",
+    "packagesTitle": "Choose a care package",
+    "packageBadgeRecommend": "Recommended",
+    "packageBadgeValue": "Best value",
+    "packageCredits": "{count} credits on arrival (bonus included)",
+    "packageReassurance": "About {months} months of peace of mind",
+    "usageAssumption": "Estimated at about {perMonth} alerts per month",
+    "proxyTitle": "Top up for family",
+    "proxyBadge": "Coming soon",
+    "proxyDesc": "Recharging for someone else is still in the works — we'll let you know as soon as it's ready.",
+    "cta": "Add protection",
+    "confirmTitle": "Confirm your top-up",
+    "confirmBody": "Your reserve will be topped up right away · {count} credits on arrival",
+    "payingTitle": "Your protection is on its way",
+    "payingHint": "Just a moment while we take care of this for you.",
+    "successTitle": "Protection is active",
+    "successBody": "{count} credits are in — the reserve is up to date.",
+    "recordsTitle": "Care history",
+    "recordDate": "{month}/{day}",
+    "recordCredit": "{count} credits added",
+    "recordPaid": "Active",
+    "recordFailed": "Incomplete",
+    "orderFailed": "The top-up didn't go through — please try again in a moment.",
+    "packages": {
+      "ecr-10": {
+        "name": "Peace-of-mind pack"
+      },
+      "ecr-50": {
+        "name": "Thoughtful care"
+      },
+      "ecr-100": {
+        "name": "Care essential"
+      },
+      "ecr-200": {
+        "name": "Year-round peace of mind"
+      }
+    }
+  }
 }

@@ -717,5 +717,48 @@
     }
   },
   "emergencyRechargeD": {},
-  "emergencyRechargeE": {}
+  "emergencyRechargeE": {
+    "title": "守護中心",
+    "heroHeadline": "為 TA 的安全多一份保障",
+    "heroSub": "緊急通知時刻待命，餘量充足才能及時送達。",
+    "heroRemainingLabel": "守護餘量",
+    "heroRemainingUnit": "次",
+    "heroLowNote": "餘量不多，及時補充讓守護不中斷。",
+    "packagesTitle": "選擇守護包",
+    "packageBadgeRecommend": "推薦",
+    "packageBadgeValue": "劃算",
+    "packageCredits": "到賬 {count} 次（含贈送）",
+    "packageReassurance": "約 {months} 個月的安心",
+    "usageAssumption": "按每月約 {perMonth} 次通知估算",
+    "proxyTitle": "為親友儲值",
+    "proxyBadge": "暫未開放",
+    "proxyDesc": "親友代充功能還在準備中，上線後會第一時間通知你。",
+    "cta": "補充守護",
+    "confirmTitle": "確認補充守護",
+    "confirmBody": "將立即補充守護餘量 · 到賬 {count} 次",
+    "payingTitle": "正在為您守護",
+    "payingHint": "守護正在趕來的路上，請稍候片刻。",
+    "successTitle": "守護已生效",
+    "successBody": "已到賬 {count} 次，餘量已更新。",
+    "recordsTitle": "守護記錄",
+    "recordDate": "{month} 月 {day} 日",
+    "recordCredit": "到賬 {count} 次",
+    "recordPaid": "已生效",
+    "recordFailed": "未完成",
+    "orderFailed": "守護補充沒有完成，請稍後再試。",
+    "packages": {
+      "ecr-10": {
+        "name": "安心小包"
+      },
+      "ecr-50": {
+        "name": "貼心守護"
+      },
+      "ecr-100": {
+        "name": "守護必備"
+      },
+      "ecr-200": {
+        "name": "全年無憂"
+      }
+    }
+  }
 }
