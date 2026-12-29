@@ -4,7 +4,6 @@ import { requestWechatPay } from '~/bridge/payment-bridge'
 import { i18n } from '~/i18n'
 import {
   confirmWechatPayment,
-  createRenewOrder,
   createWechatAppOrder,
   type RenewOrderResult,
 } from '~/api/device'
@@ -34,15 +33,13 @@ export function renewPayParams(params: PageParams): RenewPayParams {
 }
 
 export interface UseWechatRenewPaymentOptions {
-  payMethod: MaybeRefOrGetter<'wechat'>
-  pkgName: MaybeRefOrGetter<string>
   wxpayAppId: MaybeRefOrGetter<string>
   onPaid?: () => void | Promise<void>
 }
 
 export interface WechatRenewPayment {
   state: ShallowRef<RenewPaymentState>
-  start: (iccid: string) => Promise<void>
+  start: (createOrder: () => Promise<RenewOrderResult>) => Promise<void>
   payOrder: (order: RenewOrderResult) => Promise<void>
   retry: () => Promise<void>
   reset: () => void
@@ -55,15 +52,11 @@ export function useWechatRenewPayment(options: UseWechatRenewPaymentOptions): We
     return state.value.kind === 'creating' || state.value.kind === 'paying'
   }
 
-  async function start(iccid: string): Promise<void> {
+  async function start(createOrder: () => Promise<RenewOrderResult>): Promise<void> {
     if (busy()) return
     state.value = { kind: 'creating' }
     try {
-      const order = await createRenewOrder({
-        iccid,
-        payMethod: toValue(options.payMethod),
-        pkgName: toValue(options.pkgName),
-      })
+      const order = await createOrder()
       state.value = { kind: 'confirming', order }
     } catch (error) {
       state.value = {

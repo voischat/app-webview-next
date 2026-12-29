@@ -2127,6 +2127,58 @@
         ]
       }
     },
+    "POST /v2/subuser/sos-create-renew-order": {
+      "name": "流量卡创建续费订单",
+      "request": {
+        "bodyExample": [
+          "{",
+          "    \"user_id\": 1884785,",
+          "    \"pay_method\": \"wechat\", // wechat 微信支付 apple_iap 苹果内购",
+          "\t\"pkg_name\": \"com.voistech.weila\"",
+          "}"
+        ]
+      },
+      "responses": {
+        "成功": [
+          [
+            "amount",
+            "number",
+            "金额(分)",
+            1
+          ],
+          [
+            "currency",
+            "string",
+            "货币",
+            1
+          ],
+          [
+            "order_no",
+            "string",
+            "订单号",
+            1
+          ],
+          [
+            "product_desc",
+            "string",
+            "订单描述",
+            1
+          ],
+          [
+            "product_id",
+            "string",
+            "支付",
+            1
+          ],
+          [
+            "product_name",
+            "string",
+            "产品",
+            1
+          ]
+        ]
+      }
+    },
     "POST /v2/subuser/track-get": {
       "name": "获取轨迹",
       "request": {

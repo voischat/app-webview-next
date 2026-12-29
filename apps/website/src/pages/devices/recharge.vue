@@ -8,7 +8,7 @@ import QueryState from '~/components/settings/QueryState.vue'
 import { usePageParams } from '~/composables/usePageParams'
 import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
 import { formatAmount } from '~/utils/format'
-import { getRenewSimCards, type RenewSimCard } from '~/api/device'
+import { createRenewOrder, getRenewSimCards, type RenewSimCard } from '~/api/device'
 
 const { t, locale } = useI18n({ useScope: 'global' })
 const { params } = usePageParams(['pay-method', 'pkg-name', 'wxpay-appid'])
@@ -21,8 +21,6 @@ const { state, refetch: reload } = useQuery({
 })
 
 const payment = useWechatRenewPayment({
-  payMethod: 'wechat',
-  pkgName: () => payParams.value.pkgName,
   wxpayAppId: () => payParams.value.wxpayAppId,
   onPaid: () => reload(),
 })
@@ -46,7 +44,13 @@ async function startRenew(card: RenewSimCard): Promise<void> {
   payingHidden.value = false
   creatingIccid.value = card.iccid
   try {
-    await payment.start(card.iccid)
+    await payment.start(() =>
+      createRenewOrder({
+        iccid: card.iccid,
+        payMethod: 'wechat',
+        pkgName: payParams.value.pkgName,
+      }),
+    )
   } finally {
     creatingIccid.value = null
   }
