@@ -6,3 +6,7 @@ export const BRIDGE_ACCOUNT_KEY = 'vois-bridge-account'
 export const LOGIN_ACCOUNTS_HISTORY_KEY = 'vois-login-accounts'
 export const PHONE_COUNTRY_CODE = '86'
 export const ACCOUNT_COUNTRY_CODE = '0'
+
+export function countryCodeFor(account: string): string {
+  return /^1[3-9]\d{9}$/.test(account) ? PHONE_COUNTRY_CODE : ACCOUNT_COUNTRY_CODE
+}
