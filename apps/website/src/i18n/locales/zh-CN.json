@@ -339,7 +339,7 @@
     "fenceRadius": "围栏半径",
     "fenceRadiusValue": "{n} 米",
     "fenceName": "围栏名称",
-    "fenceNamePlaceholder": "设置围栏名称",
+    "fenceNameTapPrompt": "点击输入名称",
     "fenceNameRequired": "请输入围栏名称",
     "fenceAdd": "添加围栏",
     "fenceEdit": "修改围栏",

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  inject,
   onBeforeUnmount,
   onMounted,
   onUnmounted,
@@ -9,6 +10,7 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { FENCE_EDITOR_KEY } from '~/composables/useFenceEditor'
 import {
   useAMap,
   type AMapApi,
@@ -23,6 +25,7 @@ import {
 import ringUrl from '~/assets/map/icon_user_share_location_circle.png'
 import devicePinUrl from '~/assets/map/ic_location_marker.png'
 import type { DeviceFence } from '~/api/device'
+import { MAX_NAME_LENGTH } from '~/utils/field-schema'
 import { boundsOf, circleBounds, distanceMeters } from '~/utils/geo/coords'
 import type { MapFocus } from '~/utils/geo/map-focus'
 import { NEAR_ME_RADIUS_METERS } from '~/utils/geo/map-subjects'
@@ -85,6 +88,15 @@ let deviceMarker: AMapMarker | null = null
 let deviceMarkerAvatar: string | null | undefined
 let deviceMarkerName: string | undefined
 let lastSelectedPointIndex: number | null = null
+let radiusLine: AMapOverlay | null = null
+let radiusHandle: AMapMarker | null = null
+let radiusHandleRoot: HTMLElement | null = null
+let radiusLabel: AMapMarker | null = null
+let radiusDrag = false
+let fenceCenterMarker: AMapMarker | null = null
+let nameChipRoot: HTMLElement | null = null
+let nameInput: HTMLInputElement | null = null
+let nameInputOpen = false
 const error = shallowRef<string | null>(null)
 let fenceCircleForFit: AMapOverlay | null = null
 let deviceMarkerForFit: AMapMarker | null = null
@@ -101,6 +113,8 @@ let appliedMapStyle: string | null = null
 let themeObserver: MutationObserver | null = null
 
 const editorMode = computed(() => props.editing)
+
+const fenceEditor = inject(FENCE_EDITOR_KEY, null)
 
 function syncPickerSurface(): void {
   container.value?.classList.toggle('map-picker-surface', editorMode.value)
@@ -237,6 +251,7 @@ function isTouchGhost(): boolean {
 
 function onTouchStart(event: TouchEvent): void {
   markTouch()
+  if (isRadiusHandleTarget(event) || isNameEditorTarget(event)) return
   const touch = event.changedTouches[0] ?? event.touches[0]
   if (!touch || event.touches.length > 1) {
     cancelPress()
@@ -262,6 +277,7 @@ function onTouchCancel(): void {
 }
 
 function onMouseDown(event: MouseEvent): void {
+  if (isRadiusHandleTarget(event) || isNameEditorTarget(event)) return
   if (isTouchGhost() || event.button !== 0) return
   startPress(event.clientX, event.clientY)
 }
@@ -283,6 +299,8 @@ function onContextMenu(event: Event): void {
 function bindPickerGestures(): void {
   const el = container.value
   if (!el) return
+  window.addEventListener('touchstart', stopHandleCapture, true)
+  window.addEventListener('mousedown', stopHandleCapture, true)
   el.addEventListener('touchstart', onTouchStart, true)
   el.addEventListener('touchmove', onTouchMove, true)
   el.addEventListener('touchend', onTouchEnd, true)
@@ -296,6 +314,8 @@ function bindPickerGestures(): void {
 function unbindPickerGestures(): void {
   const el = container.value
   if (!el) return
+  window.removeEventListener('touchstart', stopHandleCapture, true)
+  window.removeEventListener('mousedown', stopHandleCapture, true)
   el.removeEventListener('touchstart', onTouchStart, true)
   el.removeEventListener('touchmove', onTouchMove, true)
   el.removeEventListener('touchend', onTouchEnd, true)
@@ -304,6 +324,13 @@ function unbindPickerGestures(): void {
   el.removeEventListener('contextmenu', onContextMenu)
   window.removeEventListener('mousemove', onMouseMove, true)
   window.removeEventListener('mouseup', onMouseUp, true)
+}
+
+function fenceChipTail(): HTMLElement {
+  const tail = document.createElement('div')
+  tail.style.cssText =
+    'width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #FF5F5F'
+  return tail
 }
 
 function fenceCenterMarkerContent(name: string): HTMLElement {
@@ -318,10 +345,7 @@ function fenceCenterMarkerContent(name: string): HTMLElement {
     'box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:12px;line-height:16px;font-weight:600;' +
     'color:#ffffff;pointer-events:none'
   head.textContent = name
-  const tail = document.createElement('div')
-  tail.style.cssText =
-    'width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #FF5F5F'
-  column.append(head, tail)
+  column.append(head, fenceChipTail())
   root.append(column)
   return root
 }
@@ -332,6 +356,194 @@ function fenceCenterPinContent(): HTMLElement {
   pin.alt = ''
   pin.style.cssText = 'display:block;width:53px;height:53px'
   return pin
+}
+
+const PENCIL_SVG =
+  '<svg viewBox="0 0 256 256" width="12" height="12" fill="currentColor" aria-hidden="true">' +
+  '<path d="m227.31 73.37l-44.68-44.69a16 16 0 0 0-22.63 0L36.69 152A15.86 15.86 0 0 0 32 163.31V208a16 16 0 0 0 16 16h44.69a15.86 15.86 0 0 0 11.31-4.69L227.31 96a16 16 0 0 0 0-22.63M92.69 208H48v-44.69l88-88L180.69 120ZM192 108.68L147.31 64l24-24L216 84.68Z"/></svg>'
+
+const NAME_CHIP_HEAD_CSS =
+  'box-sizing:border-box;display:flex;align-items:center;max-width:176px;' +
+  'padding:3px 8px;border-radius:10px;background:#FF5F5F;' +
+  'box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:12px;line-height:16px;font-weight:600;' +
+  'color:#ffffff;white-space:nowrap;pointer-events:auto;cursor:pointer'
+const NAME_CHIP_TEXT_CSS =
+  'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:142px'
+const NAME_CHIP_PENCIL_CSS = 'display:flex;margin-left:6px;flex-shrink:0;pointer-events:none'
+const NAME_CHIP_INPUT_CSS =
+  'box-sizing:border-box;width:120px;height:16px;margin:0;padding:0;border:0;outline:0;' +
+  'background:transparent;font:inherit;line-height:16px;color:inherit;' +
+  '-webkit-user-select:text;user-select:text'
+
+function appendNamePencil(head: HTMLElement): void {
+  const pencil = document.createElement('span')
+  pencil.style.cssText = NAME_CHIP_PENCIL_CSS
+  pencil.innerHTML = PENCIL_SVG
+  head.append(pencil)
+}
+
+function fenceNameEditorContent(text: string, withInput: boolean): HTMLElement {
+  const root = document.createElement('div')
+  root.style.cssText = 'transform:translate(-50%,-100%)'
+  const column = document.createElement('div')
+  column.style.cssText = 'display:flex;flex-direction:column;align-items:center'
+  const head = document.createElement('span')
+  head.style.cssText = NAME_CHIP_HEAD_CSS
+  if (withInput) {
+    const field = document.createElement('input')
+    field.type = 'text'
+    field.value = text
+    field.maxLength = MAX_NAME_LENGTH
+    field.style.cssText = NAME_CHIP_INPUT_CSS
+    field.addEventListener('keydown', onNameInputKeydown)
+    field.addEventListener('blur', () => commitNameInput())
+    nameInput = field
+    head.append(field)
+  } else {
+    const label = document.createElement('span')
+    label.style.cssText = NAME_CHIP_TEXT_CSS
+    label.textContent = text
+    head.append(label)
+  }
+  appendNamePencil(head)
+  head.addEventListener('click', () => openNameEditor())
+  column.append(head, fenceChipTail())
+  root.append(column)
+  nameChipRoot = root
+  return root
+}
+
+function editorNameDraft(): string {
+  return fenceEditor?.data.value.name ?? ''
+}
+
+function openNameEditor(): void {
+  if (!fenceCenterMarker || nameInputOpen || !fenceEditor) return
+  nameInputOpen = true
+  fenceCenterMarker.setContent(fenceNameEditorContent(editorNameDraft(), true))
+  nameInput?.focus()
+}
+
+function closeNameEditor(): void {
+  if (!nameInputOpen) return
+  nameInputOpen = false
+  nameInput = null
+  fenceCenterMarker?.setContent(fenceNameEditorContent(editorNameDraft().trim(), false))
+}
+
+function commitNameInput(): void {
+  if (!nameInputOpen) return
+  const value = nameInput?.value ?? ''
+  if (fenceEditor) {
+    fenceEditor.data.value.name = value
+    void fenceEditor.validateField('name')
+  }
+  closeNameEditor()
+}
+
+function onNameInputKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    commitNameInput()
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    closeNameEditor()
+  }
+}
+
+function isNameEditorTarget(event: Event): boolean {
+  const target = event.target
+  return target instanceof Element && nameChipRoot != null && nameChipRoot.contains(target)
+}
+
+const METERS_PER_DEGREE_LAT = 111_320
+const RADIUS_HANDLE_SIZE = 20
+
+function circleEastEdgePoint(center: AMapPoint, meters: number): AMapPoint {
+  const dLat = meters / METERS_PER_DEGREE_LAT
+  const dLng = dLat / Math.max(Math.cos((center.lat * Math.PI) / 180), 1e-6)
+  return { lng: center.lng + dLng, lat: center.lat }
+}
+
+function radiusHandleContent(): HTMLElement {
+  const dot = document.createElement('div')
+  dot.style.cssText =
+    `box-sizing:border-box;width:${RADIUS_HANDLE_SIZE}px;height:${RADIUS_HANDLE_SIZE}px;` +
+    'border-radius:50%;background:#2f7bf6;border:3px solid #ffffff;' +
+    'box-shadow:0 0 4px rgba(0,0,0,.4);cursor:pointer;touch-action:none'
+  radiusHandleRoot = dot
+  return dot
+}
+
+function radiusLabelContent(radius: number): HTMLElement {
+  const pill = document.createElement('span')
+  pill.style.cssText =
+    'display:inline-block;vertical-align:top;padding:2px 8px;border-radius:10px;background:#ffffff;' +
+    'box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:12px;line-height:16px;font-weight:600;' +
+    'color:#1d4ed8;white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%)'
+  pill.textContent = t('device.fenceRadiusValue', { n: radius })
+  return pill
+}
+
+function isRadiusHandleTarget(event: Event): boolean {
+  const target = event.target
+  return target instanceof Element && radiusHandleRoot != null && radiusHandleRoot.contains(target)
+}
+
+function stopHandleCapture(event: Event): void {
+  if (isRadiusHandleTarget(event)) {
+    event.stopPropagation()
+    if (event.cancelable) event.preventDefault()
+    if (event instanceof MouseEvent && event.button !== 0) return
+    beginRadiusDrag()
+    return
+  }
+  if (isNameEditorTarget(event)) event.stopPropagation()
+}
+
+function beginRadiusDrag(): void {
+  if (radiusDrag) return
+  radiusDrag = true
+  window.addEventListener('touchmove', onRadiusDragTouchMove, { passive: false })
+  window.addEventListener('touchend', onRadiusDragTouchEnd)
+  window.addEventListener('touchcancel', onRadiusDragTouchEnd)
+  window.addEventListener('mousemove', onRadiusDragMouseMove)
+  window.addEventListener('mouseup', endRadiusDrag)
+}
+
+function endRadiusDrag(): void {
+  if (!radiusDrag) return
+  radiusDrag = false
+  window.removeEventListener('touchmove', onRadiusDragTouchMove)
+  window.removeEventListener('touchend', onRadiusDragTouchEnd)
+  window.removeEventListener('touchcancel', onRadiusDragTouchEnd)
+  window.removeEventListener('mousemove', onRadiusDragMouseMove)
+  window.removeEventListener('mouseup', endRadiusDrag)
+  const focus = props.focus
+  if (editorMode.value && focus) applyFocus(focus)
+}
+
+function onRadiusDragTouchMove(event: TouchEvent): void {
+  if (event.cancelable) event.preventDefault()
+  const touch = event.changedTouches[0] ?? event.touches[0]
+  if (touch) moveRadiusHandle(touch.clientX, touch.clientY)
+}
+
+function onRadiusDragTouchEnd(event: TouchEvent): void {
+  if (event.cancelable) event.preventDefault()
+  endRadiusDrag()
+}
+
+function onRadiusDragMouseMove(event: MouseEvent): void {
+  moveRadiusHandle(event.clientX, event.clientY)
+}
+
+function moveRadiusHandle(clientX: number, clientY: number): void {
+  const fence = props.fence
+  if (!fence) return
+  const point = pressPoint(clientX, clientY)
+  if (!point) return
+  fenceEditor?.setRadius(distanceMeters(fence, point))
 }
 
 function onOverlayTap(overlay: AMapMarker | AMapCircle, handler: () => void): void {
@@ -467,6 +679,14 @@ function removeOverlays(): void {
   selectedTrackMarker = null
   selectedTrackMarkerIndex = null
   sharedPointOverlays = []
+  radiusLine = null
+  radiusHandle = null
+  radiusHandleRoot = null
+  radiusLabel = null
+  fenceCenterMarker = null
+  nameChipRoot = null
+  nameInput = null
+  nameInputOpen = false
 }
 
 function otherPoints(): AMapPoint[] {
@@ -535,6 +755,7 @@ let centeredPoint: AMapPoint | null = null
 
 function drawOverlays(): void {
   if (!map.value || !amap.value) return
+  if (nameInputOpen) commitNameInput()
   removeOverlays()
   const center = props.center
   if (!centeredPoint || centeredPoint.lng !== center.lng || centeredPoint.lat !== center.lat) {
@@ -596,16 +817,53 @@ function drawOverlays(): void {
     nextOverlays.push(fenceCircle)
     if (!editorMode.value) onOverlayTap(fenceCircle, () => emit('fence-click'))
     const label = props.fence.name.trim()
+    const editingCenter = editorMode.value
     const fenceCenter = new amap.value.Marker({
       position: pointValue(props.fence),
       title: t('device.fenceCenter'),
-      content: label ? fenceCenterMarkerContent(label) : fenceCenterPinContent(),
-      offset: label ? [0, 0] : [-26.5, -51],
+      content: editingCenter
+        ? fenceNameEditorContent(label || t('device.fenceNameTapPrompt'), false)
+        : label
+          ? fenceCenterMarkerContent(label)
+          : fenceCenterPinContent(),
+      offset: editingCenter || label ? [0, 0] : [-26.5, -51],
       bubble: editorMode.value,
     })
-    if (!editorMode.value) onOverlayTap(fenceCenter, () => emit('fence-click'))
+    if (editingCenter) fenceCenterMarker = fenceCenter
+    else onOverlayTap(fenceCenter, () => emit('fence-click'))
     nextOverlays.push(fenceCenter)
     fenceCircleForFit = fenceCircle
+  }
+  if (editorMode.value && props.fence) {
+    const edge = circleEastEdgePoint(props.fence, props.fence.radius)
+    radiusLine = new amap.value.Polyline({
+      path: [pointValue(props.fence), pointValue(edge)],
+      strokeColor: '#6b6b6c',
+      strokeWeight: 2,
+      strokeOpacity: 1,
+      lineJoin: 'round',
+      lineCap: 'round',
+      strokeStyle: 'dashed',
+      strokeDasharray: [6, 6],
+    })
+    nextOverlays.push(radiusLine)
+    radiusHandle = new amap.value.Marker({
+      position: pointValue(edge),
+      title: t('device.fenceRadius'),
+      content: radiusHandleContent(),
+      offset: [-RADIUS_HANDLE_SIZE / 2, -RADIUS_HANDLE_SIZE / 2],
+      bubble: true,
+      zIndex: 130,
+    })
+    nextOverlays.push(radiusHandle)
+    radiusLabel = new amap.value.Marker({
+      position: pointValue(circleEastEdgePoint(props.fence, props.fence.radius / 2)),
+      content: radiusLabelContent(props.fence.radius),
+      offset: [0, 0],
+      bubble: true,
+      zIndex: 129,
+    })
+    nextOverlays.push(radiusLabel)
   }
   if (props.points) {
     const selected = props.selectedPointIndex ?? null
@@ -798,6 +1056,7 @@ watch(
     }
     cancelPress()
     hideTapHint()
+    endRadiusDrag()
     unbindPickerGestures()
     removeMeMarker()
     fittedSignature = null
@@ -870,6 +1129,7 @@ watch(
   [() => props.focus, () => props.bottomInset],
   ([focus, inset], [previousFocus, previousInset]) => {
     if (!focus) return
+    if (radiusDrag) return
     if (focus === previousFocus && !(props.editing && inset !== previousInset)) return
     applyFocus(focus)
   },
@@ -885,6 +1145,7 @@ onBeforeUnmount(() => {
 onUnmounted(() => {
   cancelPress()
   hideTapHint()
+  endRadiusDrag()
   stopObservingTheme()
   appliedMapStyle = null
   removeOverlays()

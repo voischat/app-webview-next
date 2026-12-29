@@ -339,7 +339,7 @@
     "fenceRadius": "Fence radius",
     "fenceRadiusValue": "{n} m",
     "fenceName": "Fence name",
-    "fenceNamePlaceholder": "Name this fence",
+    "fenceNameTapPrompt": "Tap to enter name",
     "fenceNameRequired": "Enter a fence name",
     "fenceAdd": "Add fence",
     "fenceEdit": "Edit fence",

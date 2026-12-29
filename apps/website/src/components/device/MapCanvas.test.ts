@@ -1,13 +1,23 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { createApp, h, nextTick, shallowRef } from 'vue'
+import { PiniaColada } from '@pinia/colada'
+import { createPinia } from 'pinia'
+import { createApp, h, nextTick, shallowRef, watch } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import type { AMapApi, AMapClickEvent, AMapMassData, AMapPoint } from '~/composables/useAMap'
+import {
+  MAX_RADIUS,
+  MIN_RADIUS,
+  useFenceEditor,
+  type FenceEditor,
+} from '~/composables/useFenceEditor'
 import type { DeviceFence } from '~/api/device'
-import { boundsOf, circleBounds } from '~/utils/geo/coords'
+import { boundsOf, circleBounds, distanceMeters } from '~/utils/geo/coords'
+import { circleFocus } from '~/utils/geo/map-focus'
 import type { MapFocus } from '~/utils/geo/map-focus'
 import type { TrackMapPoint } from '~/utils/geo/track'
+import { MAX_NAME_LENGTH } from '~/utils/field-schema'
 import MapCanvas from './MapCanvas.vue'
 
 const loadAMapMock = vi.hoisted(() => vi.fn())
@@ -16,6 +26,19 @@ vi.mock('~/composables/useAMap', async () => {
   const { useAMap } = await import('~/composables/useAMap')
   return { useAMap: () => ({ ...useAMap(), loadAMap: loadAMapMock }) }
 })
+
+const editorApiMocks = vi.hoisted(() => ({
+  getDeviceFence: vi.fn(),
+  setDeviceFence: vi.fn(),
+  deleteDeviceFence: vi.fn(),
+  getDeviceRealtimeLocation: vi.fn(),
+}))
+
+vi.mock('~/api/device', () => editorApiMocks)
+
+vi.mock('~/composables/useToast', () => ({
+  useToast: () => ({ showToast: vi.fn(), dismissToast: vi.fn() }),
+}))
 
 function createTestI18n() {
   return createI18n({
@@ -28,7 +51,10 @@ function createTestI18n() {
           myLocation: 'My location',
           mapUnavailable: 'Map unavailable',
           fenceCenter: 'Fence centre',
+          fenceRadius: 'Fence radius',
+          fenceRadiusValue: '{n} m',
           fenceLongPressHint: 'Long press to set the fence',
+          fenceNameTapPrompt: 'Tap to enter name',
         },
       },
     },
@@ -73,12 +99,12 @@ function pointFocus(lng: number, lat: number): MapFocus {
   return { kind: 'point', point: { lng, lat } }
 }
 
-function circleFocus(lng: number, lat: number, radius: number): MapFocus {
-  return { kind: 'circle', circle: { lng, lat, radius } }
+function circleFocusAt(lng: number, lat: number, radius: number): MapFocus {
+  return circleFocus({ lng, lat, radius })
 }
 
 function fenceCircleFocus(): MapFocus {
-  return circleFocus(FENCE.lng, FENCE.lat, FENCE.radius)
+  return circleFocusAt(FENCE.lng, FENCE.lat, FENCE.radius)
 }
 
 function circleBoundsCall(lng: number, lat: number, radius: number, avoid: number[]) {
@@ -93,6 +119,7 @@ afterEach(() => {
   active?.host.remove()
   active = null
   loadAMapMock.mockReset()
+  for (const mock of Object.values(editorApiMocks)) mock.mockReset()
   vi.restoreAllMocks()
 })
 
@@ -927,7 +954,7 @@ describe('MapCanvas focus', () => {
     const { focus } = mountMapCanvas({ focus: null, bottomInset: 300 })
     await flush()
 
-    focus.value = circleFocus(121.47, 31.23, 0)
+    focus.value = circleFocusAt(121.47, 31.23, 0)
     await flush()
     await nextTick()
 
@@ -1181,7 +1208,7 @@ describe('MapCanvas editor fit band', () => {
     })
     await flush()
 
-    focus.value = circleFocus(116.42, 39.93, 200)
+    focus.value = circleFocusAt(116.42, 39.93, 200)
     await flush()
     await nextTick()
 
@@ -1465,7 +1492,7 @@ describe('MapCanvas fence editor', () => {
     expect(oldPin?.content instanceof HTMLElement).toBe(false)
   })
 
-  it('shows the fence name inside the picker centre pin head only while the name is set', async () => {
+  it('shows the tap prompt chip with a pencil when the picker fence has no name', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { fence } = mountMapCanvas({ fence: FENCE, editing: true })
@@ -1480,25 +1507,40 @@ describe('MapCanvas fence editor', () => {
     expect(centrePin()?.bubble).toBe(true)
     expect(root().style.transform).toBe('translate(-50%, -100%)')
     expect(root().querySelector('img')).toBeNull()
-    expect(root().textContent).toBe('Home')
     expect(head()?.textContent).toBe('Home')
     expect(head()?.style.backgroundColor).toBe('rgb(255, 95, 95)')
     expect(head()?.style.color).toBe('rgb(255, 255, 255)')
     expect(head()?.style.borderTop).toBe('')
+    expect(head()?.style.cursor).toBe('pointer')
+    expect(head()?.querySelector('svg')).not.toBeNull()
     expect(tail()?.style.borderTopColor).toBe('rgb(255, 95, 95)')
 
     fence.value = { ...FENCE, name: '   ' }
     await flush()
     await nextTick()
-    const fallback = root()
-    expect(fallback.tagName).toBe('IMG')
-    expect(fallback.querySelector('span')).toBeNull()
+    expect(root().querySelector('img')).toBeNull()
+    expect(root().querySelector('svg')).not.toBeNull()
+    expect(head()?.textContent).toBe('Tap to enter name')
+    expect(head()?.style.cursor).toBe('pointer')
 
     fence.value = { ...FENCE, name: 'Front gate' }
     await flush()
     await nextTick()
-    expect(root().textContent).toBe('Front gate')
     expect(head()?.textContent).toBe('Front gate')
+    expect(root().querySelector('svg')).not.toBeNull()
+  })
+
+  it('keeps the viewer centre chip free of the pencil', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: FENCE })
+    await flush()
+
+    const centre = fake.calls.markers.find((marker) => marker.title === 'Fence centre')
+    const head = markerElement(centre).querySelector('span')
+    expect(head?.textContent).toBe('Home')
+    expect(head?.querySelector('svg')).toBeNull()
+    expect(head?.style.cursor).toBe('')
   })
 })
 
@@ -1550,7 +1592,7 @@ describe('MapCanvas old fence', () => {
     })
     await flush()
 
-    focus.value = circleFocus(OLD.lng, OLD.lat, OLD.radius)
+    focus.value = circleFocusAt(OLD.lng, OLD.lat, OLD.radius)
     await flush()
     await nextTick()
 
@@ -2091,3 +2133,442 @@ function meMarkerCalls(calls: FakeAmapCalls): MarkerCall[] {
 function deviceMarkerCalls(calls: FakeAmapCalls): MarkerCall[] {
   return calls.markers.filter((marker) => marker.title === 'Device location')
 }
+
+function eastEdgePoint(center: { lng: number; lat: number }, radius: number): AMapPoint {
+  const [, , east] = circleBounds({ lng: center.lng, lat: center.lat, radius })
+  return { lng: east, lat: center.lat }
+}
+
+function radiusHandleCall(calls: FakeAmapCalls): MarkerCall | undefined {
+  return calls.markers.filter((marker) => marker.title === 'Fence radius').at(-1)
+}
+
+function radiusLabelCallCount(calls: FakeAmapCalls, text: string): number {
+  return calls.markers.filter(
+    (marker) => marker.content instanceof HTMLElement && marker.content.textContent === text,
+  ).length
+}
+
+function radiusLabelCall(calls: FakeAmapCalls, text: string): MarkerCall | undefined {
+  return calls.markers.find(
+    (marker) => marker.content instanceof HTMLElement && marker.content.textContent === text,
+  )
+}
+
+function dragPointTo(fake: FakeAmapCalls, point: AMapPoint) {
+  const mapValue = fake.maps[0]
+  if (!mapValue) throw new Error('map is missing')
+  const pixel = mapValue.lngLatToContainer([point.lng, point.lat])
+  return { x: pixel.getX(), y: pixel.getY() }
+}
+
+describe('MapCanvas fence radius overlays', () => {
+  it('draws the radius line, the handle and the length label only while editing', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { editing } = mountMapCanvas({ fence: FENCE })
+    await flush()
+
+    expect(fake.calls.polylines).toBe(0)
+    expect(radiusHandleCall(fake.calls)).toBeUndefined()
+    expect(radiusLabelCall(fake.calls, '300 m')).toBeUndefined()
+
+    editing.value = true
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.polylines).toBe(1)
+    const handle = radiusHandleCall(fake.calls)
+    expect(handle?.bubble).toBe(true)
+    expect(handle?.position).toEqual([eastEdgePoint(FENCE, FENCE.radius).lng, FENCE.lat])
+    const label = radiusLabelCall(fake.calls, '300 m')
+    expect(label?.position).toEqual([eastEdgePoint(FENCE, FENCE.radius / 2).lng, FENCE.lat])
+    expect(markerElement(label).textContent).toBe('300 m')
+  })
+
+  it('moves the handle and relabels when the preview radius changes', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { fence } = mountMapCanvas({ fence: FENCE, editing: true })
+    await flush()
+
+    fence.value = { ...FENCE, radius: 500 }
+    await flush()
+    await nextTick()
+
+    const handle = radiusHandleCall(fake.calls)
+    expect(handle?.position).toEqual([eastEdgePoint(FENCE, 500).lng, FENCE.lat])
+    expect(radiusLabelCall(fake.calls, '500 m')).toBeDefined()
+    expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(500)
+  })
+
+  it('removes the radius overlays when editing turns off', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { editing } = mountMapCanvas({ fence: FENCE, editing: true })
+    await flush()
+    const handle = radiusHandleCall(fake.calls)
+    const label = radiusLabelCall(fake.calls, '300 m')
+    const polylinesWhileEditing = fake.calls.polylines
+    expect(handle).toBeDefined()
+    expect(label).toBeDefined()
+
+    editing.value = false
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.removes.flat()).toContain(handle?.markerRef)
+    expect(fake.calls.removes.flat()).toContain(label?.markerRef)
+    expect(fake.calls.polylines).toBe(polylinesWhileEditing)
+    expect(radiusLabelCallCount(fake.calls, '300 m')).toBe(1)
+    expect(fake.calls.markers.filter((marker) => marker.title === 'Fence radius')).toHaveLength(1)
+  })
+})
+
+function mountEditingMap(
+  initial: { editing?: boolean; focus?: MapFocus | null; fence?: DeviceFence } = {},
+) {
+  const fake = createFakeAmap()
+  loadAMapMock.mockResolvedValue(fake.amap)
+  editorApiMocks.getDeviceFence.mockResolvedValue(initial.fence ?? FENCE)
+  editorApiMocks.getDeviceRealtimeLocation.mockResolvedValue(null)
+  const i18n = createTestI18n()
+  const deviceId = shallowRef<number | null>(7)
+  const focus = shallowRef<MapFocus | null>(initial.focus ?? null)
+  let editor: FenceEditor | null = null
+  const host = document.createElement('div')
+  document.body.append(host)
+  const app = createApp({
+    setup() {
+      const instance = useFenceEditor(deviceId, i18n.global.t)
+      editor = instance
+      instance.editing.value = initial.editing ?? true
+      watch(
+        () => instance.preview.value,
+        (preview) => {
+          if (instance.editing.value && preview) focus.value = circleFocus(preview)
+        },
+      )
+      return () =>
+        h(MapCanvas, {
+          center: instance.mapCenter.value,
+          fence: instance.editing.value ? instance.preview.value : instance.fence.value,
+          editing: instance.editing.value,
+          focus: focus.value,
+          onPick: (point: AMapPoint) => instance.pickCenter(point),
+        })
+    },
+  })
+  app.use(createPinia())
+  app.use(PiniaColada)
+  app.use(i18n)
+  app.mount(host)
+  active = { app, host }
+  return {
+    fake,
+    focus,
+    // SAFETY: setup ran synchronously during mount, so the editor is assigned.
+    get editor(): FenceEditor {
+      if (!editor) throw new Error('fence editor is missing')
+      return editor
+    },
+  }
+}
+
+describe('MapCanvas fence radius drag', () => {
+  function attachHandle(calls: FakeAmapCalls): HTMLElement {
+    const handle = radiusHandleCall(calls)
+    if (!handle) throw new Error('radius handle is missing')
+    const dot = markerElement(handle)
+    mapContainer().appendChild(dot)
+    return dot
+  }
+
+  it('clamps a far drag to the max radius and follows with the circle, handle and label', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const dot = attachHandle(fake.calls)
+    dot.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))
+    const far = { lng: FENCE.lng + 0.3, lat: FENCE.lat + 0.2 }
+    const point = dragPointTo(fake.calls, far)
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: point.x, clientY: point.y }))
+    await flush()
+    await nextTick()
+
+    expect(editor.radius.value).toBe(MAX_RADIUS)
+    expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(MAX_RADIUS)
+    const dragged = radiusHandleCall(fake.calls)
+    expect(dragged?.position).toEqual([eastEdgePoint(FENCE, MAX_RADIUS).lng, FENCE.lat])
+    expect(radiusLabelCall(fake.calls, `${MAX_RADIUS} m`)).toBeDefined()
+
+    window.dispatchEvent(new MouseEvent('mouseup', {}))
+    await flush()
+    const near = dragPointTo(fake.calls, { lng: FENCE.lng + 0.0005, lat: FENCE.lat })
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: near.x, clientY: near.y }))
+    await flush()
+    expect(editor.radius.value).toBe(MAX_RADIUS)
+  })
+
+  it('clamps a close drag to the minimum radius', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const dot = attachHandle(fake.calls)
+    dot.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))
+    const near = dragPointTo(fake.calls, { lng: FENCE.lng + 0.0005, lat: FENCE.lat })
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: near.x, clientY: near.y }))
+    await flush()
+    expect(editor.radius.value).toBe(MIN_RADIUS)
+    window.dispatchEvent(new MouseEvent('mouseup', {}))
+  })
+
+  it('passes an in-range drag distance to the editor radius setter', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const dot = attachHandle(fake.calls)
+    dot.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))
+    const target = { lng: FENCE.lng + 0.006, lat: FENCE.lat }
+    const point = dragPointTo(fake.calls, target)
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: point.x, clientY: point.y }))
+    await flush()
+    expect(editor.radius.value).toBe(Math.round(distanceMeters(FENCE, target)))
+    expect(editor.radius.value).toBeGreaterThan(MIN_RADIUS)
+    expect(editor.radius.value).toBeLessThan(MAX_RADIUS)
+    window.dispatchEvent(new MouseEvent('mouseup', {}))
+  })
+
+  it('does not turn a handle press into a fence pick', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const dot = attachHandle(fake.calls)
+    vi.useFakeTimers()
+    try {
+      dot.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))
+      vi.advanceTimersByTime(600)
+      window.dispatchEvent(new MouseEvent('mouseup', {}))
+      expect(editor.pending.value).toBeNull()
+      expect(editor.preview.value).toEqual({
+        id: FENCE.id,
+        name: FENCE.name,
+        lng: FENCE.lng,
+        lat: FENCE.lat,
+        radius: FENCE.radius,
+      })
+      expect(active!.host.querySelector('[role="status"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves the camera alone during the drag and refits once on release', async () => {
+    const { fake, editor, focus } = mountEditingMap({ focus: fenceCircleFocus() })
+    await flush()
+    await nextTick()
+    const boundsBefore = fake.calls.bounds.length
+    expect(boundsBefore).toBeGreaterThanOrEqual(1)
+    const dot = attachHandle(fake.calls)
+    dot.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))
+    const far = dragPointTo(fake.calls, { lng: FENCE.lng + 0.3, lat: FENCE.lat + 0.2 })
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: far.x, clientY: far.y }))
+    await flush()
+    await nextTick()
+    expect(editor.radius.value).toBe(MAX_RADIUS)
+    expect(focus.value?.kind).toBe('circle')
+    if (focus.value?.kind !== 'circle') throw new Error('focus is not a circle')
+    expect(fake.calls.bounds.length).toBe(boundsBefore)
+
+    window.dispatchEvent(new MouseEvent('mouseup', {}))
+    await flush()
+    expect(fake.calls.bounds.length).toBe(boundsBefore + 1)
+    expect(fake.calls.bounds.at(-1)).toEqual(
+      circleBoundsCall(FENCE.lng, FENCE.lat, MAX_RADIUS, [40, 40, 40, 40]),
+    )
+  })
+
+  it('drags the handle with touch gestures', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const dot = attachHandle(fake.calls)
+    touchMap(dot, 'touchstart', 0, 0)
+    const far = dragPointTo(fake.calls, { lng: FENCE.lng + 0.3, lat: FENCE.lat + 0.2 })
+    touchMap(window, 'touchmove', far.x, far.y)
+    await flush()
+    expect(editor.radius.value).toBe(MAX_RADIUS)
+    touchMap(window, 'touchend', far.x, far.y)
+    await flush()
+    const near = dragPointTo(fake.calls, { lng: FENCE.lng + 0.0005, lat: FENCE.lat })
+    touchMap(window, 'touchmove', near.x, near.y)
+    await flush()
+    expect(editor.radius.value).toBe(MAX_RADIUS)
+  })
+})
+
+describe('MapCanvas fence name editing', () => {
+  const UNNAMED: DeviceFence = { ...FENCE, name: '   ' }
+
+  function centreCall(calls: FakeAmapCalls): MarkerCall {
+    const marker = calls.markers.filter((item) => item.title === 'Fence centre').at(-1)
+    if (!marker) throw new Error('fence centre marker is missing')
+    return marker
+  }
+
+  function chipHead(root: HTMLElement): HTMLElement {
+    const head = root.querySelector('span')
+    if (!(head instanceof HTMLElement)) throw new Error('name chip head is missing')
+    return head
+  }
+
+  function openNameInput(calls: FakeAmapCalls): HTMLInputElement {
+    const centre = centreCall(calls)
+    const root = markerElement(centre)
+    mapContainer().appendChild(root)
+    chipHead(root).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    const content = centre.contents.at(-1)
+    if (!(content instanceof HTMLElement)) throw new Error('name input content is missing')
+    mapContainer().appendChild(content)
+    const input = content.querySelector('input')
+    if (!(input instanceof HTMLInputElement)) throw new Error('name input is missing')
+    return input
+  }
+
+  function committedContent(centre: MarkerCall): HTMLElement {
+    const content = centre.contents.at(-1)
+    if (!(content instanceof HTMLElement)) throw new Error('committed content is missing')
+    return content
+  }
+
+  it('opens a focused input prefilled with the current name when the chip is tapped', async () => {
+    const { fake } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const focusSpy = vi.spyOn(HTMLInputElement.prototype, 'focus')
+
+    const input = openNameInput(fake.calls)
+
+    expect(input.value).toBe('Home')
+    expect(input.maxLength).toBe(MAX_NAME_LENGTH)
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+    expect(focusSpy.mock.instances[0]).toBe(input)
+    focusSpy.mockRestore()
+  })
+
+  it('commits the typed name on Enter and re-renders the chip', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const input = openNameInput(fake.calls)
+    const centre = centreCall(fake.calls)
+
+    input.value = 'Front gate'
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    )
+    expect(editor.data.value.name).toBe('Front gate')
+    const chip = committedContent(centre)
+    expect(chip.querySelector('input')).toBeNull()
+    expect(chip.textContent).toBe('Front gate')
+
+    await flush()
+    await nextTick()
+    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Front gate')
+  })
+
+  it('commits the typed name on blur', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const input = openNameInput(fake.calls)
+    const centre = centreCall(fake.calls)
+
+    input.value = 'Back gate'
+    input.dispatchEvent(new Event('blur'))
+    expect(editor.data.value.name).toBe('Back gate')
+    expect(committedContent(centre).textContent).toBe('Back gate')
+
+    await flush()
+    await nextTick()
+    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Back gate')
+  })
+
+  it('discards the typed name on Escape', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const input = openNameInput(fake.calls)
+    const centre = centreCall(fake.calls)
+
+    input.value = 'Wrong'
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    )
+    expect(editor.data.value.name).toBe('Home')
+    const chip = committedContent(centre)
+    expect(chip.querySelector('input')).toBeNull()
+    expect(chip.textContent).toBe('Home')
+
+    await flush()
+    await nextTick()
+    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Home')
+  })
+
+  it('opens an empty input for an unnamed fence and keeps the tap prompt until committed', async () => {
+    const { fake, editor } = mountEditingMap({ fence: UNNAMED })
+    await flush()
+    await nextTick()
+    const input = openNameInput(fake.calls)
+    const centre = centreCall(fake.calls)
+
+    expect(input.value.trim()).toBe('')
+    input.value = 'Home'
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    )
+    expect(editor.data.value.name).toBe('Home')
+    expect(committedContent(centre).textContent).toBe('Home')
+
+    await flush()
+    await nextTick()
+    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Home')
+  })
+
+  it('reverts to the plain unnamed pin when editing exits without a name', async () => {
+    const { fake, editor } = mountEditingMap({ fence: UNNAMED })
+    await flush()
+    await nextTick()
+    expect(markerElement(centreCall(fake.calls)).querySelector('svg')).not.toBeNull()
+
+    editor.editing.value = false
+    await flush()
+    await nextTick()
+
+    const root = markerElement(centreCall(fake.calls))
+    expect(root.tagName).toBe('IMG')
+    expect(root.querySelector('span')).toBeNull()
+    expect(root.querySelector('svg')).toBeNull()
+  })
+
+  it('does not pick a fence centre or show the hint when pressing the name chip', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const root = markerElement(centreCall(fake.calls))
+    mapContainer().appendChild(root)
+    const head = chipHead(root)
+
+    vi.useFakeTimers()
+    try {
+      head.dispatchEvent(
+        new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }),
+      )
+      vi.advanceTimersByTime(600)
+      expect(editor.pending.value).toBeNull()
+      expect(active!.host.querySelector('[role="status"]')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
