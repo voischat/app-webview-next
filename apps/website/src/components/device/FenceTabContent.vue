@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import { nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { ComponentPublicInstance } from 'vue'
 import type { Frequency } from '~/api/device'
 import FormFieldError from '~/components/FormFieldError.vue'
-import RangeSlider from '~/components/RangeSlider.vue'
-import { MAX_RADIUS, MIN_RADIUS, RADIUS_STEP, type FenceEditor } from '~/composables/useFenceEditor'
+import type { FenceEditor } from '~/composables/useFenceEditor'
 import { FENCE_ALERT_LABELS } from '~/utils/frequency-setting'
-import { MAX_NAME_LENGTH } from '~/utils/field-schema'
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     editor: FenceEditor
     canEdit?: boolean
@@ -25,79 +21,10 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
-
-const radiusSlider = useTemplateRef<ComponentPublicInstance>('radiusSlider')
-const nameInput = useTemplateRef<HTMLInputElement>('nameInput')
-
-watch(
-  () => props.editor.editing.value,
-  async (editing) => {
-    if (!editing) return
-    await nextTick()
-    const active = document.activeElement
-    if (!(active instanceof HTMLElement)) return
-    const radiusRoot = radiusSlider.value?.$el
-    if (
-      active === nameInput.value ||
-      (radiusRoot instanceof HTMLElement && radiusRoot.contains(active))
-    ) {
-      active.blur()
-    }
-  },
-  { immediate: true },
-)
 </script>
 
 <template>
   <template v-if="editor.editing.value">
-    <div class="mt-2 flex items-center">
-      <button
-        type="button"
-        class="press h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
-        aria-label="-50"
-        @click="editor.stepRadius(-RADIUS_STEP)"
-      >
-        −
-      </button>
-      <span class="ml-3 flex-none text-small text-text-secondary">
-        {{ t('device.fenceRadiusValue', { n: MIN_RADIUS }) }}
-      </span>
-      <RangeSlider
-        ref="radiusSlider"
-        v-model="editor.radius.value"
-        :min="MIN_RADIUS"
-        :max="MAX_RADIUS"
-        :step="RADIUS_STEP"
-        :aria-label="t('device.fenceRadius')"
-        class="mx-3 min-w-0 flex-1"
-      />
-      <span class="mr-3 flex-none text-small text-text-secondary">
-        {{ t('device.fenceRadiusValue', { n: MAX_RADIUS }) }}
-      </span>
-      <button
-        type="button"
-        class="press h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
-        aria-label="+50"
-        @click="editor.stepRadius(RADIUS_STEP)"
-      >
-        +
-      </button>
-    </div>
-    <label class="mt-2 min-h-12 flex items-center rounded-standard bg-surface-muted px-4">
-      <span class="flex-none text-2nd-body text-text-secondary">
-        {{ t('device.fenceName') }}
-      </span>
-      <input
-        ref="nameInput"
-        v-model="editor.data.value.name"
-        type="text"
-        class="ml-3 min-w-0 flex-1 bg-transparent text-right text-body outline-none placeholder:text-text-secondary"
-        :maxlength="MAX_NAME_LENGTH"
-        :placeholder="t('device.fenceNamePlaceholder')"
-        :aria-label="t('device.fenceName')"
-        @input="editor.validateField('name')"
-      />
-    </label>
     <FormFieldError
       v-if="editor.errors.value.name || editor.submitError.value"
       :message="editor.errors.value.name || editor.submitError.value"
