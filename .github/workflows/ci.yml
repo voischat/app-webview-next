@@ -5,9 +5,15 @@ on:
     branches:
       - main
   pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - closed
 
 jobs:
   check-and-test:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -22,8 +28,8 @@ jobs:
 
   # Deploys the Tailscale preview (docs/engineering/tailscale-preview.md) from
   # the self-hosted runner on vois-kvoon — the machine that serves the site, so
-  # no tailnet credentials live in GitHub. main pushes only; pull_request never
-  # reaches this runner.
+  # no tailnet credentials live in GitHub. main pushes only; pull_request
+  # previews deploy through deploy-tailscale-pr below.
   deploy-tailscale:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: check-and-test
@@ -56,3 +62,67 @@ jobs:
           Get-NetTCPConnection -State Listen -LocalPort 4173 -ErrorAction SilentlyContinue |
             Select-Object -ExpandProperty OwningProcess -Unique |
             ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
+
+  # Per-PR previews (docs/engineering/tailscale-preview.md): each PR's dist is
+  # mirrored to C:\Users\a1176\voischat\web-preview\previews\<repo>\pr-<number>
+  # and served at https://vois-kvoon.tail828f5b.ts.net:7444/<repo>/pr-<number>/
+  # by the shared preview server this job bootstraps.
+  deploy-tailscale-pr:
+    if: github.event_name == 'pull_request'
+    runs-on: [self-hosted, vois-kvoon]
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-tailscale-pr-${{ github.event.repository.name }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Ensure the previews server is running
+        if: github.event.action != 'closed'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            $repo = "${{ github.event.repository.name }}"
+            $previewsRoot = "C:\Users\a1176\voischat\web-preview\previews\$repo"
+            New-Item -ItemType Directory -Force -Path $previewsRoot
+            # Same vp and serve worktree as the 4173 main preview, so vite's
+            # allowedHosts check applies. Started via WMI because processes
+            # spawned by steps are killed at job end.
+            if (-not (Get-NetTCPConnection -State Listen -LocalPort 4174 -ErrorAction SilentlyContinue)) {
+              $cmdLine = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Set-Location ''C:\Users\a1176\voischat\web-preview\apps\website''; & ''C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe'' preview --host 127.0.0.1 --port 4174 --strictPort --outDir ''C:\Users\a1176\voischat\web-preview\previews'' *>> ''C:\Users\a1176\.vois\web-preview-4174.log''"'
+              Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmdLine }
+            }
+            $serveStatus = tailscale serve status 2>$null | Out-String
+            if ($serveStatus -notmatch ':7444') {
+              tailscale serve --bg --https=7444 http://127.0.0.1:4174
+            }
+          } catch {
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "previews bootstrap failed; the PR preview URL may 404: $_" -ErrorAction SilentlyContinue
+          }
+      - uses: actions/checkout@v7
+        if: github.event.action != 'closed'
+      # The preview server reads C:\Users\a1176\.vois\.env through envDir, so no
+      # VITE_* secrets are needed here.
+      - name: Install dependencies
+        if: github.event.action != 'closed'
+        run: C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe install --frozen-lockfile --prefer-offline
+      # Production build only, never --debug: the debug plugin injects
+      # `<base href="/">`, which blanks a subpath preview. Hash routing
+      # (createWebHashHistory) makes the subpath safe. Direct `vp build` skips
+      # the package script's tsrs type check; check-and-test type-checks the
+      # merge gate.
+      - name: Build the PR head with its base path
+        if: github.event.action != 'closed'
+        working-directory: apps/website
+        run: C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe build --base /${{ github.event.repository.name }}/pr-${{ github.event.pull_request.number }}/
+      # Mirrors only this PR's directory; the main preview's dist and other
+      # PRs' directories are never touched.
+      - name: Mirror dist into the PR preview directory
+        if: github.event.action != 'closed'
+        run: |
+          robocopy "apps\website\dist" "C:\Users\a1176\voischat\web-preview\previews\${{ github.event.repository.name }}\pr-${{ github.event.pull_request.number }}" /MIR /NJH /NJS /NP
+          if ($LASTEXITCODE -le 7) { exit 0 } else { exit $LASTEXITCODE }
+      - name: Delete the PR preview directory
+        if: github.event.action == 'closed'
+        run: Remove-Item -LiteralPath "C:\Users\a1176\voischat\web-preview\previews\${{ github.event.repository.name }}\pr-${{ github.event.pull_request.number }}" -Recurse -Force -ErrorAction SilentlyContinue
