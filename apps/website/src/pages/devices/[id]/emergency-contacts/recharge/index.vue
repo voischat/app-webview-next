@@ -2,21 +2,49 @@
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
+import Tag from '~/components/Tag.vue'
+import ChannelPicker from '~/components/emergency-recharge/f/channel-picker.vue'
+import PackageGrid from '~/components/emergency-recharge/f/package-grid.vue'
+import QuotaMeter from '~/components/emergency-recharge/f/quota-meter.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
-import { fetchMockEmergencyQuota, resetMockEmergencyQuota } from '~/api/emergency-quota'
+import { userErrorMessage } from '~/utils/user-error'
+import {
+  fetchMockEmergencyQuota,
+  fetchMockEmergencyRechargePackages,
+  fetchMockEmergencyRechargeRecords,
+  submitMockEmergencyRechargeOrder,
+  type EmergencyRechargeChannel,
+  type EmergencyRechargeInput,
+  type EmergencyRechargeRecord,
+} from '~/api/emergency-quota'
+import { formatAmount } from '~/utils/format'
 
-const { t } = useI18n({ useScope: 'global' })
+const { t, locale } = useI18n({ useScope: 'global' })
 const route = useRoute()
-const router = useRouter()
 const queryCache = useQueryCache()
 const { showToast } = useToast()
 const deviceId = computed(() => parseRouteParamId(route.params.id))
-const confirmingReset = shallowRef(false)
+
+const dateFormatter = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+const selectedId = shallowRef<string | null>('ecr-100')
+const channel = shallowRef<EmergencyRechargeChannel>('wechat')
+const confirming = shallowRef(false)
+const successRecord = shallowRef<EmergencyRechargeRecord | null>(null)
+
+const { state: packagesState, refetch: reloadPackages } = useQuery({
+  key: ['emergency-quota-mock', 'packages'],
+  query: fetchMockEmergencyRechargePackages,
+})
 
 const { state: quotaState, refetch: reloadQuota } = useQuery({
   key: () => ['emergency-quota-mock', 'quota', deviceId.value],
@@ -26,116 +54,250 @@ const { state: quotaState, refetch: reloadQuota } = useQuery({
   },
 })
 
-const plans = [
-  { key: 'a', path: 'plan-a' },
-  { key: 'b', path: 'plan-b' },
-  { key: 'c', path: 'plan-c' },
-  { key: 'd', path: 'plan-d' },
-  { key: 'e', path: 'plan-e' },
-  { key: 'f', path: 'plan-f' },
-] as const
-
-function openPlan(path: string): void {
-  if (deviceId.value == null) return
-  void router.push(`/devices/${deviceId.value}/emergency-contacts/recharge/${path}`)
-}
-
-const resetMutation = useMutation({
-  mutation: () => {
+const { state: recordsState, refetch: reloadRecords } = useQuery({
+  key: () => ['emergency-quota-mock', 'records', deviceId.value],
+  query: () => {
     if (deviceId.value == null) throw new Error(t('device.invalidId'))
-    resetMockEmergencyQuota(deviceId.value)
-    return Promise.resolve()
+    return fetchMockEmergencyRechargeRecords(deviceId.value)
   },
 })
 
-async function resetDemo(): Promise<void> {
-  if (resetMutation.isLoading.value) return
+const packages = computed(() => packagesState.value.data ?? [])
+const quota = computed(() => quotaState.value.data ?? null)
+const records = computed(() => recordsState.value.data ?? [])
+const selectedPackage = computed(
+  () => packages.value.find((pkg) => pkg.id === selectedId.value) ?? null,
+)
+
+const pageStatus = computed<'pending' | 'error' | 'success'>(() => {
+  const states = [packagesState.value, quotaState.value, recordsState.value]
+  if (states.some((item) => item.status === 'error')) return 'error'
+  if (states.some((item) => item.status === 'pending')) return 'pending'
+  return 'success'
+})
+const pageError = computed(
+  () => packagesState.value.error ?? quotaState.value.error ?? recordsState.value.error ?? null,
+)
+
+function reload(): void {
+  if (packagesState.value.status === 'error') void reloadPackages()
+  if (quotaState.value.status === 'error') void reloadQuota()
+  if (recordsState.value.status === 'error') void reloadRecords()
+}
+
+const orderMutation = useMutation({
+  mutation: (input: EmergencyRechargeInput) => submitMockEmergencyRechargeOrder(input),
+})
+
+const paying = computed(() => orderMutation.isLoading.value)
+const confirmingPackage = computed(() =>
+  confirming.value && !paying.value ? selectedPackage.value : null,
+)
+
+const ctaLabel = computed(() => {
+  const pkg = selectedPackage.value
+  if (!pkg) return t('emergencyRechargeF.page.cta')
+  return `${t('emergencyRechargeF.page.cta')} ${formatAmount(pkg.priceFen, locale.value, t('device.notAvailable'))}`
+})
+
+function selectPackage(id: string): void {
+  if (paying.value) return
+  selectedId.value = id
+}
+
+function channelLabel(value: EmergencyRechargeChannel): string {
+  return value === 'wechat'
+    ? t('emergencyRechargeF.channel.wechat')
+    : t('emergencyRechargeF.channel.alipay')
+}
+
+function statusLabel(status: EmergencyRechargeRecord['status']): string {
+  return status === 'paid'
+    ? t('emergencyRechargeF.page.statusPaid')
+    : t('emergencyRechargeF.page.statusFailed')
+}
+
+function formatDate(createdAt: number): string {
+  return dateFormatter.format(new Date(createdAt))
+}
+
+async function confirmPay(): Promise<void> {
+  const pkg = confirmingPackage.value
+  const id = deviceId.value
+  if (!pkg || id == null || paying.value) return
   try {
-    await resetMutation.mutateAsync()
-    confirmingReset.value = false
-    await queryCache.invalidateQueries({ key: ['emergency-quota-mock'] })
-    showToast(t('emergencyRechargeDemo.resetDone'))
-  } catch {
-    confirmingReset.value = false
+    const record = await orderMutation.mutateAsync({
+      deviceId: id,
+      packageId: pkg.id,
+      channel: channel.value,
+    })
+    confirming.value = false
+    successRecord.value = record
+  } catch (error) {
+    confirming.value = false
+    showToast(
+      userErrorMessage(
+        error instanceof Error ? error : null,
+        t('emergencyRechargeF.page.payFailed'),
+      ),
+      { type: 'error' },
+    )
   }
+}
+
+async function finishSuccess(): Promise<void> {
+  successRecord.value = null
+  await queryCache.invalidateQueries({ key: ['emergency-quota-mock'] })
 }
 </script>
 
 <template>
   <div class="page">
-    <PageHeader :title="t('emergencyRechargeDemo.title')" />
+    <PageHeader :title="t('emergencyRechargeF.page.title')" />
 
     <main class="p-4">
-      <QueryState :status="quotaState.status" :error="quotaState.error" @retry="reloadQuota()">
-        <template v-if="quotaState.data">
-          <p class="text-small text-text-secondary">
-            {{ t('emergencyRechargeDemo.hint') }}
-          </p>
-
-          <section class="mt-3 card text-center">
-            <p class="text-small text-text-secondary">
-              {{ t('emergencyRechargeDemo.quota.remaining') }}
-            </p>
-            <p class="mt-1 text-title font-semibold text-primary tabular-nums">
-              {{ quotaState.data.remaining }}
-            </p>
-            <div class="mt-3 flex text-left text-small">
-              <div class="min-w-0 flex-1 rounded-small bg-surface-field px-3 py-2">
-                <p class="text-text-secondary">{{ t('emergencyRechargeDemo.quota.purchased') }}</p>
-                <p class="mt-0.5 font-medium tabular-nums">
-                  {{ quotaState.data.totalPurchased }}
-                </p>
-              </div>
-              <div class="ml-2 min-w-0 flex-1 rounded-small bg-surface-field px-3 py-2">
-                <p class="text-text-secondary">{{ t('emergencyRechargeDemo.quota.used') }}</p>
-                <p class="mt-0.5 font-medium tabular-nums">{{ quotaState.data.totalUsed }}</p>
-              </div>
-            </div>
+      <QueryState :status="pageStatus" :error="pageError" @retry="reload()">
+        <template v-if="quota">
+          <section class="card">
+            <h2 class="sr-only">{{ t('emergencyRechargeF.meter.title') }}</h2>
+            <QuotaMeter :quota="quota" />
           </section>
 
-          <section class="mt-4">
-            <h2 class="page-title">{{ t('emergencyRechargeDemo.plansTitle') }}</h2>
-            <nav class="mt-2 panel" :aria-label="t('emergencyRechargeDemo.plansTitle')">
-              <button
-                v-for="plan in plans"
-                :key="plan.key"
-                type="button"
-                class="min-h-16 w-full flex items-center justify-between px-4 py-3 text-left text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
-                @click="openPlan(plan.path)"
-              >
-                <span class="min-w-0">
-                  <span class="block truncate font-medium">
-                    {{ t(`emergencyRechargeDemo.plans.${plan.key}.name`) }}
-                  </span>
-                  <span class="mt-0.5 block text-small text-text-secondary">
-                    {{ t(`emergencyRechargeDemo.plans.${plan.key}.pitch`) }}
-                  </span>
-                </span>
-                <span class="row-chevron" aria-hidden="true" />
-              </button>
-            </nav>
+          <section class="mt-3">
+            <PackageGrid
+              :packages="packages"
+              :selected-id="selectedId"
+              :locale="locale"
+              @select="selectPackage"
+            />
+          </section>
+
+          <section class="mt-3">
+            <ChannelPicker v-model="channel" />
           </section>
 
           <button
             type="button"
-            class="mt-4 min-h-12 w-full rounded-standard bg-surface-elevated px-4 text-body text-text-secondary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
-            @click="confirmingReset = true"
+            class="btn-primary mt-3"
+            :disabled="!selectedPackage || paying"
+            @click="confirming = true"
           >
-            {{ t('emergencyRechargeDemo.resetMock') }}
+            {{ ctaLabel }}
           </button>
+
+          <section class="mt-6">
+            <h2 class="page-title">{{ t('emergencyRechargeF.page.recordsTitle') }}</h2>
+            <p
+              v-if="records.length === 0"
+              class="mt-2 card py-6 text-center text-body text-text-secondary"
+            >
+              {{ t('emergencyRechargeF.page.recordsEmpty') }}
+            </p>
+            <ul v-else class="mt-2 panel">
+              <li
+                v-for="record in records"
+                :key="record.orderNo"
+                class="flex items-center justify-between px-4 py-3"
+              >
+                <span class="min-w-0">
+                  <span class="block text-body font-medium tabular-nums">
+                    {{ t('emergencyRechargeF.grid.countLabel', { count: record.count }) }}
+                    <span
+                      v-if="record.bonusCount > 0"
+                      class="ml-1 text-small font-normal text-text-secondary"
+                    >
+                      {{ t('emergencyRechargeF.grid.bonusTag', { count: record.bonusCount }) }}
+                    </span>
+                  </span>
+                  <span class="mt-0.5 block text-small text-text-secondary">
+                    {{ channelLabel(record.channel) }}
+                  </span>
+                </span>
+                <span class="ml-3 flex-none text-right">
+                  <span class="flex items-center justify-end">
+                    <Tag
+                      :label="statusLabel(record.status)"
+                      :tone="record.status === 'paid' ? 'success' : 'danger'"
+                    />
+                    <span class="ml-2 text-body font-medium tabular-nums">
+                      {{ formatAmount(record.priceFen, locale, '') }}
+                    </span>
+                  </span>
+                  <span class="mt-0.5 block text-small text-text-secondary tabular-nums">
+                    {{ formatDate(record.createdAt) }}
+                  </span>
+                </span>
+              </li>
+            </ul>
+          </section>
         </template>
       </QueryState>
     </main>
 
     <BaseModal
-      v-if="confirmingReset"
-      :title="t('emergencyRechargeDemo.resetTitle')"
+      v-if="confirmingPackage"
+      :title="t('emergencyRechargeF.page.confirmTitle')"
       :cancel-text="t('modal.cancel')"
-      :confirm-text="t('modal.confirm')"
-      @cancel="confirmingReset = false"
-      @confirm="resetDemo"
+      :confirm-text="t('emergencyRechargeF.page.payNow')"
+      @cancel="confirming = false"
+      @confirm="confirmPay"
     >
-      <p>{{ t('emergencyRechargeDemo.resetConfirm') }}</p>
+      <div class="text-center">
+        <p class="break-words text-body font-medium tabular-nums">
+          {{ t('emergencyRechargeF.grid.countLabel', { count: confirmingPackage.count }) }}
+        </p>
+        <p v-if="confirmingPackage.bonusCount > 0" class="mt-1 text-small text-text-secondary">
+          {{ t('emergencyRechargeF.grid.bonusTag', { count: confirmingPackage.bonusCount }) }}
+        </p>
+        <p class="mt-4 text-small text-text-secondary">
+          {{ t('emergencyRechargeF.page.confirmAmount') }}
+        </p>
+        <p class="mt-1 text-title font-semibold text-primary tabular-nums">
+          {{ formatAmount(confirmingPackage.priceFen, locale, '') }}
+        </p>
+        <p class="mt-4 text-small text-text-secondary">
+          {{ t('emergencyRechargeF.channel.title') }} · {{ channelLabel(channel) }}
+        </p>
+      </div>
+    </BaseModal>
+
+    <BaseModal v-if="paying" :title="t('emergencyRechargeF.page.payingTitle')" :dismissible="false">
+      <div class="text-center">
+        <span
+          class="i-ph-spinner mx-auto block h-8 w-8 animate-spin text-text-secondary"
+          aria-hidden="true"
+        />
+      </div>
+      <template #footer>
+        <p class="break-words text-center text-small text-text-secondary">
+          {{ t('emergencyRechargeF.page.payingHint') }}
+        </p>
+      </template>
+    </BaseModal>
+
+    <BaseModal v-if="successRecord" :title="t('emergencyRechargeF.page.paySuccessTitle')">
+      <div class="text-center">
+        <p class="break-words text-body font-medium tabular-nums">
+          {{ t('emergencyRechargeF.page.paySuccessCount', { count: successRecord.count }) }}
+        </p>
+        <p v-if="successRecord.bonusCount > 0" class="mt-1 text-small text-text-secondary">
+          {{ t('emergencyRechargeF.grid.bonusTag', { count: successRecord.bonusCount }) }}
+        </p>
+        <p class="mt-1 text-title font-semibold tabular-nums">
+          {{ formatAmount(successRecord.priceFen, locale, '') }}
+        </p>
+      </div>
+      <template #footer>
+        <div class="flex">
+          <button
+            type="button"
+            class="modal-action bg-primary text-primary-text focus-visible:ring-2 focus-visible:ring-primary/40"
+            @click="finishSuccess"
+          >
+            {{ t('modal.ok') }}
+          </button>
+        </div>
+      </template>
     </BaseModal>
   </div>
 </template>

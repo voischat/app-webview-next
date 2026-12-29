@@ -25,6 +25,7 @@ export interface EmergencyRechargeRecord {
   orderNo: string
   packageId: string
   count: number
+  bonusCount: number
   priceFen: number
   channel: EmergencyRechargeChannel
   status: EmergencyRechargeStatus
@@ -63,6 +64,7 @@ const storeSchema = object({
       orderNo: string(),
       packageId: string(),
       count: number(),
+      bonusCount: number(),
       priceFen: number(),
       channel: picklist(['wechat', 'alipay']),
       status: picklist(['paid', 'failed']),
@@ -80,6 +82,7 @@ function seedStore(): MockStore {
         orderNo: 'ECR-MOCK-0003',
         packageId: 'ecr-10',
         count: 10,
+        bonusCount: 0,
         priceFen: 600,
         channel: 'wechat',
         status: 'paid',
@@ -88,7 +91,8 @@ function seedStore(): MockStore {
       {
         orderNo: 'ECR-MOCK-0002',
         packageId: 'ecr-50',
-        count: 55,
+        count: 50,
+        bonusCount: 5,
         priceFen: 2500,
         channel: 'alipay',
         status: 'paid',
@@ -98,6 +102,7 @@ function seedStore(): MockStore {
         orderNo: 'ECR-MOCK-0001',
         packageId: 'ecr-10',
         count: 10,
+        bonusCount: 0,
         priceFen: 600,
         channel: 'wechat',
         status: 'failed',
@@ -162,16 +167,18 @@ export function submitMockEmergencyRechargeOrder(
     const record: EmergencyRechargeRecord = {
       orderNo: `ECR${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`,
       packageId: pkg.id,
-      count: pkg.count + pkg.bonusCount,
+      count: pkg.count,
+      bonusCount: pkg.bonusCount,
       priceFen: pkg.priceFen,
       channel: input.channel,
       status: 'paid',
       createdAt: Date.now(),
     }
     store.records.unshift(record)
+    const credited = record.count + record.bonusCount
     store.quota = {
-      remaining: store.quota.remaining + record.count,
-      totalPurchased: store.quota.totalPurchased + record.count,
+      remaining: store.quota.remaining + credited,
+      totalPurchased: store.quota.totalPurchased + credited,
       totalUsed: store.quota.totalUsed,
       updatedAt: Date.now(),
     }
