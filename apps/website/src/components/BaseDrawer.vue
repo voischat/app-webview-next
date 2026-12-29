@@ -139,7 +139,7 @@ onUnmounted(removeDragListeners)
 <template>
   <section
     ref="root"
-    class="base-drawer flex flex-col absolute inset-x-0 bottom-0 z-20 rounded-t-[20px] bg-surface-elevated pb-[calc(env(safe-area-inset-bottom,0px)+0.25rem)] shadow-xl"
+    class="base-drawer flex flex-col absolute inset-x-0 bottom-0 z-20 rounded-t-[20px] bg-surface-elevated pb-[0.25rem] shadow-xl"
     :class="{ 'base-drawer-collapsed': collapsed, 'base-drawer-hidden': hidden }"
     role="region"
     :aria-label="label"
