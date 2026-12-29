@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, reactive, type VNode } from 'vue'
 import { createI18n } from 'vue-i18n'
+import { installJsdomStubs } from '~/test/jsdom'
 import MapPointPanel from './MapPointPanel.vue'
+
+installJsdomStubs()
 
 type PanelProps = {
   tabs: { key: string; label: string }[]
@@ -43,6 +46,7 @@ afterEach(() => {
   active?.app.unmount()
   active?.host.remove()
   active = null
+  vi.restoreAllMocks()
 })
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
@@ -78,6 +82,31 @@ function mountPanel(overrides: Partial<PanelProps>, slots?: { actions?: () => VN
   app.mount(host)
   active = { app, host }
   return { emits }
+}
+
+interface PanelState {
+  tabs: { key: string; label: string }[]
+  active: string
+}
+
+function mountReactive(initial: PanelState) {
+  const state = reactive(initial)
+  const host = document.createElement('div')
+  document.body.append(host)
+  const app = createApp({
+    render: () =>
+      h(MapPointPanel, {
+        tabs: state.tabs,
+        active: state.active,
+        address: '',
+        addressPending: false,
+        rows: ROWS,
+      }),
+  })
+  app.use(createTestI18n())
+  app.mount(host)
+  active = { app, host }
+  return { state, host }
 }
 
 function panelEl(): HTMLElement {
@@ -281,7 +310,7 @@ describe('MapPointPanel tabs', () => {
   })
 
   it('scrolls the tab strip only as far as the active tab needs', async () => {
-    const state = reactive({
+    const { state } = mountReactive({
       tabs: [
         { key: 'me', label: 'My location' },
         { key: 'device', label: 'Device location' },
@@ -290,21 +319,6 @@ describe('MapPointPanel tabs', () => {
       ],
       active: 'fence',
     })
-    const host = document.createElement('div')
-    document.body.append(host)
-    const app = createApp({
-      render: () =>
-        h(MapPointPanel, {
-          tabs: state.tabs,
-          active: state.active,
-          address: '',
-          addressPending: false,
-          rows: ROWS,
-        }),
-    })
-    app.use(createTestI18n())
-    app.mount(host)
-    active = { app, host }
 
     const list = panelEl().querySelector<HTMLElement>('[role="tablist"]')
     if (!list) throw new Error('tablist is missing')
@@ -339,6 +353,152 @@ describe('MapPointPanel tabs', () => {
     state.active = 'me'
     await flush()
     expect(list.scrollLeft).toBe(0)
+  })
+})
+
+const THREE_TABS = [
+  { key: 'me', label: 'My location' },
+  { key: 'device', label: 'Device location' },
+  { key: 'fence', label: 'Fence location' },
+]
+
+const CHIP_GEOMETRY = [
+  [0, 90],
+  [94, 90],
+  [188, 45],
+] as const
+
+function tablistEl(): HTMLElement {
+  const list = document.querySelector<HTMLElement>('[role="tablist"]')
+  if (!list) throw new Error('tablist is missing')
+  return list
+}
+
+function stubChipGeometry(geometry: ReadonlyArray<readonly [number, number]>): void {
+  ;[...tablistEl().querySelectorAll<HTMLElement>('[role="tab"]')].forEach((chip, index) => {
+    const box = geometry[index]
+    Object.defineProperty(chip, 'offsetLeft', { value: box?.[0] ?? 0, configurable: true })
+    Object.defineProperty(chip, 'offsetWidth', { value: box?.[1] ?? 0, configurable: true })
+  })
+}
+
+function pillEl(): HTMLElement {
+  const pill = tablistEl().querySelector<HTMLElement>('.map-point-tab-pill')
+  if (!pill) throw new Error('tab pill is missing')
+  return pill
+}
+
+interface RecordedSlide {
+  from?: string | number | CSSStyleValue | null
+  to?: string | number | CSSStyleValue | null
+  duration?: number | string | CSSNumericValue
+  easing?: string | null
+  fill?: FillMode | null
+}
+
+function spyAnimate(pill: HTMLElement): RecordedSlide[] {
+  const slides: RecordedSlide[] = []
+  Object.defineProperty(pill, 'animate', {
+    configurable: true,
+    value: (keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
+      slides.push({
+        from: keyframes[0]?.transform,
+        to: keyframes[1]?.transform,
+        duration: options.duration,
+        easing: options.easing,
+        fill: options.fill,
+      })
+      return { cancel() {}, onfinish: null }
+    },
+  })
+  return slides
+}
+
+describe('MapPointPanel tab indicator pill', () => {
+  it('sits on the active chip on mount without animating', async () => {
+    mountReactive({ tabs: THREE_TABS, active: 'device' })
+    stubChipGeometry(CHIP_GEOMETRY)
+    const pill = pillEl()
+    const slides = spyAnimate(pill)
+    await flush()
+
+    expect(pill.style.left).toBe('94px')
+    expect(pill.style.width).toBe('90px')
+    expect(slides).toHaveLength(0)
+  })
+
+  it('slides forward with a FLIP transform sized from the previous chip', async () => {
+    const { state } = mountReactive({ tabs: THREE_TABS, active: 'device' })
+    stubChipGeometry(CHIP_GEOMETRY)
+    await flush()
+    const pill = pillEl()
+    const slides = spyAnimate(pill)
+
+    state.active = 'fence'
+    await flush()
+
+    expect(slides).toHaveLength(1)
+    expect(slides[0]?.from).toBe('translateX(-94px) scaleX(2)')
+    expect(slides[0]?.to).toBe('translateX(0px) scaleX(1)')
+    expect(slides[0]?.duration).toBe(200)
+    expect(slides[0]?.easing).toBe('cubic-bezier(0.23, 1, 0.32, 1)')
+    expect(slides[0]?.fill).toBe('both')
+    expect(pill.style.left).toBe('188px')
+    expect(pill.style.width).toBe('45px')
+  })
+
+  it('maps the previous chip in reverse when the selection moves back', async () => {
+    const { state } = mountReactive({ tabs: THREE_TABS, active: 'fence' })
+    stubChipGeometry(CHIP_GEOMETRY)
+    await flush()
+    const pill = pillEl()
+    const slides = spyAnimate(pill)
+
+    state.active = 'device'
+    await flush()
+
+    expect(pill.style.left).toBe('94px')
+    expect(pill.style.width).toBe('90px')
+    expect(slides).toHaveLength(1)
+    expect(slides[0]?.from).toBe('translateX(94px) scaleX(0.5)')
+  })
+
+  it('snaps on the next move after the tab list rebuilds', async () => {
+    const { state } = mountReactive({ tabs: THREE_TABS.slice(0, 2), active: 'device' })
+    stubChipGeometry([
+      [0, 90],
+      [94, 90],
+    ])
+    await flush()
+    const pill = pillEl()
+    const slides = spyAnimate(pill)
+
+    state.tabs = [...state.tabs, { key: 'fence', label: 'Fence location' }]
+    await flush()
+    expect(slides).toHaveLength(0)
+    expect(pill.style.left).toBe('94px')
+
+    state.active = 'me'
+    await flush()
+    expect(slides).toHaveLength(1)
+    expect(slides[0]?.from).toBe('translateX(94px) scaleX(1)')
+  })
+
+  it('snaps when reduced motion is requested and still lands on the chip', async () => {
+    // SAFETY: the pill reads only matches from the media query list.
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList)
+    const { state } = mountReactive({ tabs: THREE_TABS, active: 'me' })
+    stubChipGeometry(CHIP_GEOMETRY)
+    await flush()
+    const pill = pillEl()
+    const slides = spyAnimate(pill)
+
+    state.active = 'device'
+    await flush()
+
+    expect(slides).toHaveLength(0)
+    expect(pill.style.left).toBe('94px')
+    expect(pill.style.width).toBe('90px')
   })
 })
 
