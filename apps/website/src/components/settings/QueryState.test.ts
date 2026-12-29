@@ -87,9 +87,7 @@ function mountState(
   app.use(
     createRouter({
       history: createMemoryHistory(),
-      routes: [
-        { path: '/:pathMatch(.*)*', component: () => Promise.resolve({ render: () => null }) },
-      ],
+      routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }],
     }),
   )
   app.mount(host)
