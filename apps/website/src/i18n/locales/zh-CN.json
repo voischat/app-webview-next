@@ -717,5 +717,48 @@
     }
   },
   "emergencyRechargeD": {},
-  "emergencyRechargeE": {}
+  "emergencyRechargeE": {
+    "title": "守护中心",
+    "heroHeadline": "为 TA 的安全多一份保障",
+    "heroSub": "紧急通知时刻待命，余量充足才能及时送达。",
+    "heroRemainingLabel": "守护余量",
+    "heroRemainingUnit": "次",
+    "heroLowNote": "余量不多，及时补充让守护不中断。",
+    "packagesTitle": "选择守护包",
+    "packageBadgeRecommend": "推荐",
+    "packageBadgeValue": "划算",
+    "packageCredits": "到账 {count} 次（含赠送）",
+    "packageReassurance": "约 {months} 个月的安心",
+    "usageAssumption": "按每月约 {perMonth} 次通知估算",
+    "proxyTitle": "为亲友充值",
+    "proxyBadge": "暂未开放",
+    "proxyDesc": "亲友代充功能还在准备中，上线后会第一时间通知你。",
+    "cta": "补充守护",
+    "confirmTitle": "确认补充守护",
+    "confirmBody": "将立即补充守护余量 · 到账 {count} 次",
+    "payingTitle": "正在为您守护",
+    "payingHint": "守护正在赶来的路上，请稍候片刻。",
+    "successTitle": "守护已生效",
+    "successBody": "已到账 {count} 次，余量已更新。",
+    "recordsTitle": "守护记录",
+    "recordDate": "{month} 月 {day} 日",
+    "recordCredit": "到账 {count} 次",
+    "recordPaid": "已生效",
+    "recordFailed": "未完成",
+    "orderFailed": "守护补充没有完成，请稍后再试。",
+    "packages": {
+      "ecr-10": {
+        "name": "安心小包"
+      },
+      "ecr-50": {
+        "name": "贴心守护"
+      },
+      "ecr-100": {
+        "name": "守护必备"
+      },
+      "ecr-200": {
+        "name": "全年无忧"
+      }
+    }
+  }
 }
