@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import PageHeader from '~/components/PageHeader.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
 import LoginAccountInput from '~/components/login/LoginAccountInput.vue'
-import { isWebviewDebug } from '~/composables/useWebviewDebug'
+import { passwordLoginAvailable, usePasswordLoginAvailable } from '~/composables/usePasswordLogin'
 import { usePageBack } from '~/composables/usePageBack'
 import { useAccounts } from '~/composables/useAccounts'
 import { userErrorMessage } from '~/utils/user-error'
@@ -15,7 +15,7 @@ import {
   PHONE_COUNTRY_CODE,
 } from '~/auth/constants'
 
-const loginEnabled = import.meta.env.DEV || isWebviewDebug()
+const available = usePasswordLoginAvailable()
 
 const { t } = useI18n({ useScope: 'global' })
 const { goBack } = usePageBack()
@@ -55,6 +55,11 @@ async function submit(): Promise<void> {
   if (submitting.value) return
   error.value = ''
 
+  if (!(await passwordLoginAvailable())) {
+    error.value = t('login.unavailable')
+    return
+  }
+
   const name = account.value.trim()
   if (name === '' || password.value === '') {
     error.value = t('validation.required')
@@ -90,8 +95,8 @@ async function submit(): Promise<void> {
     <PageHeader :title="t('login.title')" />
 
     <main class="p-4">
-      <p v-if="!loginEnabled" class="card text-body text-text-secondary">
-        {{ t('login.debugOnly') }}
+      <p v-if="available === false" class="card text-body text-text-secondary">
+        {{ t('login.unavailable') }}
       </p>
       <form v-else class="card space-y-4" novalidate @submit.prevent="submit()">
         <LoginAccountInput

@@ -3,11 +3,12 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import PageHeader from '~/components/PageHeader.vue'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
+import { usePasswordLoginAvailable } from '~/composables/usePasswordLogin'
 import SavedLoginAccounts from '~/components/login/SavedLoginAccounts.vue'
 
 const { t } = useI18n({ useScope: 'global' })
-const loginEnabled = import.meta.env.DEV || isWebviewDebug()
-const testToolsEnabled = loginEnabled
+const passwordLogin = usePasswordLoginAvailable()
+const testToolsEnabled = import.meta.env.DEV || isWebviewDebug()
 </script>
 
 <template>
@@ -18,7 +19,7 @@ const testToolsEnabled = loginEnabled
         <span class="i-ph-compass text-6xl text-primary" aria-hidden="true" />
       </div>
 
-      <SavedLoginAccounts :can-add-account="loginEnabled" />
+      <SavedLoginAccounts :can-add-account="passwordLogin === true" />
       <nav class="space-y-3" :aria-label="t('home.title')">
         <RouterLink to="/chat" class="min-h-12 w-full nav-item">
           <span>{{ t('chat.messagesTitle') }}</span>
