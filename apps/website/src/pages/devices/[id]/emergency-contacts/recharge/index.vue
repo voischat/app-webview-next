@@ -99,7 +99,7 @@ async function resetDemo(): Promise<void> {
                 v-for="plan in plans"
                 :key="plan.key"
                 type="button"
-                class="panel-row-action min-h-16 w-full px-4 py-3 text-left"
+                class="min-h-16 w-full flex items-center justify-between px-4 py-3 text-left text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
                 @click="openPlan(plan.path)"
               >
                 <span class="min-w-0">
