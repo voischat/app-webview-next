@@ -828,7 +828,11 @@
     }
   },
   "emergencyRechargeF": {
-    "meter": {},
+    "meter": {
+      "remainingLabel": "剩餘通知次數",
+      "usedLabel": "已使用",
+      "purchasedLabel": "累計充值"
+    },
     "grid": {},
     "channel": {},
     "page": {}

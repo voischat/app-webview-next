@@ -828,7 +828,11 @@
     }
   },
   "emergencyRechargeF": {
-    "meter": {},
+    "meter": {
+      "remainingLabel": "Notifications remaining",
+      "usedLabel": "Used",
+      "purchasedLabel": "Total purchased"
+    },
     "grid": {},
     "channel": {},
     "page": {}
