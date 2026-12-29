@@ -357,6 +357,7 @@ describe('track page location wiring', () => {
 
     meMarkers(fake.calls)[0]?.clickHandlers[0]?.()
     await flush()
+    await flush()
 
     const panel = panelEl()
     expect(panel?.getAttribute('aria-label')).toBe('My location')
@@ -485,6 +486,7 @@ describe('track page location wiring', () => {
     expect(panelEl()?.querySelectorAll('.modal-action')).toHaveLength(1)
 
     panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[0]?.click()
+    await flush()
     await flush()
 
     expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
