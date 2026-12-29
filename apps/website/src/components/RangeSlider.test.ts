@@ -56,12 +56,6 @@ function sliderFill(): HTMLElement {
   return el
 }
 
-function sliderThumb(): HTMLElement {
-  const el = document.querySelector<HTMLElement>('[data-thumb]')
-  if (!el) throw new Error('slider thumb is missing')
-  return el
-}
-
 describe('RangeSlider', () => {
   it('carries the range contract and accessible name on the native input', () => {
     mountSlider(300)
@@ -86,22 +80,27 @@ describe('RangeSlider', () => {
     expect(sliderInput().value).toBe('450')
   })
 
-  it('moves the fill and thumb with the value fraction and follows external changes', async () => {
+  it('moves the fill with the value fraction and follows external changes', async () => {
     const { value } = mountSlider(300)
 
     expect(sliderFill().style.width).toBe('12.5%')
-    expect(sliderThumb().style.left).toBe('12.5%')
-    expect(sliderThumb().style.transform).toBe('translate(-50%, -50%)')
 
     value.value = 1000
     await flush()
     expect(sliderFill().style.width).toBe('100%')
-    expect(sliderThumb().style.left).toBe('100%')
 
     value.value = 200
     await flush()
     expect(sliderFill().style.width).toBe('0%')
-    expect(sliderThumb().style.left).toBe('0%')
+  })
+
+  it('renders as a capsule with the value split, not a thumb knob', () => {
+    mountSlider(300)
+    const root = sliderRoot()
+
+    expect(root.classList.contains('rounded-full')).toBe(true)
+    expect(root.classList.contains('overflow-hidden')).toBe(true)
+    expect(document.querySelector('[data-thumb]')).toBeNull()
   })
 
   it('rides the shared press and focus-ring conventions', () => {
