@@ -358,9 +358,9 @@ function fenceCenterPinContent(): HTMLElement {
   return pin
 }
 
-const PENCIL_SVG =
+const NAME_CLEAR_SVG =
   '<svg viewBox="0 0 256 256" width="12" height="12" fill="currentColor" aria-hidden="true">' +
-  '<path d="m227.31 73.37l-44.68-44.69a16 16 0 0 0-22.63 0L36.69 152A15.86 15.86 0 0 0 32 163.31V208a16 16 0 0 0 16 16h44.69a15.86 15.86 0 0 0 11.31-4.69L227.31 96a16 16 0 0 0 0-22.63M92.69 208H48v-44.69l88-88L180.69 120ZM192 108.68L147.31 64l24-24L216 84.68Z"/></svg>'
+  '<path d="M208.49 191.51a12 12 0 0 1-17 17L128 145l-63.51 63.49a12 12 0 0 1-17-17L111 128L47.51 64.49a12 12 0 0 1 17-17L128 111l63.51-63.52a12 12 0 0 1 17 17L145 128Z"/></svg>'
 
 const NAME_CHIP_HEAD_CSS =
   'box-sizing:border-box;display:flex;align-items:center;max-width:176px;' +
@@ -369,18 +369,12 @@ const NAME_CHIP_HEAD_CSS =
   'color:#ffffff;white-space:nowrap;pointer-events:auto;cursor:pointer'
 const NAME_CHIP_TEXT_CSS =
   'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:142px'
-const NAME_CHIP_PENCIL_CSS = 'display:flex;margin-left:6px;flex-shrink:0;pointer-events:none'
+const NAME_CHIP_CLEAR_CSS =
+  'display:flex;margin-left:6px;flex-shrink:0;pointer-events:auto;cursor:pointer'
 const NAME_CHIP_INPUT_CSS =
   'box-sizing:border-box;width:120px;height:16px;margin:0;padding:0;border:0;outline:0;' +
   'background:transparent;font:inherit;line-height:16px;color:inherit;' +
   '-webkit-user-select:text;user-select:text'
-
-function appendNamePencil(head: HTMLElement): void {
-  const pencil = document.createElement('span')
-  pencil.style.cssText = NAME_CHIP_PENCIL_CSS
-  pencil.innerHTML = PENCIL_SVG
-  head.append(pencil)
-}
 
 function fenceNameEditorContent(text: string, withInput: boolean): HTMLElement {
   const root = document.createElement('div')
@@ -398,14 +392,21 @@ function fenceNameEditorContent(text: string, withInput: boolean): HTMLElement {
     field.addEventListener('keydown', onNameInputKeydown)
     field.addEventListener('blur', () => commitNameInput())
     nameInput = field
-    head.append(field)
+    const clear = document.createElement('span')
+    clear.style.cssText = NAME_CHIP_CLEAR_CSS
+    clear.innerHTML = NAME_CLEAR_SVG
+    clear.addEventListener('pointerdown', (event) => {
+      event.preventDefault()
+      field.value = ''
+      field.focus()
+    })
+    head.append(field, clear)
   } else {
     const label = document.createElement('span')
     label.style.cssText = NAME_CHIP_TEXT_CSS
     label.textContent = text
     head.append(label)
   }
-  appendNamePencil(head)
   head.addEventListener('click', () => openNameEditor())
   column.append(head, fenceChipTail())
   root.append(column)
@@ -421,6 +422,7 @@ function openNameEditor(): void {
   if (!fenceCenterMarker || nameInputOpen || !fenceEditor) return
   nameInputOpen = true
   fenceCenterMarker.setContent(fenceNameEditorContent(editorNameDraft(), true))
+  radiusLabel?.hide()
   nameInput?.focus()
 }
 
@@ -429,6 +431,7 @@ function closeNameEditor(): void {
   nameInputOpen = false
   nameInput = null
   fenceCenterMarker?.setContent(fenceNameEditorContent(editorNameDraft().trim(), false))
+  radiusLabel?.show()
 }
 
 function commitNameInput(): void {
@@ -475,12 +478,21 @@ function radiusHandleContent(): HTMLElement {
   return dot
 }
 
+function radiusTickContent(height = 14): HTMLElement {
+  const tick = document.createElement('div')
+  tick.style.cssText =
+    `box-sizing:border-box;width:2px;height:${height}px;border-radius:1px;` +
+    'background:rgba(107, 107, 108, .75);pointer-events:none'
+  return tick
+}
+
 function radiusLabelContent(radius: number): HTMLElement {
   const pill = document.createElement('span')
   pill.style.cssText =
-    'display:inline-block;vertical-align:top;padding:2px 8px;border-radius:10px;background:#ffffff;' +
-    'box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:12px;line-height:16px;font-weight:600;' +
-    'color:#1d4ed8;white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%)'
+    'display:inline-block;vertical-align:top;padding:2px 8px;border-radius:10px;' +
+    'background:var(--color-surface-muted);box-shadow:0 1px 3px rgba(0,0,0,.15);' +
+    'font-size:12px;line-height:16px;font-weight:600;color:var(--color-text-secondary);' +
+    'white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%)'
   pill.textContent = t('device.fenceRadiusValue', { n: radius })
   return pill
 }
@@ -847,6 +859,22 @@ function drawOverlays(): void {
       strokeDasharray: [6, 6],
     })
     nextOverlays.push(radiusLine)
+    const centreTick = new amap.value.Marker({
+      position: pointValue(props.fence),
+      content: radiusTickContent(),
+      offset: [-1, -7],
+      bubble: true,
+      zIndex: 128,
+    })
+    nextOverlays.push(centreTick)
+    const edgeTick = new amap.value.Marker({
+      position: pointValue(edge),
+      content: radiusTickContent(26),
+      offset: [-1, -13],
+      bubble: true,
+      zIndex: 128,
+    })
+    nextOverlays.push(edgeTick)
     radiusHandle = new amap.value.Marker({
       position: pointValue(edge),
       title: t('device.fenceRadius'),
