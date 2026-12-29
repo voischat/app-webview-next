@@ -53,7 +53,8 @@ function renderOffset(element: HTMLElement, y: number): void {
 
 function onGrabberPointerDown(event: PointerEvent): void {
   const element = root.value
-  if (!element || activePointerId !== null || !event.isPrimary) return
+  if (!element || !event.isPrimary) return
+  if (activePointerId !== null) finishDrag()
   activePointerId = event.pointerId
   element.setPointerCapture(event.pointerId)
   sheetHeight = element.getBoundingClientRect().height
@@ -65,9 +66,18 @@ function onGrabberPointerDown(event: PointerEvent): void {
   velocity = 0
   sampleY = event.clientY
   sampleTime = performance.now()
+  window.addEventListener('pointerdown', onForeignPointerDown)
   window.addEventListener('pointermove', onWindowPointerMove)
   window.addEventListener('pointerup', endDrag)
   window.addEventListener('pointercancel', endDrag)
+}
+
+// SAFETY: some WebViews deliver neither pointerup nor pointercancel mid-drag,
+// leaving the drawer at its dragged offset. The next primary pointerdown is the
+// release signal they still send, so it finishes the drag.
+function onForeignPointerDown(event: PointerEvent): void {
+  if (event.pointerId === activePointerId || !event.isPrimary) return
+  finishDrag()
 }
 
 function onWindowPointerMove(event: PointerEvent): void {
@@ -88,6 +98,10 @@ function onWindowPointerMove(event: PointerEvent): void {
 
 function endDrag(event: PointerEvent): void {
   if (event.pointerId !== activePointerId) return
+  finishDrag()
+}
+
+function finishDrag(): void {
   removeDragListeners()
   activePointerId = null
   const element = root.value
@@ -105,6 +119,7 @@ function endDrag(event: PointerEvent): void {
 }
 
 function removeDragListeners(): void {
+  window.removeEventListener('pointerdown', onForeignPointerDown)
   window.removeEventListener('pointermove', onWindowPointerMove)
   window.removeEventListener('pointerup', endDrag)
   window.removeEventListener('pointercancel', endDrag)

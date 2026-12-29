@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, shallowRef } from 'vue'
 import BASE_DRAWER_SOURCE from './BaseDrawer.vue?raw'
 import BaseDrawer from './BaseDrawer.vue'
@@ -215,7 +215,7 @@ describe('BaseDrawer', () => {
     expect(collapsed.value).toBe(false)
   })
 
-  it('ignores secondary pointers and extra pointerdown while a drag is active', async () => {
+  it('ignores secondary pointers and non-primary presses while a drag is active', async () => {
     giveSheetHeight()
     const { collapsed } = mountDrawer()
     await flush()
@@ -228,7 +228,9 @@ describe('BaseDrawer', () => {
     window.dispatchEvent(pointerEvent('pointerup', { pointerId: 2 }))
 
     grabber().dispatchEvent(pointerEvent('pointerdown', { pointerId: 1, clientY: 100 }))
-    grabber().dispatchEvent(pointerEvent('pointerdown', { pointerId: 2, clientY: 100 }))
+    grabber().dispatchEvent(
+      pointerEvent('pointerdown', { pointerId: 2, isPrimary: false, clientY: 100 }),
+    )
     window.dispatchEvent(pointerEvent('pointermove', { pointerId: 2, clientY: 200 }))
     window.dispatchEvent(pointerEvent('pointercancel', { pointerId: 2 }))
     expect(drawerEl().style.transform).toBe('')
@@ -362,5 +364,107 @@ describe('BaseDrawer', () => {
     button.click()
     await flush()
     expect(collapsed.value).toBe(false)
+  })
+})
+
+describe('BaseDrawer lost release recovery', () => {
+  beforeEach(() => {
+    // SAFETY: jsdom's setPointerCapture accepts only pointer id 1 and throws NotFoundError otherwise.
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {})
+  })
+
+  it('finishes a drag whose release was lost when the next primary pointer arrives', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    collapsed.value = true
+    await flush()
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { pointerId: 1, clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientY: 40 }))
+    expect(drawerEl().style.transform).toMatch(/^translateY\(/)
+
+    window.dispatchEvent(pointerEvent('pointerdown', { pointerId: 7, clientY: 30 }))
+    await flush()
+
+    expect(collapsed.value).toBe(false)
+    expect(drawerEl().style.transition).toBe('')
+    expect(drawerEl().style.transform).toBe('')
+  })
+
+  it('only unwedges when the lost release never moved the drawer', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    collapsed.value = true
+    await flush()
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { pointerId: 1, clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointerdown', { pointerId: 7, clientY: 30 }))
+    await flush()
+
+    expect(collapsed.value).toBe(true)
+    expect(drawerEl().style.transition).toBe('')
+    expect(drawerEl().style.transform).toBe('')
+  })
+
+  it('keeps the drag running for secondary pointers and the dragging pointer itself', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    await flush()
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { pointerId: 1, clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientY: 145 }))
+    expect(drawerEl().style.transform).toBe('translateY(45px)')
+
+    window.dispatchEvent(
+      pointerEvent('pointerdown', { pointerId: 2, isPrimary: false, clientY: 30 }),
+    )
+    expect(drawerEl().style.transform).toBe('translateY(45px)')
+
+    window.dispatchEvent(pointerEvent('pointerdown', { pointerId: 1, clientY: 30 }))
+    expect(drawerEl().style.transform).toBe('translateY(45px)')
+
+    window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1 }))
+    await flush()
+    expect(collapsed.value).toBe(true)
+    expect(drawerEl().style.transform).toBe('')
+  })
+
+  it('lets a fresh press on the grabber finish the wedged drag and start a new one', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    await flush()
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { pointerId: 1, clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 1, clientY: 190 }))
+    expect(drawerEl().style.transform).toBe('translateY(90px)')
+
+    grabber().dispatchEvent(pointerEvent('pointerdown', { pointerId: 2, clientY: 190 }))
+    await flush()
+    expect(collapsed.value).toBe(true)
+    expect(drawerEl().style.transition).toBe('')
+    expect(drawerEl().style.transform).toBe('')
+
+    window.dispatchEvent(pointerEvent('pointermove', { pointerId: 2, clientY: 120 }))
+    window.dispatchEvent(pointerEvent('pointerup', { pointerId: 2 }))
+    await flush()
+    expect(collapsed.value).toBe(false)
+    expect(drawerEl().style.transform).toBe('')
+  })
+
+  it('recovers every stuck drag to the same resting state', async () => {
+    giveSheetHeight()
+    const { collapsed } = mountDrawer()
+    collapsed.value = true
+    await flush()
+
+    for (const pointerId of [1, 2]) {
+      grabber().dispatchEvent(pointerEvent('pointerdown', { pointerId, clientY: 100 }))
+      window.dispatchEvent(pointerEvent('pointermove', { pointerId, clientY: 40 }))
+      window.dispatchEvent(pointerEvent('pointerdown', { pointerId: pointerId + 10, clientY: 30 }))
+      await flush()
+      expect(collapsed.value).toBe(false)
+      expect(drawerEl().style.transition).toBe('')
+      expect(drawerEl().style.transform).toBe('')
+    }
   })
 })
