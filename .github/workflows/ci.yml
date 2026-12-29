@@ -90,9 +90,11 @@ jobs:
             New-Item -ItemType Directory -Force -Path $previewsRoot
             # Same vp and serve worktree as the 4173 main preview, so vite's
             # allowedHosts check applies. Started via WMI because processes
-            # spawned by steps are killed at job end.
+            # spawned by steps are killed at job end. --bypass-lock: this vp
+            # preview shares the serve worktree with the 4173 main preview,
+            # and two vp instances contend on the vite-plus command lock.
             if (-not (Get-NetTCPConnection -State Listen -LocalPort 4174 -ErrorAction SilentlyContinue)) {
-              $cmdLine = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Set-Location ''C:\Users\a1176\voischat\web-preview\apps\website''; & ''C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe'' preview --host 127.0.0.1 --port 4174 --strictPort --outDir ''C:\Users\a1176\voischat\web-preview\previews'' *>> ''C:\Users\a1176\.vois\web-preview-4174.log''"'
+              $cmdLine = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Set-Location ''C:\Users\a1176\voischat\web-preview\apps\website''; & ''C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe'' preview --host 127.0.0.1 --port 4174 --strictPort --bypass-lock --outDir ''C:\Users\a1176\voischat\web-preview\previews'' *>> ''C:\Users\a1176\.vois\web-preview-4174.log''"'
               Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmdLine }
             }
             $serveStatus = tailscale serve status 2>$null | Out-String

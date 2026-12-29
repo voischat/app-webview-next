@@ -16,8 +16,8 @@ jobs:
       - name: Diagnose and restart the main preview on 4173
         run: |
           $ErrorActionPreference = 'Continue'
-          "=== port 4173 listeners ==="
-          Get-NetTCPConnection -State Listen -LocalPort 4173 -ErrorAction SilentlyContinue |
+          "=== port 4173 and 4174 listeners ==="
+          Get-NetTCPConnection -State Listen -LocalPort 4173,4174 -ErrorAction SilentlyContinue |
             Format-Table -AutoSize | Out-String
           "=== keep-alive loop process ==="
           Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
@@ -27,16 +27,33 @@ jobs:
           Get-Content C:\Users\a1176\.vois\web-preview.log -Tail 15 -ErrorAction SilentlyContinue
           "=== web-preview-server.log tail ==="
           Get-Content C:\Users\a1176\.vois\web-preview-server.log -Tail 15 -ErrorAction SilentlyContinue
+          # Both preview servers run with --bypass-lock: two vp preview
+          # instances in the same serve worktree contend on the vite-plus
+          # command lock, and the second one crashes in configurePreviewServer.
+          if (Get-NetTCPConnection -State Listen -LocalPort 4174 -ErrorAction SilentlyContinue) {
+            "4174 holds the command lock; stopping it to restart bypassed"
+            Get-NetTCPConnection -State Listen -LocalPort 4174 -ErrorAction SilentlyContinue |
+              Select-Object -ExpandProperty OwningProcess -Unique |
+              ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
+          }
           if (-not (Get-NetTCPConnection -State Listen -LocalPort 4173 -ErrorAction SilentlyContinue)) {
             "4173 not listening; starting the preview detached via WMI"
-            $cmdLine = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Set-Location ''C:\Users\a1176\voischat\web-preview\apps\website''; & ''C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe'' preview --host --port 4173 --strictPort *>> ''C:\Users\a1176\.vois\web-preview-server.log''"'
+            $cmdLine = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Set-Location ''C:\Users\a1176\voischat\web-preview\apps\website''; & ''C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe'' preview --host --port 4173 --strictPort --bypass-lock *>> ''C:\Users\a1176\.vois\web-preview-server.log''"'
+            Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmdLine }
+            Start-Sleep -Seconds 12
+          }
+          if (-not (Get-NetTCPConnection -State Listen -LocalPort 4174 -ErrorAction SilentlyContinue)) {
+            "4174 not listening; starting the previews server detached via WMI"
+            $cmdLine = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Set-Location ''C:\Users\a1176\voischat\web-preview\apps\website''; & ''C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe'' preview --host 127.0.0.1 --port 4174 --strictPort --bypass-lock --outDir ''C:\Users\a1176\voischat\web-preview\previews'' *>> ''C:\Users\a1176\.vois\web-preview-4174.log''"'
             Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmdLine }
             Start-Sleep -Seconds 10
           }
           "=== local probe after repair ==="
-          try {
-            $response = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:4173/ -TimeoutSec 15
-            "local 4173 status: $($response.StatusCode)"
-          } catch {
-            "local 4173 probe failed: $_"
+          foreach ($port in 4173, 4174) {
+            try {
+              $response = Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$port/" -TimeoutSec 15
+              "local $port status: $($response.StatusCode)"
+            } catch {
+              "local $port probe failed: $_"
+            }
           }
