@@ -77,6 +77,7 @@ jobs:
       - name: Install dependencies
         run: C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe install --frozen-lockfile --prefer-offline
       - name: Build with the previews base path
+        working-directory: apps/website
         run: C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe build --base /${{ github.event.repository.name }}/main/
       # Mirrors only main's own directory inside the shared previews tree; PR
       # directories are never touched.
