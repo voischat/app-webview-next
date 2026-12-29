@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, shallowRef, useId, useTemplateRef, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import BaseDrawer from '~/components/BaseDrawer.vue'
 
@@ -26,9 +27,11 @@ const { t } = useI18n({ useScope: 'global' })
 
 const activeLabel = computed(() => props.tabs.find((tab) => tab.key === props.active)?.label ?? '')
 const hasTabs = computed(() => props.tabs.length > 1)
+const keysSignature = computed(() => props.tabs.map((tab) => tab.key).join('|'))
 
 const panelId = useId()
 const tablist = useTemplateRef<HTMLElement>('tablist')
+const pill = useTemplateRef<HTMLElement>('pill')
 
 function tabId(key: string): string {
   return `${panelId}-tab-${key}`
@@ -65,6 +68,78 @@ watch(
   },
   { immediate: true, flush: 'post' },
 )
+
+interface PillRect {
+  left: number
+  width: number
+}
+
+const lastRect = shallowRef<PillRect | null>(null)
+let placedSignature: string | null = null
+let mustSnap = false
+let running: Animation | null = null
+
+function easeOutToken(): string {
+  const token = getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim()
+  return token || 'cubic-bezier(0.23, 1, 0.32, 1)'
+}
+
+function measureActiveTab(): PillRect | null {
+  const tab = document.getElementById(tabId(props.active))
+  const width = tab?.offsetWidth ?? 0
+  if (!tab || width <= 0) return null
+  return { left: tab.offsetLeft, width }
+}
+
+function placePill(): void {
+  const target = measureActiveTab()
+  const node = pill.value
+  if (!target || !node) return
+  running?.cancel()
+  running = null
+  node.style.left = `${target.left}px`
+  node.style.width = `${target.width}px`
+  const from = lastRect.value
+  const signature = keysSignature.value
+  const moved = from != null && (from.left !== target.left || from.width !== target.width)
+  if (
+    from &&
+    moved &&
+    !mustSnap &&
+    signature === placedSignature &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    const animation = node.animate(
+      [
+        {
+          transform: `translateX(${from.left - target.left}px) scaleX(${from.width / target.width})`,
+        },
+        { transform: 'translateX(0px) scaleX(1)' },
+      ],
+      { duration: 200, easing: easeOutToken(), fill: 'both' },
+    )
+    animation.onfinish = () => {
+      running = null
+      node.style.transform = ''
+    }
+    running = animation
+  }
+  lastRect.value = target
+  placedSignature = signature
+  mustSnap = false
+}
+
+watch([tablist, () => props.active, keysSignature], () => placePill(), { flush: 'post' })
+
+useResizeObserver(tablist, () => {
+  mustSnap = true
+  placePill()
+})
+
+watch([collapsed, () => props.hidden], () => {
+  running?.cancel()
+  running = null
+})
 </script>
 
 <template>
@@ -78,6 +153,11 @@ watch(
         class="map-point-tabs relative mb-3 flex space-x-1 overflow-x-auto"
         @keydown="onTablistKeydown"
       >
+        <span
+          ref="pill"
+          aria-hidden="true"
+          class="map-point-tab-pill absolute top-0 h-full rounded-full bg-primary"
+        />
         <button
           v-for="tab in tabs"
           :id="tabId(tab.key)"
@@ -177,7 +257,12 @@ watch(
   display: none;
 }
 .map-point-tabs .chip {
+  position: relative;
   padding-left: calc(9 * var(--ui-unit));
   padding-right: calc(9 * var(--ui-unit));
+  background-color: transparent;
+}
+.map-point-tab-pill {
+  pointer-events: none;
 }
 </style>
