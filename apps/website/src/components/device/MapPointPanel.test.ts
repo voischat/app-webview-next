@@ -191,7 +191,7 @@ describe('MapPointPanel body', () => {
     expect(body?.classList.contains('max-h-[70vh]')).toBe(true)
     expect(body?.classList.contains('overscroll-contain')).toBe(true)
     expect(body?.classList.contains('px-4')).toBe(true)
-    expect(body?.classList.contains('pb-4')).toBe(true)
+    expect(body?.classList.contains('pb-4')).toBe(false)
   })
 })
 

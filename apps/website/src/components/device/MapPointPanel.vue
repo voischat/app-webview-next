@@ -165,7 +165,7 @@ watch([collapsed, () => props.hidden], () => {
 
 <template>
   <BaseDrawer v-model:collapsed="collapsed" :label="activeLabel" :hidden="hidden">
-    <div class="max-h-[70vh] overflow-y-auto overscroll-contain px-4 pb-4">
+    <div class="max-h-[70vh] overflow-y-auto overscroll-contain px-4">
       <div
         v-if="hasTabs"
         ref="tablist"

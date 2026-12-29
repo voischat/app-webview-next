@@ -130,7 +130,8 @@ describe('BaseDrawer', () => {
 
   it('keeps the grabber band slim but tappable and the bottom inset thin', () => {
     expect(BASE_DRAWER_SOURCE).toContain('h-8 w-full flex flex-none touch-none')
-    expect(BASE_DRAWER_SOURCE).toContain('pb-[calc(env(safe-area-inset-bottom,0px)+0.25rem)]')
+    expect(BASE_DRAWER_SOURCE).toContain('pb-[0.25rem]')
+    expect(BASE_DRAWER_SOURCE).not.toContain('safe-area-inset-bottom')
   })
 
   it('names the sheet, renders its content and discloses itself from the grabber', async () => {
