@@ -412,7 +412,7 @@ function confirmDate(date: string): void {
           type="button"
           class="date-pill press h-9 flex flex-none items-center space-x-1.5 rounded-full px-4 shadow-lg focus-visible:ring-2 focus-visible:ring-primary/40"
           :class="[
-            dateMissing ? 'bg-danger text-danger-text' : 'bg-white text-black',
+            dateMissing ? 'bg-danger text-danger-text' : 'bg-surface-elevated text-text-primary',
             pillCue ? (pillCueAlt ? 'date-pill-cue-b' : 'date-pill-cue-a') : null,
           ]"
           :aria-label="t('device.selectDate')"
