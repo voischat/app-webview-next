@@ -1,0 +1,42 @@
+# Remote repair for the Tailscale preview when the runner's keep-alive loop
+# fails to hold 4173 up (see docs/engineering/tailscale-preview.md). Dispatch
+# from any machine on the tailnet; no secrets involved.
+name: repair-preview
+on:
+  workflow_dispatch:
+
+jobs:
+  repair:
+    runs-on: [self-hosted, vois-kvoon]
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Diagnose and restart the main preview on 4173
+        run: |
+          $ErrorActionPreference = 'Continue'
+          "=== port 4173 listeners ==="
+          Get-NetTCPConnection -State Listen -LocalPort 4173 -ErrorAction SilentlyContinue |
+            Format-Table -AutoSize | Out-String
+          "=== keep-alive loop process ==="
+          Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
+            Where-Object { $_.CommandLine -like '*web-preview.ps1*' } |
+            Select-Object ProcessId, CommandLine | Format-List | Out-String
+          "=== web-preview.log tail ==="
+          Get-Content C:\Users\a1176\.vois\web-preview.log -Tail 15 -ErrorAction SilentlyContinue
+          "=== web-preview-server.log tail ==="
+          Get-Content C:\Users\a1176\.vois\web-preview-server.log -Tail 15 -ErrorAction SilentlyContinue
+          if (-not (Get-NetTCPConnection -State Listen -LocalPort 4173 -ErrorAction SilentlyContinue)) {
+            "4173 not listening; starting the preview detached via WMI"
+            $cmdLine = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Set-Location ''C:\Users\a1176\voischat\web-preview\apps\website''; & ''C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe'' preview --host --port 4173 --strictPort *>> ''C:\Users\a1176\.vois\web-preview-server.log''"'
+            Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmdLine }
+            Start-Sleep -Seconds 10
+          }
+          "=== local probe after repair ==="
+          try {
+            $response = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:4173/ -TimeoutSec 15
+            "local 4173 status: $($response.StatusCode)"
+          } catch {
+            "local 4173 probe failed: $_"
+          }
