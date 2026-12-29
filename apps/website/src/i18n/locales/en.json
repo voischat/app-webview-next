@@ -381,7 +381,7 @@
     "emergencyContactRemoved": "Emergency contact removed.",
     "emergencyContactAdded": "Emergency contact added.",
     "emergencyUnsupported": "This device does not support emergency contacts.",
-    "emergencyRechargeEntry": "Notification top-up (demo)",
+    "emergencyRechargeEntry": "Notification top-up",
     "emergencyAddFriend": "Add Weila contact",
     "emergencyAddPhone": "Add Phone Contact",
     "emergencyAddPhoneTitle": "Add Phone Contact",
@@ -590,41 +590,13 @@
     "zh-TW": "繁体中文"
   },
   "emergencyRechargeF": {
-    "meter": {
-      "title": "Balance overview",
-      "remainingLabel": "Notifications remaining",
-      "usedLabel": "Used",
-      "purchasedLabel": "Total purchased"
-    },
-    "grid": {
-      "countLabel": "{count} credits",
-      "bonusTag": "{count} bonus",
-      "perCredit": "About {price}/credit",
-      "badgeRecommend": "Recommended",
-      "badgeValue": "Best value",
-      "morePackages": "More packages",
-      "collapsePackages": "Collapse"
-    },
-    "channel": {
-      "title": "Payment method",
-      "wechat": "WeChat Pay",
-      "alipay": "Alipay"
-    },
     "page": {
       "title": "Notification top-up",
-      "cta": "Recharge now",
-      "confirmTitle": "Confirm payment",
-      "confirmAmount": "Amount",
-      "payNow": "Pay now",
-      "payingTitle": "Paying",
-      "payingHint": "Confirming your payment, please wait…",
-      "paySuccessTitle": "Payment successful",
-      "paySuccessCount": "{count} credits added",
-      "payFailed": "Recharge failed, please try again later.",
-      "recordsTitle": "Top-up records",
-      "recordsEmpty": "No top-up records yet",
-      "statusPaid": "Paid",
-      "statusFailed": "Failed"
+      "cta": "Recharge now"
+    },
+    "meter": {
+      "title": "Balance overview",
+      "remainingLabel": "Notifications remaining"
     }
   }
 }

@@ -381,7 +381,7 @@
     "emergencyContactRemoved": "緊急聯絡人已刪除。",
     "emergencyContactAdded": "緊急聯絡人已添加。",
     "emergencyUnsupported": "該設備不支援緊急聯絡人功能",
-    "emergencyRechargeEntry": "通知次數充值（演示）",
+    "emergencyRechargeEntry": "通知次數充值",
     "emergencyAddFriend": "添加微喇聯絡人",
     "emergencyAddPhone": "添加電話聯絡人",
     "emergencyAddPhoneTitle": "添加電話聯絡人",
@@ -590,41 +590,13 @@
     "notFound": "找不到該對話。"
   },
   "emergencyRechargeF": {
-    "meter": {
-      "title": "餘額概覽",
-      "remainingLabel": "剩餘通知次數",
-      "usedLabel": "已使用",
-      "purchasedLabel": "累計充值"
-    },
-    "grid": {
-      "countLabel": "{count} 次",
-      "bonusTag": "送 {count} 次",
-      "perCredit": "約 {price}/次",
-      "badgeRecommend": "推薦",
-      "badgeValue": "划算",
-      "morePackages": "更多套餐",
-      "collapsePackages": "收起"
-    },
-    "channel": {
-      "title": "支付方式",
-      "wechat": "微信支付",
-      "alipay": "支付寶"
-    },
     "page": {
       "title": "通知次數充值",
-      "cta": "立即充值",
-      "confirmTitle": "確認支付",
-      "confirmAmount": "支付金額",
-      "payNow": "立即支付",
-      "payingTitle": "支付中",
-      "payingHint": "正在確認支付結果，請稍候…",
-      "paySuccessTitle": "支付成功",
-      "paySuccessCount": "已充值 {count} 次",
-      "payFailed": "充值失敗，請稍後重試。",
-      "recordsTitle": "充值記錄",
-      "recordsEmpty": "暫無充值記錄",
-      "statusPaid": "已充值",
-      "statusFailed": "失敗"
+      "cta": "立即充值"
+    },
+    "meter": {
+      "title": "餘額總覽",
+      "remainingLabel": "剩餘通知次數"
     }
   }
 }

@@ -653,6 +653,27 @@ export async function createRenewOrder(input: RenewOrderInput): Promise<RenewOrd
   }
 }
 
+export interface SosRenewOrderInput {
+  userId: number
+  payMethod: 'wechat' | 'apple_iap'
+  pkgName: string
+}
+
+export async function createSosRenewOrder(input: SosRenewOrderInput): Promise<RenewOrderResult> {
+  const response = await weilaFetch<RenewOrderResultDto>('/v2/subuser/sos-create-renew-order', {
+    body: { user_id: input.userId, pay_method: input.payMethod, pkg_name: input.pkgName },
+  })
+  const dto = response.data
+  return {
+    orderNo: dto.order_no,
+    amount: dto.amount,
+    currency: dto.currency,
+    productId: dto.product_id,
+    productName: dto.product_name,
+    productDesc: dto.product_desc,
+  }
+}
+
 export async function createWechatAppOrder(input: WechatAppOrderInput): Promise<WechatAppOrder> {
   const response = await weilaFetch<WechatAppOrderDto>('/v2/pay/create-wechat-app-order', {
     body: { app_id: input.appId, order_no: input.orderNo, product_id: input.productId },

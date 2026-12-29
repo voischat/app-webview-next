@@ -2,11 +2,7 @@ import { isIOS } from '@vois/webview-bridge'
 import { shallowRef, toValue, type MaybeRefOrGetter, type ShallowRef } from 'vue'
 import { requestWechatPay } from '~/bridge/payment-bridge'
 import { i18n } from '~/i18n'
-import {
-  confirmWechatPayment,
-  createWechatAppOrder,
-  type RenewOrderResult,
-} from '~/api/device'
+import { confirmWechatPayment, createWechatAppOrder, type RenewOrderResult } from '~/api/device'
 import { userErrorMessage } from '~/utils/user-error'
 import type { PageParams } from './usePageParams'
 
