@@ -178,7 +178,7 @@ async function finishSuccess(): Promise<void> {
 
           <button
             type="button"
-            class="btn-primary mt-4"
+            class="btn-primary mt-3"
             :disabled="!selectedPackage || paying"
             @click="confirming = true"
           >
