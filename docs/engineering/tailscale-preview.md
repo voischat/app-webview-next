@@ -102,6 +102,28 @@ main push → `ci.yml` 的 `deploy-tailscale` job（`needs: check-and-test`，�
 
 **为什么不用 30s 轮询脚本**：轮询版部署过一版（2026-12-28 上午），被 CI runner 方案替代——部署历史/重试在 Actions UI、`needs` 天然实现「CI 绿才部署」、且部署跑在真正运行站点的那台机器上，GitHub↔tailnet 不需要任何凭据。轮询版被证明的问题是它会把 `web-preview` worktree 的 git 状态当作部署状态源，与手动操作竞争。
 
+## Per-PR 预览
+
+每个 PR 有独立静态预览 `https://vois-kvoon.tail828f5b.ts.net:7444/app-webview-next/pr-<number>/`。URL 里的 `app-webview-next` 段来自 `github.event.repository.name`，多个仓库共用同一个 previews 根目录也不会互相覆盖。改名 runbook 跑完后主机名变为 `preview.tail828f5b.ts.net`，端口不变。
+
+CI 由 `ci.yml` 的 `deploy-tailscale-pr` job 驱动：`pull_request` 的 opened/synchronize/reopened/closed 触发，与 `check-and-test` 并行跑在同一台 vois-kvoon runner 上，无 `needs`，合入门禁由 PR 自己的 checks 承担。opened/synchronize/reopened 先跑一段幂等 bootstrap：创建 `C:\Users\a1176\voischat\web-preview\previews\<repo>\` 根目录；4174 没有监听时才经 WMI 启动预览服务器（进程在 job 结束后存活），命令是 `vp preview --outDir C:\Users\a1176\voischat\web-preview\previews`，与 4173 用同一个 vp、同一个 serve worktree，allowedHosts 检查同样生效；服务器根在共享的 previews 目录上，URL 里的仓库段正好解析到对应仓库的子目录；`tailscale serve --bg --https=7444` → `http://127.0.0.1:4174` 的映射只在缺失时添加；bootstrap 任何失败写入 step summary，job 不失败。随后以 `--base /app-webview-next/pr-<number>/` 构建，`robocopy /MIR` 只镜像 `previews\<repo>\pr-<number>\`，不动 main 的 dist，也不动其他 PR 的目录。closed 事件只删除该 PR 的目录。并发组带仓库名与 PR 号，新 push 取消旧的部署。
+
+构建用 `--base` 是 production build，不带 `--debug`：debug 插件会注入 `<base href="/">`，把子路径预览清空。hash 路由（createWebHashHistory）把所有深路径收在 `#/` 之后，静态目录 serve 就够了。
+
+可选加固：在 `C:\Users\a1176\.vois\web-preview.ps1` 里加一段只管 4174 的重启守护，写法照抄 4173 的循环，vp preview 崩溃后不必等下一次 PR push 才恢复。不做也不影响 CI bootstrap。
+
+验证（在另一台 tailnet 设备上执行）：
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://vois-kvoon.tail828f5b.ts.net:7444/app-webview-next/pr-<number>/
+```
+
+应返回 200；PR 关闭后同一 URL 返回 404。落地后第一个 push 的 PR 就是这条验证的实例。
+
+CI bootstrap 不可用时的兜底：作者可以在自己的 Mac 上跑 `vp preview --host --port <空闲端口>`，再加 `tailscale serve --bg --https=<7440+n> http://127.0.0.1:<端口>`，PR #141（`kais-mbp.tail828f5b.ts.net:7444`）就是这个模式。
+
+7444 是新增的 serve 条目；443、7443、8443、30215 一律不动。
+
 ## keep-alive 循环（仅保活，不再部署）
 
 `web-preview.ps1` 只负责保活：4173 没有监听就 `vp preview`，30s 一轮。手动触发部署（CI 故障时的逃生门）：
