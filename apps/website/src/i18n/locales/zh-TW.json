@@ -86,7 +86,7 @@
     "password": "密碼",
     "submit": "登入",
     "submitting": "登入中…",
-    "debugOnly": "登入僅限開發或偵錯模式使用。",
+    "unavailable": "目前環境未提供登入服務。",
     "savedAccounts": "已登入帳號",
     "currentAccount": "目前帳號",
     "switching": "切換中…",
