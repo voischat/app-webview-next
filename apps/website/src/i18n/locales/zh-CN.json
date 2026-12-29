@@ -471,7 +471,8 @@
     "startChatUnavailable": "请先登录后使用。",
     "startChatUnsupported": "当前 App 版本不支持发起聊天，请升级 App。",
     "startChatFailed": "发起聊天失败，请重试。",
-    "startChatTimeout": "发起聊天超时，请重试。"
+    "startChatTimeout": "发起聊天超时，请重试。",
+    "emergencyRechargeAction": "充值"
   },
   "permissionTest": {
     "title": "权限测试",

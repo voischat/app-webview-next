@@ -471,7 +471,8 @@
     "startChatUnavailable": "Please sign in to use this feature.",
     "startChatUnsupported": "This App version cannot start a chat. Please update the App.",
     "startChatFailed": "Could not start the chat. Please try again.",
-    "startChatTimeout": "Starting the chat timed out. Please try again."
+    "startChatTimeout": "Starting the chat timed out. Please try again.",
+    "emergencyRechargeAction": "Recharge"
   },
   "profile": {
     "location": "Location",

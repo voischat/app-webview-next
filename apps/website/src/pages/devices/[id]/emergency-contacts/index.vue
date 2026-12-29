@@ -158,8 +158,9 @@ async function removeContact(): Promise<void> {
           </p>
           <template v-else>
             <section>
-              <ul class="space-y-2 text-small text-text-secondary">
-                <li>
+              <h2 class="sr-only">{{ t('device.emergencyContactSettings') }}</h2>
+              <ul class="panel text-small text-text-secondary">
+                <li class="px-4 py-2.5">
                   <i18n-t keypath="device.emergencyTipQuota" scope="global">
                     <template #friendMax>
                       <span class="text-danger">{{ state.data.quota.friendMax }}</span>
@@ -169,13 +170,27 @@ async function removeContact(): Promise<void> {
                     </template>
                   </i18n-t>
                 </li>
-                <li>{{ t('device.emergencyTipNotify') }}</li>
-                <li>
-                  <i18n-t keypath="device.emergencyTipSos" scope="global">
-                    <template #sos>
-                      <span class="text-danger">{{ state.data.quota.sosRemaining }}</span>
-                    </template>
-                  </i18n-t>
+                <li class="px-4 py-2.5">{{ t('device.emergencyTipNotify') }}</li>
+                <li class="flex items-center justify-between px-4 py-2.5">
+                  <span class="min-w-0">
+                    <i18n-t keypath="device.emergencyTipSos" scope="global">
+                      <template #sos>
+                        <span class="text-danger">{{ state.data.quota.sosRemaining }}</span>
+                      </template>
+                    </i18n-t>
+                  </span>
+                  <button
+                    type="button"
+                    class="flex-none flex items-center self-stretch px-1 transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-muted motion-reduce:transition-none"
+                    :aria-label="t('device.emergencyRechargeEntry')"
+                    @click="openRecharge"
+                  >
+                    <span
+                      class="rounded-full bg-surface-field px-3 py-1 text-small font-medium text-primary"
+                    >
+                      {{ t('device.emergencyRechargeAction') }}
+                    </span>
+                  </button>
                 </li>
               </ul>
             </section>
@@ -195,17 +210,6 @@ async function removeContact(): Promise<void> {
                 @click="openAddPhone"
               >
                 <span>{{ t('device.emergencyAddPhone') }}</span>
-                <span class="row-chevron" aria-hidden="true" />
-              </button>
-            </nav>
-
-            <nav class="mt-4 panel" :aria-label="t('device.emergencyRechargeEntry')">
-              <button
-                type="button"
-                class="min-h-14 w-full flex items-center justify-between px-4 text-left text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
-                @click="openRecharge"
-              >
-                <span>{{ t('device.emergencyRechargeEntry') }}</span>
                 <span class="row-chevron" aria-hidden="true" />
               </button>
             </nav>
