@@ -30,7 +30,8 @@ const errorMessage = computed(() => {
 const canClosePage = computed(() => isClosableBridgeError(props.error))
 const needsLogin = computed(
   () =>
-    (props.error instanceof AppBridgeError && props.error.code === 'AUTH_REQUIRED') ||
+    (props.error instanceof AppBridgeError &&
+      (props.error.code === 'AUTH_REQUIRED' || props.error.code === 'BRIDGE_UNAVAILABLE')) ||
     isSessionExpiredError(props.error),
 )
 </script>

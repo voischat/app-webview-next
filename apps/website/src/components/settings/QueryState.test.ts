@@ -179,13 +179,16 @@ describe('QueryState state table', () => {
     expect(vi.mocked(closePage)).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps retry for BRIDGE_UNAVAILABLE where there is no page to close', () => {
+  it('routes a bridge-unavailable browser visit to the login page', () => {
     const host = mountState(
       { status: 'error', optional: false, empty: false },
       () => {},
-      new AppBridgeError('BRIDGE_UNAVAILABLE', 'Open this page in the App'),
+      new AppBridgeError('BRIDGE_UNAVAILABLE', 'Sign in to use this feature.'),
     )
-    expect(host.querySelector('button')?.textContent?.trim()).toBe('Try again')
+    const link = host.querySelector('a')
+    expect(link?.getAttribute('href')).toBe('/login')
+    expect(link?.textContent?.trim()).toBe('Sign in')
+    expect(host.querySelector('button')).toBeNull()
   })
 
   it('maps a raw fetch failure to the localized network error', () => {
