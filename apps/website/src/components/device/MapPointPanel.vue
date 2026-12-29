@@ -101,15 +101,26 @@ function measureActiveTab(): PillRect | null {
   return { left: tab.offsetLeft, width }
 }
 
+function currentVisualRect(node: HTMLElement): PillRect {
+  const base = { left: node.offsetLeft, width: node.offsetWidth }
+  const match = /^matrix\(([^)]+)\)$/.exec(getComputedStyle(node).transform)
+  const values = match?.[1]?.split(',').map((value) => Number.parseFloat(value)) ?? []
+  const scaleX = values[0]
+  const translateX = values[4]
+  if (scaleX === undefined || translateX === undefined) return base
+  if (!Number.isFinite(scaleX) || !Number.isFinite(translateX)) return base
+  return { left: base.left + translateX, width: base.width * scaleX }
+}
+
 function placePill(): void {
   const target = measureActiveTab()
   const node = pill.value
   if (!target || !node) return
+  const from = running ? currentVisualRect(node) : lastRect.value
   running?.cancel()
   running = null
   node.style.left = `${target.left}px`
   node.style.width = `${target.width}px`
-  const from = lastRect.value
   const signature = keysSignature.value
   const moved = from != null && (from.left !== target.left || from.width !== target.width)
   if (

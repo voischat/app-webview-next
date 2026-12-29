@@ -498,6 +498,34 @@ describe('MapPointPanel tab indicator pill', () => {
     expect(slides[0]?.from).toBe('translateX(94px) scaleX(1)')
   })
 
+  it('continues an interrupted slide from the pill in-flight position', async () => {
+    const { state } = mountReactive({ tabs: THREE_TABS, active: 'me' })
+    stubChipGeometry(CHIP_GEOMETRY)
+    await flush()
+    const pill = pillEl()
+    const slides = spyAnimate(pill)
+
+    state.active = 'device'
+    await flush()
+    expect(slides).toHaveLength(1)
+
+    Object.defineProperty(pill, 'offsetLeft', { value: 94, configurable: true })
+    Object.defineProperty(pill, 'offsetWidth', { value: 90, configurable: true })
+    const realGetComputedStyle = window.getComputedStyle.bind(window)
+    // SAFETY: only the pill's computed style is replaced; everything else delegates to jsdom.
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element: Element) =>
+      element === pill
+        ? ({ transform: 'matrix(0.6, 0, 0, 1, -30, 0)' } as CSSStyleDeclaration)
+        : realGetComputedStyle(element),
+    )
+
+    state.active = 'fence'
+    await flush()
+
+    expect(slides).toHaveLength(2)
+    expect(slides[1]?.from).toBe('translateX(-124px) scaleX(1.2)')
+  })
+
   it('snaps when reduced motion is requested and still lands on the chip', async () => {
     // SAFETY: the pill reads only matches from the media query list.
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList)
