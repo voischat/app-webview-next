@@ -471,7 +471,8 @@
     "startChatUnavailable": "請在 App 中開啟本頁面。",
     "startChatUnsupported": "目前 App 版本不支援發起聊天，請更新 App。",
     "startChatFailed": "發起聊天失敗，請重試。",
-    "startChatTimeout": "發起聊天逾時，請重試。"
+    "startChatTimeout": "發起聊天逾時，請重試。",
+    "emergencyRechargeAction": "充值"
   },
   "permissionTest": {
     "title": "權限測試",
