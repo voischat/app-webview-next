@@ -199,6 +199,8 @@ class FakeMarker implements AMapMarker {
     this.call.setPosition.push(position)
   }
   setMap(_map: AMapMap | null): void {}
+  hide(): void {}
+  show(): void {}
 }
 
 class FakeCircle implements AMapCircle {

@@ -23,6 +23,8 @@ export interface AMapMarker extends AMapOverlay {
   setContent(content: string | HTMLElement): void
   setOptions(options: { zIndex?: number }): void
   setPosition(position: [number, number]): void
+  hide(): void
+  show(): void
 }
 
 export interface AMapCircle extends AMapOverlay {

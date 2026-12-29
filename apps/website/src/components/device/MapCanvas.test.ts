@@ -1492,7 +1492,7 @@ describe('MapCanvas fence editor', () => {
     expect(oldPin?.content instanceof HTMLElement).toBe(false)
   })
 
-  it('shows the tap prompt chip with a pencil when the picker fence has no name', async () => {
+  it('shows the chip and the tap prompt without an icon in the editor', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { fence } = mountMapCanvas({ fence: FENCE, editing: true })
@@ -1512,14 +1512,14 @@ describe('MapCanvas fence editor', () => {
     expect(head()?.style.color).toBe('rgb(255, 255, 255)')
     expect(head()?.style.borderTop).toBe('')
     expect(head()?.style.cursor).toBe('pointer')
-    expect(head()?.querySelector('svg')).not.toBeNull()
+    expect(head()?.querySelector('svg')).toBeNull()
     expect(tail()?.style.borderTopColor).toBe('rgb(255, 95, 95)')
 
     fence.value = { ...FENCE, name: '   ' }
     await flush()
     await nextTick()
     expect(root().querySelector('img')).toBeNull()
-    expect(root().querySelector('svg')).not.toBeNull()
+    expect(root().querySelector('svg')).toBeNull()
     expect(head()?.textContent).toBe('Tap to enter name')
     expect(head()?.style.cursor).toBe('pointer')
 
@@ -1527,7 +1527,7 @@ describe('MapCanvas fence editor', () => {
     await flush()
     await nextTick()
     expect(head()?.textContent).toBe('Front gate')
-    expect(root().querySelector('svg')).not.toBeNull()
+    expect(root().querySelector('svg')).toBeNull()
   })
 
   it('keeps the viewer centre chip free of the pencil', async () => {
@@ -2155,6 +2155,15 @@ function radiusLabelCall(calls: FakeAmapCalls, text: string): MarkerCall | undef
   )
 }
 
+function radiusTickCalls(calls: FakeAmapCalls): MarkerCall[] {
+  return calls.markers.filter(
+    (marker) =>
+      marker.content instanceof HTMLElement &&
+      marker.content.style.width === '2px' &&
+      /^(14|26)px$/.test(marker.content.style.height),
+  )
+}
+
 function dragPointTo(fake: FakeAmapCalls, point: AMapPoint) {
   const mapValue = fake.maps[0]
   if (!mapValue) throw new Error('map is missing')
@@ -2184,6 +2193,49 @@ describe('MapCanvas fence radius overlays', () => {
     const label = radiusLabelCall(fake.calls, '300 m')
     expect(label?.position).toEqual([eastEdgePoint(FENCE, FENCE.radius / 2).lng, FENCE.lat])
     expect(markerElement(label).textContent).toBe('300 m')
+  })
+
+  it('draws the two radius ticks only while editing and removes them on exit', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { editing } = mountMapCanvas({ fence: FENCE })
+    await flush()
+
+    expect(fake.calls.polylines).toBe(0)
+    expect(radiusTickCalls(fake.calls)).toHaveLength(0)
+
+    editing.value = true
+    await flush()
+    await nextTick()
+
+    const ticks = radiusTickCalls(fake.calls)
+    expect(ticks).toHaveLength(2)
+    expect(ticks[0]?.position).toEqual([FENCE.lng, FENCE.lat])
+    expect(ticks[1]?.position).toEqual([eastEdgePoint(FENCE, FENCE.radius).lng, FENCE.lat])
+    expect(ticks[0]?.zIndex).toBe(128)
+    expect(ticks[0]?.zIndex).toBeLessThan(radiusHandleCall(fake.calls)?.zIndex ?? 0)
+    expect(markerElement(ticks[0]).style.backgroundColor).toBe('rgba(107, 107, 108, 0.75)')
+
+    editing.value = false
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.removes.flat()).toContain(ticks[0]?.markerRef)
+    expect(fake.calls.removes.flat()).toContain(ticks[1]?.markerRef)
+    expect(radiusTickCalls(fake.calls)).toHaveLength(2)
+  })
+
+  it('styles the radius label with the muted surface and secondary text tokens', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: FENCE, editing: true })
+    await flush()
+
+    const label = radiusLabelCall(fake.calls, '300 m')
+    expect(label).toBeDefined()
+    const pill = markerElement(label)
+    expect(pill.style.cssText).toContain('var(--color-surface-muted)')
+    expect(pill.style.cssText).toContain('var(--color-text-secondary)')
   })
 
   it('moves the handle and relabels when the preview radius changes', async () => {
@@ -2422,6 +2474,18 @@ describe('MapCanvas fence name editing', () => {
     return head
   }
 
+  function clearButtonOf(input: HTMLInputElement): HTMLElement {
+    const span = input.nextElementSibling
+    if (!(span instanceof HTMLElement)) throw new Error('name clear button is missing')
+    return span
+  }
+
+  function pressClear(input: HTMLInputElement): MouseEvent {
+    const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true })
+    clearButtonOf(input).dispatchEvent(down)
+    return down
+  }
+
   function openNameInput(calls: FakeAmapCalls): HTMLInputElement {
     const centre = centreCall(calls)
     const root = markerElement(centre)
@@ -2539,12 +2603,58 @@ describe('MapCanvas fence name editing', () => {
     const { fake, editor } = mountEditingMap({ fence: UNNAMED })
     await flush()
     await nextTick()
-    expect(markerElement(centreCall(fake.calls)).querySelector('svg')).not.toBeNull()
+    expect(markerElement(centreCall(fake.calls)).querySelector('svg')).toBeNull()
 
     editor.editing.value = false
     await flush()
     await nextTick()
 
+    const root = markerElement(centreCall(fake.calls))
+    expect(root.tagName).toBe('IMG')
+    expect(root.querySelector('span')).toBeNull()
+    expect(root.querySelector('svg')).toBeNull()
+  })
+
+  it('clears the draft with the clear button while keeping the input open and focused', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const input = openNameInput(fake.calls)
+    const centre = centreCall(fake.calls)
+    const clear = clearButtonOf(input)
+
+    const down = pressClear(input)
+
+    expect(down.defaultPrevented).toBe(true)
+    expect(clear.querySelector('svg')).not.toBeNull()
+    expect(input.value).toBe('')
+    expect(editor.data.value.name).toBe('Home')
+    expect(document.activeElement).toBe(input)
+    expect(committedContent(centre).querySelector('input')).not.toBeNull()
+  })
+
+  it('commits the cleared name on Enter and reverts to the unnamed prompt and pin', async () => {
+    const { fake, editor } = mountEditingMap({ fence: UNNAMED })
+    await flush()
+    await nextTick()
+    const input = openNameInput(fake.calls)
+    input.value = 'Home'
+
+    pressClear(input)
+    expect(input.value).toBe('')
+
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    )
+    expect(editor.data.value.name).toBe('')
+
+    await flush()
+    await nextTick()
+    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Tap to enter name')
+
+    editor.editing.value = false
+    await flush()
+    await nextTick()
     const root = markerElement(centreCall(fake.calls))
     expect(root.tagName).toBe('IMG')
     expect(root.querySelector('span')).toBeNull()
