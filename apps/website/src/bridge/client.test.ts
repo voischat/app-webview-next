@@ -113,22 +113,41 @@ describe('createAppBridge', () => {
     })
   })
 
+  it('resolves from the credential session in a browser without a bridge', async () => {
+    const whenReady = vi.fn()
+    const app = createAppBridge({
+      supported: () => false,
+      whenReady,
+      getPage: () => DEFAULT_PAGE,
+      credentialToken: () => 'signed-in-account',
+    })
+
+    await expect(app.getAccessToken()).resolves.toBe('signed-in-account')
+    expect(whenReady).not.toHaveBeenCalled()
+  })
+
   it('does not wait for a bridge in an unsupported environment', async () => {
     const whenReady = vi.fn()
     const app = createAppBridge({ supported: () => false, whenReady, getPage: () => DEFAULT_PAGE })
 
-    await expect(app.getAccessToken()).rejects.toMatchObject({ code: 'BRIDGE_UNAVAILABLE' })
+    await expect(app.getAccessToken()).rejects.toMatchObject({
+      code: 'BRIDGE_UNAVAILABLE',
+      message: '请先登录后使用。',
+    })
     expect(whenReady).not.toHaveBeenCalled()
   })
 
-  it('reports unavailable when the ready wait ends without a bridge', async () => {
+  it('reports unavailable with login guidance when the ready wait ends without a bridge', async () => {
     const app = createAppBridge({
       supported: () => true,
       whenReady: async () => undefined,
       getPage: () => DEFAULT_PAGE,
     })
 
-    await expect(app.getAccessToken()).rejects.toMatchObject({ code: 'BRIDGE_UNAVAILABLE' })
+    await expect(app.getAccessToken()).rejects.toMatchObject({
+      code: 'BRIDGE_UNAVAILABLE',
+      message: '请先登录后使用。',
+    })
   })
 
   it('shares one in-flight read and starts fresh on the next call', async () => {

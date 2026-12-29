@@ -18,7 +18,7 @@ export function createAppBridge(
 
   async function readNativeAccessToken(): Promise<string> {
     if (!source.supported()) {
-      throw new AppBridgeError('BRIDGE_UNAVAILABLE', '请在 App 中打开本页面。')
+      throw new AppBridgeError('BRIDGE_UNAVAILABLE', '请先登录后使用。')
     }
 
     const page = source.getPage()
@@ -34,7 +34,7 @@ export function createAppBridge(
         source.whenReady().then((native) => {
           if (!active) throw timeoutError
           if (!native) {
-            throw new AppBridgeError('BRIDGE_UNAVAILABLE', '请在 App 中打开本页面。')
+            throw new AppBridgeError('BRIDGE_UNAVAILABLE', '请先登录后使用。')
           }
           return native.request('get-page-params', { page, params: ['access-token'] })
         }),
