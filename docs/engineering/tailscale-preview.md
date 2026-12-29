@@ -1,10 +1,11 @@
 # Tailscale 预览站
 
-`main` 的构建产物由 vois-kvoon（Windows，大陆网络）上的 Vite preview 提供，经 Tailscale Serve 暴露给 tailnet。目标地址（主机名缩短 + 去掉端口）：
+`main` 与每个 PR 的构建产物由 vois-kvoon（Windows，大陆网络）上同一台 Vite preview（端口 4174）提供，经 Tailscale Serve 暴露给 tailnet，路径带仓库名段。当前地址：
 
-https://preview.tail828f5b.ts.net/
+- main：`https://vois-kvoon.tail828f5b.ts.net:7444/app-webview-next/main/`
+- PR：`https://vois-kvoon.tail828f5b.ts.net:7444/app-webview-next/pr-<number>/`（部署成功后由 CI 自动留在 PR 评论里）
 
-**切换尚未执行**：机器上的改名与 serve 调整（见下方「切换 runbook」）还没跑。跑完之前唯一可用地址仍是旧地址 `https://vois-kvoon.tail828f5b.ts.net:8443/`；跑完之后旧主机名立即停止解析，书签要移到新地址。
+2026-12-29 统一：main 不再部署到旧的 `https://vois-kvoon.tail828f5b.ts.net:8443/`——该地址现在只返回一个携带 hash 的跳转页指向新 main URL，不会再出现旧内容。4173 与保活循环保留但只服务这个跳转页。「切换 runbook」一节（主机改名 preview.tail828f5b.ts.net、443 接管）整体作废未执行，也不再需要：带端口与路径段的当前地址就是长期地址。
 
 ## 为什么不用 Cloudflare Pages
 
@@ -21,15 +22,13 @@ Tailscale Serve 只对 tailnet 开放，没有开 Funnel：调试服务器会把
 
 | 项 | 值 |
 | --- | --- |
-| 主机 | vois-kvoon（`100.125.104.104`；Windows 机器名不变，MagicDNS 改名后为 `preview.tail828f5b.ts.net`，见「切换 runbook」） |
-| 部署目录 | `C:\Users\a1176\voischat\web-preview`（worktree） |
-| 本地地址 | `http://127.0.0.1:4173` |
-| tailnet 地址 | 目标 `https://preview.tail828f5b.ts.net` → `http://127.0.0.1:4173`；runbook 跑完前为 `https://vois-kvoon.tail828f5b.ts.net:8443` |
-| 启动命令 | `vp preview --host 127.0.0.1 --port 4173 --strictPort --debug`（工作目录 `apps\website`） |
-| 循环启动脚本 | `C:\Users\a1176\.vois\web-preview.ps1`（每轮先看 4173 有没有监听，没有才启动；退出 3 秒后重试） |
-| 登录自启 | Startup 文件夹的 `vois-web-preview.cmd` 隐藏运行上面的 ps1 |
-| 日志 | `C:\Users\a1176\.vois\web-preview.log`（含 vite 解析后的配置，按本机日志对待） |
-| Tailscale 配置 | 当前 `tailscale serve --bg --https=8443 http://127.0.0.1:4173`；目标映射见「切换 runbook」 |
+| 主机 | vois-kvoon（`100.125.104.104`） |
+| 预览根目录 | `C:\Users\a1176\voischat\web-preview\previews\<repo>\`（`main` 与 `pr-<n>` 各一个子目录） |
+| 本地地址 | `http://127.0.0.1:4174`（`vp preview --outDir ...\previews`，`--bypass-lock`） |
+| tailnet 地址 | `https://vois-kvoon.tail828f5b.ts.net:7444` → `http://127.0.0.1:4174` |
+| 遗留地址 | `https://vois-kvoon.tail828f5b.ts.net:8443` → 4173（保活循环持有）→ 只服务跳转页 |
+| 部署 | `ci.yml` 的 `deploy-tailscale`（main）与 `deploy-tailscale-pr`（每个 PR），均自带 4174/7444 幂等 bootstrap |
+| 远程修复 | `repair-preview` workflow（`gh workflow run repair-preview.yml --ref main`）：诊断 + 幂等重启 4174 |
 
 443 上是 magpie 网关（tailscale serve 的 443 条目，2026-12-28 实测返回 401 JSON，证书也是本节点签发的），所以站点挂在 8443。切换 runbook 会把 443 条目改指预览——这是破坏性一步，执行前确认 tailnet 内无人依赖 magpie 的 tailnet 入口，并抄下原目标用于回滚。7443 与 30215 两个条目任何情况下都不要动。
 

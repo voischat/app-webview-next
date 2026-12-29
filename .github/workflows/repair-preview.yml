@@ -1,6 +1,7 @@
-# Remote repair for the Tailscale preview when the runner's keep-alive loop
-# fails to hold 4173 up (see docs/engineering/tailscale-preview.md). Dispatch
-# from any machine on the tailnet; no secrets involved.
+# Remote repair for the per-PR previews server on 4174 (the shared root that
+# serves ...:7444/<repo>/main and /pr-<n>; see docs/engineering/tailscale-preview.md).
+# Dispatch from any machine on the tailnet; no secrets involved. The legacy
+# 4173 server belongs to the runner's keep-alive loop and is not touched here.
 name: repair-preview
 on:
   workflow_dispatch:
@@ -13,47 +14,24 @@ jobs:
       run:
         shell: powershell
     steps:
-      - name: Diagnose and restart the main preview on 4173
+      - name: Diagnose and ensure the previews server on 4174
         run: |
           $ErrorActionPreference = 'Continue'
-          "=== port 4173 and 4174 listeners ==="
-          Get-NetTCPConnection -State Listen -LocalPort 4173,4174 -ErrorAction SilentlyContinue |
+          "=== port 4174 listener ==="
+          Get-NetTCPConnection -State Listen -LocalPort 4174 -ErrorAction SilentlyContinue |
             Format-Table -AutoSize | Out-String
-          "=== keep-alive loop process ==="
-          Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
-            Where-Object { $_.CommandLine -like '*web-preview.ps1*' } |
-            Select-Object ProcessId, CommandLine | Format-List | Out-String
-          "=== web-preview.log tail ==="
-          Get-Content C:\Users\a1176\.vois\web-preview.log -Tail 15 -ErrorAction SilentlyContinue
-          "=== web-preview-server.log tail ==="
-          Get-Content C:\Users\a1176\.vois\web-preview-server.log -Tail 15 -ErrorAction SilentlyContinue
-          # Both preview servers run with --bypass-lock: two vp preview
-          # instances in the same serve worktree contend on the vite-plus
-          # command lock, and the second one crashes in configurePreviewServer.
-          if (Get-NetTCPConnection -State Listen -LocalPort 4174 -ErrorAction SilentlyContinue) {
-            "4174 holds the command lock; stopping it to restart bypassed"
-            Get-NetTCPConnection -State Listen -LocalPort 4174 -ErrorAction SilentlyContinue |
-              Select-Object -ExpandProperty OwningProcess -Unique |
-              ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
-          }
-          if (-not (Get-NetTCPConnection -State Listen -LocalPort 4173 -ErrorAction SilentlyContinue)) {
-            "4173 not listening; starting the preview detached via WMI"
-            $cmdLine = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Set-Location ''C:\Users\a1176\voischat\web-preview\apps\website''; & ''C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe'' preview --host --port 4173 --strictPort --bypass-lock *>> ''C:\Users\a1176\.vois\web-preview-server.log''"'
-            Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmdLine }
-            Start-Sleep -Seconds 12
-          }
+          "=== web-preview-4174.log tail ==="
+          Get-Content C:\Users\a1176\.vois\web-preview-4174.log -Tail 15 -ErrorAction SilentlyContinue
           if (-not (Get-NetTCPConnection -State Listen -LocalPort 4174 -ErrorAction SilentlyContinue)) {
             "4174 not listening; starting the previews server detached via WMI"
             $cmdLine = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Set-Location ''C:\Users\a1176\voischat\web-preview\apps\website''; & ''C:\Users\a1176\AppData\Local\vite-plus\bin\vp.exe'' preview --host 127.0.0.1 --port 4174 --strictPort --bypass-lock --outDir ''C:\Users\a1176\voischat\web-preview\previews'' *>> ''C:\Users\a1176\.vois\web-preview-4174.log''"'
             Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmdLine }
-            Start-Sleep -Seconds 10
+            Start-Sleep -Seconds 12
           }
           "=== local probe after repair ==="
-          foreach ($port in 4173, 4174) {
-            try {
-              $response = Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$port/" -TimeoutSec 15
-              "local $port status: $($response.StatusCode)"
-            } catch {
-              "local $port probe failed: $_"
-            }
+          try {
+            $response = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:4174/ -TimeoutSec 15
+            "local 4174 status: $($response.StatusCode)"
+          } catch {
+            "local 4174 probe failed: $_"
           }
