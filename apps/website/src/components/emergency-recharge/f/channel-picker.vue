@@ -22,7 +22,7 @@ function select(channel: EmergencyRechargeChannel): void {
     <button
       type="button"
       role="radio"
-      class="flex min-h-14 w-full items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+      class="flex min-h-12 w-full items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
       :aria-checked="modelValue === 'wechat'"
       @click="select('wechat')"
     >
@@ -44,7 +44,7 @@ function select(channel: EmergencyRechargeChannel): void {
     <button
       type="button"
       role="radio"
-      class="flex min-h-14 w-full items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+      class="flex min-h-12 w-full items-center px-4 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
       :aria-checked="modelValue === 'alipay'"
       @click="select('alipay')"
     >

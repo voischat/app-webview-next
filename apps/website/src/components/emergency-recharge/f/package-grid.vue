@@ -73,18 +73,16 @@ function perCreditHint(pkg: EmergencyRechargePackage): string {
               {{ t('emergencyRechargeF.grid.badgeValue') }}
             </span>
           </span>
-          <span class="mt-1 flex items-center justify-between">
-            <span>
-              <span class="block text-header font-medium tabular-nums">
-                {{ formatAmount(pkg.priceFen, locale, '') }}
-              </span>
-              <span class="mt-0.5 block text-small text-text-secondary">
-                {{ t('emergencyRechargeF.grid.perCredit', { price: perCreditHint(pkg) }) }}
-              </span>
+          <span class="mt-1 flex items-center">
+            <span class="text-header font-medium tabular-nums">
+              {{ formatAmount(pkg.priceFen, locale, '') }}
+            </span>
+            <span class="ml-2 min-w-0 truncate text-small text-text-secondary">
+              {{ t('emergencyRechargeF.grid.perCredit', { price: perCreditHint(pkg) }) }}
             </span>
             <span
               v-if="isSelected(pkg)"
-              class="flex-none text-xl text-primary i-ph-check-circle"
+              class="ml-auto flex-none text-xl text-primary i-ph-check-circle"
               aria-hidden="true"
             />
           </span>
