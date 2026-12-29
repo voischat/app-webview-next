@@ -102,6 +102,12 @@ function openAddPhone(): void {
   }
 }
 
+function openRecharge(): void {
+  if (deviceId.value != null) {
+    router.push(`/devices/${deviceId.value}/emergency-contacts/recharge`)
+  }
+}
+
 function openRemoveConfirm(contact: EmergencyContact): void {
   removeError.value = ''
   removing.value = contact
@@ -189,6 +195,17 @@ async function removeContact(): Promise<void> {
                 @click="openAddPhone"
               >
                 <span>{{ t('device.emergencyAddPhone') }}</span>
+                <span class="row-chevron" aria-hidden="true" />
+              </button>
+            </nav>
+
+            <nav class="mt-4 panel" :aria-label="t('device.emergencyRechargeEntry')">
+              <button
+                type="button"
+                class="min-h-14 w-full flex items-center justify-between px-4 text-left text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+                @click="openRecharge"
+              >
+                <span>{{ t('device.emergencyRechargeEntry') }}</span>
                 <span class="row-chevron" aria-hidden="true" />
               </button>
             </nav>

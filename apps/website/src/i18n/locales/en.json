@@ -381,6 +381,7 @@
     "emergencyContactRemoved": "Emergency contact removed.",
     "emergencyContactAdded": "Emergency contact added.",
     "emergencyUnsupported": "This device does not support emergency contacts.",
+    "emergencyRechargeEntry": "Notification top-up (demo)",
     "emergencyAddFriend": "Add Weila contact",
     "emergencyAddPhone": "Add Phone Contact",
     "emergencyAddPhoneTitle": "Add Phone Contact",
@@ -587,5 +588,46 @@
     "en": "English",
     "zh-CN": "简体中文",
     "zh-TW": "繁体中文"
-  }
+  },
+  "emergencyRechargeDemo": {
+    "title": "Notification top-up · design proposals",
+    "hint": "Mock data for proposal review only; payment is simulated.",
+    "quota": {
+      "remaining": "Notifications remaining",
+      "purchased": "Total purchased",
+      "used": "Total used"
+    },
+    "plansTitle": "Recharge proposals",
+    "resetMock": "Reset demo data",
+    "resetTitle": "Reset demo data?",
+    "resetConfirm": "This clears simulated recharge records and restores the initial demo state.",
+    "resetDone": "Demo data reset",
+    "plans": {
+      "a": {
+        "name": "Plan A · Package grid",
+        "pitch": "Classic package grid, consistent with the existing recharge flow"
+      },
+      "b": {
+        "name": "Plan B · Balance meter",
+        "pitch": "Remaining-quota meter plus a count stepper with transparent pricing"
+      },
+      "c": {
+        "name": "Plan C · Care subscription",
+        "pitch": "Monthly or yearly care plans, subscription-style purchase"
+      },
+      "d": {
+        "name": "Plan D · Quick checkout",
+        "pitch": "Preset quick tiers first, fewest taps to finish"
+      },
+      "e": {
+        "name": "Plan E · Care-first",
+        "pitch": "Emotional framing: one more layer of safety for family"
+      }
+    }
+  },
+  "emergencyRechargeA": {},
+  "emergencyRechargeB": {},
+  "emergencyRechargeC": {},
+  "emergencyRechargeD": {},
+  "emergencyRechargeE": {}
 }

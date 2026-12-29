@@ -381,6 +381,7 @@
     "emergencyContactRemoved": "紧急联系人已删除。",
     "emergencyContactAdded": "紧急联系人已添加。",
     "emergencyUnsupported": "该设备不支持紧急联系人功能",
+    "emergencyRechargeEntry": "通知次数充值（演示）",
     "emergencyAddFriend": "添加微喇联系人",
     "emergencyAddPhone": "添加电话联系人",
     "emergencyAddPhoneTitle": "添加电话联系人",
@@ -587,5 +588,46 @@
     "members": "成员",
     "userNumber": "微喇号：{id}",
     "notFound": "未找到该会话。"
-  }
+  },
+  "emergencyRechargeDemo": {
+    "title": "通知次数充值 · 方案演示",
+    "hint": "Mock 数据，仅用于方案评审；支付为模拟流程。",
+    "quota": {
+      "remaining": "剩余通知次数",
+      "purchased": "累计充值",
+      "used": "已使用"
+    },
+    "plansTitle": "充值方案",
+    "resetMock": "重置演示数据",
+    "resetTitle": "重置演示数据？",
+    "resetConfirm": "将清除模拟的充值记录，恢复到初始演示状态。",
+    "resetDone": "演示数据已重置",
+    "plans": {
+      "a": {
+        "name": "方案 A · 套餐网格",
+        "pitch": "经典充值套餐网格，与现有缴费充值体验一致"
+      },
+      "b": {
+        "name": "方案 B · 余额仪表",
+        "pitch": "剩余次数仪表 + 步进选量，价格透明"
+      },
+      "c": {
+        "name": "方案 C · 守护订阅",
+        "pitch": "包月 / 包年守护包，订阅制购买"
+      },
+      "d": {
+        "name": "方案 D · 快捷支付",
+        "pitch": "预设快捷档位 + 支付方式优先，最少点击完成"
+      },
+      "e": {
+        "name": "方案 E · 情感守护",
+        "pitch": "情感化表达，为家人的安全多一份保障"
+      }
+    }
+  },
+  "emergencyRechargeA": {},
+  "emergencyRechargeB": {},
+  "emergencyRechargeC": {},
+  "emergencyRechargeD": {},
+  "emergencyRechargeE": {}
 }
