@@ -50,8 +50,8 @@ const ringOffset = computed(
 </script>
 
 <template>
-  <section class="flex items-center" :data-state="lowFraction ? 'low' : 'ok'">
-    <div class="relative h-28 w-28 flex-none">
+  <section class="text-center" :data-state="lowFraction ? 'low' : 'ok'">
+    <div class="relative mx-auto h-40 w-40">
       <svg viewBox="0 0 160 160" class="h-full w-full" aria-hidden="true">
         <circle
           cx="80"
@@ -87,20 +87,20 @@ const ringOffset = computed(
         </p>
       </div>
     </div>
-    <div class="ml-3 min-w-0 flex-1 space-y-2">
-      <div class="rounded-small bg-surface-field px-3 py-2">
-        <p class="text-small text-text-secondary">
+    <div class="mt-4 flex text-left text-small">
+      <div class="min-w-0 flex-1 rounded-small bg-surface-field px-3 py-2">
+        <p class="text-text-secondary">
           {{ t('emergencyRechargeF.meter.usedLabel') }}
         </p>
-        <p class="mt-0.5 text-2nd-body font-medium tabular-nums">
+        <p class="mt-0.5 font-medium tabular-nums">
           {{ quota.totalUsed }}
         </p>
       </div>
-      <div class="rounded-small bg-surface-field px-3 py-2">
-        <p class="text-small text-text-secondary">
+      <div class="ml-2 min-w-0 flex-1 rounded-small bg-surface-field px-3 py-2">
+        <p class="text-text-secondary">
           {{ t('emergencyRechargeF.meter.purchasedLabel') }}
         </p>
-        <p class="mt-0.5 text-2nd-body font-medium tabular-nums">
+        <p class="mt-0.5 font-medium tabular-nums">
           {{ quota.totalPurchased }}
         </p>
       </div>
