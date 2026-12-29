@@ -32,6 +32,7 @@ const plans = [
   { key: 'c', path: 'plan-c' },
   { key: 'd', path: 'plan-d' },
   { key: 'e', path: 'plan-e' },
+  { key: 'f', path: 'plan-f' },
 ] as const
 
 function openPlan(path: string): void {
