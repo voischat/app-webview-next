@@ -603,8 +603,8 @@ describe('track page date pill', () => {
     const tokens = (pill?.getAttribute('class') ?? '').split(/\s+/)
     expect(tokens).toContain('bg-danger')
     expect(tokens).toContain('text-danger-text')
-    expect(tokens).not.toContain('bg-white')
-    expect(tokens).not.toContain('text-black')
+    expect(tokens).not.toContain('bg-surface-elevated')
+    expect(tokens).not.toContain('text-text-primary')
     expect(pill?.querySelector('.i-ph-calendar-blank')).not.toBeNull()
     expect(mounted?.host.querySelector('header button[aria-label="Select date"]')).toBeNull()
     expect(mounted?.host.querySelector('p.bottom-6')).toBeNull()
@@ -651,8 +651,8 @@ describe('track page date pill', () => {
       `${now.getMonth() + 1}/${now.getDate()}/${now.getFullYear()}`,
     )
     const chosenTokens = (datePill()?.getAttribute('class') ?? '').split(/\s+/)
-    expect(chosenTokens).toContain('bg-white')
-    expect(chosenTokens).toContain('text-black')
+    expect(chosenTokens).toContain('bg-surface-elevated')
+    expect(chosenTokens).toContain('text-text-primary')
     expect(chosenTokens).not.toContain('bg-danger')
     expect(chosenTokens).not.toContain('text-danger-text')
     expect(
