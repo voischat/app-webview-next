@@ -826,5 +826,11 @@
         "name": "Year-round peace of mind"
       }
     }
+  },
+  "emergencyRechargeF": {
+    "meter": {},
+    "grid": {},
+    "channel": {},
+    "page": {}
   }
 }

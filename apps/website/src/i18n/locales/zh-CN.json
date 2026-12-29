@@ -826,5 +826,11 @@
         "name": "全年无忧"
       }
     }
+  },
+  "emergencyRechargeF": {
+    "meter": {},
+    "grid": {},
+    "channel": {},
+    "page": {}
   }
 }
