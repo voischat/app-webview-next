@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
-import { computed, shallowRef, watch, type Ref } from 'vue'
+import {
+  computed,
+  getCurrentInstance,
+  provide,
+  shallowRef,
+  watch,
+  type InjectionKey,
+  type Ref,
+} from 'vue'
 import { deleteDeviceFence, getDeviceFence, setDeviceFence, type DeviceFence } from '~/api/device'
 import { useAMap, type AMapPoint } from '~/composables/useAMap'
 import { useDeviceRealtimeLocation } from '~/composables/useDeviceRealtimeLocation'
@@ -14,7 +22,8 @@ import { userErrorMessage } from '~/utils/user-error'
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
 export const MIN_RADIUS = 200
 export const MAX_RADIUS = 1000
-export const RADIUS_STEP = 50
+
+export const FENCE_EDITOR_KEY: InjectionKey<FenceEditor> = Symbol('fence-editor')
 
 const COORD_EPSILON = 1e-5
 
@@ -108,9 +117,7 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
 
   const shownPoint = computed(() => pending.value ?? center.value)
 
-  const fenceRows = computed(() => [
-    { label: t('device.fenceRadius'), value: t('device.fenceRadiusValue', { n: radius.value }) },
-  ])
+  const fenceRows = computed(() => [])
 
   const dirty = computed(() => {
     const stored = fence.value
@@ -226,8 +233,8 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     }
   }
 
-  function stepRadius(delta: number): void {
-    radius.value = Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, radius.value + delta))
+  function setRadius(value: number): void {
+    radius.value = Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, Math.round(value)))
   }
 
   const saveMutation = useMutation({
@@ -306,7 +313,7 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     }
   }
 
-  return {
+  const editor = {
     state,
     reload,
     fence,
@@ -329,7 +336,7 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     pickCenter,
     editFence,
     cancelEdit,
-    stepRadius,
+    setRadius,
     saveMutation,
     removeMutation,
     save,
@@ -338,6 +345,10 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     deleteConfirmation,
     removeError,
   }
+
+  if (getCurrentInstance()) provide(FENCE_EDITOR_KEY, editor)
+
+  return editor
 }
 
 export type FenceEditor = ReturnType<typeof useFenceEditor>
