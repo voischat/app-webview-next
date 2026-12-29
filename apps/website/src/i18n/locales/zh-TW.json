@@ -467,7 +467,7 @@
     "navigateTo": "導航到 TA",
     "fenceButton": "圍欄",
     "startChat": "發起聊天",
-    "startChatUnavailable": "請在 App 中開啟本頁面。",
+    "startChatUnavailable": "請先登入後使用。",
     "startChatUnsupported": "目前 App 版本不支援發起聊天，請更新 App。",
     "startChatFailed": "發起聊天失敗，請重試。",
     "startChatTimeout": "發起聊天逾時，請重試。"
