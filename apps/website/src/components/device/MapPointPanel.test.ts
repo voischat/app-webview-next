@@ -388,6 +388,20 @@ function pillEl(): HTMLElement {
   return pill
 }
 
+function contentHost(): HTMLElement {
+  const child = document.querySelector<HTMLElement>('[role="tabpanel"]')?.firstElementChild
+  if (!(child instanceof HTMLElement)) throw new Error('tabpanel content is missing')
+  return child
+}
+
+async function waitFor(predicate: () => boolean, budgetMs = 500): Promise<void> {
+  const deadline = Date.now() + budgetMs
+  while (!predicate()) {
+    if (Date.now() > deadline) throw new Error('condition not met before the deadline')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
+
 interface RecordedSlide {
   from?: string | number | CSSStyleValue | null
   to?: string | number | CSSStyleValue | null
@@ -499,6 +513,32 @@ describe('MapPointPanel tab indicator pill', () => {
     expect(slides).toHaveLength(0)
     expect(pill.style.left).toBe('94px')
     expect(pill.style.width).toBe('90px')
+  })
+})
+
+describe('MapPointPanel tab content transition', () => {
+  it('enters forward from the travel direction and backward when returning', async () => {
+    const { state } = mountReactive({ tabs: THREE_TABS, active: 'me' })
+    await flush()
+
+    state.active = 'device'
+    await waitFor(() => contentHost().className.includes('tab-forward-enter-active'))
+    expect(contentHost().className.includes('tab-backward-')).toBe(false)
+
+    state.active = 'me'
+    await waitFor(() => contentHost().className.includes('tab-backward-enter-active'))
+    expect(contentHost().className.includes('tab-forward-')).toBe(false)
+  })
+
+  it('keeps the transition classes only while the swap runs', async () => {
+    const { state } = mountReactive({ tabs: THREE_TABS, active: 'me' })
+    await flush()
+
+    state.active = 'device'
+    await waitFor(() => contentHost().className.includes('tab-forward-enter-active'))
+    await waitFor(() => contentHost().className === '', 2000)
+
+    expect(contentHost().className).toBe('')
   })
 })
 

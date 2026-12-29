@@ -875,6 +875,7 @@ describe('fence editor old location tab', () => {
 
     selectTab('Fence location (old)')
     await flush()
+    await flush()
 
     const panel = drawerRegion()
     expect(panel?.getAttribute('aria-label')).toBe('Fence location (old)')
@@ -969,6 +970,7 @@ describe('fence editor old location tab', () => {
     tapMap()
     const boundsBefore = fake.calls.bounds.length
     circle?.clickHandlers[0]?.()
+    await flush()
     await flush()
 
     expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location (old)')
@@ -1158,10 +1160,12 @@ describe('fence location view and edit loop', () => {
 
     selectTab('Fence location (old)')
     await flush()
+    await flush()
     expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location (old)')
     expect(tabAddress()).toBe('114.06100, 22.64800')
 
     selectTab('Fence location')
+    await flush()
     await flush()
     const boundsBefore = fake.calls.bounds.length
     drawerButton(fenceTabpanel(), 'Cancel')?.click()
@@ -1781,10 +1785,12 @@ describe('unified fence tab state', () => {
 
     selectTab('Device location')
     await flush()
+    await flush()
     expect(drawerRegion()?.getAttribute('aria-label')).toBe('Device location')
     expect(drawerRegion()?.querySelector('input[type="range"]')).toBeNull()
 
     selectTab('Fence location')
+    await flush()
     await flush()
     const tabpanel = fenceTabpanel()
     expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location')

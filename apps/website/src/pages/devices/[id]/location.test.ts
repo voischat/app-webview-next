@@ -520,6 +520,7 @@ describe('location page plain view', () => {
 
     panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[0]?.click()
     await flush()
+    await flush()
 
     expect(panelEl()?.getAttribute('aria-label')).toBe('My location')
     const actions = panelEl()?.querySelectorAll<HTMLButtonElement>('.modal-action') ?? []
@@ -536,6 +537,7 @@ describe('location page plain view', () => {
     const fake = await mountLocation({ fence })
 
     fake.calls.circleCalls.at(-1)?.clickHandlers[0]?.()
+    await flush()
     await flush()
 
     const drawer = panelEl()
@@ -561,6 +563,7 @@ describe('location page plain view', () => {
 
     clickRail('Edit fence')
     await flush()
+    await flush()
 
     const drawer = panelEl()
     expect(drawer?.getAttribute('aria-label')).toBe('Fence location')
@@ -576,6 +579,7 @@ describe('location page plain view', () => {
     apiMocks.setDeviceFenceAlertMode.mockResolvedValue(undefined)
 
     clickRail('Edit fence')
+    await flush()
     await flush()
     const edit = [
       ...(panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button') ?? []),
@@ -617,6 +621,7 @@ describe('location page plain view', () => {
     apiMocks.setDeviceFenceAlertMode.mockResolvedValue(undefined)
 
     clickRail('Edit fence')
+    await flush()
     await flush()
     const edit = [
       ...(panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button') ?? []),
@@ -669,6 +674,7 @@ describe('location page plain view', () => {
 
     clickRail('Edit fence')
     await flush()
+    await flush()
     const edit = [
       ...(panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button') ?? []),
     ].find((button) => button.textContent?.trim() === 'Edit')
@@ -699,6 +705,7 @@ describe('location page plain view', () => {
   it('opens the My location tab from the viewer dot', async () => {
     const fake = await mountLocation()
     fake.calls.markers.find((marker) => marker.title === 'My location')?.clickHandlers[0]?.()
+    await flush()
     await flush()
 
     const panel = panelEl()
@@ -957,6 +964,7 @@ describe('location page fence view focus', () => {
     const fake = await mountLocation({ fence: FENCE })
     clickRail('Edit fence')
     await flush()
+    await flush()
     expectCircleFitted(fake.calls, FENCE)
     const boundsBefore = fake.calls.bounds.length
     const edit = [
@@ -1081,6 +1089,7 @@ describe('location page shared view', () => {
 
     fake.calls.circleCalls.at(-1)?.clickHandlers[0]?.()
     await flush()
+    await flush()
 
     const drawer = panelEl()
     expect(drawer?.getAttribute('aria-label')).toBe('Fence location')
@@ -1094,6 +1103,7 @@ describe('location page shared view', () => {
     expect(mounted?.host.querySelectorAll('[role="region"]')).toHaveLength(1)
 
     pinAt(fake.calls, 114.07, 22.635)?.clickHandlers[0]?.()
+    await flush()
     await flush()
 
     expect(panelEl()?.getAttribute('aria-label')).toBe('Marked location')

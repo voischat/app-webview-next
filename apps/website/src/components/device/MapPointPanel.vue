@@ -69,6 +69,16 @@ watch(
   { immediate: true, flush: 'post' },
 )
 
+const backward = shallowRef(false)
+watch(
+  () => props.active,
+  (active, previous) => {
+    const next = props.tabs.findIndex((tab) => tab.key === active)
+    const prior = props.tabs.findIndex((tab) => tab.key === previous)
+    if (next >= 0 && prior >= 0) backward.value = next < prior
+  },
+)
+
 interface PillRect {
   left: number
   width: number
@@ -180,70 +190,74 @@ watch([collapsed, () => props.hidden], () => {
         :role="hasTabs ? 'tabpanel' : undefined"
         :aria-labelledby="hasTabs ? tabId(active) : undefined"
       >
-        <p
-          v-if="title || (step && step.count > 1)"
-          class="min-h-8 flex items-center text-small text-text-secondary"
-        >
-          <span v-if="title">{{ title }}</span>
-          <span v-if="step && step.count > 1" class="ml-2 tabular-nums"
-            >{{ step.index + 1 }}/{{ step.count }}</span
-          >
-        </p>
+        <Transition :name="backward ? 'tab-backward' : 'tab-forward'" mode="out-in">
+          <div :key="active">
+            <p
+              v-if="title || (step && step.count > 1)"
+              class="min-h-8 flex items-center text-small text-text-secondary"
+            >
+              <span v-if="title">{{ title }}</span>
+              <span v-if="step && step.count > 1" class="ml-2 tabular-nums"
+                >{{ step.index + 1 }}/{{ step.count }}</span
+              >
+            </p>
 
-        <p
-          class="min-h-12 break-words text-body font-medium"
-          aria-live="polite"
-          :aria-busy="addressPending"
-        >
-          <span
-            v-if="addressPending"
-            class="flex flex-col"
-            data-address-skeleton
-            aria-hidden="true"
-          >
-            <span class="min-h-6 flex items-center">
-              <span class="h-3.5 w-[70%] rounded-standard bg-surface-muted" />
-            </span>
-            <span class="min-h-6 flex items-center">
-              <span class="h-3.5 w-[40%] rounded-standard bg-surface-muted" />
-            </span>
-          </span>
-          <template v-else>{{ address }}</template>
-        </p>
+            <p
+              class="min-h-12 break-words text-body font-medium"
+              aria-live="polite"
+              :aria-busy="addressPending"
+            >
+              <span
+                v-if="addressPending"
+                class="flex flex-col"
+                data-address-skeleton
+                aria-hidden="true"
+              >
+                <span class="min-h-6 flex items-center">
+                  <span class="h-3.5 w-[70%] rounded-standard bg-surface-muted" />
+                </span>
+                <span class="min-h-6 flex items-center">
+                  <span class="h-3.5 w-[40%] rounded-standard bg-surface-muted" />
+                </span>
+              </span>
+              <template v-else>{{ address }}</template>
+            </p>
 
-        <dl class="mt-2 space-y-1 text-small">
-          <div v-for="row in rows" :key="row.label" class="flex justify-between">
-            <dt class="text-text-secondary">{{ row.label }}</dt>
-            <dd class="text-right font-medium">{{ row.value }}</dd>
+            <dl class="mt-2 space-y-1 text-small">
+              <div v-for="row in rows" :key="row.label" class="flex justify-between">
+                <dt class="text-text-secondary">{{ row.label }}</dt>
+                <dd class="text-right font-medium">{{ row.value }}</dd>
+              </div>
+            </dl>
+
+            <slot />
+
+            <div v-if="step && step.count > 1" class="mt-3 flex space-x-3">
+              <button
+                type="button"
+                class="press h-12 flex-1 flex items-center justify-center rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-50"
+                :disabled="step.index === 0"
+                @click="emit('previous')"
+              >
+                <span class="i-ph-caret-left text-lg" aria-hidden="true" />
+                <span class="ml-1">{{ t('device.previousPoint') }}</span>
+              </button>
+              <button
+                type="button"
+                class="press h-12 flex-1 flex items-center justify-center rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-50"
+                :disabled="step.index === step.count - 1"
+                @click="emit('next')"
+              >
+                <span class="ml-1">{{ t('device.nextPoint') }}</span>
+                <span class="i-ph-caret-right text-lg" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div v-if="$slots.actions" class="mt-3 flex space-x-3">
+              <slot name="actions" />
+            </div>
           </div>
-        </dl>
-
-        <slot />
-
-        <div v-if="step && step.count > 1" class="mt-3 flex space-x-3">
-          <button
-            type="button"
-            class="press h-12 flex-1 flex items-center justify-center rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-50"
-            :disabled="step.index === 0"
-            @click="emit('previous')"
-          >
-            <span class="i-ph-caret-left text-lg" aria-hidden="true" />
-            <span class="ml-1">{{ t('device.previousPoint') }}</span>
-          </button>
-          <button
-            type="button"
-            class="press h-12 flex-1 flex items-center justify-center rounded-button bg-surface-muted text-2nd-body font-medium disabled:opacity-50"
-            :disabled="step.index === step.count - 1"
-            @click="emit('next')"
-          >
-            <span class="ml-1">{{ t('device.nextPoint') }}</span>
-            <span class="i-ph-caret-right text-lg" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div v-if="$slots.actions" class="mt-3 flex space-x-3">
-          <slot name="actions" />
-        </div>
+        </Transition>
       </div>
     </div>
   </BaseDrawer>
@@ -264,5 +278,51 @@ watch([collapsed, () => props.hidden], () => {
 }
 .map-point-tab-pill {
   pointer-events: none;
+}
+
+.tab-forward-enter-active,
+.tab-backward-enter-active {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+.tab-forward-leave-active,
+.tab-backward-leave-active {
+  transition:
+    opacity 140ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+.tab-forward-enter-from {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.tab-backward-enter-from {
+  opacity: 0;
+  transform: translateX(-16px);
+}
+.tab-forward-leave-to {
+  opacity: 0;
+  transform: translateX(-12px);
+}
+.tab-backward-leave-to {
+  opacity: 0;
+  transform: translateX(12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-forward-enter-active,
+  .tab-backward-enter-active {
+    transition: opacity 200ms var(--ease-out);
+  }
+  .tab-forward-leave-active,
+  .tab-backward-leave-active {
+    transition: opacity 140ms var(--ease-out);
+  }
+  .tab-forward-enter-from,
+  .tab-backward-enter-from,
+  .tab-forward-leave-to,
+  .tab-backward-leave-to {
+    transform: none;
+  }
 }
 </style>
