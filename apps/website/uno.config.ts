@@ -116,7 +116,8 @@ input[type='search']::-webkit-search-cancel-button {
       'panel-row rounded-standard bg-surface-elevated text-body transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none',
     card: 'bg-surface-elevated rounded-standard p-4',
     'map-viewport': 'fixed left-0 right-0 top-[calc(3.5rem+env(safe-area-inset-top,0px))] bottom-0',
-    radio: 'h-5 w-5 flex-none rounded-full',
+    radio:
+      'h-5 w-5 flex-none rounded-full transition-colors duration-150 ease-[var(--ease-out)] motion-reduce:transition-none',
     'radio-on': 'bg-primary',
     'radio-off': 'bg-fill',
     'status-dot': 'absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-surface',
