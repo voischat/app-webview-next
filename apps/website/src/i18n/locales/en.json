@@ -622,6 +622,10 @@
       "e": {
         "name": "Plan E · Care-first",
         "pitch": "Emotional framing: one more layer of safety for family"
+      },
+      "f": {
+        "name": "Plan F · Combined",
+        "pitch": "Package cards, more tiers, channel switch, quota meter"
       }
     }
   },
@@ -848,6 +852,21 @@
       "wechat": "WeChat Pay",
       "alipay": "Alipay"
     },
-    "page": {}
+    "page": {
+      "title": "Notification top-up",
+      "cta": "Recharge now",
+      "confirmTitle": "Confirm payment",
+      "confirmAmount": "Amount",
+      "payNow": "Pay now",
+      "payingTitle": "Paying",
+      "payingHint": "Confirming your payment, please wait…",
+      "paySuccessTitle": "Payment successful",
+      "paySuccessCount": "{count} credits added",
+      "payFailed": "Recharge failed, please try again later.",
+      "recordsTitle": "Top-up records",
+      "recordsEmpty": "No top-up records yet",
+      "statusPaid": "Paid",
+      "statusFailed": "Failed"
+    }
   }
 }

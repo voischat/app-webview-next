@@ -622,6 +622,10 @@
       "e": {
         "name": "方案 E · 情感守護",
         "pitch": "情感化表達，為家人的安全多一份保障"
+      },
+      "f": {
+        "name": "方案 F · 融合方案",
+        "pitch": "套餐卡片 + 更多套餐 + 支付切換 + 餘量儀表"
       }
     }
   },
@@ -848,6 +852,21 @@
       "wechat": "微信支付",
       "alipay": "支付寶"
     },
-    "page": {}
+    "page": {
+      "title": "通知次數充值",
+      "cta": "立即充值",
+      "confirmTitle": "確認支付",
+      "confirmAmount": "支付金額",
+      "payNow": "立即支付",
+      "payingTitle": "支付中",
+      "payingHint": "正在確認支付結果，請稍候…",
+      "paySuccessTitle": "支付成功",
+      "paySuccessCount": "已充值 {count} 次",
+      "payFailed": "充值失敗，請稍後重試。",
+      "recordsTitle": "充值記錄",
+      "recordsEmpty": "暫無充值記錄",
+      "statusPaid": "已充值",
+      "statusFailed": "失敗"
+    }
   }
 }
