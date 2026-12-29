@@ -5,7 +5,6 @@ import type { RenewOrderResult } from '~/api/device'
 import { renewPayParams, useWechatRenewPayment } from './useWechatRenewPayment'
 
 const mocks = vi.hoisted(() => ({
-  createRenewOrder: vi.fn(),
   createWechatAppOrder: vi.fn(),
   confirmWechatPayment: vi.fn(),
   request: vi.fn(),
@@ -13,7 +12,6 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('~/api/device', () => ({
-  createRenewOrder: mocks.createRenewOrder,
   createWechatAppOrder: mocks.createWechatAppOrder,
   confirmWechatPayment: mocks.confirmWechatPayment,
 }))
@@ -47,8 +45,6 @@ const paidAnswer: WechatPayRes = { errcode: 0, errmsg: 'ok', data: { wxpaycode: 
 
 function makePayment(onPaid?: () => void | Promise<void>) {
   return useWechatRenewPayment({
-    payMethod: () => 'wechat',
-    pkgName: 'com.voistech.weila',
     wxpayAppId: () => 'wx4cc2b3ab0de3dd13',
     onPaid,
   })
@@ -92,27 +88,22 @@ describe('renewPayParams', () => {
 })
 
 describe('useWechatRenewPayment', () => {
-  it('creates the order and stops at confirmation', async () => {
-    mocks.createRenewOrder.mockResolvedValue(order)
+  it('invokes the order factory once and stops at confirmation', async () => {
+    const createOrder = vi.fn(() => Promise.resolve(order))
     const payment = makePayment()
 
-    await payment.start('8986')
+    await payment.start(createOrder)
 
-    expect(mocks.createRenewOrder).toHaveBeenCalledWith({
-      iccid: '8986',
-      payMethod: 'wechat',
-      pkgName: 'com.voistech.weila',
-    })
+    expect(createOrder).toHaveBeenCalledTimes(1)
     expect(payment.state.value).toEqual({ kind: 'confirming', order })
   })
 
   it('reports a failed order creation with the server message and nothing to retry', async () => {
-    mocks.createRenewOrder.mockRejectedValue(
-      new WeilaApiError(1001, 'errmsg', 'SIM卡有效期超过半年,暂不支持续费'),
-    )
     const payment = makePayment()
 
-    await payment.start('8986')
+    await payment.start(() =>
+      Promise.reject(new WeilaApiError(1001, 'errmsg', 'SIM卡有效期超过半年,暂不支持续费')),
+    )
 
     expect(payment.state.value).toEqual({
       kind: 'failed',
@@ -123,10 +114,9 @@ describe('useWechatRenewPayment', () => {
   })
 
   it('reports a network failure while creating the order with the localized fallback', async () => {
-    mocks.createRenewOrder.mockRejectedValue(new TypeError('Failed to fetch'))
     const payment = makePayment()
 
-    await payment.start('8986')
+    await payment.start(() => Promise.reject(new TypeError('Failed to fetch')))
 
     expect(payment.state.value).toEqual({
       kind: 'failed',
@@ -233,14 +223,14 @@ describe('useWechatRenewPayment', () => {
 
   it('ignores payOrder while the order is being created', async () => {
     let finishCreate: ((value: RenewOrderResult) => void) | undefined
-    mocks.createRenewOrder.mockReturnValue(
-      new Promise<RenewOrderResult>((resolve) => {
-        finishCreate = resolve
-      }),
-    )
     const payment = makePayment()
 
-    const creating = payment.start('8986')
+    const creating = payment.start(
+      () =>
+        new Promise<RenewOrderResult>((resolve) => {
+          finishCreate = resolve
+        }),
+    )
     await payment.payOrder(order)
 
     expect(mocks.createWechatAppOrder).not.toHaveBeenCalled()
@@ -296,14 +286,17 @@ describe('useWechatRenewPayment', () => {
 
   it('starts a new order on every entry', async () => {
     const secondOrder = { ...order, orderNo: 'RN20260212' }
-    mocks.createRenewOrder.mockResolvedValueOnce(order).mockResolvedValueOnce(secondOrder)
+    const createOrder = vi
+      .fn<() => Promise<RenewOrderResult>>()
+      .mockResolvedValueOnce(order)
+      .mockResolvedValueOnce(secondOrder)
     const payment = makePayment()
 
-    await payment.start('8986')
+    await payment.start(createOrder)
     payment.reset()
-    await payment.start('8986')
+    await payment.start(createOrder)
 
-    expect(mocks.createRenewOrder).toHaveBeenCalledTimes(2)
+    expect(createOrder).toHaveBeenCalledTimes(2)
     expect(payment.state.value).toEqual({ kind: 'confirming', order: secondOrder })
   })
 })

@@ -28,6 +28,7 @@ import { formatAmount } from '~/utils/format'
 import { FENCE_ALERT_SETTING, TRACK_FREQUENCY_SETTING } from '~/utils/frequency-setting'
 import { userErrorMessage } from '~/utils/user-error'
 import {
+  createRenewOrder,
   getDeviceDetail,
   getEmergencyContacts,
   unbindDevice,
@@ -84,8 +85,6 @@ const emergencyContactsVisible = computed(() => {
 const { params } = usePageParams(['pay-method', 'pkg-name', 'wxpay-appid'])
 const payParams = computed(() => renewPayParams(params.value))
 const payment = useWechatRenewPayment({
-  payMethod: 'wechat',
-  pkgName: () => payParams.value.pkgName,
   wxpayAppId: () => payParams.value.wxpayAppId,
   onPaid: () => reload(),
 })
@@ -107,7 +106,13 @@ async function startRecharge(): Promise<void> {
   const iccid = device.value?.simCard?.iccid
   if (!iccid) return
   payingHidden.value = false
-  await payment.start(iccid)
+  await payment.start(() =>
+    createRenewOrder({
+      iccid,
+      payMethod: 'wechat',
+      pkgName: payParams.value.pkgName,
+    }),
+  )
 }
 
 async function confirmPay(): Promise<void> {

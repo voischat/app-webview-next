@@ -5,7 +5,6 @@ import type { RenewOrderResult } from '~/api/device'
 import { useWechatRenewPayment, type WechatRenewPayment } from './useWechatRenewPayment'
 
 const mocks = vi.hoisted(() => ({
-  createRenewOrder: vi.fn(),
   createWechatAppOrder: vi.fn(),
   confirmWechatPayment: vi.fn(),
   request: vi.fn(),
@@ -13,7 +12,6 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('~/api/device', () => ({
-  createRenewOrder: mocks.createRenewOrder,
   createWechatAppOrder: mocks.createWechatAppOrder,
   confirmWechatPayment: mocks.confirmWechatPayment,
 }))
@@ -197,9 +195,11 @@ class StartCommand implements fc.AsyncCommand<Model, Real> {
   check = (): boolean => true
 
   async run(model: Model, real: Real): Promise<void> {
-    if (this.outcome === 'created') mocks.createRenewOrder.mockResolvedValueOnce(order)
-    else mocks.createRenewOrder.mockRejectedValueOnce(new Error('SIM expired'))
-    await real.payment.start('8986')
+    await real.payment.start(
+      this.outcome === 'created'
+        ? () => Promise.resolve(order)
+        : () => Promise.reject(new Error('SIM expired')),
+    )
     startModel(model, this.outcome)
     expectState(model, real)
   }
@@ -279,8 +279,6 @@ function setup() {
   mocks.whenWebviewBridge.mockResolvedValue({ request: mocks.request })
   const onPaid = vi.fn()
   const payment = useWechatRenewPayment({
-    payMethod: () => 'wechat',
-    pkgName: 'com.voistech.weila',
     wxpayAppId: () => 'wx4cc2b3ab0de3dd13',
     onPaid,
   })
