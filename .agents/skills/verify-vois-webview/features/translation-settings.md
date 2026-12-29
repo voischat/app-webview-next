@@ -10,7 +10,7 @@ Translation settings lists the friends, groups, and devices an account can trans
 - `groups-list` lists translation-enabled groups, or 暂无群组。.
 - `group-members-settings` lists a group's members with their language pairs.
 - `devices-list` lists smart devices with their name and `product · IMEI <imei>`; each row is a button that opens that device account's friends list (`#/settings/friends?name=<device name>` with the device's account context).
-- `multi-translation` edits a target's source/target languages in the multi-language mode; its 搜索语言 field filters the 全部语言 list as the user types, and Enter or the 搜索 action closes the keyboard so the result is visible. A 回到顶部 FAB appears once the page scrolls past 600px, and a friend target refetches its membership when the tab becomes visible again.
+- `multi-translation` edits a target's source/target languages in the multi-language mode; its 搜索语言 field filters the 全部语言 list as the user types, the field shows a 清除搜索 button while it holds text (clicking it empties the query without submitting), and Enter or the 搜索 action closes the keyboard so the result is visible. A 回到顶部 FAB appears once the page scrolls past 600px, and a friend target refetches its membership when the tab becomes visible again.
 
 ## How to get to it (user POV)
 
