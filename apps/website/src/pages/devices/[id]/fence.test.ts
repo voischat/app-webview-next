@@ -1827,6 +1827,7 @@ describe('unified fence tab state', () => {
 
     longPressPick(fake, { lng: 114.07, lat: 22.65 })
     await flush()
+    await flush()
 
     expect(drawerRegion()?.getAttribute('aria-label')).toBe('Fence location')
     expect(fake.calls.circleCalls.at(-1)?.options.center).toEqual([114.07, 22.65])
