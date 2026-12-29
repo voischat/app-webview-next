@@ -8,15 +8,15 @@ The home screen lists the accounts saved in this browser, marks the current one,
 - `home-current` marks the account in use with 当前帐号. A row can also read 切换中… while a switch runs, 请重新登录 (disabled) when its session has expired, or show an inline error line under the list when a switch fails.
 - `home-remove` puts a trash button (`aria-label="移除帐号"`) on every saved row except the current one; it opens a dialog titled 移除帐号 with the body 确定移除「{name}」的登录记录吗？ and 取消 / 移除帐号. Confirming calls `forgetAccount` (client-local, no `/v2` call): the row disappears, the toast reads 已移除帐号, and the account is dropped from the saved credentials, the tab's cached sessions, and the login page's account suggestions.
 - `home-nav` holds the root rows: 消息 (`#/chat`), 帮助中心 (`#/help`), 设备管理 (`#/devices`), 翻译设置 (`#/settings`), 功能支持 (`#/feature-support`), and — only in dev or under the debug server — 测试工具 (`#/test-tools`).
-- `home-add-entry` links to the sign-in page (dev or debug server only).
+- `home-add-entry` links to the sign-in page wherever the host answers the bridge-auth endpoint (`/__vois-bridge/access-token`) with JSON, probed once per page load.
 - `test-tools` is the 测试工具 page: a 权限测试 link and a 测试群会话 row with the fixed group id 33810. The row sends `open-session` with `session-id` `"33810"` and `session-type` 2, then `close-page` on success; a build without the protocol toasts the upgrade message. The page has no guard of its own — a direct `#/test-tools` load renders it in production too.
 - `version-footer` shows the website's release version in a fixed bar at the bottom of every page.
-- `login-form` collects 帐号／手机号 (a combobox with a 选择已登录帐号 dropdown when accounts are saved) and 密码 and offers 登录; errors render inline under the password field. In a build without dev/debug (no `import.meta.env.DEV` and not the debug server) the form is replaced by 登录仅限开发或调试模式使用。
+- `login-form` collects 帐号／手机号 (a combobox with a 选择已登录帐号 dropdown when accounts are saved) and 密码 and offers 登录; errors render inline under the password field. On a host that does not answer the bridge-auth endpoint with JSON (a probe failure also counts) the form is replaced by 当前环境未提供登录服务。
 
 ## How to get to it (user POV)
 
 - `#/` is the app root: native opens it in debug builds, and it is where the webview lands.
-- 添加账号 on the home screen links to `#/login`. Both 添加账号 and 测试工具 render only in dev or under the debug server (`import.meta.env.DEV || isWebviewDebug()`), so production hides them.
+- 添加账号 on the home screen links to `#/login`. 添加账号 follows the host probe (`passwordLoginAvailable`), so it renders on a DevServer, a debug build, or any host serving the bridge-auth endpoints; 测试工具 stays dev/debug only (`import.meta.env.DEV || isWebviewDebug()`).
 
 ## Driving it with ego-browser
 
@@ -41,6 +41,6 @@ Preconditions:
 - The saved-account list lives in browser storage, not in an API response, so a fresh profile shows fewer accounts and the list is not reproducible across machines.
 - 移除帐号 is client-local cleanup: the capture gains no network call when an account is removed, and the current account cannot be removed from the UI (its row carries no trash button). Removing another account also drops its cached tab sessions and the login page's suggestion entry, so it can only return through a fresh sign-in.
 - Account tokens are tab-scoped (`sessionStorage`), so a new tab can be signed out while this one is signed in. Do not "fix" that by clearing storage.
-- The 添加账号 link is dev/debug-only; its absence in a production build is correct behaviour, not a regression.
+- The 添加账号 link follows the host probe: on a static host with no bridge-auth endpoints it is absent, and its absence there is correct behaviour, not a regression. On a DevServer or debug build it always renders.
 - The 测试工具 row is also dev/debug-only, but `#/test-tools` itself has no guard: a direct URL renders 权限测试 and 测试群会话 even in production. The fixed group id is a QA fixture, not product data.
 - The Vue DevTools toggle sits over the version footer on the DevServer. Hide `__vue-devtools-container__` before a screenshot; a production build has no such overlay.
