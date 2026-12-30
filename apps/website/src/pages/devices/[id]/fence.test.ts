@@ -945,7 +945,7 @@ describe('fence editor old location tab', () => {
     expect(fake.calls.polylines).toBeGreaterThanOrEqual(1)
     const lastCircle = fake.calls.circleCalls.at(-1)
     expect(lastCircle?.options.center).toEqual([114.07, 22.65])
-    expect(lastCircle?.options.strokeColor).toBe('#00FF00')
+    expect(lastCircle?.options.strokeColor).toBe('#54b893')
     expect(oldCircle(fake)?.options.center).toEqual([STORED.lng, STORED.lat])
   })
 
