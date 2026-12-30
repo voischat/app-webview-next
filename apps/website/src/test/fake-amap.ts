@@ -66,6 +66,7 @@ export interface FakeAmapCalls {
   polylines: number
   setCenters: [number, number][]
   zoomCenters: { zoom: number; center: [number, number] }[]
+  zoomRanges: [number, number][]
   bounds: { southWest: [number, number]; northEast: [number, number]; avoid: number[] }[]
   destroys: number
   mapHandlers: Record<string, ((event?: AMapClickEvent) => void)[]>
@@ -88,10 +89,13 @@ class FakePixel implements AMapPixel {
 
 const PIXELS_PER_DEGREE = 1000
 const BASE_ZOOM = 14
+const FAKE_MAP_WIDTH = 375
+const FAKE_MAP_HEIGHT = 722
 
 class FakeMap implements AMapMap {
   private center: [number, number]
   private zoom: number
+  private zooms: [number, number] = [3, 20]
   constructor(_container?: HTMLElement, options?: { center?: [number, number]; zoom?: number }) {
     this.center = options?.center ?? [0, 0]
     this.zoom = options?.zoom ?? BASE_ZOOM
@@ -134,10 +138,29 @@ class FakeMap implements AMapMap {
   getZoom(): number {
     return this.zoom
   }
+  getZooms(): [number, number] {
+    return this.zooms
+  }
+  setZooms(zooms: [number, number]): void {
+    this.zooms = zooms
+    activeCalls?.zoomRanges.push(zooms)
+  }
   setZoomAndCenter(zoom: number, center: [number, number]): void {
     this.zoom = zoom
     this.center = center
     activeCalls?.zoomCenters.push({ zoom, center })
+  }
+  getFitZoomAndCenterByBounds(bounds: AMapBounds, avoid: number[] = []): [number, AMapPoint] {
+    const [west, south] = bounds.getSouthWest()
+    const [east, north] = bounds.getNorthEast()
+    const [top = 0, bottom = 0, left = 0, right = 0] = avoid
+    const width = FAKE_MAP_WIDTH - left - right
+    const height = FAKE_MAP_HEIGHT - top - bottom
+    const spanX = (east - west) * PIXELS_PER_DEGREE
+    const spanY = (north - south) * PIXELS_PER_DEGREE
+    const zoomX = spanX > 0 ? BASE_ZOOM + Math.log2(width / spanX) : Number.POSITIVE_INFINITY
+    const zoomY = spanY > 0 ? BASE_ZOOM + Math.log2(height / spanY) : Number.POSITIVE_INFINITY
+    return [Math.min(zoomX, zoomY), { lng: (west + east) / 2, lat: (south + north) / 2 }]
   }
   setBounds(bounds: AMapBounds, _immediately?: boolean, avoid?: number[]): void {
     activeCalls?.bounds.push({
@@ -324,6 +347,7 @@ export function createFakeAmap(webgl = true, geocoder: FakeGeocoderResponse[] | 
     polylineCalls: [],
     setCenters: [],
     zoomCenters: [],
+    zoomRanges: [],
     bounds: [],
     destroys: 0,
     mapHandlers: {},

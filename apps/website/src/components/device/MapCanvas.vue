@@ -31,6 +31,7 @@ import { boundsOf, circleBounds, distanceMeters } from '~/utils/geo/coords'
 import type { MapFocus } from '~/utils/geo/map-focus'
 import { NEAR_ME_RADIUS_METERS } from '~/utils/geo/map-subjects'
 import type { TrackMapPoint } from '~/utils/geo/track'
+import { DRAWER_PEEK, uiScale } from '~/utils/ui-unit'
 
 const props = withDefaults(
   defineProps<{
@@ -704,6 +705,7 @@ const TRACK_DOT_URL = `data:image/svg+xml,${encodeURIComponent(
     '<circle cx="24" cy="24" r="21" fill="#fff" stroke="#6b6b6c" stroke-width="6"/>' +
     '</svg>',
 )}`
+const TRACK_DOT_SIZE = 16
 
 function selectedTrackMarkerContent(index: number): string {
   return (
@@ -836,8 +838,6 @@ function viewerFitSignature(): string {
 }
 
 function viewerFitTargets(includeMe: boolean): AMapOverlay[] {
-  const trackTarget = trackPolyline ?? selectedTrackMarker
-  if (trackTarget) return [trackTarget]
   const targets: AMapOverlay[] = []
   if (fenceCircleForFit) targets.push(fenceCircleForFit)
   if (deviceMarkerForFit) targets.push(deviceMarkerForFit)
@@ -846,17 +846,35 @@ function viewerFitTargets(includeMe: boolean): AMapOverlay[] {
   return targets
 }
 
+function fitTrackBounds(mapValue: StyledMap): boolean {
+  const amapValue = amap.value
+  const points = props.track ?? []
+  if (!amapValue || points.length === 0) return false
+  const [west, south, east, north] = boundsOf(points)
+  const dotRadius = TRACK_DOT_SIZE / 2
+  const avoid = [dotRadius, DRAWER_PEEK * uiScale() + dotRadius, dotRadius, dotRadius]
+  if (west === east && south === north) {
+    const target = trackPolyline ?? selectedTrackMarker
+    if (!target) return false
+    mapValue.setFitView([target], false, avoid)
+    return true
+  }
+  const bounds = new amapValue.Bounds([west, south], [east, north])
+  const [fitZoom] = mapValue.getFitZoomAndCenterByBounds(bounds, avoid)
+  const zooms = mapValue.getZooms()
+  if (fitZoom > zooms[1]) mapValue.setZooms([zooms[0], Math.ceil(fitZoom)])
+  mapValue.setBounds(bounds, prefersReducedMotion(), avoid)
+  return true
+}
+
 function fitViewer(includeMe: boolean): void {
   const mapValue = map.value
   if (!mapValue) return
+  if (fitTrackBounds(mapValue)) return
   const targets = viewerFitTargets(includeMe)
   if (targets.length === 0) return
   const hasPin =
-    deviceMarkerForFit != null ||
-    sharedPointOverlays.length > 0 ||
-    trackPolyline != null ||
-    selectedTrackMarker != null ||
-    (includeMe && meMarker != null)
+    deviceMarkerForFit != null || sharedPointOverlays.length > 0 || (includeMe && meMarker != null)
   mapValue.setFitView(targets, false, hasPin ? SHARED_FIT_AVOID : VIEWER_FIT_AVOID)
 }
 
@@ -1168,8 +1186,8 @@ function drawOverlays(): void {
           zIndex: 110,
           style: {
             url: TRACK_DOT_URL,
-            size: new amap.value.Size(16, 16),
-            anchor: new amap.value.Pixel(8, 8),
+            size: new amap.value.Size(TRACK_DOT_SIZE, TRACK_DOT_SIZE),
+            anchor: new amap.value.Pixel(TRACK_DOT_SIZE / 2, TRACK_DOT_SIZE / 2),
             zIndex: 110,
           },
         },
@@ -1186,8 +1204,8 @@ function drawOverlays(): void {
         const marker = new amap.value.Marker({
           position: pointValue(point),
           title: point.time,
-          content: `<img src="${TRACK_DOT_URL}" alt="" style="width:16px;height:16px">`,
-          offset: [-8, -8],
+          content: `<img src="${TRACK_DOT_URL}" alt="" style="width:${TRACK_DOT_SIZE}px;height:${TRACK_DOT_SIZE}px">`,
+          offset: [-TRACK_DOT_SIZE / 2, -TRACK_DOT_SIZE / 2],
           zIndex: 110,
         })
         onOverlayTap(marker, () => emit('select-track-point', index))

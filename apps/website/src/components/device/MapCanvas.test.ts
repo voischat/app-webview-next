@@ -119,6 +119,8 @@ function circleBoundsCall(lng: number, lat: number, radius: number, avoid: numbe
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
 
+const originalInnerWidth = window.innerWidth
+
 afterEach(() => {
   active?.app.unmount()
   active?.host.remove()
@@ -126,6 +128,7 @@ afterEach(() => {
   loadAMapMock.mockReset()
   for (const mock of Object.values(editorApiMocks)) mock.mockReset()
   vi.restoreAllMocks()
+  window.innerWidth = originalInnerWidth
 })
 
 function stubReducedMotion(matches: boolean): void {
@@ -553,18 +556,20 @@ describe('MapCanvas device marker sync', () => {
   it('redraws overlays without refitting when the device marker appears over a day track', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
+    window.innerWidth = 375
     const { marker } = mountMapCanvas({ marker: null, track })
     await flush()
     expect(deviceMarkerCalls(fake.calls)).toHaveLength(0)
-    const fitsBefore = fake.calls.fits.length
-    expect(fitsBefore).toBeGreaterThan(0)
+    const boundsBefore = fake.calls.bounds.length
+    expect(boundsBefore).toBeGreaterThan(0)
 
     marker.value = { lng: 121.48, lat: 31.24 }
     await flush()
     await nextTick()
 
     expect(deviceMarkerCalls(fake.calls)).toHaveLength(1)
-    expect(fake.calls.fits.length).toBe(fitsBefore)
+    expect(fake.calls.bounds.length).toBe(boundsBefore)
+    expect(fake.calls.fits).toHaveLength(0)
   })
 
   it('removes the device marker when the fix goes away', async () => {
@@ -757,13 +762,46 @@ describe('MapCanvas track layer', () => {
   it('fits a one-point track through its selected marker', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
+    window.innerWidth = 375
     mountMapCanvas({ track: [track[0]!], selectedTrackIndex: 0 })
     await flush()
 
     const marker = fake.calls.markers.find((call) => call.title === track[0]!.time)
     expect(marker).toBeDefined()
     expect(fake.calls.fits[0]).toContain(marker?.markerRef)
-    expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 104])
+    expect(fake.calls.fitAvoids[0]).toEqual([8, 40, 8, 8])
+    expect(fake.calls.bounds).toHaveLength(0)
+  })
+
+  it('raises the zoom ceiling for a track that needs a tighter fit than AMap allows by default', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    window.innerWidth = 375
+    const tight: TrackMapPoint[] = [
+      sharedPoint(116.39, 39.9, '2026-11-16 08:35:12'),
+      sharedPoint(116.391, 39.901, '2026-11-16 09:12:45'),
+    ]
+    mountMapCanvas({ track: tight })
+    await flush()
+
+    expect(fake.calls.zoomRanges).toEqual([[3, 23]])
+    expect(fake.calls.bounds).toEqual([
+      {
+        southWest: [116.39, 39.9],
+        northEast: [116.391, 39.901],
+        avoid: [8, 40, 8, 8],
+      },
+    ])
+  })
+
+  it('keeps the default zoom ceiling for a wide track that fits inside it', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    window.innerWidth = 375
+    mountMapCanvas({ track })
+    await flush()
+
+    expect(fake.calls.zoomRanges).toHaveLength(0)
   })
 
   it('keeps the selected point as its own marker and moves it with the selection', async () => {
@@ -995,15 +1033,21 @@ describe('MapCanvas viewer entry fit', () => {
     expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 104])
   })
 
-  it('fits only the day track when a track is shown beside other subjects', async () => {
+  it('fits only the day track bounds when a track is shown beside other subjects', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
+    window.innerWidth = 375
     mountMapCanvas({ marker: DEVICE, points: SHARED, fence: FENCE, track, me: NEAR_ME })
     await flush()
 
-    expect(fake.calls.fits).toHaveLength(1)
-    expect(fake.calls.fits[0]).toEqual([fake.calls.polylineCalls.at(-1)?.polylineRef])
-    expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 104])
+    expect(fake.calls.fits).toHaveLength(0)
+    expect(fake.calls.bounds).toEqual([
+      {
+        southWest: [116.39, 39.9],
+        northEast: [116.4, 39.91],
+        avoid: [8, 40, 8, 8],
+      },
+    ])
   })
 
   it('leaves a far me out and never refits on later far fixes', async () => {
