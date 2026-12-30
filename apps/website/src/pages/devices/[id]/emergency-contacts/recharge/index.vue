@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useQuery, useQueryCache } from '@pinia/colada'
+import { useQuery } from '@pinia/colada'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -8,15 +8,11 @@ import QueryState from '~/components/settings/QueryState.vue'
 import QuotaMeter from '~/components/emergency-recharge/f/quota-meter.vue'
 import SosPayModals from '~/components/emergency-recharge/f/sos-pay-modals.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
-import { usePageParams } from '~/composables/usePageParams'
-import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
-import { createSosRenewOrder, getEmergencyContacts } from '~/api/device'
+import { useSosRechargePayment } from '~/composables/useSosRechargePayment'
+import { getEmergencyContacts } from '~/api/device'
 
 const { t } = useI18n({ useScope: 'global' })
 const route = useRoute()
-const queryCache = useQueryCache()
-const { params } = usePageParams(['pay-method', 'pkg-name', 'wxpay-appid'])
-const payParams = computed(() => renewPayParams(params.value))
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
 const { state: quotaState, refetch: reloadQuota } = useQuery({
@@ -27,22 +23,9 @@ const { state: quotaState, refetch: reloadQuota } = useQuery({
   },
 })
 
-const payment = useWechatRenewPayment({
-  wxpayAppId: () => payParams.value.wxpayAppId,
-  onPaid: () => queryCache.invalidateQueries({ key: ['device-management', 'emergency-contacts'] }),
-})
+const { payment, payState, paymentBusy: busy, startRecharge } = useSosRechargePayment(deviceId)
 
-const payState = payment.state
 const sosRemaining = computed(() => quotaState.value.data?.quota.sosRemaining ?? 0)
-const busy = computed(() => payState.value.kind === 'creating' || payState.value.kind === 'paying')
-
-async function startRecharge(): Promise<void> {
-  const id = deviceId.value
-  if (busy.value || id == null) return
-  await payment.start(() =>
-    createSosRenewOrder({ userId: id, payMethod: 'wechat', pkgName: payParams.value.pkgName }),
-  )
-}
 </script>
 
 <template>

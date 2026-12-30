@@ -11,12 +11,10 @@ import QueryState from '~/components/settings/QueryState.vue'
 import SwipeActionsRow, { type SwipeAction } from '~/components/SwipeActionsRow.vue'
 import SosPayModals from '~/components/emergency-recharge/f/sos-pay-modals.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
-import { usePageParams } from '~/composables/usePageParams'
-import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
+import { useSosRechargePayment } from '~/composables/useSosRechargePayment'
 import { useToast } from '~/composables/useToast'
 import { userErrorMessage } from '~/utils/user-error'
 import {
-  createSosRenewOrder,
   getDeviceDetail,
   getEmergencyContacts,
   removeEmergencyContact,
@@ -28,8 +26,6 @@ const route = useRoute()
 const router = useRouter()
 const queryCache = useQueryCache()
 const { showToast } = useToast()
-const { params } = usePageParams(['pay-method', 'pkg-name', 'wxpay-appid'])
-const payParams = computed(() => renewPayParams(params.value))
 const removing = shallowRef<EmergencyContact | null>(null)
 const removeError = shallowRef('')
 const deviceId = computed(() => parseRouteParamId(route.params.id))
@@ -77,27 +73,12 @@ const friendsFull = computed(
 )
 const phonesFull = computed(() => quota.value != null && phoneCount.value >= quota.value.phoneMax)
 
-const payment = useWechatRenewPayment({
-  wxpayAppId: () => payParams.value.wxpayAppId,
-  onPaid: () => queryCache.invalidateQueries({ key: ['device-management', 'emergency-contacts'] }),
-})
-const payState = payment.state
+const { payment, payState, paymentBusy, startRecharge } = useSosRechargePayment(deviceId)
 const sosRemaining = computed(() => quota.value?.sosRemaining ?? 0)
-const paymentBusy = computed(
-  () => payState.value.kind === 'creating' || payState.value.kind === 'paying',
-)
 
 function capacityPct(count: number, max: number): number {
   if (max <= 0) return 0
   return Math.min(100, Math.round((count / max) * 100))
-}
-
-async function startRecharge(): Promise<void> {
-  const id = deviceId.value
-  if (paymentBusy.value || id == null) return
-  await payment.start(() =>
-    createSosRenewOrder({ userId: id, payMethod: 'wechat', pkgName: payParams.value.pkgName }),
-  )
 }
 
 const removeMutation = useMutation({
