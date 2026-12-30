@@ -97,6 +97,8 @@ export interface AMapMap {
   add(overlays: AMapOverlay | AMapOverlay[]): void
   remove(overlays: AMapOverlay | AMapOverlay[]): void
   getZoom(): number
+  getZooms(): [number, number]
+  setZooms(zooms: [number, number]): void
   setCenter(center: [number, number], immediately?: boolean, duration?: number): void
   setZoomAndCenter(
     zoom: number,
@@ -104,6 +106,7 @@ export interface AMapMap {
     immediately?: boolean,
     duration?: number,
   ): void
+  getFitZoomAndCenterByBounds(bounds: AMapBounds, avoid?: number[]): [number, AMapPoint]
   setBounds(bounds: AMapBounds, immediately?: boolean, avoid?: number[]): void
   setFitView(overlays?: AMapOverlay[], immediately?: boolean, padding?: number[]): void
   zoomIn(): void
