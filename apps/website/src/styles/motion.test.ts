@@ -4,6 +4,15 @@ import { describe, expect, it } from 'vite-plus/test'
 
 const BASE_CSS = readFileSync(fileURLToPath(new URL('./base.css', import.meta.url)), 'utf8')
 const APP_VUE = readFileSync(fileURLToPath(new URL('../App.vue', import.meta.url)), 'utf8')
+const NESTED_SHELLS = [
+  '../pages/settings.vue',
+  '../pages/settings/friends.vue',
+  '../pages/devices/[id].vue',
+  '../pages/devices/[id]/groups/[groupId].vue',
+].map((file) => ({
+  file,
+  source: readFileSync(fileURLToPath(new URL(file, import.meta.url)), 'utf8'),
+}))
 
 interface CssRule {
   selectors: string[]
@@ -88,6 +97,15 @@ describe('page route transition', () => {
     expect(APP_VUE).toContain('const slideName = usePageSlide()')
     expect(APP_VUE).not.toMatch(/transition:\s*all/)
     expect(APP_VUE).toMatch(/transform 220ms var\(--ease-out\)/)
+  })
+
+  it('slides nested RouterView shells with the same stage pattern', () => {
+    for (const { file, source } of NESTED_SHELLS) {
+      expect(source, file).toContain('<div class="route-stage">')
+      expect(source, file).toContain('<Transition :name="slideName">')
+      expect(source, file).toContain('<component :is="Component" />')
+      expect(source, file).toContain('usePageSlide()')
+    }
   })
 
   it('out-ranks page-root utility classes with two-class slide selectors', () => {
