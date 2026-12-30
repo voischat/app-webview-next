@@ -2153,8 +2153,13 @@ function deviceMarkerCalls(calls: FakeAmapCalls): MarkerCall[] {
 }
 
 function eastEdgePoint(center: { lng: number; lat: number }, radius: number): AMapPoint {
-  const [, , east] = circleBounds({ lng: center.lng, lat: center.lat, radius })
-  return { lng: east, lat: center.lat }
+  const bearing = (135 * Math.PI) / 180
+  const METERS_PER_DEGREE_LAT = 111320
+  const dLat = (radius * Math.cos(bearing)) / METERS_PER_DEGREE_LAT
+  const dLng =
+    (radius * Math.sin(bearing)) /
+    (METERS_PER_DEGREE_LAT * Math.max(Math.cos((center.lat * Math.PI) / 180), 1e-6))
+  return { lng: center.lng + dLng, lat: center.lat + dLat }
 }
 
 function radiusHandleCall(calls: FakeAmapCalls): MarkerCall | undefined {
@@ -2211,9 +2216,15 @@ describe('MapCanvas fence radius overlays', () => {
     expect(fake.calls.polylines).toBe(1)
     const handle = radiusHandleCall(fake.calls)
     expect(handle?.bubble).toBe(true)
-    expect(handle?.position).toEqual([eastEdgePoint(FENCE, FENCE.radius).lng, FENCE.lat])
+    expect(handle?.position).toEqual([
+      eastEdgePoint(FENCE, FENCE.radius).lng,
+      eastEdgePoint(FENCE, FENCE.radius).lat,
+    ])
     const label = radiusLabelCall(fake.calls, '300 m')
-    expect(label?.position).toEqual([eastEdgePoint(FENCE, FENCE.radius / 2).lng, FENCE.lat])
+    expect(label?.position).toEqual([
+      eastEdgePoint(FENCE, FENCE.radius / 2).lng,
+      eastEdgePoint(FENCE, FENCE.radius / 2).lat,
+    ])
     expect(markerElement(label).textContent).toBe('300 m')
   })
 
@@ -2233,7 +2244,10 @@ describe('MapCanvas fence radius overlays', () => {
     const ticks = radiusTickCalls(fake.calls)
     expect(ticks).toHaveLength(2)
     expect(ticks[0]?.position).toEqual([FENCE.lng, FENCE.lat])
-    expect(ticks[1]?.position).toEqual([eastEdgePoint(FENCE, FENCE.radius).lng, FENCE.lat])
+    expect(ticks[1]?.position).toEqual([
+      eastEdgePoint(FENCE, FENCE.radius).lng,
+      eastEdgePoint(FENCE, FENCE.radius).lat,
+    ])
     expect(ticks[0]?.zIndex).toBe(128)
     expect(ticks[0]?.zIndex).toBeLessThan(radiusHandleCall(fake.calls)?.zIndex ?? 0)
     expect(markerElement(ticks[0]).style.backgroundColor).toBe('rgba(107, 107, 108, 0.75)')
@@ -2277,10 +2291,13 @@ describe('MapCanvas fence radius overlays', () => {
 
     expect(fake.calls.markers).toHaveLength(markersBefore)
     expect(fake.calls.polylines).toBe(polylinesBefore)
-    expect(handle?.setPosition.at(-1)).toEqual([eastEdgePoint(FENCE, 500).lng, FENCE.lat])
+    expect(handle?.setPosition.at(-1)).toEqual([
+      eastEdgePoint(FENCE, 500).lng,
+      eastEdgePoint(FENCE, 500).lat,
+    ])
     expect(line?.setPath.at(-1)).toEqual([
       [FENCE.lng, FENCE.lat],
-      [eastEdgePoint(FENCE, 500).lng, FENCE.lat],
+      [eastEdgePoint(FENCE, 500).lng, eastEdgePoint(FENCE, 500).lat],
     ])
     expect(radiusLabelCall(fake.calls, '500 m')).toBeDefined()
     expect(fake.calls.circleCalls.at(-1)?.setRadius).toEqual([500])
@@ -2335,22 +2352,22 @@ describe('MapCanvas fence radius in-place updates', () => {
     expect(radiusHandleCall(fake.calls)?.markerRef).toBe(handle?.markerRef)
     expect(radiusLabelCall(fake.calls, '800 m')?.markerRef).toBe(label?.markerRef)
     expect(handle?.setPosition).toEqual([
-      [eastEdgePoint(FENCE, 500).lng, FENCE.lat],
-      [eastEdgePoint(FENCE, 800).lng, FENCE.lat],
+      [eastEdgePoint(FENCE, 500).lng, eastEdgePoint(FENCE, 500).lat],
+      [eastEdgePoint(FENCE, 800).lng, eastEdgePoint(FENCE, 800).lat],
     ])
     expect(line?.setPath).toEqual([
       [
         [FENCE.lng, FENCE.lat],
-        [eastEdgePoint(FENCE, 500).lng, FENCE.lat],
+        [eastEdgePoint(FENCE, 500).lng, eastEdgePoint(FENCE, 500).lat],
       ],
       [
         [FENCE.lng, FENCE.lat],
-        [eastEdgePoint(FENCE, 800).lng, FENCE.lat],
+        [eastEdgePoint(FENCE, 800).lng, eastEdgePoint(FENCE, 800).lat],
       ],
     ])
     expect(ticks[1]?.setPosition).toEqual([
-      [eastEdgePoint(FENCE, 500).lng, FENCE.lat],
-      [eastEdgePoint(FENCE, 800).lng, FENCE.lat],
+      [eastEdgePoint(FENCE, 500).lng, eastEdgePoint(FENCE, 500).lat],
+      [eastEdgePoint(FENCE, 800).lng, eastEdgePoint(FENCE, 800).lat],
     ])
     expect(ticks[0]?.setPosition).toEqual([])
     expect(fake.calls.circleCalls.at(-1)?.setRadius).toEqual([500, 800])
@@ -2396,7 +2413,7 @@ describe('MapCanvas fence radius in-place updates', () => {
     expect(radiusHandleCall(fake.calls)?.setPosition).toEqual([])
     expect(radiusHandleCall(fake.calls)?.position).toEqual([
       eastEdgePoint({ ...FENCE, lng: 116.42 }, 500).lng,
-      FENCE.lat,
+      eastEdgePoint({ ...FENCE, lng: 116.42 }, 500).lat,
     ])
   })
 })
@@ -2477,7 +2494,10 @@ describe('MapCanvas fence radius drag', () => {
     expect(fake.calls.circleCalls.at(-1)?.setRadius).toEqual([MAX_RADIUS])
     const dragged = radiusHandleCall(fake.calls)
     expect(dragged?.markerRef).toBe(handle?.markerRef)
-    expect(dragged?.setPosition.at(-1)).toEqual([eastEdgePoint(FENCE, MAX_RADIUS).lng, FENCE.lat])
+    expect(dragged?.setPosition.at(-1)).toEqual([
+      eastEdgePoint(FENCE, MAX_RADIUS).lng,
+      eastEdgePoint(FENCE, MAX_RADIUS).lat,
+    ])
     expect(radiusLabelCall(fake.calls, `${MAX_RADIUS} m`)).toBeDefined()
 
     window.dispatchEvent(new MouseEvent('mouseup', {}))
@@ -2604,7 +2624,7 @@ describe('MapCanvas fence radius drag', () => {
     expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(FENCE.radius)
     expect(radiusHandleCall(fake.calls)?.position).toEqual([
       eastEdgePoint(FENCE, FENCE.radius).lng,
-      FENCE.lat,
+      eastEdgePoint(FENCE, FENCE.radius).lat,
     ])
     expect(radiusLabelCall(fake.calls, '300 m')).toBeDefined()
   })
@@ -2865,6 +2885,76 @@ describe('MapCanvas fence name editing', () => {
     expect(root.tagName).toBe('IMG')
     expect(root.querySelector('span')).toBeNull()
     expect(root.querySelector('svg')).toBeNull()
+  })
+
+  it('commits the cleared name without surfacing the drawer error', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    const validateField = vi.spyOn(editor, 'validateField')
+    const input = openNameInput(fake.calls)
+
+    pressClear(input)
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    )
+
+    expect(editor.data.value.name).toBe('')
+    expect(editor.errors.value.name).toBeUndefined()
+    expect(validateField).not.toHaveBeenCalled()
+
+    await flush()
+    await nextTick()
+    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Tap to enter name')
+  })
+
+  it('keeps the tap prompt after repeated empty name commits', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+
+    const first = openNameInput(fake.calls)
+    pressClear(first)
+    first.dispatchEvent(new FocusEvent('blur', { bubbles: true, cancelable: false }))
+    await flush()
+    await nextTick()
+
+    expect(editor.data.value.name).toBe('')
+    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Tap to enter name')
+
+    for (let cycle = 0; cycle < 2; cycle += 1) {
+      const input = openNameInput(fake.calls)
+      expect(input.value).toBe('')
+
+      input.dispatchEvent(new FocusEvent('blur', { bubbles: true, cancelable: false }))
+      await flush()
+      await nextTick()
+
+      expect(editor.data.value.name).toBe('')
+      expect(markerElement(centreCall(fake.calls)).textContent).toBe('Tap to enter name')
+    }
+  })
+
+  it('styles the editing chip, prompt and input with the chunky tap-target metrics', async () => {
+    const { fake } = mountEditingMap({ fence: UNNAMED })
+    await flush()
+    await nextTick()
+
+    const promptHead = chipHead(markerElement(centreCall(fake.calls)))
+    expect(promptHead.style.fontSize).toBe('13px')
+    expect(promptHead.style.lineHeight).toBe('20px')
+    expect(promptHead.style.padding).toBe('6px 12px')
+    expect(promptHead.style.borderRadius).toBe('12px')
+    expect(promptHead.style.minHeight).toBe('32px')
+    expect(promptHead.style.maxWidth).toBe('200px')
+
+    const input = openNameInput(fake.calls)
+    expect(input.style.width).toBe('132px')
+    expect(input.style.height).toBe('20px')
+    expect(input.style.lineHeight).toBe('20px')
+    const icon = clearButtonOf(input).querySelector('svg')
+    expect(icon?.getAttribute('width')).toBe('12')
+    expect(icon?.getAttribute('height')).toBe('12')
   })
 
   it('does not pick a fence centre or show the hint when pressing the name chip', async () => {

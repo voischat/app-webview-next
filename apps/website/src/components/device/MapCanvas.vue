@@ -367,17 +367,17 @@ const NAME_CLEAR_SVG =
   '<path d="M208.49 191.51a12 12 0 0 1-17 17L128 145l-63.51 63.49a12 12 0 0 1-17-17L111 128L47.51 64.49a12 12 0 0 1 17-17L128 111l63.51-63.52a12 12 0 0 1 17 17L145 128Z"/></svg>'
 
 const NAME_CHIP_HEAD_CSS =
-  'box-sizing:border-box;display:flex;align-items:center;max-width:176px;' +
-  'padding:3px 8px;border-radius:10px;background:#FF5F5F;' +
-  'box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:12px;line-height:16px;font-weight:600;' +
+  'box-sizing:border-box;display:flex;align-items:center;max-width:200px;min-height:32px;' +
+  'padding:6px 12px;border-radius:12px;background:#FF5F5F;' +
+  'box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:13px;line-height:20px;font-weight:600;' +
   'color:#ffffff;white-space:nowrap;pointer-events:auto;cursor:pointer'
 const NAME_CHIP_TEXT_CSS =
-  'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:142px'
+  'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px'
 const NAME_CHIP_CLEAR_CSS =
   'display:flex;margin-left:6px;flex-shrink:0;pointer-events:auto;cursor:pointer'
 const NAME_CHIP_INPUT_CSS =
-  'box-sizing:border-box;width:120px;height:16px;margin:0;padding:0;border:0;outline:0;' +
-  'background:transparent;font:inherit;line-height:16px;color:inherit;' +
+  'box-sizing:border-box;width:132px;height:20px;margin:0;padding:0;border:0;outline:0;' +
+  'background:transparent;font:inherit;line-height:20px;color:inherit;' +
   '-webkit-user-select:text;user-select:text'
 
 function fenceNameEditorContent(text: string, withInput: boolean): HTMLElement {
@@ -434,17 +434,15 @@ function closeNameEditor(): void {
   if (!nameInputOpen) return
   nameInputOpen = false
   nameInput = null
-  fenceCenterMarker?.setContent(fenceNameEditorContent(editorNameDraft().trim(), false))
+  const text = editorNameDraft().trim() || t('device.fenceNameTapPrompt')
+  fenceCenterMarker?.setContent(fenceNameEditorContent(text, false))
   radiusLabel?.show()
 }
 
 function commitNameInput(): void {
   if (!nameInputOpen) return
   const value = nameInput?.value ?? ''
-  if (fenceEditor) {
-    fenceEditor.data.value.name = value
-    void fenceEditor.validateField('name')
-  }
+  if (fenceEditor) fenceEditor.data.value.name = value
   closeNameEditor()
 }
 
@@ -466,10 +464,13 @@ function isNameEditorTarget(event: Event): boolean {
 const METERS_PER_DEGREE_LAT = 111_320
 const RADIUS_HANDLE_SIZE = 20
 
-function circleEastEdgePoint(center: AMapPoint, meters: number): AMapPoint {
-  const dLat = meters / METERS_PER_DEGREE_LAT
-  const dLng = dLat / Math.max(Math.cos((center.lat * Math.PI) / 180), 1e-6)
-  return { lng: center.lng + dLng, lat: center.lat }
+function circleEdgePoint(center: AMapPoint, meters: number): AMapPoint {
+  const bearing = (135 * Math.PI) / 180
+  const dLat = (meters * Math.cos(bearing)) / METERS_PER_DEGREE_LAT
+  const dLng =
+    (meters * Math.sin(bearing)) /
+    (METERS_PER_DEGREE_LAT * Math.max(Math.cos((center.lat * Math.PI) / 180), 1e-6))
+  return { lng: center.lng + dLng, lat: center.lat + dLat }
 }
 
 function radiusHandleContent(): HTMLElement {
@@ -816,11 +817,11 @@ function radiusSeedStale(fence: DeviceFence): boolean {
 
 function updateRadiusOverlays(fence: DeviceFence): void {
   const center: AMapPoint = { lng: fence.lng, lat: fence.lat }
-  const edge = circleEastEdgePoint(center, fence.radius)
+  const edge = circleEdgePoint(center, fence.radius)
   radiusLine?.setPath([pointValue(center), pointValue(edge)])
   radiusEdgeTick?.setPosition(pointValue(edge))
   radiusHandle?.setPosition(pointValue(edge))
-  radiusLabel?.setPosition(pointValue(circleEastEdgePoint(center, fence.radius / 2)))
+  radiusLabel?.setPosition(pointValue(circleEdgePoint(center, fence.radius / 2)))
   radiusLabel?.setContent(radiusLabelContent(fence.radius))
   fenceCircleOverlay?.setRadius(fence.radius)
 }
@@ -829,7 +830,7 @@ function createRadiusOverlays(nextOverlays: AMapOverlay[], fence: DeviceFence): 
   const amapValue = amap.value
   if (!amapValue) return
   const center: AMapPoint = { lng: fence.lng, lat: fence.lat }
-  const edge = circleEastEdgePoint(center, fence.radius)
+  const edge = circleEdgePoint(center, fence.radius)
   radiusOverlaysSeed = { lng: center.lng, lat: center.lat, name: fence.name }
   radiusLine = new amapValue.Polyline({
     path: [pointValue(center), pointValue(edge)],
@@ -868,7 +869,7 @@ function createRadiusOverlays(nextOverlays: AMapOverlay[], fence: DeviceFence): 
   })
   nextOverlays.push(radiusHandle)
   radiusLabel = new amapValue.Marker({
-    position: pointValue(circleEastEdgePoint(center, fence.radius / 2)),
+    position: pointValue(circleEdgePoint(center, fence.radius / 2)),
     content: radiusLabelContent(fence.radius),
     offset: [0, 0],
     bubble: true,
