@@ -38,7 +38,9 @@ interface CircleCall {
 }
 
 export interface PolylineCall {
+  options: ConstructorParameters<AMapApi['Polyline']>[0]
   setPath: [number, number][][]
+  setOptions: { strokeOpacity?: number }[]
   polylineRef: AMapPolyline
 }
 
@@ -98,7 +100,7 @@ class FakeMap implements AMapMap {
     return PIXELS_PER_DEGREE * 2 ** (this.zoom - BASE_ZOOM)
   }
   on(
-    event: 'click' | 'mapmove' | 'zoomchange' | 'dragstart',
+    event: 'click' | 'mapmove' | 'zoomchange' | 'zoomend' | 'dragstart',
     handler: (event: AMapMapEvent) => void,
   ): void {
     if (!activeCalls) return
@@ -232,8 +234,8 @@ class FakeCircle implements AMapCircle {
 
 class FakePolyline implements AMapPolyline {
   call: PolylineCall
-  constructor(_options: ConstructorParameters<AMapApi['Polyline']>[0]) {
-    this.call = { setPath: [], polylineRef: this }
+  constructor(options: ConstructorParameters<AMapApi['Polyline']>[0]) {
+    this.call = { options, setPath: [], setOptions: [], polylineRef: this }
     if (activeCalls) {
       activeCalls.polylines += 1
       activeCalls.polylineCalls.push(this.call)
@@ -241,6 +243,9 @@ class FakePolyline implements AMapPolyline {
   }
   setPath(path: [number, number][]): void {
     this.call.setPath.push(path)
+  }
+  setOptions(options: { strokeOpacity?: number }): void {
+    this.call.setOptions.push(options)
   }
   setMap(_map: AMapMap | null): void {}
 }

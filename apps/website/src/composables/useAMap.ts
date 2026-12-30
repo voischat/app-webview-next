@@ -34,6 +34,7 @@ export interface AMapCircle extends AMapOverlay {
 
 export interface AMapPolyline extends AMapOverlay {
   setPath(path: [number, number][]): void
+  setOptions(options: { strokeOpacity?: number }): void
 }
 
 export interface AMapSize {
@@ -89,7 +90,7 @@ export interface AMapBounds {
 
 export interface AMapMap {
   on(event: 'click', handler: (event: AMapMapEvent) => void): void
-  on(event: 'mapmove' | 'zoomchange' | 'dragstart', handler: () => void): void
+  on(event: 'mapmove' | 'zoomchange' | 'zoomend' | 'dragstart', handler: () => void): void
   lngLatToContainer(lnglat: [number, number]): AMapPixel
   containerToLngLat(pixel: AMapPixel): AMapPoint
   addControl(control: AMapControl): void
