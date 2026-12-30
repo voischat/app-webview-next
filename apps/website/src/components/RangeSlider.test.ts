@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { checkPattern } from '@ui-sdk/core/testing'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
-import { createApp, h, shallowRef } from 'vue'
+import { createApp, h, nextTick, shallowRef } from 'vue'
 import RangeSlider from './RangeSlider.vue'
 
 let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = null
@@ -197,6 +197,29 @@ describe('RangeSlider', () => {
     mountSlider(300)
 
     expect(document.querySelector('[data-value-bubble]')).toBeNull()
+  })
+
+  it('shows the bubble only while dragging the slider', async () => {
+    mountSlider(300, { valueLabel: '300 m' })
+    const bubble = sliderBubble()
+    const input = sliderInput()
+
+    expect(bubble.classList.contains('opacity-0')).toBe(true)
+    expect(bubble.classList.contains('opacity-100')).toBe(false)
+
+    input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await nextTick()
+    expect(bubble.classList.contains('opacity-100')).toBe(true)
+
+    input.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+    await nextTick()
+    expect(bubble.classList.contains('opacity-0')).toBe(true)
+
+    input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    await nextTick()
+    input.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }))
+    await nextTick()
+    expect(bubble.classList.contains('opacity-0')).toBe(true)
   })
 
   it('eases the bubble toward the fill edge and clamps it inside the capsule', async () => {
