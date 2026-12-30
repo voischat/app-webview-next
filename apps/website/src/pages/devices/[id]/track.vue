@@ -36,6 +36,7 @@ import { pointFocus, type MapFocus } from '~/utils/geo/map-focus'
 import { subjectRows, type MapSubject } from '~/utils/geo/map-subjects'
 import { buildAmapNavigationUrl } from '~/utils/geo/shared-points'
 import { buildDayTrack, formatTrackPoint, formatTrackTime, toMapPoint } from '~/utils/geo/track'
+import { localISODate } from '~/utils/local-date'
 import { uiScale } from '~/utils/ui-unit'
 
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
@@ -46,12 +47,10 @@ const { showToast } = useToast()
 
 void probeFeatureSupport()
 
-const calendarOpen = shallowRef(true)
+const calendarOpen = shallowRef(false)
 const settingOpen = shallowRef(false)
-const selectedDate = shallowRef<string | null>(null)
-const awaitingDate = shallowRef<string | null>(null)
-const pillCue = shallowRef(false)
-const pillCueAlt = shallowRef(false)
+const selectedDate = shallowRef(localISODate())
+const awaitingDate = shallowRef<string | null>(localISODate())
 
 const deviceId = computed(() => parseRouteParamId(route.params.id))
 
@@ -69,10 +68,8 @@ const deviceFix = deviceRealtime.lastFix
 
 const { state: trackState, refetch: reloadTrack } = useQuery({
   key: () => ['device-management', 'device', 'track', deviceId.value, selectedDate.value],
-  enabled: () => selectedDate.value != null,
   query: () => {
-    if (deviceId.value == null || selectedDate.value == null)
-      throw new Error(t('device.invalidDevice'))
+    if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
     return getDeviceTrack(deviceId.value, selectedDate.value)
   },
   placeholderData: (previousData) => previousData,
@@ -114,10 +111,7 @@ const {
   clearCache: clearPointAddressCache,
 } = usePointAddress()
 
-const dateMissing = computed(() => selectedDate.value == null)
-
 const dateLabel = computed(() => {
-  if (selectedDate.value == null) return t('device.selectDatePlaceholder')
   const date = parseDate(selectedDate.value)
   return t('device.trackDate', { y: date.year, m: date.month, d: date.day })
 })
@@ -301,13 +295,6 @@ function collapseSheets(): void {
   else panelCollapsed.value = true
 }
 
-function onMapInteraction(): void {
-  collapseSheets()
-  if (selectedDate.value != null) return
-  pillCue.value = true
-  pillCueAlt.value = !pillCueAlt.value
-}
-
 const selfStatus = useSelfLocationStatus(realtime, t)
 const canRetryRealtime = selfStatus.canRetry
 
@@ -404,11 +391,7 @@ function confirmDate(date: string): void {
       <div class="absolute left-1/2 top-3 z-10 -translate-x-1/2">
         <button
           type="button"
-          class="date-pill press h-9 flex flex-none items-center space-x-1.5 rounded-full px-4 shadow-lg focus-visible:ring-2 focus-visible:ring-primary/40"
-          :class="[
-            dateMissing ? 'bg-danger text-danger-text' : 'bg-surface-elevated text-text-primary',
-            pillCue ? (pillCueAlt ? 'date-pill-cue-b' : 'date-pill-cue-a') : null,
-          ]"
+          class="date-pill press h-9 flex flex-none items-center space-x-1.5 rounded-full bg-surface-elevated px-4 text-text-primary shadow-lg focus-visible:ring-2 focus-visible:ring-primary/40"
           :aria-label="t('device.selectDate')"
           @click="calendarOpen = true"
         >
@@ -439,12 +422,7 @@ function confirmDate(date: string): void {
         />
       </div>
 
-      <QueryState
-        :status="trackState.status"
-        :error="trackState.error"
-        :optional="selectedDate == null"
-        @retry="reloadTrack()"
-      >
+      <QueryState :status="trackState.status" :error="trackState.error" @retry="reloadTrack()">
         <MapCanvas
           :center="center"
           :marker="recent"
@@ -459,7 +437,7 @@ function confirmDate(date: string): void {
           @device-marker-click="openDevicePanel"
           @me-marker-click="openMePanel"
           @my-location-click="openMePanel"
-          @map-interaction="onMapInteraction"
+          @map-interaction="collapseSheets"
         />
         <Transition name="sheet">
           <MapPointPanel
@@ -531,56 +509,3 @@ function confirmDate(date: string): void {
     />
   </div>
 </template>
-
-<style scoped>
-.date-pill-cue-a {
-  animation: date-pill-cue-a 460ms var(--ease-out);
-}
-
-.date-pill-cue-b {
-  animation: date-pill-cue-b 460ms var(--ease-out);
-}
-
-@keyframes date-pill-cue-a {
-  0% {
-    transform: translateX(calc(-6 * var(--ui-unit)));
-  }
-
-  25% {
-    transform: translateX(calc(5 * var(--ui-unit)));
-  }
-
-  50% {
-    transform: translateX(calc(-3 * var(--ui-unit)));
-  }
-
-  75% {
-    transform: translateX(calc(2 * var(--ui-unit)));
-  }
-}
-
-@keyframes date-pill-cue-b {
-  0% {
-    transform: translateX(calc(-6 * var(--ui-unit)));
-  }
-
-  25% {
-    transform: translateX(calc(5 * var(--ui-unit)));
-  }
-
-  50% {
-    transform: translateX(calc(-3 * var(--ui-unit)));
-  }
-
-  75% {
-    transform: translateX(calc(2 * var(--ui-unit)));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .date-pill-cue-a,
-  .date-pill-cue-b {
-    animation: none;
-  }
-}
-</style>

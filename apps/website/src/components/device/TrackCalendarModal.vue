@@ -11,9 +11,10 @@ import {
   CalendarWeeks,
   type CalendarValue,
 } from '@ui-sdk/vue/calendar'
-import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/vue/dialog'
 import { computed, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import BaseModal from '~/components/BaseModal.vue'
+import { localISODate } from '~/utils/local-date'
 import { uiScale } from '~/utils/ui-unit'
 
 const props = defineProps<{
@@ -44,13 +45,6 @@ watch(
   },
 )
 
-function localISODate(): string {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
-}
-
 function monthOf(iso: string): string {
   return iso.slice(0, 7)
 }
@@ -66,10 +60,6 @@ function setMonth(month: string): void {
   if (month === viewMonth.value) return
   slideDirection.value = month > viewMonth.value ? 'next' : 'prev'
   viewMonth.value = month
-}
-
-function handleOpenChange(isOpen: boolean): void {
-  if (!isOpen) emit('cancel')
 }
 
 function handleValueChange(value: CalendarValue): void {
@@ -191,77 +181,64 @@ onUnmounted(removeDragListeners)
 </script>
 
 <template>
-  <Dialog :open="open" @update:open="handleOpenChange">
-    <DialogBackdrop class="fixed inset-0 bg-black/50" />
-
-    <DialogContent
-      class="fixed inset-0 m-auto h-fit w-[calc(100%-2rem)] max-w-sm max-h-[calc(var(--app-height,100vh)-2rem)] flex flex-col overflow-hidden rounded-large bg-surface-dialog text-text-primary shadow-xl"
+  <BaseModal v-if="open" :title="t('device.selectDate')" :footer="false" @cancel="emit('cancel')">
+    <Calendar
+      :value="selectedDate"
+      :month="viewMonth"
+      :locale="locale"
+      :fixed-weeks="true"
+      :max="maxDate"
+      :unavailable="{ after: maxDate }"
+      @value-change="handleValueChange"
+      @update:month="setMonth"
     >
-      <DialogTitle class="flex-none px-5 pb-4 pt-6 text-center text-header font-semibold">
-        {{ t('device.selectDate') }}
-      </DialogTitle>
-
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5">
-        <Calendar
-          class="track-calendar-body"
-          :value="selectedDate"
-          :month="viewMonth"
-          :locale="locale"
-          :fixed-weeks="true"
-          :max="maxDate"
-          :unavailable="{ after: maxDate }"
-          @value-change="handleValueChange"
-          @update:month="setMonth"
-        >
-          <div
-            ref="viewport"
-            class="cal-viewport"
-            :class="{ 'cal-dragging': dragging }"
-            :data-dir="slideDirection"
-            @pointerdown="onPointerDown"
-            @click="confirmDay"
-            @keydown="onCalendarKeydown"
+      <div
+        ref="viewport"
+        class="cal-viewport"
+        :class="{ 'cal-dragging': dragging }"
+        :data-dir="slideDirection"
+        @pointerdown="onPointerDown"
+        @click="confirmDay"
+        @keydown="onCalendarKeydown"
+      >
+        <div class="flex items-center justify-between px-2">
+          <CalendarPrevious
+            class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
           >
-            <div class="flex items-center justify-between px-2">
-              <CalendarPrevious
-                class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
-              >
-                <span class="i-ph-caret-left" aria-hidden="true" />
-              </CalendarPrevious>
-              <CalendarHeading class="text-header font-medium" />
-              <CalendarNext
-                class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
-              >
-                <span class="i-ph-caret-right" aria-hidden="true" />
-              </CalendarNext>
-            </div>
+            <span class="i-ph-caret-left" aria-hidden="true" />
+          </CalendarPrevious>
+          <CalendarHeading class="text-header font-medium" />
+          <CalendarNext
+            class="cal-nav press-tint flex items-center justify-center rounded-full text-2xl text-text-primary @hover:bg-surface-muted active:bg-surface-muted data-[disabled]:opacity-40"
+          >
+            <span class="i-ph-caret-right" aria-hidden="true" />
+          </CalendarNext>
+        </div>
 
-            <div class="cal-stage">
-              <Transition name="cal-month-slide">
-                <div :key="viewMonth" class="cal-panel" :style="panelStyle">
-                  <CalendarGrid class="mt-4 w-full border-collapse">
-                    <CalendarWeekdays v-slot="{ index }">
-                      <CalendarWeekday
-                        :index="index"
-                        class="h-9 text-center text-small font-normal text-text-secondary"
-                      />
-                    </CalendarWeekdays>
-                    <CalendarWeeks v-slot="{ cell }">
-                      <CalendarDay
-                        :value="cell.date"
-                        class="track-calendar-day h-11 p-0 text-center text-body"
-                        >{{ Number(cell.date.slice(-2)) }}</CalendarDay
-                      >
-                    </CalendarWeeks>
-                  </CalendarGrid>
-                </div>
-              </Transition>
+        <div class="cal-stage">
+          <Transition name="cal-month-slide">
+            <div :key="viewMonth" class="cal-panel" :style="panelStyle">
+              <CalendarGrid class="mt-4 w-full border-collapse">
+                <CalendarWeekdays v-slot="{ index }">
+                  <CalendarWeekday
+                    :index="index"
+                    class="h-9 text-center text-small font-normal text-text-secondary"
+                  />
+                </CalendarWeekdays>
+                <CalendarWeeks v-slot="{ cell }">
+                  <CalendarDay
+                    :value="cell.date"
+                    class="track-calendar-day h-11 p-0 text-center text-body"
+                    >{{ Number(cell.date.slice(-2)) }}</CalendarDay
+                  >
+                </CalendarWeeks>
+              </CalendarGrid>
             </div>
-          </div>
-        </Calendar>
+          </Transition>
+        </div>
       </div>
-    </DialogContent>
-  </Dialog>
+    </Calendar>
+  </BaseModal>
 </template>
 
 <style scoped>

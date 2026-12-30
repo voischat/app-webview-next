@@ -6,6 +6,7 @@ withDefaults(
     cancelText?: string
     confirmText?: string
     dismissible?: boolean
+    footer?: boolean
     title: string
     tone?: 'primary' | 'danger'
   }>(),
@@ -13,6 +14,7 @@ withDefaults(
     cancelText: 'Cancel',
     confirmText: 'Confirm',
     dismissible: true,
+    footer: true,
     tone: 'primary',
   },
 )
@@ -40,7 +42,7 @@ function handleOpenChange(open: boolean): void {
       <div class="min-h-0 overflow-y-auto overscroll-contain break-words px-5 text-body">
         <slot />
       </div>
-      <footer class="flex-none p-5">
+      <footer v-if="footer" class="flex-none p-5">
         <slot name="footer">
           <div class="flex space-x-3">
             <button

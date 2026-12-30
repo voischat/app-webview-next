@@ -49,6 +49,7 @@ type ModalProps = {
   cancelText?: string
   confirmText?: string
   dismissible?: boolean
+  footer?: boolean
   title?: string
   tone?: 'primary' | 'danger'
 }
@@ -129,6 +130,44 @@ function pressEscape(): void {
   )
 }
 
+function pressOutside(): void {
+  document.body.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 4,
+      clientY: 4,
+      bubbles: true,
+      cancelable: true,
+    }),
+  )
+  document.body.dispatchEvent(
+    new PointerEvent('pointerup', {
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 4,
+      clientY: 4,
+      bubbles: true,
+      cancelable: true,
+    }),
+  )
+}
+
+function touchOutside(): void {
+  document.body.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      pointerType: 'touch',
+      clientX: 4,
+      clientY: 4,
+      bubbles: true,
+      cancelable: true,
+    }),
+  )
+  document.body.dispatchEvent(
+    new MouseEvent('click', { clientX: 4, clientY: 4, bubbles: true, cancelable: true }),
+  )
+}
+
 describe('BaseModal', () => {
   it('renders the title and body content', async () => {
     mountModal({ body: 'Nobody will be notified.' })
@@ -192,6 +231,38 @@ describe('BaseModal', () => {
 
     expect(buttonLabeled('Acknowledge')).toBeTruthy()
     expect(dialogContent().querySelector('.modal-action')).toBeNull()
+  })
+
+  it('renders a content-only modal without a footer when footer is false', async () => {
+    mountModal({ props: { footer: false }, body: 'Pick something.' })
+    await flush()
+
+    const content = dialogContent()
+    expect(content.querySelector('footer')).toBeNull()
+    expect(content.querySelectorAll('button')).toHaveLength(0)
+    expect(content.textContent).toContain('Pick something.')
+  })
+
+  it('closes on an outside pointer press and emits cancel', async () => {
+    const { cancels } = mountModal()
+    await flush()
+
+    pressOutside()
+    await flush()
+
+    expect(cancels).toHaveLength(1)
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+  })
+
+  it('closes on a touch tap outside the card and emits cancel', async () => {
+    const { cancels } = mountModal()
+    await flush()
+
+    touchOutside()
+    await flush()
+
+    expect(cancels).toHaveLength(1)
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
   })
 
   it('contains overscroll and wraps long text in the body', async () => {
