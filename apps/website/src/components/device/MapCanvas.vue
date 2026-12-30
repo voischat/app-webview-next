@@ -1273,11 +1273,6 @@ function buildPendingConnector(nextOverlays: AMapOverlay[], from: AMapPoint, to:
         color: connector.underlay ?? CONNECTOR_GRAY,
         weight: CONNECTOR_WEIGHT,
         opacity: 0.85,
-      }),
-      pendingConnectorLine(amapValue, path, {
-        color: connector.dir ?? CONNECTOR_WHITE,
-        weight: CONNECTOR_DIR_WEIGHT,
-        opacity: 1,
         showDir: true,
       }),
     )

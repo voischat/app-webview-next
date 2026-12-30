@@ -3138,14 +3138,11 @@ describe('MapCanvas pending fence schemes', () => {
       await flush()
 
       const lines = connectorLineCalls(fake.calls, NEW)
-      expect(lines).toHaveLength(2)
+      expect(lines).toHaveLength(1)
       expect(lines[0]?.options.strokeColor).toBe('#6b6b6c')
       expect(lines[0]?.options.strokeWeight).toBe(6)
       expect(lines[0]?.options.strokeOpacity).toBe(0.85)
-      expect(lines[0]?.options.showDir).toBeUndefined()
-      expect(lines[1]?.options.strokeColor).toBe('#ffffff')
-      expect(lines[1]?.options.strokeWeight).toBe(4)
-      expect(lines[1]?.options.showDir).toBe(true)
+      expect(lines[0]?.options.showDir).toBe(true)
       expect(flowMarkerCalls(fake.calls, '#ffffff')).toHaveLength(0)
       expect(flowMarkerCalls(fake.calls, '#6b6b6c')).toHaveLength(0)
       expect(flowFrames.size).toBe(0)
@@ -3393,7 +3390,7 @@ describe('MapCanvas pending fence schemes', () => {
       const scaleLine = radiusLineFor(fake.calls, NEW)
       const label = radiusLabelCall(fake.calls, '300 m')
       const handle = radiusHandleCall(fake.calls)
-      expect(lines).toHaveLength(2)
+      expect(lines).toHaveLength(1)
       expect(scaleLine).toBeDefined()
       expect(label).toBeDefined()
       expect(handle).toBeDefined()
@@ -3407,7 +3404,7 @@ describe('MapCanvas pending fence schemes', () => {
       expect(removed).toContain(label?.markerRef)
       expect(removed).toContain(handle?.markerRef)
 
-      expect(connectorLineCalls(fake.calls, NEW)).toHaveLength(2)
+      expect(connectorLineCalls(fake.calls, NEW)).toHaveLength(1)
       const chevrons = flowMarkerCalls(fake.calls, '#6b6b6c')
       expect(chevrons).toHaveLength(7)
       expect(flowFrames.size).toBe(1)
@@ -3463,7 +3460,7 @@ describe('MapCanvas pending fence schemes', () => {
       expect(removed).toContain(primaryUnderlay)
       for (const roller of rollers) expect(removed).toContain(roller.markerRef)
       const lines = connectorLineCalls(fake.calls, NEW)
-      expect(lines).toHaveLength(4)
+      expect(lines).toHaveLength(3)
       expect(lines.at(-1)?.options.strokeStyle).toBe('dashed')
       expect(lines.at(-1)?.options.strokeWeight).toBe(1.5)
       expect(radiusLineFor(fake.calls, NEW)?.options.strokeColor).toBe('#4d4d4f')
@@ -3570,7 +3567,7 @@ describe('MapCanvas pending fence schemes', () => {
       const lines = connectorLineCalls(fake.calls, NEW)
       const scaleLine = radiusLineFor(fake.calls, NEW)
       const handle = radiusHandleCall(fake.calls)
-      expect(lines).toHaveLength(2)
+      expect(lines).toHaveLength(1)
       expect(scaleLine).toBeDefined()
       expect(handle).toBeDefined()
 
@@ -3605,7 +3602,7 @@ describe('MapCanvas pending fence schemes', () => {
   describe('localStorage migration', () => {
     it('maps every legacy connector style to its scheme, persists it and clears the legacy key', async () => {
       const cases = [
-        { legacy: 'texture-arrows', scheme: 'nav-gray', lines: 2, chevrons: 0 },
+        { legacy: 'texture-arrows', scheme: 'nav-gray', lines: 1, chevrons: 0 },
         { legacy: 'flow-chevrons', scheme: 'flow', lines: 0, chevrons: 7 },
         { legacy: 'static-dash', scheme: 'minimal', lines: 1, chevrons: 0 },
         { legacy: 'roll-arrows', scheme: 'flow', lines: 0, chevrons: 7 },
@@ -3637,8 +3634,8 @@ describe('MapCanvas pending fence schemes', () => {
       await flush()
 
       const lines = connectorLineCalls(fake.calls, NEW)
-      expect(lines).toHaveLength(2)
-      expect(lines[1]?.options.showDir).toBe(true)
+      expect(lines).toHaveLength(1)
+      expect(lines[0]?.options.showDir).toBe(true)
       expect(flowMarkerCalls(fake.calls, '#ffffff')).toHaveLength(0)
     })
   })
@@ -3649,7 +3646,7 @@ describe('MapCanvas pending fence schemes', () => {
     mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
     await flush()
 
-    expect(fake.calls.polylineCalls).toHaveLength(4)
+    expect(fake.calls.polylineCalls).toHaveLength(3)
     const scaleLines = fake.calls.polylineCalls.filter(
       (call) => call.options.strokeStyle === 'dashed',
     )
@@ -3659,9 +3656,9 @@ describe('MapCanvas pending fence schemes', () => {
       expect(call.options.strokeWeight).toBe(2)
     }
     const connector = connectorLineCalls(fake.calls, NEW)
-    expect(connector).toHaveLength(2)
+    expect(connector).toHaveLength(1)
     expect(connector[0]?.options.strokeStyle).toBeUndefined()
-    expect(connector[1]?.options.showDir).toBe(true)
+    expect(connector[0]?.options.showDir).toBe(true)
   })
 })
 
