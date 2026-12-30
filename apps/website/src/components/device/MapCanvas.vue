@@ -90,7 +90,6 @@ let deviceMarkerAvatar: string | null | undefined
 let deviceMarkerName: string | undefined
 let lastSelectedPointIndex: number | null = null
 let radiusLine: AMapPolyline | null = null
-let radiusEdgeTick: AMapMarker | null = null
 let radiusHandle: AMapMarker | null = null
 let radiusHandleRoot: HTMLElement | null = null
 let radiusLabel: AMapMarker | null = null
@@ -366,13 +365,18 @@ const NAME_CLEAR_SVG =
   '<svg viewBox="0 0 256 256" width="12" height="12" fill="currentColor" aria-hidden="true">' +
   '<path d="M208.49 191.51a12 12 0 0 1-17 17L128 145l-63.51 63.49a12 12 0 0 1-17-17L111 128L47.51 64.49a12 12 0 0 1 17-17L128 111l63.51-63.52a12 12 0 0 1 17 17L145 128Z"/></svg>'
 
+const NAME_EDIT_SVG =
+  '<svg viewBox="0 0 256 256" width="14" height="14" fill="currentColor" aria-hidden="true">' +
+  '<path d="m227.31 73.37l-44.68-44.69a16 16 0 0 0-22.63 0L36.69 152A15.86 15.86 0 0 0 32 163.31V208a16 16 0 0 0 16 16h44.69a15.86 15.86 0 0 0 11.31-4.69L227.31 96a16 16 0 0 0 0-22.63M92.69 208H48v-44.69l88-88L180.69 120ZM192 108.68L147.31 64l24-24L216 84.68Z"/></svg>'
+
 const NAME_CHIP_HEAD_CSS =
   'box-sizing:border-box;display:flex;align-items:center;max-width:200px;min-height:32px;' +
   'padding:6px 12px;border-radius:12px;background:#FF5F5F;' +
   'box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:13px;line-height:20px;font-weight:600;' +
   'color:#ffffff;white-space:nowrap;pointer-events:auto;cursor:pointer'
 const NAME_CHIP_TEXT_CSS =
-  'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px'
+  'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px'
+const NAME_CHIP_EDIT_CSS = 'display:flex;margin-left:6px;flex-shrink:0;pointer-events:none'
 const NAME_CHIP_CLEAR_CSS =
   'display:flex;margin-left:6px;flex-shrink:0;pointer-events:auto;cursor:pointer'
 const NAME_CHIP_INPUT_CSS =
@@ -410,6 +414,12 @@ function fenceNameEditorContent(text: string, withInput: boolean): HTMLElement {
     label.style.cssText = NAME_CHIP_TEXT_CSS
     label.textContent = text
     head.append(label)
+    if (text !== t('device.fenceNameTapPrompt')) {
+      const edit = document.createElement('span')
+      edit.style.cssText = NAME_CHIP_EDIT_CSS
+      edit.innerHTML = NAME_EDIT_SVG
+      head.append(edit)
+    }
   }
   head.addEventListener('click', () => openNameEditor())
   column.append(head, fenceChipTail())
@@ -725,7 +735,6 @@ function removeOverlays(): void {
   selectedTrackMarkerIndex = null
   sharedPointOverlays = []
   radiusLine = null
-  radiusEdgeTick = null
   radiusHandle = null
   radiusHandleRoot = null
   radiusLabel = null
@@ -809,7 +818,6 @@ function radiusSeedStale(fence: DeviceFence): boolean {
     seed.lat !== fence.lat ||
     seed.name !== fence.name ||
     radiusLine == null ||
-    radiusEdgeTick == null ||
     radiusHandle == null ||
     radiusLabel == null
   )
@@ -819,7 +827,6 @@ function updateRadiusOverlays(fence: DeviceFence): void {
   const center: AMapPoint = { lng: fence.lng, lat: fence.lat }
   const edge = circleEdgePoint(center, fence.radius)
   radiusLine?.setPath([pointValue(center), pointValue(edge)])
-  radiusEdgeTick?.setPosition(pointValue(edge))
   radiusHandle?.setPosition(pointValue(edge))
   radiusLabel?.setPosition(pointValue(circleEdgePoint(center, fence.radius / 2)))
   radiusLabel?.setContent(radiusLabelContent(fence.radius))
@@ -851,14 +858,6 @@ function createRadiusOverlays(nextOverlays: AMapOverlay[], fence: DeviceFence): 
     zIndex: 128,
   })
   nextOverlays.push(centreTick)
-  radiusEdgeTick = new amapValue.Marker({
-    position: pointValue(edge),
-    content: radiusTickContent(26),
-    offset: [-1, -13],
-    bubble: true,
-    zIndex: 128,
-  })
-  nextOverlays.push(radiusEdgeTick)
   radiusHandle = new amapValue.Marker({
     position: pointValue(edge),
     title: t('device.fenceRadius'),

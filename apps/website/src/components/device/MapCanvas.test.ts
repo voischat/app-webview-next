@@ -1497,7 +1497,7 @@ describe('MapCanvas fence editor', () => {
     expect(oldPin?.content instanceof HTMLElement).toBe(false)
   })
 
-  it('shows the chip and the tap prompt without an icon in the editor', async () => {
+  it('shows the named chip with an edit icon and the tap prompt without one', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { fence } = mountMapCanvas({ fence: FENCE, editing: true })
@@ -1517,7 +1517,7 @@ describe('MapCanvas fence editor', () => {
     expect(head()?.style.color).toBe('rgb(255, 255, 255)')
     expect(head()?.style.borderTop).toBe('')
     expect(head()?.style.cursor).toBe('pointer')
-    expect(head()?.querySelector('svg')).toBeNull()
+    expect(head()?.querySelector('svg')).not.toBeNull()
     expect(tail()?.style.borderTopColor).toBe('rgb(255, 95, 95)')
 
     fence.value = { ...FENCE, name: '   ' }
@@ -1532,7 +1532,7 @@ describe('MapCanvas fence editor', () => {
     await flush()
     await nextTick()
     expect(head()?.textContent).toBe('Front gate')
-    expect(root().querySelector('svg')).toBeNull()
+    expect(root().querySelector('svg')).not.toBeNull()
   })
 
   it('keeps the viewer centre chip free of the pencil', async () => {
@@ -2228,7 +2228,7 @@ describe('MapCanvas fence radius overlays', () => {
     expect(markerElement(label).textContent).toBe('300 m')
   })
 
-  it('draws the two radius ticks only while editing and removes them on exit', async () => {
+  it('draws the centre radius tick only while editing and removes it on exit', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { editing } = mountMapCanvas({ fence: FENCE })
@@ -2242,12 +2242,8 @@ describe('MapCanvas fence radius overlays', () => {
     await nextTick()
 
     const ticks = radiusTickCalls(fake.calls)
-    expect(ticks).toHaveLength(2)
+    expect(ticks).toHaveLength(1)
     expect(ticks[0]?.position).toEqual([FENCE.lng, FENCE.lat])
-    expect(ticks[1]?.position).toEqual([
-      eastEdgePoint(FENCE, FENCE.radius).lng,
-      eastEdgePoint(FENCE, FENCE.radius).lat,
-    ])
     expect(ticks[0]?.zIndex).toBe(128)
     expect(ticks[0]?.zIndex).toBeLessThan(radiusHandleCall(fake.calls)?.zIndex ?? 0)
     expect(markerElement(ticks[0]).style.backgroundColor).toBe('rgba(107, 107, 108, 0.75)')
@@ -2257,8 +2253,7 @@ describe('MapCanvas fence radius overlays', () => {
     await nextTick()
 
     expect(fake.calls.removes.flat()).toContain(ticks[0]?.markerRef)
-    expect(fake.calls.removes.flat()).toContain(ticks[1]?.markerRef)
-    expect(radiusTickCalls(fake.calls)).toHaveLength(2)
+    expect(radiusTickCalls(fake.calls)).toHaveLength(1)
   })
 
   it('styles the radius label with the muted surface and secondary text tokens', async () => {
@@ -2365,10 +2360,6 @@ describe('MapCanvas fence radius in-place updates', () => {
         [eastEdgePoint(FENCE, 800).lng, eastEdgePoint(FENCE, 800).lat],
       ],
     ])
-    expect(ticks[1]?.setPosition).toEqual([
-      [eastEdgePoint(FENCE, 500).lng, eastEdgePoint(FENCE, 500).lat],
-      [eastEdgePoint(FENCE, 800).lng, eastEdgePoint(FENCE, 800).lat],
-    ])
     expect(ticks[0]?.setPosition).toEqual([])
     expect(fake.calls.circleCalls.at(-1)?.setRadius).toEqual([500, 800])
   })
@@ -2408,7 +2399,7 @@ describe('MapCanvas fence radius in-place updates', () => {
 
     expect(fake.calls.removes.flat()).toContain(handle?.markerRef)
     expect(radiusHandleCall(fake.calls)?.markerRef).not.toBe(handle?.markerRef)
-    expect(fake.calls.markers).toHaveLength(markersBefore + 5)
+    expect(fake.calls.markers).toHaveLength(markersBefore + 4)
     expect(fake.calls.polylines).toBe(polylinesBefore + 1)
     expect(radiusHandleCall(fake.calls)?.setPosition).toEqual([])
     expect(radiusHandleCall(fake.calls)?.position).toEqual([
