@@ -67,15 +67,23 @@ describe('page route transition', () => {
     )
   })
 
-  it('binds route-enter on AppLayout from the route path watcher', () => {
-    expect(APP_VUE).toContain(`<AppLayout :class="{ 'route-enter': routeAnimating }">`)
-    expect(APP_VUE).toContain('useRouteEnterAnimation(() => route.path)')
+  it('slides pages forward and back through the RouterView Transition', () => {
+    expect(APP_VUE).toContain('<RouterView v-else v-slot="{ Component }">')
+    expect(APP_VUE).toContain('<Transition :name="slideName">')
+    expect(APP_VUE).toContain('pageSlideName(to, from)')
+    expect(APP_VUE).not.toMatch(/transition:\s*all/)
+    expect(APP_VUE).toMatch(/transform 220ms var\(--ease-out\)/)
   })
 
-  it('keeps the opacity fade under reduced motion', () => {
-    expect(findRule(REDUCED_MOTION, ROUTE_ENTER_PAGE).body).toContain(
-      'animation: page-enter 180ms var(--ease-out)',
-    )
+  it('out-ranks page-root utility classes with two-class slide selectors', () => {
+    expect(APP_VUE.match(/^\.page-slide-/m)).toBeNull()
+    expect(APP_VUE).toContain('.route-stage .page-slide-forward-leave-active')
+  })
+
+  it('drops the slide transform under reduced motion', () => {
+    const reduced = APP_VUE.slice(APP_VUE.indexOf('@media (prefers-reduced-motion: reduce)'))
+    expect(reduced).toContain('transform: none')
+    expect(reduced).toContain('opacity: 0')
   })
 })
 
