@@ -11,17 +11,15 @@ import {
   CalendarWeeks,
   type CalendarValue,
 } from '@ui-sdk/vue/calendar'
+import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/vue/dialog'
 import { computed, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import BaseDrawer from '~/components/BaseDrawer.vue'
 import { uiScale } from '~/utils/ui-unit'
 
 const props = defineProps<{
   open: boolean
   value: string | null
 }>()
-
-const collapsed = defineModel<boolean>('collapsed', { default: false })
 
 const emit = defineEmits<{
   cancel: []
@@ -68,6 +66,10 @@ function setMonth(month: string): void {
   if (month === viewMonth.value) return
   slideDirection.value = month > viewMonth.value ? 'next' : 'prev'
   viewMonth.value = month
+}
+
+function handleOpenChange(isOpen: boolean): void {
+  if (!isOpen) emit('cancel')
 }
 
 function handleValueChange(value: CalendarValue): void {
@@ -179,16 +181,19 @@ onUnmounted(removeDragListeners)
 </script>
 
 <template>
-  <Transition name="sheet">
-    <BaseDrawer
-      v-if="open"
-      v-model:collapsed="collapsed"
-      :label="t('device.selectDate')"
-      class="z-30"
+  <Dialog :open="open" @update:open="handleOpenChange">
+    <DialogBackdrop class="fixed inset-0 bg-black/50" />
+
+    <DialogContent
+      class="track-calendar-sheet fixed top-auto right-auto bottom-0 left-1/2 m-0 h-fit w-full max-w-sm -translate-x-1/2 flex flex-col overflow-hidden rounded-t-[28px] bg-surface-dialog px-5 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pt-7 text-text-primary shadow-xl max-h-[calc(var(--app-height,100vh)-4rem)]"
     >
-      <div class="flex flex-col px-4">
+      <DialogTitle class="flex-none text-center text-subtitle font-semibold">
+        {{ t('device.selectDate') }}
+      </DialogTitle>
+
+      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <Calendar
-          class="track-calendar-body mt-4"
+          class="track-calendar-body mt-7"
           :value="selectedDate"
           :month="viewMonth"
           :locale="locale"
@@ -242,26 +247,26 @@ onUnmounted(removeDragListeners)
             </div>
           </div>
         </Calendar>
-
-        <footer class="track-calendar-footer mt-4 flex space-x-3 pb-1">
-          <button
-            type="button"
-            class="press h-12 flex-1 rounded-button bg-surface-muted text-header font-medium"
-            @click="emit('cancel')"
-          >
-            {{ t('modal.cancel') }}
-          </button>
-          <button
-            type="button"
-            class="press h-12 flex-1 rounded-button bg-primary text-header font-medium text-primary-text"
-            @click="confirm"
-          >
-            {{ t('modal.ok') }}
-          </button>
-        </footer>
       </div>
-    </BaseDrawer>
-  </Transition>
+
+      <footer class="track-calendar-footer mt-7 flex flex-none space-x-3">
+        <button
+          type="button"
+          class="press h-12 flex-1 rounded-button bg-surface-muted text-header font-medium"
+          @click="emit('cancel')"
+        >
+          {{ t('modal.cancel') }}
+        </button>
+        <button
+          type="button"
+          class="press h-12 flex-1 rounded-button bg-primary text-header font-medium text-primary-text"
+          @click="confirm"
+        >
+          {{ t('modal.ok') }}
+        </button>
+      </footer>
+    </DialogContent>
+  </Dialog>
 </template>
 
 <style scoped>
@@ -363,6 +368,11 @@ onUnmounted(removeDragListeners)
 }
 
 @media (max-height: 640px) {
+  .track-calendar-sheet {
+    padding-top: calc(18 * var(--ui-unit));
+    padding-bottom: calc(calc(13.5 * var(--ui-unit)) + env(safe-area-inset-bottom, 0px));
+  }
+
   .track-calendar-body,
   .track-calendar-footer {
     margin-top: calc(13.5 * var(--ui-unit));
