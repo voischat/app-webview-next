@@ -739,6 +739,7 @@ describe('track page date pill', () => {
 describe('track page rail settings', () => {
   it('opens the fence reporting modal in place without navigating', async () => {
     await mountTrack()
+    await cancelCalendar()
     expect(dialogWithTitle('Fence reporting settings')).toBeNull()
 
     const button = mounted?.host.querySelector<HTMLButtonElement>(
@@ -760,6 +761,7 @@ describe('track page rail settings', () => {
 
   it('closes from the cancel button and mounts a fresh modal when reopened', async () => {
     await mountTrack()
+    await cancelCalendar()
 
     mounted?.host
       .querySelector<HTMLButtonElement>('button[aria-label="Fence reporting settings"]')
