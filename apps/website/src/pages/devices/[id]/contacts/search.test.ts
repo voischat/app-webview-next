@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
+import { useAccountRegistry } from '~/composables/useAccountRegistry'
 import SearchContactsPage from './search.vue'
 
 const apiMocks = vi.hoisted(() => ({
@@ -26,6 +27,7 @@ afterEach(() => {
   apiMocks.searchDeviceUsers.mockReset()
   apiMocks.inviteDeviceFriend.mockReset()
   showToast.mockReset()
+  useAccountRegistry().forgetAccount('user:2')
 })
 
 const user = { userId: 2, userNum: '10300095', nick: '王五', avatar: '', online: false }
@@ -61,5 +63,18 @@ describe('contact search actions', () => {
     expect(apply?.textContent).toContain('Apply to add')
     expect(apply?.classList.contains('press')).toBe(true)
     expect(apply?.classList.contains('active:scale-[0.97]')).toBe(false)
+  })
+
+  it('shows the searching account itself as already added', async () => {
+    useAccountRegistry().rememberAccount(
+      { key: 'user:2', userId: 2, num: '10300095', nick: '王五', avatar: '', bridge: true },
+      { token: 'dummy-token', userId: 2, source: 'bridge' },
+    )
+    const page = await mountSearchContacts()
+    await searchFor(page, '10300095')
+
+    const row = page.host.querySelector('main ul li')
+    expect(row?.textContent).toContain('Already added')
+    expect(page.host.querySelector('main ul li button')).toBeNull()
   })
 })
