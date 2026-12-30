@@ -471,9 +471,9 @@
     "startChatFailed": "Could not start the chat. Please try again.",
     "startChatTimeout": "Starting the chat timed out. Please try again.",
     "emergencyRechargeAction": "Recharge",
-    "emergencyCapacityFriend": "Friend contacts",
-    "emergencyCapacityPhone": "Phone contacts",
-    "emergencySosQuota": "SOS notifications"
+    "emergencyCapacityFriend": "Friends",
+    "emergencyCapacityPhone": "Phones",
+    "emergencySosQuota": "SOS left"
   },
   "profile": {
     "location": "Location",
@@ -546,7 +546,14 @@
   "feedback": {
     "title": "Submit a feedback",
     "category": "Category",
-    "categories": ["General", "Chat", "Device", "Design", "Connection", "Account"],
+    "categories": [
+      "General",
+      "Chat",
+      "Device",
+      "Design",
+      "Connection",
+      "Account"
+    ],
     "yourFeedback": "Your feedback",
     "placeholder": "Tell us what you think.",
     "submit": "Submit"
@@ -554,7 +561,14 @@
   "report": {
     "title": "Report a problem",
     "problemType": "Problem type",
-    "types": ["Audio", "Message", "Device", "Account", "Connection", "Other"],
+    "types": [
+      "Audio",
+      "Message",
+      "Device",
+      "Account",
+      "Connection",
+      "Other"
+    ],
     "whatHappened": "What happened?",
     "placeholder": "Describe the problem.",
     "report": "Report"
