@@ -1490,7 +1490,7 @@ describe('MapCanvas fence editor', () => {
     expect(old?.options.strokeColor).toBe('#6b6b6c')
     const current = fake.calls.circleCalls[1]
     expect(current?.options.center).toEqual([116.4, 39.91])
-    expect(current?.options.strokeColor).toBe('#00FF00')
+    expect(current?.options.strokeColor).toBe('#54b893')
     const oldPin = fake.calls.markers.find(
       (marker) =>
         marker.content != null &&
@@ -2175,16 +2175,17 @@ function radiusHandleCall(calls: FakeAmapCalls): MarkerCall | undefined {
   return calls.markers.filter((marker) => marker.title === 'Fence radius').at(-1)
 }
 
+function isRadiusLabelMarker(marker: MarkerCall, text: string): boolean {
+  const content = marker.content
+  return content instanceof HTMLElement && content.textContent === text
+}
+
 function radiusLabelCallCount(calls: FakeAmapCalls, text: string): number {
-  return calls.markers.filter(
-    (marker) => marker.content instanceof HTMLElement && marker.content.textContent === text,
-  ).length
+  return calls.markers.filter((marker) => isRadiusLabelMarker(marker, text)).length
 }
 
 function radiusLabelCall(calls: FakeAmapCalls, text: string): MarkerCall | undefined {
-  return calls.markers.find(
-    (marker) => marker.content instanceof HTMLElement && marker.content.textContent === text,
-  )
+  return calls.markers.find((marker) => isRadiusLabelMarker(marker, text))
 }
 
 function radiusLineCall(calls: FakeAmapCalls): PolylineCall | undefined {
@@ -2199,33 +2200,33 @@ function dragPointTo(fake: FakeAmapCalls, point: AMapPoint) {
 }
 
 describe('MapCanvas fence radius overlays', () => {
-  it('draws the radius line, the handle and the length label only while editing', async () => {
+  it('draws the radius scale in the viewer and adds the handle only while editing', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { editing } = mountMapCanvas({ fence: FENCE })
     await flush()
 
-    expect(fake.calls.polylines).toBe(0)
-    expect(radiusHandleCall(fake.calls)).toBeUndefined()
-    expect(radiusLabelCall(fake.calls, '300 m')).toBeUndefined()
-
-    editing.value = true
-    await flush()
-    await nextTick()
-
     expect(fake.calls.polylines).toBe(1)
-    const handle = radiusHandleCall(fake.calls)
-    expect(handle?.bubble).toBe(true)
-    expect(handle?.position).toEqual([
-      eastEdgePoint(FENCE, FENCE.radius).lng,
-      eastEdgePoint(FENCE, FENCE.radius).lat,
-    ])
+    expect(radiusHandleCall(fake.calls)).toBeUndefined()
     const label = radiusLabelCall(fake.calls, '300 m')
     expect(label?.position).toEqual([
       eastEdgePoint(FENCE, FENCE.radius / 2).lng,
       eastEdgePoint(FENCE, FENCE.radius / 2).lat,
     ])
     expect(markerElement(label).textContent).toBe('300 m')
+
+    editing.value = true
+    await flush()
+    await nextTick()
+
+    expect(fake.calls.polylines).toBe(1)
+    expect(radiusLabelCall(fake.calls, '300 m')?.markerRef).toBe(label?.markerRef)
+    const handle = radiusHandleCall(fake.calls)
+    expect(handle?.bubble).toBe(true)
+    expect(handle?.position).toEqual([
+      eastEdgePoint(FENCE, FENCE.radius).lng,
+      eastEdgePoint(FENCE, FENCE.radius).lat,
+    ])
   })
 
   it('creates no centre tick markers in the radius scale while editing', async () => {
@@ -2249,17 +2250,19 @@ describe('MapCanvas fence radius overlays', () => {
     expect(radiusLabelCall(fake.calls, '300 m')).toBeDefined()
   })
 
-  it('styles the radius label with the muted surface and secondary text tokens', async () => {
+  it('styles the new fence radius scale with the primary line and white label text', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     mountMapCanvas({ fence: FENCE, editing: true })
     await flush()
 
+    const line = radiusLineCall(fake.calls)
+    expect(line?.options.strokeColor).toBe('#54b893')
     const label = radiusLabelCall(fake.calls, '300 m')
     expect(label).toBeDefined()
     const pill = markerElement(label)
-    expect(pill.style.cssText).toContain('var(--color-surface-muted)')
-    expect(pill.style.cssText).toContain('var(--color-text-secondary)')
+    expect(pill.style.cssText).toContain('var(--color-primary)')
+    expect(pill.style.color).toBe('rgb(255, 255, 255)')
   })
 
   it('moves the handle and relabels in place when the preview radius changes', async () => {
@@ -2291,7 +2294,7 @@ describe('MapCanvas fence radius overlays', () => {
     expect(fake.calls.circleCalls.at(-1)?.setRadius).toEqual([500])
   })
 
-  it('removes the radius overlays when editing turns off', async () => {
+  it('keeps the radius scale for the viewer and drops only the handle when editing turns off', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { editing } = mountMapCanvas({ fence: FENCE, editing: true })
@@ -2307,7 +2310,7 @@ describe('MapCanvas fence radius overlays', () => {
     await nextTick()
 
     expect(fake.calls.removes.flat()).toContain(handle?.markerRef)
-    expect(fake.calls.removes.flat()).toContain(label?.markerRef)
+    expect(fake.calls.removes.flat()).not.toContain(label?.markerRef)
     expect(fake.calls.polylines).toBe(polylinesWhileEditing)
     expect(radiusLabelCallCount(fake.calls, '300 m')).toBe(1)
     expect(fake.calls.markers.filter((marker) => marker.title === 'Fence radius')).toHaveLength(1)
@@ -2456,6 +2459,29 @@ describe('MapCanvas fence radius zoom threshold', () => {
 
     expect(markerElement(radiusLabelCall(fake.calls, '500 m')).style.opacity).toBe('0')
     expect(radiusLineCall(fake.calls)?.setOptions.at(-1)).toEqual({ strokeOpacity: 0 })
+  })
+
+  it('fades the viewer radius scale across the zoom threshold without a handle', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: FENCE })
+    await flush()
+    await nextTick()
+
+    expect(radiusHandleCall(fake.calls)).toBeUndefined()
+    zoomTo(fake, 18)
+    const labelRoot = markerElement(radiusLabelCall(fake.calls, '300 m'))
+    const line = radiusLineCall(fake.calls)
+    expect(labelRoot.style.opacity).toBe('1')
+    expect(line?.setOptions.at(-1)).toEqual({ strokeOpacity: 1 })
+
+    zoomTo(fake, 17)
+    expect(labelRoot.style.opacity).toBe('0')
+    expect(line?.setOptions.at(-1)).toEqual({ strokeOpacity: 0 })
+
+    zoomTo(fake, 18)
+    expect(labelRoot.style.opacity).toBe('1')
+    expect(line?.setOptions.at(-1)).toEqual({ strokeOpacity: 1 })
   })
 })
 
@@ -3089,13 +3115,13 @@ describe('MapCanvas pending fence connector', () => {
     expect(lines[0]?.options.showDir).toBe(true)
 
     const scale = radiusLineFor(fake.calls, NEW)
-    expect(scale?.options.strokeColor).toBe('#6b6b6c')
+    expect(scale?.options.strokeColor).toBe('#54b893')
     expect(scale?.options.strokeWeight).toBe(2)
     expect(scale?.options.strokeStyle).toBe('dashed')
     expect(scale?.options.strokeDasharray).toEqual([6, 6])
     const label = radiusLabelCall(fake.calls, '300 m')
-    expect(markerElement(label).style.cssText).toContain('var(--color-surface-muted)')
-    expect(markerElement(label).style.cssText).toContain('var(--color-text-secondary)')
+    expect(markerElement(label).style.cssText).toContain('var(--color-primary)')
+    expect(markerElement(label).style.color).toBe('rgb(255, 255, 255)')
   })
 
   it('rebuilds the connector for the next pick', async () => {
@@ -3144,20 +3170,20 @@ describe('MapCanvas pending fence connector', () => {
     expect(removed).toContain(handle?.markerRef)
   })
 
-  it('draws the radius scale lines dashed and the connector lines solid while pending', async () => {
+  it('draws the old scale neutral and the new scale primary with a solid connector while pending', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
     await flush()
 
     expect(fake.calls.polylineCalls).toHaveLength(3)
-    const scaleLines = fake.calls.polylineCalls.filter(
-      (call) => call.options.strokeStyle === 'dashed',
-    )
-    expect(scaleLines).toHaveLength(2)
-    for (const call of scaleLines) {
-      expect(call.options.strokeColor).toBe('#6b6b6c')
-      expect(call.options.strokeWeight).toBe(2)
+    const oldScale = radiusLineFor(fake.calls, OLD)
+    const newScale = radiusLineFor(fake.calls, NEW)
+    expect(oldScale?.options.strokeColor).toBe('#6b6b6c')
+    expect(newScale?.options.strokeColor).toBe('#54b893')
+    for (const call of [oldScale, newScale]) {
+      expect(call?.options.strokeStyle).toBe('dashed')
+      expect(call?.options.strokeWeight).toBe(2)
     }
     const connector = connectorLineCalls(fake.calls, NEW)
     expect(connector).toHaveLength(1)

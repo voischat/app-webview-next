@@ -97,7 +97,12 @@ let radiusLabelRoot: HTMLElement | null = null
 let oldRadiusLine: AMapPolyline | null = null
 let oldRadiusLabelRoot: HTMLElement | null = null
 let radiusOverlaysHidden = false
-let radiusOverlaysSeed: { lng: number; lat: number; name: string } | null = null
+let radiusOverlaysSeed: {
+  lng: number
+  lat: number
+  name: string
+  editing: boolean
+} | null = null
 let radiusDrag = false
 let fenceCircleOverlay: AMapCircle | null = null
 let fenceCenterMarker: AMapMarker | null = null
@@ -477,6 +482,7 @@ function isNameEditorTarget(event: Event): boolean {
 const METERS_PER_DEGREE_LAT = 111_320
 const RADIUS_HANDLE_SIZE = 20
 const RADIUS_OVERLAY_MIN_PX = 48
+const PRIMARY_FALLBACK = '#54b893'
 
 function circleEdgePoint(center: AMapPoint, meters: number): AMapPoint {
   const bearing = (135 * Math.PI) / 180
@@ -485,6 +491,14 @@ function circleEdgePoint(center: AMapPoint, meters: number): AMapPoint {
     (meters * Math.sin(bearing)) /
     (METERS_PER_DEGREE_LAT * Math.max(Math.cos((center.lat * Math.PI) / 180), 1e-6))
   return { lng: center.lng + dLng, lat: center.lat + dLat }
+}
+
+function resolveVarColor(color: string): string {
+  if (!color.startsWith('var(')) return color
+  const value = getComputedStyle(document.documentElement)
+    .getPropertyValue(color.slice(4, -1).trim())
+    .trim()
+  return value || PRIMARY_FALLBACK
 }
 
 function radiusHandleContent(): HTMLElement {
@@ -496,12 +510,16 @@ function radiusHandleContent(): HTMLElement {
   return dot
 }
 
-function radiusLabelContent(radius: number): HTMLElement {
+function radiusLabelContent(radius: number, primary: boolean): HTMLElement {
   const pill = document.createElement('span')
+  const colors = primary
+    ? 'background:var(--color-primary);color:#ffffff'
+    : 'background:var(--color-surface-muted);color:var(--color-text-secondary)'
   pill.style.cssText =
     'display:inline-block;vertical-align:top;padding:2px 8px;border-radius:10px;' +
-    'background:var(--color-surface-muted);box-shadow:0 1px 3px rgba(0,0,0,.15);' +
-    'font-size:12px;line-height:16px;font-weight:600;color:var(--color-text-secondary);' +
+    colors +
+    ';box-shadow:0 1px 3px rgba(0,0,0,.15);' +
+    'font-size:12px;line-height:16px;font-weight:600;' +
     'white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%)'
   pill.textContent = t('device.fenceRadiusValue', { n: radius })
   return pill
@@ -532,7 +550,7 @@ function applyRadiusOverlayVisibility(): void {
 function syncRadiusOverlayVisibility(): void {
   const fence = props.fence
   const mapValue = map.value
-  if (!editorMode.value || !fence || !mapValue) return
+  if (!fence || !mapValue) return
   const center: AMapPoint = { lng: fence.lng, lat: fence.lat }
   const edgePixel = mapValue.lngLatToContainer(pointValue(circleEdgePoint(center, fence.radius)))
   const centerPixel = mapValue.lngLatToContainer(pointValue(center))
@@ -845,13 +863,53 @@ function radiusSeedStale(fence: DeviceFence): boolean {
   const seed = radiusOverlaysSeed
   return (
     seed == null ||
+    seed.editing !== editorMode.value ||
     seed.lng !== fence.lng ||
     seed.lat !== fence.lat ||
     seed.name !== fence.name ||
     radiusLine == null ||
-    radiusHandle == null ||
     radiusLabel == null
   )
+}
+
+function takeRadiusScale(fence: DeviceFence): { line: AMapPolyline; label: AMapMarker } | null {
+  const seed = radiusOverlaysSeed
+  const line = radiusLine
+  const label = radiusLabel
+  if (seed == null || line == null || label == null) return null
+  if (seed.lng !== fence.lng || seed.lat !== fence.lat || seed.name !== fence.name) return null
+  const keep = new Set([line, label])
+  overlays.value = overlays.value.filter((overlay) => !keep.has(overlay))
+  return { line, label }
+}
+
+function adoptRadiusScale(
+  nextOverlays: AMapOverlay[],
+  fence: DeviceFence,
+  carried: { line: AMapPolyline; label: AMapMarker },
+): void {
+  const center: AMapPoint = { lng: fence.lng, lat: fence.lat }
+  radiusOverlaysSeed = {
+    lng: center.lng,
+    lat: center.lat,
+    name: fence.name,
+    editing: editorMode.value,
+  }
+  radiusLine = carried.line
+  radiusLabel = carried.label
+  carried.line.setPath([pointValue(center), pointValue(circleEdgePoint(center, fence.radius))])
+  carried.label.setPosition(pointValue(circleEdgePoint(center, fence.radius / 2)))
+  const labelRoot = radiusLabelContent(fence.radius, true)
+  applyRadiusOverlayFade(labelRoot)
+  carried.label.setContent(labelRoot)
+  radiusLabelRoot = labelRoot
+  nextOverlays.push(carried.line, carried.label)
+  if (!editorMode.value) return
+  const made = makeRadiusHandle(center, fence.radius)
+  if (!made) return
+  nextOverlays.push(made.handle)
+  radiusHandle = made.handle
+  radiusHandleRoot = made.handleRoot
 }
 
 function updateRadiusOverlays(fence: DeviceFence): void {
@@ -860,7 +918,7 @@ function updateRadiusOverlays(fence: DeviceFence): void {
   radiusLine?.setPath([pointValue(center), pointValue(edge)])
   radiusHandle?.setPosition(pointValue(edge))
   radiusLabel?.setPosition(pointValue(circleEdgePoint(center, fence.radius / 2)))
-  const labelRoot = radiusLabelContent(fence.radius)
+  const labelRoot = radiusLabelContent(fence.radius, true)
   applyRadiusOverlayFade(labelRoot)
   radiusLabel?.setContent(labelRoot)
   radiusLabelRoot = labelRoot
@@ -876,18 +934,38 @@ interface RadiusScale {
   handleRoot?: HTMLElement
 }
 
+function makeRadiusHandle(
+  center: AMapPoint,
+  radius: number,
+): { handle: AMapMarker; handleRoot: HTMLElement } | null {
+  const amapValue = amap.value
+  if (!amapValue) return null
+  const handleRoot = radiusHandleContent()
+  applyRadiusOverlayFade(handleRoot, true)
+  const handle = new amapValue.Marker({
+    position: pointValue(circleEdgePoint(center, radius)),
+    title: t('device.fenceRadius'),
+    content: handleRoot,
+    offset: [-RADIUS_HANDLE_SIZE / 2, -RADIUS_HANDLE_SIZE / 2],
+    bubble: true,
+    zIndex: 130,
+  })
+  return { handle, handleRoot }
+}
+
 function pushRadiusScale(
   nextOverlays: AMapOverlay[],
   center: AMapPoint,
   radius: number,
   withHandle: boolean,
+  primary: boolean,
 ): RadiusScale | null {
   const amapValue = amap.value
   if (!amapValue) return null
   const edge = circleEdgePoint(center, radius)
   const line = new amapValue.Polyline({
     path: [pointValue(center), pointValue(edge)],
-    strokeColor: '#6b6b6c',
+    strokeColor: primary ? resolveVarColor('var(--color-primary)') : '#6b6b6c',
     strokeWeight: 2,
     strokeOpacity: 1,
     lineJoin: 'round',
@@ -896,7 +974,7 @@ function pushRadiusScale(
     strokeDasharray: [6, 6],
   })
   nextOverlays.push(line)
-  const labelRoot = radiusLabelContent(radius)
+  const labelRoot = radiusLabelContent(radius, primary)
   applyRadiusOverlayFade(labelRoot)
   const label = new amapValue.Marker({
     position: pointValue(circleEdgePoint(center, radius / 2)),
@@ -907,25 +985,23 @@ function pushRadiusScale(
   })
   nextOverlays.push(label)
   if (!withHandle) return { line, label, labelRoot }
-  const handleRoot = radiusHandleContent()
-  applyRadiusOverlayFade(handleRoot, true)
-  const handle = new amapValue.Marker({
-    position: pointValue(edge),
-    title: t('device.fenceRadius'),
-    content: handleRoot,
-    offset: [-RADIUS_HANDLE_SIZE / 2, -RADIUS_HANDLE_SIZE / 2],
-    bubble: true,
-    zIndex: 130,
-  })
-  nextOverlays.push(handle)
-  return { line, label, labelRoot, handle, handleRoot }
+  const made = makeRadiusHandle(center, radius)
+  if (!made) return { line, label, labelRoot }
+  nextOverlays.push(made.handle)
+  return { line, label, labelRoot, handle: made.handle, handleRoot: made.handleRoot }
 }
 
 function createOldRadiusOverlays(
   nextOverlays: AMapOverlay[],
   from: AMapPoint & { radius: number },
 ): void {
-  const scale = pushRadiusScale(nextOverlays, { lng: from.lng, lat: from.lat }, from.radius, false)
+  const scale = pushRadiusScale(
+    nextOverlays,
+    { lng: from.lng, lat: from.lat },
+    from.radius,
+    false,
+    false,
+  )
   if (!scale) return
   oldRadiusLine = scale.line
   oldRadiusLabelRoot = scale.labelRoot
@@ -933,12 +1009,17 @@ function createOldRadiusOverlays(
 
 function createRadiusOverlays(nextOverlays: AMapOverlay[], fence: DeviceFence): void {
   const center: AMapPoint = { lng: fence.lng, lat: fence.lat }
-  const scale = pushRadiusScale(nextOverlays, center, fence.radius, true)
-  if (!scale?.handle || !scale.handleRoot) return
-  radiusOverlaysSeed = { lng: center.lng, lat: center.lat, name: fence.name }
+  const scale = pushRadiusScale(nextOverlays, center, fence.radius, editorMode.value, true)
+  if (!scale) return
+  radiusOverlaysSeed = {
+    lng: center.lng,
+    lat: center.lat,
+    name: fence.name,
+    editing: editorMode.value,
+  }
   radiusLine = scale.line
-  radiusHandle = scale.handle
-  radiusHandleRoot = scale.handleRoot
+  radiusHandle = scale.handle ?? null
+  radiusHandleRoot = scale.handleRoot ?? null
   radiusLabel = scale.label
   radiusLabelRoot = scale.labelRoot
 }
@@ -947,10 +1028,11 @@ function drawOverlays(): void {
   if (!map.value || !amap.value) return
   if (nameInputOpen) commitNameInput()
   const fence = props.fence
-  if (editorMode.value && fence && !radiusSeedStale(fence)) {
+  if (fence && !radiusSeedStale(fence)) {
     updateRadiusOverlays(fence)
     return
   }
+  const carriedScale = fence ? takeRadiusScale(fence) : null
   removeOverlays()
   const center = props.center
   if (!centeredPoint || centeredPoint.lng !== center.lng || centeredPoint.lat !== center.lat) {
@@ -1003,7 +1085,7 @@ function drawOverlays(): void {
     const fenceCircle = new amap.value.Circle({
       center: pointValue(props.fence),
       radius: props.fence.radius,
-      strokeColor: '#00FF00',
+      strokeColor: resolveVarColor('var(--color-primary)'),
       strokeWeight: 2,
       fillColor: '#000000',
       fillOpacity: 0.08,
@@ -1030,8 +1112,9 @@ function drawOverlays(): void {
     nextOverlays.push(fenceCenter)
     fenceCircleForFit = fenceCircle
   }
-  if (editorMode.value && props.fence) {
-    createRadiusOverlays(nextOverlays, props.fence)
+  if (props.fence) {
+    if (carriedScale) adoptRadiusScale(nextOverlays, props.fence, carriedScale)
+    else createRadiusOverlays(nextOverlays, props.fence)
   }
   if (props.points) {
     const selected = props.selectedPointIndex ?? null
