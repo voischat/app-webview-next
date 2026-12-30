@@ -2874,6 +2874,61 @@ describe('MapCanvas fence name editing', () => {
     expect(markerElement(centreCall(fake.calls)).textContent).toBe('Back gate')
   })
 
+  it('marks the editor dirty from a live non-empty name draft before any commit', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    expect(editor.dirty.value).toBe(false)
+
+    const input = openNameInput(fake.calls)
+    input.value = 'Front gate'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(editor.dirty.value).toBe(true)
+
+    input.value = 'Home'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(editor.dirty.value).toBe(false)
+
+    input.value = ''
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(editor.dirty.value).toBe(false)
+
+    input.value = 'Front gate'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(editor.dirty.value).toBe(true)
+
+    pressClear(input)
+    expect(editor.dirty.value).toBe(false)
+
+    input.value = 'Front gate'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(editor.dirty.value).toBe(true)
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    )
+    expect(editor.dirty.value).toBe(false)
+  })
+
+  it('saves the live name draft without waiting for the blur', async () => {
+    const { fake, editor } = mountEditingMap()
+    await flush()
+    await nextTick()
+    editorApiMocks.setDeviceFence.mockResolvedValue(undefined)
+
+    const input = openNameInput(fake.calls)
+    input.value = 'Front gate'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(editor.dirty.value).toBe(true)
+
+    await editor.save()
+
+    expect(editorApiMocks.setDeviceFence).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ name: 'Front gate' }),
+    )
+    expect(editor.data.value.name).toBe('Front gate')
+  })
+
   it('discards the typed name on Escape', async () => {
     const { fake, editor } = mountEditingMap()
     await flush()
