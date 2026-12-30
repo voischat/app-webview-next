@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useDark } from '@vueuse/core'
 import { computed, onErrorCaptured, shallowRef, watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '~/components/AppLayout.vue'
 import ToastHost from '~/components/ToastHost.vue'
@@ -10,22 +10,14 @@ import { usePageParams } from '~/composables/usePageParams'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { nativeTheme } from '~/composables/useNativePreferences'
 import { useAccountProfile } from '~/composables/useAccountProfile'
-import { pageSlideName } from '~/utils/route-slide'
+import { usePageSlide } from '~/composables/usePageSlide'
 import { copyToClipboard } from '~/bridge/clipboard-bridge'
 
 const { t } = useI18n()
 const isDark = useDark({ storage: sessionStorage })
 usePageParams()
 useAccountProfile()
-const route = useRoute()
-const slideName = shallowRef('page-slide-forward')
-
-watch(
-  () => route.path,
-  (to, from) => {
-    slideName.value = pageSlideName(to, from)
-  },
-)
+const slideName = usePageSlide()
 
 function syncThemeColor(dark: boolean): void {
   const meta = document.querySelector('meta[name="theme-color"]')

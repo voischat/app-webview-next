@@ -85,7 +85,7 @@ describe('page route transition', () => {
   it('slides pages forward and back through the RouterView Transition', () => {
     expect(APP_VUE).toContain('<RouterView v-else v-slot="{ Component }">')
     expect(APP_VUE).toContain('<Transition :name="slideName">')
-    expect(APP_VUE).toContain('pageSlideName(to, from)')
+    expect(APP_VUE).toContain('const slideName = usePageSlide()')
     expect(APP_VUE).not.toMatch(/transition:\s*all/)
     expect(APP_VUE).toMatch(/transform 220ms var\(--ease-out\)/)
   })
