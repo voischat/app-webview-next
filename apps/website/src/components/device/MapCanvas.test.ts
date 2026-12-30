@@ -550,7 +550,7 @@ describe('MapCanvas device marker sync', () => {
     expect(fake.calls.removes.flat()).not.toContain(deviceMarker?.markerRef)
   })
 
-  it('full redraw when the device marker appears', async () => {
+  it('redraws overlays without refitting when the device marker appears over a day track', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { marker } = mountMapCanvas({ marker: null, track })
@@ -564,7 +564,7 @@ describe('MapCanvas device marker sync', () => {
     await nextTick()
 
     expect(deviceMarkerCalls(fake.calls)).toHaveLength(1)
-    expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
+    expect(fake.calls.fits.length).toBe(fitsBefore)
   })
 
   it('removes the device marker when the fix goes away', async () => {
@@ -980,19 +980,29 @@ describe('MapCanvas viewer entry fit', () => {
       marker: DEVICE,
       points: SHARED,
       fence: FENCE,
-      track,
       me,
     })
   }
 
-  it('fits the fence, device, shared, track and a near me together', async () => {
+  it('fits the fence, device, shared points and a near me together', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     mountFullEntry(NEAR_ME)
     await flush()
 
     expect(fake.calls.fits).toHaveLength(1)
-    expect(fake.calls.fits[0]).toHaveLength(6)
+    expect(fake.calls.fits[0]).toHaveLength(5)
+    expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 104])
+  })
+
+  it('fits only the day track when a track is shown beside other subjects', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ marker: DEVICE, points: SHARED, fence: FENCE, track, me: NEAR_ME })
+    await flush()
+
+    expect(fake.calls.fits).toHaveLength(1)
+    expect(fake.calls.fits[0]).toEqual([fake.calls.polylineCalls.at(-1)?.polylineRef])
     expect(fake.calls.fitAvoids[0]).toEqual([80, 120, 80, 104])
   })
 
@@ -1002,7 +1012,7 @@ describe('MapCanvas viewer entry fit', () => {
     const { me } = mountFullEntry(FAR_ME)
     await flush()
 
-    expect(fake.calls.fits[0]).toHaveLength(5)
+    expect(fake.calls.fits[0]).toHaveLength(4)
 
     me.value = { lng: 121.48, lat: 31.24 }
     await flush()
@@ -1018,14 +1028,14 @@ describe('MapCanvas viewer entry fit', () => {
     await flush()
 
     expect(fake.calls.fits).toHaveLength(1)
-    expect(fake.calls.fits[0]).toHaveLength(5)
+    expect(fake.calls.fits[0]).toHaveLength(4)
 
     me.value = NEAR_ME
     await flush()
     await nextTick()
 
     expect(fake.calls.fits).toHaveLength(2)
-    expect(fake.calls.fits[1]).toHaveLength(6)
+    expect(fake.calls.fits[1]).toHaveLength(5)
 
     me.value = { lng: 116.406, lat: 39.916 }
     await flush()
