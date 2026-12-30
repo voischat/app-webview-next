@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import type { RealtimeLocationSource } from '~/composables/useRealtimeLocation'
-import { nextTick } from 'vue'
 import { createFakeAmap, type FakeAmapCalls, type MarkerCall } from '~/test/fake-amap'
 import { createFakeLocationSource } from '~/test/fake-location-source'
 import { disposePage, flush, mountPage, type MountedPage } from '~/test/mount-page'
@@ -145,25 +144,17 @@ function calendarDayButton(value: string): HTMLElement {
   return day
 }
 
-function calendarDialogButton(label: string): HTMLButtonElement {
-  const button = [...(calendarDialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
-    (element) => element.textContent?.trim() === label,
-  )
-  if (!button) throw new Error(`${label} button is missing`)
-  return button
-}
-
 async function confirmCalendarDate(value: string): Promise<void> {
   calendarDayButton(value).click()
-  await nextTick()
-  calendarDialogButton('OK').click()
   await new Promise((resolve) => setTimeout(resolve, 80))
   await flush()
   await flush()
 }
 
 async function cancelCalendar(): Promise<void> {
-  calendarDialogButton('Cancel').click()
+  calendarDialog()?.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+  )
   await new Promise((resolve) => setTimeout(resolve, 80))
   await flush()
 }

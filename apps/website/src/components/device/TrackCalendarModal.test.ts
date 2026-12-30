@@ -66,7 +66,7 @@ const originalInnerWidth = window.innerWidth
 
 beforeEach(() => {
   window.innerWidth = 375
-  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, advanceTimeDelta: 5 })
   vi.setSystemTime(new Date(2026, 10, 16, 10, 0, 0))
 })
 
@@ -155,15 +155,6 @@ function swipeViewport(dx: number): void {
   window.dispatchEvent(pointerEvent('pointerup', { pointerId: 1, clientX: 180 + dx, clientY: 240 }))
 }
 
-function footerButton(label: string): HTMLButtonElement {
-  const content = dialogContent()
-  const button = Array.from(content?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
-    (element) => element.textContent?.trim() === label,
-  )
-  if (!button) throw new Error(`${label} button is missing`)
-  return button
-}
-
 function classTokens(element: Element): string[] {
   return (element.getAttribute('class') ?? '').split(/\s+/).filter(Boolean)
 }
@@ -211,7 +202,7 @@ function braceBlock(style: string, start: number): string {
 }
 
 describe('TrackCalendarModal', () => {
-  it('opens as a modal dialog with its title, footer and no grabber', async () => {
+  it('opens as a centered modal dialog with its title and no footer buttons', async () => {
     mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
@@ -221,8 +212,7 @@ describe('TrackCalendarModal', () => {
       'Select date',
     )
     expect(content?.querySelector('button[aria-expanded]')).toBeNull()
-    expect(footerButton('Cancel')).not.toBeNull()
-    expect(footerButton('OK')).not.toBeNull()
+    expect(content?.querySelectorAll('button')).toHaveLength(2)
     expect(calendarDay('2026-11-10').hasAttribute('data-selected')).toBe(true)
   })
 
@@ -233,66 +223,58 @@ describe('TrackCalendarModal', () => {
     expect(calendarDay('2026-11-16').hasAttribute('data-selected')).toBe(true)
   })
 
-  it('confirms the preselected today when nothing else was pressed', async () => {
+  it('confirms today when its preselected day is tapped', async () => {
     const { confirms } = mountCalendar({ open: true, value: null })
     await flush()
 
-    footerButton('OK').click()
+    calendarDay('2026-11-16').click()
     await flush()
 
     expect(confirms).toEqual(['2026-11-16'])
+    expect(dialogContent()).toBeNull()
   })
 
-  it('moves the selection when another day is pressed', async () => {
-    mountCalendar({ open: true, value: '2026-11-10' })
+  it('confirms the selected day from the keyboard too', async () => {
+    const { confirms } = mountCalendar({ open: true, value: null })
+    await flush()
+
+    calendarDay('2026-11-16').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    )
+    await flush()
+
+    expect(confirms).toEqual(['2026-11-16'])
+    expect(dialogContent()).toBeNull()
+  })
+
+  it('confirms a tapped day at once without a confirmation button', async () => {
+    const { confirms } = mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
     calendarDay('2026-11-05').click()
-    await nextTick()
+    await flush()
 
-    expect(calendarDay('2026-11-05').hasAttribute('data-selected')).toBe(true)
-    expect(calendarDay('2026-11-10').hasAttribute('data-selected')).toBe(false)
+    expect(confirms).toEqual(['2026-11-05'])
+    expect(dialogContent()).toBeNull()
   })
 
-  it('makes days after today unavailable and leaves the selection alone', async () => {
-    mountCalendar({ open: true, value: '2026-11-10' })
+  it('makes days after today unavailable and ignores taps on them', async () => {
+    const { confirms } = mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
     expect(calendarDay('2026-11-16').hasAttribute('data-unavailable')).toBe(false)
     expect(calendarDay('2026-11-17').hasAttribute('data-unavailable')).toBe(true)
 
     calendarDay('2026-11-17').click()
-    await nextTick()
+    await flush()
 
+    expect(confirms).toEqual([])
     expect(calendarDay('2026-11-10').hasAttribute('data-selected')).toBe(true)
+    expect(dialogContent()).not.toBeNull()
   })
 
-  it('confirms the selected ISO date', async () => {
-    const { confirms } = mountCalendar({ open: true, value: '2026-11-10' })
-    await flush()
-
-    calendarDay('2026-11-05').click()
-    await nextTick()
-    footerButton('OK').click()
-    await flush()
-
-    expect(confirms).toEqual(['2026-11-05'])
-  })
-
-  it('cancels from the footer button', async () => {
-    const { open, cancels } = mountCalendar({ open: true, value: '2026-11-10' })
-    await flush()
-
-    footerButton('Cancel').click()
-    await flush()
-
-    expect(cancels).toHaveLength(1)
-    expect(open.value).toBe(false)
-    expect(dialogContent()).toBeNull()
-  })
-
-  it('closes on Escape and reports the cancel', async () => {
-    const { open, cancels } = mountCalendar({ open: true, value: '2026-11-10' })
+  it('closes on Escape and reports the cancel without confirming', async () => {
+    const { open, cancels, confirms } = mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
     dialogContent()?.dispatchEvent(
@@ -301,39 +283,46 @@ describe('TrackCalendarModal', () => {
     await flush()
 
     expect(cancels).toHaveLength(1)
+    expect(confirms).toEqual([])
     expect(open.value).toBe(false)
     expect(dialogContent()).toBeNull()
   })
 
-  it('resets the selection to the open value when reopened', async () => {
+  it('resets the selection and month to the open value when reopened', async () => {
     const { open } = mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
-    calendarDay('2026-11-05').click()
-    await nextTick()
-    footerButton('Cancel').click()
+    navButton('i-ph-caret-left').click()
+    await flush()
+    await flush()
+    expect(calendarHeadingText()).toContain('October 2026')
+    dialogContent()?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    )
     await flush()
     expect(dialogContent()).toBeNull()
 
     open.value = true
     await flush()
 
+    expect(calendarHeadingText()).toContain('November 2026')
     expect(calendarDay('2026-11-10').hasAttribute('data-selected')).toBe(true)
-    expect(calendarDay('2026-11-05').hasAttribute('data-selected')).toBe(false)
   })
 
-  it('sizes the sheet for the measured app height, safe area and contained overscroll', async () => {
+  it('renders as a centered card modal with contained overscroll', async () => {
     mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
     const content = dialogContent()
     if (!content) throw new Error('dialog content is missing')
     const tokens = classTokens(content)
 
+    expect(tokens).toContain('m-auto')
+    expect(tokens).toContain('rounded-large')
+    expect(tokens).toContain('w-[calc(100%-2rem)]')
+    expect(tokens).toContain('max-h-[calc(var(--app-height,100vh)-2rem)]')
     expect(tokens).toContain('overflow-hidden')
-    expect(tokens).toContain('pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)]')
-    expect(tokens).toContain('max-h-[calc(var(--app-height,100vh)-4rem)]')
-    expect(tokens).not.toContain('pb-5')
-    expect(tokens).not.toContain('max-h-[calc(100vh-4rem)]')
+    expect(tokens).not.toContain('bottom-0')
+    expect(tokens).not.toContain('rounded-t-[28px]')
 
     const scroller = content.querySelector<HTMLElement>('.min-h-0.flex-1.overflow-y-auto')
     expect(scroller?.classList.contains('overscroll-contain')).toBe(true)
@@ -350,14 +339,6 @@ describe('TrackCalendarModal', () => {
       expect(tokens).toContain('press-tint')
       expect(tokens).not.toContain('hover:bg-surface-muted')
     }
-  })
-
-  it('adds press feedback to the footer buttons', async () => {
-    mountCalendar({ open: true, value: '2026-11-10' })
-    await flush()
-
-    expect(classTokens(footerButton('Cancel'))).toContain('press')
-    expect(classTokens(footerButton('OK'))).toContain('press')
   })
 
   it('grows the selected day disc from a scaled circle and drops that motion when reduced motion is set', () => {
@@ -398,14 +379,11 @@ describe('TrackCalendarModal', () => {
     expect(style).toContain('font-size: calc(15.75 * var(--ui-unit));')
   })
 
-  it('keeps the safe-area inset in the compact-height sheet padding', () => {
+  it('keeps the compact-height rules to the day cells and applies no sheet padding', () => {
     const compact = mediaBlock('max-height: 640px')
-    expect(compact).toContain('.track-calendar-sheet {')
-    expect(compact).toContain('padding-top: calc(18 * var(--ui-unit));')
-    expect(compact).toContain(
-      'padding-bottom: calc(calc(13.5 * var(--ui-unit)) + env(safe-area-inset-bottom, 0px))',
-    )
-    expect(compact).toContain('margin-top: calc(13.5 * var(--ui-unit));')
+    expect(compact).not.toContain('track-calendar-sheet')
+    expect(compact).not.toContain('padding-top')
+    expect(compact).not.toContain('padding-bottom')
   })
 
   it('shrink-fits all six week rows in compact height without a scrollbar', () => {
@@ -560,7 +538,7 @@ describe('TrackCalendarModal', () => {
   })
 
   it('keeps plain day taps working after a swipe month change', async () => {
-    mountCalendar({ open: true, value: '2026-11-10' })
+    const { confirms } = mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
     swipeViewport(48)
@@ -569,11 +547,10 @@ describe('TrackCalendarModal', () => {
     expect(calendarHeadingText()).toContain('October 2026')
 
     calendarDay('2026-10-20').click()
-    await nextTick()
+    await flush()
 
-    expect(calendarDay('2026-10-20').hasAttribute('data-selected')).toBe(true)
-    const selectedDays = calendarDays().filter((day) => day.hasAttribute('data-selected'))
-    expect(selectedDays).toHaveLength(1)
+    expect(confirms).toEqual(['2026-10-20'])
+    expect(dialogContent()).toBeNull()
   })
 
   it('keeps vertical drags out of the month swipe', async () => {
