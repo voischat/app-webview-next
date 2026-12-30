@@ -121,19 +121,19 @@ let active: { app: ReturnType<typeof createApp>; host: HTMLElement } | null = nu
 
 const originalRequestAnimationFrame = globalThis.requestAnimationFrame
 const originalCancelAnimationFrame = globalThis.cancelAnimationFrame
-const arrowFrames = new Map<number, FrameRequestCallback>()
-let nextArrowFrameId = 0
+const flowFrames = new Map<number, FrameRequestCallback>()
+let nextFlowFrameId = 0
 
 beforeEach(() => {
-  arrowFrames.clear()
-  nextArrowFrameId = 0
+  flowFrames.clear()
+  nextFlowFrameId = 0
   globalThis.requestAnimationFrame = (callback: FrameRequestCallback): number => {
-    nextArrowFrameId += 1
-    arrowFrames.set(nextArrowFrameId, callback)
-    return nextArrowFrameId
+    nextFlowFrameId += 1
+    flowFrames.set(nextFlowFrameId, callback)
+    return nextFlowFrameId
   }
   globalThis.cancelAnimationFrame = (handle: number): void => {
-    arrowFrames.delete(handle)
+    flowFrames.delete(handle)
   }
 })
 
@@ -2207,15 +2207,6 @@ function radiusLabelCall(calls: FakeAmapCalls, text: string): MarkerCall | undef
   )
 }
 
-function radiusTickCalls(calls: FakeAmapCalls): MarkerCall[] {
-  return calls.markers.filter(
-    (marker) =>
-      marker.content instanceof HTMLElement &&
-      marker.content.style.width === '2px' &&
-      /^(14|26)px$/.test(marker.content.style.height),
-  )
-}
-
 function radiusLineCall(calls: FakeAmapCalls): PolylineCall | undefined {
   return calls.polylineCalls.at(-1)
 }
@@ -2257,32 +2248,25 @@ describe('MapCanvas fence radius overlays', () => {
     expect(markerElement(label).textContent).toBe('300 m')
   })
 
-  it('draws the centre radius tick only while editing and removes it on exit', async () => {
+  it('creates no centre tick markers in the radius scale while editing', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { editing } = mountMapCanvas({ fence: FENCE })
     await flush()
 
-    expect(fake.calls.polylines).toBe(0)
-    expect(radiusTickCalls(fake.calls)).toHaveLength(0)
+    const tickMarkers = () =>
+      fake.calls.markers.filter(
+        (marker) => marker.content instanceof HTMLElement && marker.content.style.width === '2px',
+      )
+    expect(tickMarkers()).toHaveLength(0)
 
     editing.value = true
     await flush()
     await nextTick()
 
-    const ticks = radiusTickCalls(fake.calls)
-    expect(ticks).toHaveLength(1)
-    expect(ticks[0]?.position).toEqual([FENCE.lng, FENCE.lat])
-    expect(ticks[0]?.zIndex).toBe(128)
-    expect(ticks[0]?.zIndex).toBeLessThan(radiusHandleCall(fake.calls)?.zIndex ?? 0)
-    expect(markerElement(ticks[0]).style.backgroundColor).toBe('rgba(107, 107, 108, 0.75)')
-
-    editing.value = false
-    await flush()
-    await nextTick()
-
-    expect(fake.calls.removes.flat()).toContain(ticks[0]?.markerRef)
-    expect(radiusTickCalls(fake.calls)).toHaveLength(1)
+    expect(tickMarkers()).toHaveLength(0)
+    expect(radiusHandleCall(fake.calls)).toBeDefined()
+    expect(radiusLabelCall(fake.calls, '300 m')).toBeDefined()
   })
 
   it('styles the radius label with the muted surface and secondary text tokens', async () => {
@@ -2351,7 +2335,7 @@ describe('MapCanvas fence radius overlays', () => {
 })
 
 describe('MapCanvas fence radius in-place updates', () => {
-  it('keeps the handle, line and ticks alive across consecutive radius changes', async () => {
+  it('keeps the handle, line and label alive across consecutive radius changes', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { fence } = mountMapCanvas({ fence: FENCE, editing: true })
@@ -2360,7 +2344,6 @@ describe('MapCanvas fence radius in-place updates', () => {
     const handle = radiusHandleCall(fake.calls)
     const label = radiusLabelCall(fake.calls, '300 m')
     const line = radiusLineCall(fake.calls)
-    const ticks = radiusTickCalls(fake.calls)
     const markersBefore = fake.calls.markers.length
     const polylinesBefore = fake.calls.polylines
 
@@ -2389,7 +2372,6 @@ describe('MapCanvas fence radius in-place updates', () => {
         [eastEdgePoint(FENCE, 800).lng, eastEdgePoint(FENCE, 800).lat],
       ],
     ])
-    expect(ticks[0]?.setPosition).toEqual([])
     expect(fake.calls.circleCalls.at(-1)?.setRadius).toEqual([500, 800])
   })
 
@@ -2428,7 +2410,7 @@ describe('MapCanvas fence radius in-place updates', () => {
 
     expect(fake.calls.removes.flat()).toContain(handle?.markerRef)
     expect(radiusHandleCall(fake.calls)?.markerRef).not.toBe(handle?.markerRef)
-    expect(fake.calls.markers).toHaveLength(markersBefore + 4)
+    expect(fake.calls.markers).toHaveLength(markersBefore + 3)
     expect(fake.calls.polylines).toBe(polylinesBefore + 1)
     expect(radiusHandleCall(fake.calls)?.setPosition).toEqual([])
     expect(radiusHandleCall(fake.calls)?.position).toEqual([
@@ -2457,19 +2439,16 @@ describe('MapCanvas fence radius zoom threshold', () => {
 
     zoomTo(fake, 18)
     const handleRoot = markerElement(radiusHandleCall(fake.calls))
-    const tickRoot = markerElement(radiusTickCalls(fake.calls)[0])
     const labelRoot = markerElement(radiusLabelCall(fake.calls, '300 m'))
     const line = radiusLineCall(fake.calls)
     expect(handleRoot.style.opacity).toBe('1')
     expect(handleRoot.style.pointerEvents).toBe('')
-    expect(tickRoot.style.opacity).toBe('1')
     expect(labelRoot.style.opacity).toBe('1')
     expect(line?.setOptions.at(-1)).toEqual({ strokeOpacity: 1 })
 
     zoomTo(fake, 17)
     expect(handleRoot.style.opacity).toBe('0')
     expect(handleRoot.style.pointerEvents).toBe('none')
-    expect(tickRoot.style.opacity).toBe('0')
     expect(labelRoot.style.opacity).toBe('0')
     expect(line?.setOptions.at(-1)).toEqual({ strokeOpacity: 0 })
 
@@ -2488,7 +2467,6 @@ describe('MapCanvas fence radius zoom threshold', () => {
     await nextTick()
 
     expect(markerElement(radiusHandleCall(fake.calls)).style.opacity).toBe('0')
-    expect(markerElement(radiusTickCalls(fake.calls)[0]).style.opacity).toBe('0')
     expect(markerElement(radiusLabelCall(fake.calls, '300 m')).style.opacity).toBe('0')
     expect(radiusLineCall(fake.calls)?.setOptions.at(-1)).toEqual({ strokeOpacity: 0 })
 
@@ -3085,73 +3063,145 @@ describe('MapCanvas fence name editing', () => {
   })
 })
 
-describe('MapCanvas pending direction arrow', () => {
+describe('MapCanvas pending chevron flow', () => {
   const OLD = { lng: 116.39, lat: 39.9, radius: 500 }
+  const NEW = { id: 7, name: 'Home', lng: 116.5, lat: 39.9, radius: 300 }
 
-  function arrowCall(calls: FakeAmapCalls): MarkerCall | undefined {
-    return calls.markers.find(
+  function chevronCalls(calls: FakeAmapCalls): MarkerCall[] {
+    return calls.markers.filter(
       (marker) =>
         marker.content instanceof HTMLElement &&
-        marker.content.style.borderBottomColor === 'rgb(107, 107, 108)',
+        marker.content.querySelector('svg path')?.getAttribute('stroke') === '#6b6b6c',
     )
   }
 
-  it('moves a rotated arrow marker from the old centre toward the new centre during pending', async () => {
+  function expectPoint(actual: [number, number] | undefined, lng: number, lat: number): void {
+    expect(actual?.[0]).toBeCloseTo(lng, 10)
+    expect(actual?.[1]).toBeCloseTo(lat, 10)
+  }
+
+  it('lays chevron markers along the old-to-new segment pointing at the bearing', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    const { fence, fenceFrom } = mountMapCanvas({ fence: FENCE, fenceFrom: OLD, editing: true })
+    mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
     await flush()
 
-    const arrow = arrowCall(fake.calls)
-    expect(arrow?.position).toEqual([OLD.lng, OLD.lat])
-    expect(arrow?.bubble).toBe(false)
-    expect(markerElement(arrow).style.transform).toBe('rotate(37.5deg)')
-
-    fenceFrom.value = null
-    fence.value = { id: 7, name: 'Home', lng: OLD.lng, lat: OLD.lat, radius: OLD.radius }
-    await flush()
-    await nextTick()
-    expect(fake.calls.removes.flat()).toContain(arrow?.markerRef)
+    const chevrons = chevronCalls(fake.calls)
+    expect(chevrons).toHaveLength(7)
+    for (const [index, chevron] of chevrons.entries()) {
+      expect(chevron.bubble).toBe(false)
+      expect(chevron.zIndex).toBe(131)
+      expect(markerElement(chevron).style.transform).toBe('rotate(0deg)')
+      expectPoint(chevron.position, OLD.lng + (NEW.lng - OLD.lng) * (index / 7), OLD.lat)
+    }
   })
 
-  it('recreates the arrow for a new pick without a second animation loop', async () => {
-    const fake = createFakeAmap()
-    loadAMapMock.mockResolvedValue(fake.amap)
-    const { fence } = mountMapCanvas({ fence: FENCE, fenceFrom: OLD, editing: true })
-    await flush()
-    const first = arrowCall(fake.calls)
-    expect(first).toBeDefined()
-
-    fence.value = { ...FENCE, lng: 116.42, lat: 39.92 }
-    await flush()
-    await nextTick()
-
-    const arrows = fake.calls.markers.filter(
-      (marker) =>
-        marker.content instanceof HTMLElement &&
-        marker.content.style.borderBottomColor === 'rgb(107, 107, 108)',
-    )
-    expect(arrows).toHaveLength(2)
-    expect(fake.calls.removes.flat()).toContain(first?.markerRef)
-  })
-
-  it('animates the arrow along the old-to-new path frame by frame', async () => {
+  it('advances the chevrons toward the new centre across rAF frames', async () => {
     const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(0)
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ fence: FENCE, fenceFrom: OLD, editing: true })
+    mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
     await flush()
     await nextTick()
     nowSpy.mockRestore()
 
-    const arrow = arrowCall(fake.calls)
-    arrowFrames.get(1)?.(500)
-    arrowFrames.get(2)?.(1500)
+    const chevrons = chevronCalls(fake.calls)
+    flowFrames.get(1)?.(150)
+    flowFrames.get(2)?.(225)
 
-    expect(arrow?.setPosition).toEqual([
-      [OLD.lng + (FENCE.lng - OLD.lng) * 0.25, OLD.lat + (FENCE.lat - OLD.lat) * 0.25],
-      [OLD.lng + (FENCE.lng - OLD.lng) * 0.75, OLD.lat + (FENCE.lat - OLD.lat) * 0.75],
-    ])
+    expectPoint(chevrons[0]?.setPosition[0], OLD.lng + (NEW.lng - OLD.lng) * (0.5 / 7), OLD.lat)
+    expectPoint(chevrons[3]?.setPosition[0], OLD.lng + (NEW.lng - OLD.lng) * 0.5, OLD.lat)
+    expectPoint(chevrons[3]?.setPosition[1], OLD.lng + (NEW.lng - OLD.lng) * (3.75 / 7), OLD.lat)
+    expectPoint(chevrons[6]?.setPosition[1], OLD.lng + (NEW.lng - OLD.lng) * (6.75 / 7), OLD.lat)
+    expect(chevrons[3]?.setPosition[1]?.[0]).toBeGreaterThan(chevrons[3]?.setPosition[0]?.[0] ?? 0)
+    expect(chevrons[3]?.setPosition).toHaveLength(2)
+  })
+
+  it('caps the chevron count on a very long segment', async () => {
+    const far = { id: 7, name: 'Home', lng: 116.99, lat: 39.9, radius: 300 }
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: far, fenceFrom: OLD, editing: true })
+    await flush()
+
+    expect(chevronCalls(fake.calls)).toHaveLength(32)
+  })
+
+  it('renders and flows a single chevron for a very short segment', async () => {
+    const near = { id: 7, name: 'Home', lng: 116.4, lat: 39.91, radius: 300 }
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(0)
+    mountMapCanvas({ fence: near, fenceFrom: OLD, editing: true })
+    await flush()
+    await nextTick()
+    nowSpy.mockRestore()
+
+    const chevrons = chevronCalls(fake.calls)
+    expect(chevrons).toHaveLength(1)
+    expectPoint(chevrons[0]?.position, OLD.lng, OLD.lat)
+    expect(flowFrames.size).toBe(1)
+
+    flowFrames.get(1)?.(150)
+    expectPoint(
+      chevrons[0]?.setPosition[0],
+      OLD.lng + (near.lng - OLD.lng) * 0.5,
+      OLD.lat + (near.lat - OLD.lat) * 0.5,
+    )
+  })
+
+  it('recreates the chevrons for a new pick without a second animation loop', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { fence } = mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+    await flush()
+    const first = chevronCalls(fake.calls)
+    expect(first).toHaveLength(7)
+
+    fence.value = { id: 7, name: 'Home', lng: 116.42, lat: 39.92, radius: 300 }
+    await flush()
+    await nextTick()
+
+    expect(chevronCalls(fake.calls)).toHaveLength(10)
+    const removed = fake.calls.removes.flat()
+    for (const chevron of first) expect(removed).toContain(chevron.markerRef)
+    expect(flowFrames.size).toBe(1)
+  })
+
+  it('drops every chevron and cancels the flow with the pending pick', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    const { fence, fenceFrom } = mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+    await flush()
+    const chevrons = chevronCalls(fake.calls)
+    expect(chevrons).toHaveLength(7)
+
+    fence.value = { id: 7, name: 'Home', lng: OLD.lng, lat: OLD.lat, radius: OLD.radius }
+    fenceFrom.value = null
+    await flush()
+    await nextTick()
+
+    const removed = fake.calls.removes.flat()
+    for (const chevron of chevrons) expect(removed).toContain(chevron.markerRef)
+    expect(flowFrames.size).toBe(0)
+    expect(chevronCalls(fake.calls)).toHaveLength(7)
+  })
+
+  it('leaves only the radius scale lines on the map while pending', async () => {
+    const fake = createFakeAmap()
+    loadAMapMock.mockResolvedValue(fake.amap)
+    mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+    await flush()
+
+    expect(fake.calls.polylineCalls).toHaveLength(2)
+    const connector = fake.calls.polylineCalls.find(
+      (call) => call.options.path?.[1]?.[0] === NEW.lng && call.options.path?.[1]?.[1] === NEW.lat,
+    )
+    expect(connector).toBeUndefined()
+    for (const call of fake.calls.polylineCalls) {
+      expect(call.options.strokeColor).toBe('#6b6b6c')
+      expect(call.options.strokeStyle).toBe('dashed')
+    }
   })
 })
 
@@ -3166,17 +3216,17 @@ describe('MapCanvas old fence radius', () => {
     )
   }
 
-  function oldTickCall(calls: FakeAmapCalls): MarkerCall | undefined {
-    return calls.markers.find(
+  function oldTickMarkerCount(calls: FakeAmapCalls): number {
+    return calls.markers.filter(
       (marker) =>
         marker.position[0] === OLD.lng &&
         marker.position[1] === OLD.lat &&
         marker.content instanceof HTMLElement &&
         marker.content.style.width === '2px',
-    )
+    ).length
   }
 
-  it('draws the old fence tick scale and radius label in the neutral family while pending', async () => {
+  it('draws the old fence radius label in the neutral family while pending', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     mountMapCanvas({ fence: FENCE, fenceFrom: OLD, editing: true })
@@ -3190,14 +3240,7 @@ describe('MapCanvas old fence radius', () => {
       [eastEdgePoint(OLD, OLD.radius).lng, eastEdgePoint(OLD, OLD.radius).lat],
     ])
 
-    const tick = oldTickCall(fake.calls)
-    expect(tick?.position).toEqual([OLD.lng, OLD.lat])
-    expect(tick?.bubble).toBe(false)
-    const newTick = radiusTickCalls(fake.calls).find(
-      (marker) => marker.position[0] === FENCE.lng && marker.position[1] === FENCE.lat,
-    )
-    expect(tick?.zIndex).toBeLessThan(newTick?.zIndex ?? 0)
-    expect(markerElement(tick).style.backgroundColor).toBe('rgba(107, 107, 108, 0.75)')
+    expect(oldTickMarkerCount(fake.calls)).toBe(0)
 
     const label = radiusLabelCall(fake.calls, '500 m')
     expect(label?.position).toEqual([
@@ -3215,11 +3258,10 @@ describe('MapCanvas old fence radius', () => {
     await flush()
 
     const line = oldRadiusLineCall(fake.calls)
-    const tick = oldTickCall(fake.calls)
     const label = radiusLabelCall(fake.calls, '500 m')
     expect(line).toBeDefined()
-    expect(tick).toBeDefined()
     expect(label).toBeDefined()
+    expect(oldTickMarkerCount(fake.calls)).toBe(0)
 
     fenceFrom.value = null
     fence.value = { id: 7, name: 'Home', lng: OLD.lng, lat: OLD.lat, radius: OLD.radius }
@@ -3227,7 +3269,6 @@ describe('MapCanvas old fence radius', () => {
     await nextTick()
 
     expect(fake.calls.removes.flat()).toContain(line?.polylineRef)
-    expect(fake.calls.removes.flat()).toContain(tick?.markerRef)
     expect(fake.calls.removes.flat()).toContain(label?.markerRef)
   })
 })

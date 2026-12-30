@@ -93,10 +93,8 @@ let radiusLine: AMapPolyline | null = null
 let radiusHandle: AMapMarker | null = null
 let radiusHandleRoot: HTMLElement | null = null
 let radiusLabel: AMapMarker | null = null
-let radiusTickRoot: HTMLElement | null = null
 let radiusLabelRoot: HTMLElement | null = null
 let oldRadiusLine: AMapPolyline | null = null
-let oldRadiusTickRoot: HTMLElement | null = null
 let oldRadiusLabelRoot: HTMLElement | null = null
 let radiusOverlaysHidden = false
 let radiusOverlaysSeed: { lng: number; lat: number; name: string } | null = null
@@ -120,11 +118,11 @@ const FIT_AVOID_SIDES = 40
 const FIT_AVOID_MARGIN = 12
 let appliedMapStyle: string | null = null
 let themeObserver: MutationObserver | null = null
-let pendingArrow: AMapMarker | null = null
-let pendingArrowFrame: number | null = null
-let pendingArrowFrom: AMapPoint | null = null
-let pendingArrowTo: AMapPoint | null = null
-let pendingArrowStartedAt = 0
+let pendingFlowMarkers: AMapMarker[] = []
+let pendingFlowFrame: number | null = null
+let pendingFlowFrom: AMapPoint | null = null
+let pendingFlowTo: AMapPoint | null = null
+let pendingFlowStartedAt = 0
 
 const editorMode = computed(() => props.editing)
 
@@ -485,7 +483,11 @@ function isNameEditorTarget(event: Event): boolean {
 const METERS_PER_DEGREE_LAT = 111_320
 const RADIUS_HANDLE_SIZE = 20
 const RADIUS_OVERLAY_MIN_PX = 48
-const PENDING_ARROW_MS = 2000
+const PENDING_FLOW_MS = 300
+const PENDING_FLOW_SPACING_PX = 16
+const PENDING_FLOW_MAX_MARKERS = 32
+const PENDING_FLOW_MIN_PX = 24
+const PENDING_CHEVRON_SIZE = 9
 
 function circleEdgePoint(center: AMapPoint, meters: number): AMapPoint {
   const bearing = (135 * Math.PI) / 180
@@ -503,14 +505,6 @@ function radiusHandleContent(): HTMLElement {
     'border-radius:50%;background:#2f7bf6;border:3px solid #ffffff;' +
     'box-shadow:0 0 4px rgba(0,0,0,.4);cursor:pointer;touch-action:none'
   return dot
-}
-
-function radiusTickContent(height = 14): HTMLElement {
-  const tick = document.createElement('div')
-  tick.style.cssText =
-    `box-sizing:border-box;width:2px;height:${height}px;border-radius:1px;` +
-    'background:rgba(107, 107, 108, .75);pointer-events:none'
-  return tick
 }
 
 function radiusLabelContent(radius: number): HTMLElement {
@@ -537,13 +531,7 @@ function applyRadiusOverlayFade(root: HTMLElement, interactive = false): void {
 
 function applyRadiusOverlayVisibility(): void {
   const opacity = radiusOverlaysHidden ? '0' : '1'
-  for (const root of [
-    radiusTickRoot,
-    radiusLabelRoot,
-    radiusHandleRoot,
-    oldRadiusTickRoot,
-    oldRadiusLabelRoot,
-  ]) {
+  for (const root of [radiusLabelRoot, radiusHandleRoot, oldRadiusLabelRoot]) {
     if (root) root.style.opacity = opacity
   }
   if (radiusHandleRoot) radiusHandleRoot.style.pointerEvents = radiusOverlaysHidden ? 'none' : ''
@@ -789,12 +777,10 @@ function removeOverlays(): void {
   radiusHandle = null
   radiusHandleRoot = null
   radiusLabel = null
-  radiusTickRoot = null
   radiusLabelRoot = null
   oldRadiusLine = null
-  oldRadiusTickRoot = null
   oldRadiusLabelRoot = null
-  stopPendingArrow()
+  stopPendingFlow()
   radiusOverlaysSeed = null
   fenceCircleOverlay = null
   fenceCenterMarker = null
@@ -896,8 +882,6 @@ function updateRadiusOverlays(fence: DeviceFence): void {
 
 interface RadiusScale {
   line: AMapPolyline
-  tick: AMapMarker
-  tickRoot: HTMLElement
   label: AMapMarker
   labelRoot: HTMLElement
   handle?: AMapMarker
@@ -924,16 +908,6 @@ function pushRadiusScale(
     strokeDasharray: [6, 6],
   })
   nextOverlays.push(line)
-  const tickRoot = radiusTickContent()
-  applyRadiusOverlayFade(tickRoot)
-  const tick = new amapValue.Marker({
-    position: pointValue(center),
-    content: tickRoot,
-    offset: [-1, -7],
-    bubble: withHandle,
-    zIndex: withHandle ? 128 : 126,
-  })
-  nextOverlays.push(tick)
   const labelRoot = radiusLabelContent(radius)
   applyRadiusOverlayFade(labelRoot)
   const label = new amapValue.Marker({
@@ -944,7 +918,7 @@ function pushRadiusScale(
     zIndex: withHandle ? 129 : 127,
   })
   nextOverlays.push(label)
-  if (!withHandle) return { line, tick, tickRoot, label, labelRoot }
+  if (!withHandle) return { line, label, labelRoot }
   const handleRoot = radiusHandleContent()
   applyRadiusOverlayFade(handleRoot, true)
   const handle = new amapValue.Marker({
@@ -956,7 +930,7 @@ function pushRadiusScale(
     zIndex: 130,
   })
   nextOverlays.push(handle)
-  return { line, tick, tickRoot, label, labelRoot, handle, handleRoot }
+  return { line, label, labelRoot, handle, handleRoot }
 }
 
 function createOldRadiusOverlays(
@@ -966,7 +940,6 @@ function createOldRadiusOverlays(
   const scale = pushRadiusScale(nextOverlays, { lng: from.lng, lat: from.lat }, from.radius, false)
   if (!scale) return
   oldRadiusLine = scale.line
-  oldRadiusTickRoot = scale.tickRoot
   oldRadiusLabelRoot = scale.labelRoot
 }
 
@@ -979,7 +952,6 @@ function createRadiusOverlays(nextOverlays: AMapOverlay[], fence: DeviceFence): 
   radiusHandle = scale.handle
   radiusHandleRoot = scale.handleRoot
   radiusLabel = scale.label
-  radiusTickRoot = scale.tickRoot
   radiusLabelRoot = scale.labelRoot
 }
 
@@ -989,55 +961,84 @@ function bearingDeg(from: AMapPoint, to: AMapPoint): number {
   return (Math.atan2(dLng, dLat) * 180) / Math.PI
 }
 
-function pendingArrowContent(bearing: number): HTMLElement {
-  const arrow = document.createElement('div')
-  arrow.style.cssText =
-    'width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;' +
-    `border-bottom:9px solid #6b6b6c;transform:rotate(${bearing.toFixed(1)}deg);pointer-events:none`
-  return arrow
+const PENDING_CHEVRON_SVG =
+  '<svg viewBox="0 0 100 100" width="9" height="9" fill="none" aria-hidden="true">' +
+  '<path d="M30 20 L72 50 L30 80" stroke="#6b6b6c" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+
+function pendingChevronContent(bearing: number): HTMLElement {
+  const root = document.createElement('div')
+  root.style.cssText =
+    `width:${PENDING_CHEVRON_SIZE}px;height:${PENDING_CHEVRON_SIZE}px;` +
+    `transform:rotate(${(bearing - 90).toFixed(1)}deg);pointer-events:none`
+  root.innerHTML = PENDING_CHEVRON_SVG
+  return root
 }
 
-function movePendingArrow(now: number): void {
-  pendingArrowFrame = null
-  const marker = pendingArrow
-  const from = pendingArrowFrom
-  const to = pendingArrowTo
-  if (!marker || !from || !to) return
-  const progress = ((now - pendingArrowStartedAt) % PENDING_ARROW_MS) / PENDING_ARROW_MS
-  marker.setPosition([
-    from.lng + (to.lng - from.lng) * progress,
-    from.lat + (to.lat - from.lat) * progress,
-  ])
-  pendingArrowFrame = window.requestAnimationFrame(movePendingArrow)
+function pendingSegmentLength(from: AMapPoint, to: AMapPoint): number {
+  const mapValue = map.value
+  if (!mapValue) return 0
+  const a = mapValue.lngLatToContainer(pointValue(from))
+  const b = mapValue.lngLatToContainer(pointValue(to))
+  return Math.hypot(b.getX() - a.getX(), b.getY() - a.getY())
 }
 
-function startPendingArrow(nextOverlays: AMapOverlay[], from: AMapPoint, to: AMapPoint): void {
+function movePendingFlow(now: number): void {
+  pendingFlowFrame = null
+  const from = pendingFlowFrom
+  const to = pendingFlowTo
+  if (!from || !to) return
+  const count = pendingFlowMarkers.length
+  const progress = ((now - pendingFlowStartedAt) % PENDING_FLOW_MS) / PENDING_FLOW_MS
+  const cell = 1 / count
+  for (let index = 0; index < count; index++) {
+    const fraction = (index * cell + progress * cell) % 1
+    pendingFlowMarkers[index]?.setPosition([
+      from.lng + (to.lng - from.lng) * fraction,
+      from.lat + (to.lat - from.lat) * fraction,
+    ])
+  }
+  pendingFlowFrame = window.requestAnimationFrame(movePendingFlow)
+}
+
+function startPendingFlow(nextOverlays: AMapOverlay[], from: AMapPoint, to: AMapPoint): void {
   const amapValue = amap.value
   if (!amapValue || (from.lng === to.lng && from.lat === to.lat)) return
-  stopPendingArrow()
-  pendingArrowFrom = from
-  pendingArrowTo = to
-  pendingArrowStartedAt = performance.now()
-  const marker = new amapValue.Marker({
-    position: pointValue(from),
-    content: pendingArrowContent(bearingDeg(from, to)),
-    offset: [-5, -4.5],
-    bubble: false,
-    zIndex: 131,
-  })
-  pendingArrow = marker
-  nextOverlays.push(marker)
-  pendingArrowFrame = window.requestAnimationFrame(movePendingArrow)
+  stopPendingFlow()
+  pendingFlowFrom = from
+  pendingFlowTo = to
+  pendingFlowStartedAt = performance.now()
+  const length = pendingSegmentLength(from, to)
+  const count =
+    length < PENDING_FLOW_MIN_PX
+      ? 1
+      : Math.min(PENDING_FLOW_MAX_MARKERS, Math.ceil(length / PENDING_FLOW_SPACING_PX))
+  const bearing = bearingDeg(from, to)
+  for (let index = 0; index < count; index++) {
+    const fraction = index / count
+    const marker = new amapValue.Marker({
+      position: [
+        from.lng + (to.lng - from.lng) * fraction,
+        from.lat + (to.lat - from.lat) * fraction,
+      ],
+      content: pendingChevronContent(bearing),
+      offset: [-PENDING_CHEVRON_SIZE / 2, -PENDING_CHEVRON_SIZE / 2],
+      bubble: false,
+      zIndex: 131,
+    })
+    pendingFlowMarkers.push(marker)
+    nextOverlays.push(marker)
+  }
+  pendingFlowFrame = window.requestAnimationFrame(movePendingFlow)
 }
 
-function stopPendingArrow(): void {
-  if (pendingArrowFrame != null) {
-    window.cancelAnimationFrame(pendingArrowFrame)
-    pendingArrowFrame = null
+function stopPendingFlow(): void {
+  if (pendingFlowFrame != null) {
+    window.cancelAnimationFrame(pendingFlowFrame)
+    pendingFlowFrame = null
   }
-  pendingArrow = null
-  pendingArrowFrom = null
-  pendingArrowTo = null
+  pendingFlowMarkers = []
+  pendingFlowFrom = null
+  pendingFlowTo = null
 }
 
 function drawOverlays(): void {
@@ -1060,20 +1061,7 @@ function drawOverlays(): void {
   const nextOverlays: AMapOverlay[] = []
   syncDeviceMarker()
   if (props.fenceFrom) {
-    if (props.fence) {
-      const pendingLine = new amap.value.Polyline({
-        path: [pointValue(props.fenceFrom), pointValue(props.fence)],
-        strokeColor: '#6b6b6c',
-        strokeWeight: 2,
-        strokeOpacity: 1,
-        lineJoin: 'round',
-        lineCap: 'round',
-        strokeStyle: 'dashed',
-        strokeDasharray: [6, 6],
-      })
-      nextOverlays.push(pendingLine)
-      startPendingArrow(nextOverlays, props.fenceFrom, props.fence)
-    }
+    if (props.fence) startPendingFlow(nextOverlays, props.fenceFrom, props.fence)
     const oldPin = new amap.value.Marker({
       position: pointValue(props.fenceFrom),
       content: `<img src="${devicePinUrl}" alt="" style="width:36px;height:36px;opacity:0.55">`,
