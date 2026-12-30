@@ -13,7 +13,6 @@ const { t } = useI18n({ useScope: 'global' })
 <template>
   <div
     class="rounded-standard bg-surface-elevated px-4 py-3"
-    :class="{ 'opacity-50': disabled }"
     role="group"
     :aria-label="t('device.reminderRepeatInterval')"
   >
@@ -23,7 +22,7 @@ const { t } = useI18n({ useScope: 'global' })
         {{ t('device.reminderMinutes', { n: model }) }}
       </span>
     </div>
-    <div class="mt-3 flex">
+    <div class="mt-3 flex" :class="{ 'opacity-50': disabled }">
       <button
         v-for="option in options"
         :key="option"

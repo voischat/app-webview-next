@@ -407,9 +407,11 @@ describe('reminder interval picker', () => {
 
     const card = intervalCard(page.host)
     const chips = [...card.querySelectorAll<HTMLButtonElement>('button')]
+    // SAFETY: the five chips are the only buttons in the card and share one flex row parent.
+    const chipRow = chips[0]!.parentElement as HTMLElement
     expect(chips).toHaveLength(5)
     for (const chip of chips) expect(chip.hasAttribute('disabled')).toBe(true)
-    expect(card.classList.contains('opacity-50')).toBe(true)
+    expect(chipRow.classList.contains('opacity-50')).toBe(true)
 
     intervalChip(page.host, '10').click()
     await nextTick()
@@ -421,7 +423,7 @@ describe('reminder interval picker', () => {
     await flush()
 
     for (const chip of chips) expect(chip.hasAttribute('disabled')).toBe(false)
-    expect(card.classList.contains('opacity-50')).toBe(false)
+    expect(chipRow.classList.contains('opacity-50')).toBe(false)
 
     intervalChip(page.host, '10').click()
     await nextTick()

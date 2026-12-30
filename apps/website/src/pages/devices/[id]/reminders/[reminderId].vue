@@ -343,7 +343,7 @@ const headerTitle = computed(() =>
       </template>
     </PageHeader>
 
-    <main class="p-4">
+    <main class="p-4 pb-12">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <template #loading>
           <div role="status">
