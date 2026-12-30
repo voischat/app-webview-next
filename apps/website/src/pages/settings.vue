@@ -1,23 +1,17 @@
 <script setup lang="ts">
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '~/components/PageHeader.vue'
-import { usePageSlide } from '~/composables/usePageSlide'
+import SlideRouterView from '~/components/SlideRouterView.vue'
 
 const { t } = useI18n()
 const route = useRoute()
-const slideName = usePageSlide()
 </script>
 
 <template>
-  <div class="route-stage">
-    <Transition :name="slideName">
-      <RouterView v-if="route.name !== '/settings'" v-slot="{ Component }">
-        <Transition :name="slideName">
-          <component :is="Component" />
-        </Transition>
-      </RouterView>
-      <div v-else class="page">
+  <SlideRouterView :active="route.name !== '/settings'">
+    <template #fallback>
+      <div class="page">
         <PageHeader :title="t('settings.title')" />
 
         <main class="p-4">
@@ -34,6 +28,6 @@ const slideName = usePageSlide()
           </div>
         </main>
       </div>
-    </Transition>
-  </div>
+    </template>
+  </SlideRouterView>
 </template>

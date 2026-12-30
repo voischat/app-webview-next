@@ -1,23 +1,21 @@
 <script setup lang="ts">
 import { useDark } from '@vueuse/core'
 import { computed, onErrorCaptured, shallowRef, watch } from 'vue'
-import { RouterView } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '~/components/AppLayout.vue'
+import SlideRouterView from '~/components/SlideRouterView.vue'
 import ToastHost from '~/components/ToastHost.vue'
 import { useLangQuery } from '~/composables/useLangQuery'
 import { usePageParams } from '~/composables/usePageParams'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { nativeTheme } from '~/composables/useNativePreferences'
 import { useAccountProfile } from '~/composables/useAccountProfile'
-import { usePageSlide } from '~/composables/usePageSlide'
 import { copyToClipboard } from '~/bridge/clipboard-bridge'
 
 const { t } = useI18n()
 const isDark = useDark({ storage: sessionStorage })
 usePageParams()
 useAccountProfile()
-const slideName = usePageSlide()
 
 function syncThemeColor(dark: boolean): void {
   const meta = document.querySelector('meta[name="theme-color"]')
@@ -93,80 +91,7 @@ onErrorCaptured((err) => {
         </button>
       </div>
     </div>
-    <RouterView v-else v-slot="{ Component }">
-      <div class="route-stage">
-        <Transition :name="slideName">
-          <component :is="Component" />
-        </Transition>
-      </div>
-    </RouterView>
+    <SlideRouterView v-else />
   </AppLayout>
   <ToastHost />
 </template>
-
-<style>
-.route-stage {
-  position: relative;
-}
-
-.route-stage .page-slide-forward-enter-active,
-.route-stage .page-slide-back-enter-active,
-.route-stage .page-slide-forward-leave-active,
-.route-stage .page-slide-back-leave-active {
-  transition:
-    transform 220ms var(--ease-out),
-    opacity 220ms var(--ease-out);
-}
-
-.route-stage .page-slide-forward-leave-active,
-.route-stage .page-slide-back-leave-active {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-}
-
-.route-stage .page-slide-forward-enter-active {
-  position: relative;
-}
-
-.route-stage .page-slide-forward-enter-active,
-.route-stage .page-slide-back-leave-active {
-  z-index: 1;
-}
-
-.route-stage .page-slide-forward-enter-from {
-  transform: translateX(100%);
-}
-
-.route-stage .page-slide-forward-leave-to {
-  transform: translateX(-30%);
-  opacity: 0.8;
-}
-
-.route-stage .page-slide-back-enter-from {
-  transform: translateX(-30%);
-  opacity: 0.8;
-}
-
-.route-stage .page-slide-back-leave-to {
-  transform: translateX(100%);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .route-stage .page-slide-forward-enter-active,
-  .route-stage .page-slide-back-enter-active,
-  .route-stage .page-slide-forward-leave-active,
-  .route-stage .page-slide-back-leave-active {
-    transition: opacity 180ms var(--ease-out);
-  }
-
-  .route-stage .page-slide-forward-enter-from,
-  .route-stage .page-slide-forward-leave-to,
-  .route-stage .page-slide-back-enter-from,
-  .route-stage .page-slide-back-leave-to {
-    transform: none;
-    opacity: 0;
-  }
-}
-</style>

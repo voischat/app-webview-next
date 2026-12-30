@@ -4,6 +4,10 @@ import { describe, expect, it } from 'vite-plus/test'
 
 const BASE_CSS = readFileSync(fileURLToPath(new URL('./base.css', import.meta.url)), 'utf8')
 const APP_VUE = readFileSync(fileURLToPath(new URL('../App.vue', import.meta.url)), 'utf8')
+const SLIDE_VIEW = readFileSync(
+  fileURLToPath(new URL('../components/SlideRouterView.vue', import.meta.url)),
+  'utf8',
+)
 const NESTED_SHELLS = [
   '../pages/settings.vue',
   '../pages/settings/friends.vue',
@@ -80,30 +84,29 @@ describe('control state motion', () => {
 })
 
 describe('page route transition', () => {
-  it('slides pages forward and back through the RouterView Transition', () => {
-    expect(APP_VUE).toContain('<RouterView v-else v-slot="{ Component }">')
-    expect(APP_VUE).toContain('<Transition :name="slideName">')
-    expect(APP_VUE).toContain('const slideName = usePageSlide()')
-    expect(APP_VUE).not.toMatch(/transition:\s*all/)
-    expect(APP_VUE).toMatch(/transform 220ms var\(--ease-out\)/)
+  it('slides pages through the shared SlideRouterView', () => {
+    expect(APP_VUE).toContain('<SlideRouterView v-else />')
+    expect(SLIDE_VIEW).toContain('<div class="route-stage">')
+    expect(SLIDE_VIEW).toContain('<RouterView v-if="active" v-slot="{ Component }">')
+    expect(SLIDE_VIEW).toContain('const slideName = usePageSlide()')
+    expect(SLIDE_VIEW).not.toMatch(/transition:\s*all/)
+    expect(SLIDE_VIEW).toMatch(/transform 220ms var\(--ease-out\)/)
   })
 
-  it('slides nested RouterView shells with the same stage pattern', () => {
+  it('slides nested RouterView shells through SlideRouterView with a fallback', () => {
     for (const { file, source } of NESTED_SHELLS) {
-      expect(source, file).toContain('<div class="route-stage">')
-      expect(source, file).toContain('<Transition :name="slideName">')
-      expect(source, file).toContain('<component :is="Component" />')
-      expect(source, file).toContain('usePageSlide()')
+      expect(source, file).toContain('<SlideRouterView :active=')
+      expect(source, file).toContain('<template #fallback>')
     }
   })
 
   it('out-ranks page-root utility classes with two-class slide selectors', () => {
-    expect(APP_VUE.match(/^\.page-slide-/m)).toBeNull()
-    expect(APP_VUE).toContain('.route-stage .page-slide-forward-leave-active')
+    expect(SLIDE_VIEW.match(/^\.page-slide-/m)).toBeNull()
+    expect(SLIDE_VIEW).toContain('.route-stage .page-slide-forward-leave-active')
   })
 
   it('drops the slide transform under reduced motion', () => {
-    const reduced = APP_VUE.slice(APP_VUE.indexOf('@media (prefers-reduced-motion: reduce)'))
+    const reduced = SLIDE_VIEW.slice(SLIDE_VIEW.indexOf('@media (prefers-reduced-motion: reduce)'))
     expect(reduced).toContain('transform: none')
     expect(reduced).toContain('opacity: 0')
   })
