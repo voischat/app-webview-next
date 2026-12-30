@@ -119,14 +119,58 @@ const FIT_AVOID_MARGIN = 12
 let appliedMapStyle: string | null = null
 let themeObserver: MutationObserver | null = null
 let pendingFlowMarkers: AMapMarker[] = []
+let pendingFlowOverlays: AMapOverlay[] = []
 let pendingFlowFrame: number | null = null
 let pendingFlowFrom: AMapPoint | null = null
 let pendingFlowTo: AMapPoint | null = null
 let pendingFlowStartedAt = 0
 
+const CONNECTOR_GRAY = '#6b6b6c'
+const CONNECTOR_WHITE = '#ffffff'
+const CONNECTOR_STYLE_STORAGE_KEY = 'fence-conn-style'
+const CONNECTOR_STYLE_IDS = [
+  'flow-chevrons',
+  'roll-arrows',
+  'texture-arrows',
+  'static-dash',
+] as const
+type ConnectorStyle = (typeof CONNECTOR_STYLE_IDS)[number]
+const DEFAULT_CONNECTOR_STYLE: ConnectorStyle = 'roll-arrows'
+const CONNECTOR_LABELS = {
+  'flow-chevrons': '流动',
+  'roll-arrows': '滚动',
+  'texture-arrows': '纹理',
+  'static-dash': '静态',
+} satisfies Record<ConnectorStyle, string>
+const CONNECTOR_OPTIONS: { id: ConnectorStyle; label: string }[] = CONNECTOR_STYLE_IDS.map(
+  (id) => ({ id, label: CONNECTOR_LABELS[id] }),
+)
+
+function readConnectorStyle(): ConnectorStyle {
+  try {
+    const stored = window.localStorage.getItem(CONNECTOR_STYLE_STORAGE_KEY)
+    if (stored != null && stored in CONNECTOR_LABELS) return stored
+  } catch {
+    return DEFAULT_CONNECTOR_STYLE
+  }
+  return DEFAULT_CONNECTOR_STYLE
+}
+
+function persistConnectorStyle(style: ConnectorStyle): void {
+  try {
+    window.localStorage.setItem(CONNECTOR_STYLE_STORAGE_KEY, style)
+  } catch {
+    return
+  }
+}
+
 const editorMode = computed(() => props.editing)
 
 const fenceEditor = inject(FENCE_EDITOR_KEY, null)
+
+const connectorStyle = shallowRef<ConnectorStyle>(readConnectorStyle())
+const connectorSwitcher = useTemplateRef<HTMLDivElement>('connectorSwitcher')
+const pendingFlowActive = computed(() => props.fence != null && props.fenceFrom != null)
 
 function syncPickerSurface(): void {
   container.value?.classList.toggle('map-picker-surface', editorMode.value)
@@ -263,7 +307,9 @@ function isTouchGhost(): boolean {
 
 function onTouchStart(event: TouchEvent): void {
   markTouch()
-  if (isRadiusHandleTarget(event) || isNameEditorTarget(event)) return
+  if (isRadiusHandleTarget(event) || isNameEditorTarget(event) || isSwitcherTarget(event)) {
+    return
+  }
   const touch = event.changedTouches[0] ?? event.touches[0]
   if (!touch || event.touches.length > 1) {
     cancelPress()
@@ -289,7 +335,9 @@ function onTouchCancel(): void {
 }
 
 function onMouseDown(event: MouseEvent): void {
-  if (isRadiusHandleTarget(event) || isNameEditorTarget(event)) return
+  if (isRadiusHandleTarget(event) || isNameEditorTarget(event) || isSwitcherTarget(event)) {
+    return
+  }
   if (isTouchGhost() || event.button !== 0) return
   startPress(event.clientX, event.clientY)
 }
@@ -480,6 +528,12 @@ function isNameEditorTarget(event: Event): boolean {
   return target instanceof Element && nameChipRoot != null && nameChipRoot.contains(target)
 }
 
+function isSwitcherTarget(event: Event): boolean {
+  const target = event.target
+  const root = connectorSwitcher.value
+  return target instanceof Element && root != null && root.contains(target)
+}
+
 const METERS_PER_DEGREE_LAT = 111_320
 const RADIUS_HANDLE_SIZE = 20
 const RADIUS_OVERLAY_MIN_PX = 48
@@ -488,6 +542,9 @@ const PENDING_FLOW_SPACING_PX = 16
 const PENDING_FLOW_MAX_MARKERS = 32
 const PENDING_FLOW_MIN_PX = 24
 const PENDING_CHEVRON_SIZE = 9
+const PENDING_ROLL_SIZE = 10
+const CONNECTOR_WEIGHT = 6
+const CONNECTOR_DIR_WEIGHT = 4
 
 function circleEdgePoint(center: AMapPoint, meters: number): AMapPoint {
   const bearing = (135 * Math.PI) / 180
@@ -605,7 +662,7 @@ function stopHandleCapture(event: Event): void {
     beginRadiusDrag()
     return
   }
-  if (isNameEditorTarget(event)) event.stopPropagation()
+  if (isNameEditorTarget(event) || isSwitcherTarget(event)) event.stopPropagation()
   if (radiusDrag && multiTouch(event)) cancelRadiusDrag()
 }
 
@@ -961,16 +1018,25 @@ function bearingDeg(from: AMapPoint, to: AMapPoint): number {
   return (Math.atan2(dLng, dLat) * 180) / Math.PI
 }
 
-const PENDING_CHEVRON_SVG =
-  '<svg viewBox="0 0 100 100" width="9" height="9" fill="none" aria-hidden="true">' +
-  '<path d="M30 20 L72 50 L30 80" stroke="#6b6b6c" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+function pendingChevronSvg(color: string, size: number): string {
+  return (
+    '<svg viewBox="0 0 100 100" width="' +
+    size +
+    '" height="' +
+    size +
+    '" fill="none" aria-hidden="true">' +
+    '<path d="M30 20 L72 50 L30 80" stroke="' +
+    color +
+    '" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  )
+}
 
-function pendingChevronContent(bearing: number): HTMLElement {
+function pendingChevronContent(bearing: number, color: string, size: number): HTMLElement {
   const root = document.createElement('div')
   root.style.cssText =
-    `width:${PENDING_CHEVRON_SIZE}px;height:${PENDING_CHEVRON_SIZE}px;` +
+    `width:${size}px;height:${size}px;` +
     `transform:rotate(${(bearing - 90).toFixed(1)}deg);pointer-events:none`
-  root.innerHTML = PENDING_CHEVRON_SVG
+  root.innerHTML = pendingChevronSvg(color, size)
   return root
 }
 
@@ -1000,19 +1066,49 @@ function movePendingFlow(now: number): void {
   pendingFlowFrame = window.requestAnimationFrame(movePendingFlow)
 }
 
-function startPendingFlow(nextOverlays: AMapOverlay[], from: AMapPoint, to: AMapPoint): void {
+function pendingConnectorLine(
+  amapValue: AMapApi,
+  path: [number, number][],
+  overrides: {
+    color: string
+    weight: number
+    opacity: number
+    dashed?: boolean
+    showDir?: boolean
+  },
+): AMapPolyline {
+  const options: ConstructorParameters<AMapApi['Polyline']>[0] = {
+    path,
+    strokeColor: overrides.color,
+    strokeWeight: overrides.weight,
+    strokeOpacity: overrides.opacity,
+    lineJoin: 'round',
+    lineCap: 'round',
+  }
+  if (overrides.dashed) {
+    options.strokeStyle = 'dashed'
+    options.strokeDasharray = [6, 6]
+  }
+  if (overrides.showDir) options.showDir = true
+  return new amapValue.Polyline(options)
+}
+
+function startPendingFlowMarkers(
+  nextOverlays: AMapOverlay[],
+  from: AMapPoint,
+  to: AMapPoint,
+): void {
   const amapValue = amap.value
-  if (!amapValue || (from.lng === to.lng && from.lat === to.lat)) return
-  stopPendingFlow()
-  pendingFlowFrom = from
-  pendingFlowTo = to
-  pendingFlowStartedAt = performance.now()
+  if (!amapValue) return
   const length = pendingSegmentLength(from, to)
   const count =
     length < PENDING_FLOW_MIN_PX
       ? 1
       : Math.min(PENDING_FLOW_MAX_MARKERS, Math.ceil(length / PENDING_FLOW_SPACING_PX))
   const bearing = bearingDeg(from, to)
+  const rolling = connectorStyle.value === 'roll-arrows'
+  const size = rolling ? PENDING_ROLL_SIZE : PENDING_CHEVRON_SIZE
+  const color = rolling ? CONNECTOR_WHITE : CONNECTOR_GRAY
   for (let index = 0; index < count; index++) {
     const fraction = index / count
     const marker = new amapValue.Marker({
@@ -1020,8 +1116,8 @@ function startPendingFlow(nextOverlays: AMapOverlay[], from: AMapPoint, to: AMap
         from.lng + (to.lng - from.lng) * fraction,
         from.lat + (to.lat - from.lat) * fraction,
       ],
-      content: pendingChevronContent(bearing),
-      offset: [-PENDING_CHEVRON_SIZE / 2, -PENDING_CHEVRON_SIZE / 2],
+      content: pendingChevronContent(bearing, color, size),
+      offset: [-size / 2, -size / 2],
       bubble: false,
       zIndex: 131,
     })
@@ -1031,14 +1127,86 @@ function startPendingFlow(nextOverlays: AMapOverlay[], from: AMapPoint, to: AMap
   pendingFlowFrame = window.requestAnimationFrame(movePendingFlow)
 }
 
+function buildPendingConnector(nextOverlays: AMapOverlay[], from: AMapPoint, to: AMapPoint): void {
+  const amapValue = amap.value
+  if (!amapValue || (from.lng === to.lng && from.lat === to.lat)) return
+  pendingFlowFrom = from
+  pendingFlowTo = to
+  pendingFlowStartedAt = performance.now()
+  const path = [pointValue(from), pointValue(to)]
+  const style = connectorStyle.value
+  if (style === 'static-dash') {
+    pendingFlowOverlays.push(
+      pendingConnectorLine(amapValue, path, {
+        color: CONNECTOR_GRAY,
+        weight: 2,
+        opacity: 1,
+        dashed: true,
+      }),
+    )
+  } else if (style === 'texture-arrows') {
+    pendingFlowOverlays.push(
+      pendingConnectorLine(amapValue, path, {
+        color: CONNECTOR_GRAY,
+        weight: CONNECTOR_WEIGHT,
+        opacity: 0.85,
+      }),
+      pendingConnectorLine(amapValue, path, {
+        color: CONNECTOR_WHITE,
+        weight: CONNECTOR_DIR_WEIGHT,
+        opacity: 1,
+        showDir: true,
+      }),
+    )
+  } else if (style === 'roll-arrows') {
+    pendingFlowOverlays.push(
+      pendingConnectorLine(amapValue, path, {
+        color: CONNECTOR_GRAY,
+        weight: CONNECTOR_WEIGHT,
+        opacity: 0.85,
+      }),
+    )
+  }
+  if (style === 'flow-chevrons' || style === 'roll-arrows') {
+    startPendingFlowMarkers(nextOverlays, from, to)
+  }
+  if (pendingFlowOverlays.length > 0) nextOverlays.push(...pendingFlowOverlays)
+}
+
 function stopPendingFlow(): void {
   if (pendingFlowFrame != null) {
     window.cancelAnimationFrame(pendingFlowFrame)
     pendingFlowFrame = null
   }
   pendingFlowMarkers = []
+  pendingFlowOverlays = []
   pendingFlowFrom = null
   pendingFlowTo = null
+}
+
+function removePendingConnector(): void {
+  const members: AMapOverlay[] = [...pendingFlowOverlays, ...pendingFlowMarkers]
+  if (map.value && members.length > 0) map.value.remove(members)
+  if (members.length > 0) {
+    overlays.value = overlays.value.filter((overlay) => !members.includes(overlay))
+  }
+  stopPendingFlow()
+}
+
+function setConnectorStyle(style: ConnectorStyle): void {
+  if (style === connectorStyle.value) return
+  connectorStyle.value = style
+  persistConnectorStyle(style)
+  const from = pendingFlowFrom
+  const to = pendingFlowTo
+  if (!from || !to) return
+  removePendingConnector()
+  const nextOverlays: AMapOverlay[] = []
+  buildPendingConnector(nextOverlays, from, to)
+  if (nextOverlays.length > 0) {
+    overlays.value = [...overlays.value, ...nextOverlays]
+    map.value?.add(nextOverlays)
+  }
 }
 
 function drawOverlays(): void {
@@ -1061,7 +1229,7 @@ function drawOverlays(): void {
   const nextOverlays: AMapOverlay[] = []
   syncDeviceMarker()
   if (props.fenceFrom) {
-    if (props.fence) startPendingFlow(nextOverlays, props.fenceFrom, props.fence)
+    if (props.fence) buildPendingConnector(nextOverlays, props.fenceFrom, props.fence)
     const oldPin = new amap.value.Marker({
       position: pointValue(props.fenceFrom),
       content: `<img src="${devicePinUrl}" alt="" style="width:36px;height:36px;opacity:0.55">`,
@@ -1448,6 +1616,24 @@ onUnmounted(() => {
         @click="zoomOut"
       >
         <span class="i-ph-minus-bold text-xl" aria-hidden="true" />
+      </button>
+    </div>
+
+    <div
+      v-if="pendingFlowActive"
+      ref="connectorSwitcher"
+      class="fence-conn-switcher absolute top-3 right-20 z-20 flex rounded-full bg-surface-elevated shadow-lg"
+    >
+      <button
+        v-for="option in CONNECTOR_OPTIONS"
+        :key="option.id"
+        type="button"
+        class="press-tint h-8 flex-none whitespace-nowrap rounded-full px-3 text-2nd-body font-medium"
+        :class="option.id === connectorStyle ? 'chip-selected' : 'chip-unselected'"
+        :aria-pressed="option.id === connectorStyle"
+        @click="setConnectorStyle(option.id)"
+      >
+        {{ option.label }}
       </button>
     </div>
 

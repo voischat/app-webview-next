@@ -147,6 +147,7 @@ interface AMapLineOptions {
   lineCap: 'round'
   strokeStyle?: 'solid' | 'dashed'
   strokeDasharray?: number[]
+  showDir?: boolean
 }
 
 interface AMapMassOptions {
