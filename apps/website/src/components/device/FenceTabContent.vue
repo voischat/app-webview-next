@@ -55,6 +55,7 @@ watch(
       :aria-label="t('device.fenceRadius')"
       :min-label="t('device.fenceRadiusValue', { n: MIN_RADIUS })"
       :max-label="t('device.fenceRadiusValue', { n: MAX_RADIUS })"
+      :value-label="t('device.fenceRadiusValue', { n: editor.radius.value })"
     />
 
     <FormFieldError
