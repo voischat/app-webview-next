@@ -21,6 +21,7 @@ import {
   type AMapMassMarks,
   type AMapOverlay,
   type AMapPoint,
+  type AMapPolyline,
 } from '~/composables/useAMap'
 import ringUrl from '~/assets/map/icon_user_share_location_circle.png'
 import devicePinUrl from '~/assets/map/ic_location_marker.png'
@@ -88,11 +89,14 @@ let deviceMarker: AMapMarker | null = null
 let deviceMarkerAvatar: string | null | undefined
 let deviceMarkerName: string | undefined
 let lastSelectedPointIndex: number | null = null
-let radiusLine: AMapOverlay | null = null
+let radiusLine: AMapPolyline | null = null
+let radiusEdgeTick: AMapMarker | null = null
 let radiusHandle: AMapMarker | null = null
 let radiusHandleRoot: HTMLElement | null = null
 let radiusLabel: AMapMarker | null = null
+let radiusOverlaysSeed: { lng: number; lat: number; name: string } | null = null
 let radiusDrag = false
+let fenceCircleOverlay: AMapCircle | null = null
 let fenceCenterMarker: AMapMarker | null = null
 let nameChipRoot: HTMLElement | null = null
 let nameInput: HTMLInputElement | null = null
@@ -502,15 +506,10 @@ function isRadiusHandleTarget(event: Event): boolean {
   return target instanceof Element && radiusHandleRoot != null && radiusHandleRoot.contains(target)
 }
 
-function stopHandleCapture(event: Event): void {
-  if (isRadiusHandleTarget(event)) {
-    event.stopPropagation()
-    if (event.cancelable) event.preventDefault()
-    if (event instanceof MouseEvent && event.button !== 0) return
-    beginRadiusDrag()
-    return
-  }
-  if (isNameEditorTarget(event)) event.stopPropagation()
+function multiTouch(event: Event): boolean {
+  // SAFETY: touch events and the synthetic test events carry a touches list; mouse events leave it undefined and skip the check.
+  const touches = (event as TouchEvent).touches
+  return touches != null && touches.length > 1
 }
 
 function beginRadiusDrag(): void {
@@ -523,25 +522,58 @@ function beginRadiusDrag(): void {
   window.addEventListener('mouseup', endRadiusDrag)
 }
 
-function endRadiusDrag(): void {
-  if (!radiusDrag) return
+function unbindRadiusDrag(): void {
   radiusDrag = false
   window.removeEventListener('touchmove', onRadiusDragTouchMove)
   window.removeEventListener('touchend', onRadiusDragTouchEnd)
   window.removeEventListener('touchcancel', onRadiusDragTouchEnd)
   window.removeEventListener('mousemove', onRadiusDragMouseMove)
   window.removeEventListener('mouseup', endRadiusDrag)
+}
+
+function endRadiusDrag(): void {
+  if (!radiusDrag) return
+  unbindRadiusDrag()
   const focus = props.focus
   if (editorMode.value && focus) applyFocus(focus)
 }
 
+function cancelRadiusDrag(): void {
+  if (!radiusDrag) return
+  unbindRadiusDrag()
+}
+
+function stopHandleCapture(event: Event): void {
+  if (isRadiusHandleTarget(event)) {
+    event.stopPropagation()
+    if (event.cancelable) event.preventDefault()
+    if (event instanceof MouseEvent && event.button !== 0) return
+    if (multiTouch(event)) {
+      cancelRadiusDrag()
+      return
+    }
+    beginRadiusDrag()
+    return
+  }
+  if (isNameEditorTarget(event)) event.stopPropagation()
+  if (radiusDrag && multiTouch(event)) cancelRadiusDrag()
+}
+
 function onRadiusDragTouchMove(event: TouchEvent): void {
+  if (event.touches.length > 1) {
+    cancelRadiusDrag()
+    return
+  }
   if (event.cancelable) event.preventDefault()
   const touch = event.changedTouches[0] ?? event.touches[0]
   if (touch) moveRadiusHandle(touch.clientX, touch.clientY)
 }
 
 function onRadiusDragTouchEnd(event: TouchEvent): void {
+  if (event.touches.length > 1) {
+    cancelRadiusDrag()
+    return
+  }
   if (event.cancelable) event.preventDefault()
   endRadiusDrag()
 }
@@ -692,9 +724,12 @@ function removeOverlays(): void {
   selectedTrackMarkerIndex = null
   sharedPointOverlays = []
   radiusLine = null
+  radiusEdgeTick = null
   radiusHandle = null
   radiusHandleRoot = null
   radiusLabel = null
+  radiusOverlaysSeed = null
+  fenceCircleOverlay = null
   fenceCenterMarker = null
   nameChipRoot = null
   nameInput = null
@@ -765,9 +800,91 @@ function maybeRefitForMe(): void {
 
 let centeredPoint: AMapPoint | null = null
 
+function radiusSeedStale(fence: DeviceFence): boolean {
+  const seed = radiusOverlaysSeed
+  return (
+    seed == null ||
+    seed.lng !== fence.lng ||
+    seed.lat !== fence.lat ||
+    seed.name !== fence.name ||
+    radiusLine == null ||
+    radiusEdgeTick == null ||
+    radiusHandle == null ||
+    radiusLabel == null
+  )
+}
+
+function updateRadiusOverlays(fence: DeviceFence): void {
+  const center: AMapPoint = { lng: fence.lng, lat: fence.lat }
+  const edge = circleEastEdgePoint(center, fence.radius)
+  radiusLine?.setPath([pointValue(center), pointValue(edge)])
+  radiusEdgeTick?.setPosition(pointValue(edge))
+  radiusHandle?.setPosition(pointValue(edge))
+  radiusLabel?.setPosition(pointValue(circleEastEdgePoint(center, fence.radius / 2)))
+  radiusLabel?.setContent(radiusLabelContent(fence.radius))
+  fenceCircleOverlay?.setRadius(fence.radius)
+}
+
+function createRadiusOverlays(nextOverlays: AMapOverlay[], fence: DeviceFence): void {
+  const amapValue = amap.value
+  if (!amapValue) return
+  const center: AMapPoint = { lng: fence.lng, lat: fence.lat }
+  const edge = circleEastEdgePoint(center, fence.radius)
+  radiusOverlaysSeed = { lng: center.lng, lat: center.lat, name: fence.name }
+  radiusLine = new amapValue.Polyline({
+    path: [pointValue(center), pointValue(edge)],
+    strokeColor: '#6b6b6c',
+    strokeWeight: 2,
+    strokeOpacity: 1,
+    lineJoin: 'round',
+    lineCap: 'round',
+    strokeStyle: 'dashed',
+    strokeDasharray: [6, 6],
+  })
+  nextOverlays.push(radiusLine)
+  const centreTick = new amapValue.Marker({
+    position: pointValue(center),
+    content: radiusTickContent(),
+    offset: [-1, -7],
+    bubble: true,
+    zIndex: 128,
+  })
+  nextOverlays.push(centreTick)
+  radiusEdgeTick = new amapValue.Marker({
+    position: pointValue(edge),
+    content: radiusTickContent(26),
+    offset: [-1, -13],
+    bubble: true,
+    zIndex: 128,
+  })
+  nextOverlays.push(radiusEdgeTick)
+  radiusHandle = new amapValue.Marker({
+    position: pointValue(edge),
+    title: t('device.fenceRadius'),
+    content: radiusHandleContent(),
+    offset: [-RADIUS_HANDLE_SIZE / 2, -RADIUS_HANDLE_SIZE / 2],
+    bubble: true,
+    zIndex: 130,
+  })
+  nextOverlays.push(radiusHandle)
+  radiusLabel = new amapValue.Marker({
+    position: pointValue(circleEastEdgePoint(center, fence.radius / 2)),
+    content: radiusLabelContent(fence.radius),
+    offset: [0, 0],
+    bubble: true,
+    zIndex: 129,
+  })
+  nextOverlays.push(radiusLabel)
+}
+
 function drawOverlays(): void {
   if (!map.value || !amap.value) return
   if (nameInputOpen) commitNameInput()
+  const fence = props.fence
+  if (editorMode.value && fence && !radiusSeedStale(fence)) {
+    updateRadiusOverlays(fence)
+    return
+  }
   removeOverlays()
   const center = props.center
   if (!centeredPoint || centeredPoint.lng !== center.lng || centeredPoint.lat !== center.lat) {
@@ -826,6 +943,7 @@ function drawOverlays(): void {
       fillOpacity: 0.08,
       bubble: editorMode.value,
     })
+    fenceCircleOverlay = fenceCircle
     nextOverlays.push(fenceCircle)
     if (!editorMode.value) onOverlayTap(fenceCircle, () => emit('fence-click'))
     const label = props.fence.name.trim()
@@ -847,51 +965,7 @@ function drawOverlays(): void {
     fenceCircleForFit = fenceCircle
   }
   if (editorMode.value && props.fence) {
-    const edge = circleEastEdgePoint(props.fence, props.fence.radius)
-    radiusLine = new amap.value.Polyline({
-      path: [pointValue(props.fence), pointValue(edge)],
-      strokeColor: '#6b6b6c',
-      strokeWeight: 2,
-      strokeOpacity: 1,
-      lineJoin: 'round',
-      lineCap: 'round',
-      strokeStyle: 'dashed',
-      strokeDasharray: [6, 6],
-    })
-    nextOverlays.push(radiusLine)
-    const centreTick = new amap.value.Marker({
-      position: pointValue(props.fence),
-      content: radiusTickContent(),
-      offset: [-1, -7],
-      bubble: true,
-      zIndex: 128,
-    })
-    nextOverlays.push(centreTick)
-    const edgeTick = new amap.value.Marker({
-      position: pointValue(edge),
-      content: radiusTickContent(26),
-      offset: [-1, -13],
-      bubble: true,
-      zIndex: 128,
-    })
-    nextOverlays.push(edgeTick)
-    radiusHandle = new amap.value.Marker({
-      position: pointValue(edge),
-      title: t('device.fenceRadius'),
-      content: radiusHandleContent(),
-      offset: [-RADIUS_HANDLE_SIZE / 2, -RADIUS_HANDLE_SIZE / 2],
-      bubble: true,
-      zIndex: 130,
-    })
-    nextOverlays.push(radiusHandle)
-    radiusLabel = new amap.value.Marker({
-      position: pointValue(circleEastEdgePoint(props.fence, props.fence.radius / 2)),
-      content: radiusLabelContent(props.fence.radius),
-      offset: [0, 0],
-      bubble: true,
-      zIndex: 129,
-    })
-    nextOverlays.push(radiusLabel)
+    createRadiusOverlays(nextOverlays, props.fence)
   }
   if (props.points) {
     const selected = props.selectedPointIndex ?? null

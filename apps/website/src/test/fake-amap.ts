@@ -14,6 +14,7 @@ import type {
   AMapOverlay,
   AMapPixel,
   AMapPoint,
+  AMapPolyline,
   AMapSize,
 } from '~/composables/useAMap'
 
@@ -32,7 +33,13 @@ export interface MarkerCall {
 
 interface CircleCall {
   options: ConstructorParameters<AMapApi['Circle']>[0]
+  setRadius: number[]
   clickHandlers: ((event?: AMapClickEvent) => void)[]
+}
+
+export interface PolylineCall {
+  setPath: [number, number][][]
+  polylineRef: AMapPolyline
 }
 
 interface MassMarksCall {
@@ -49,6 +56,7 @@ export interface FakeAmapCalls {
   markers: MarkerCall[]
   massMarks: MassMarksCall[]
   circleCalls: CircleCall[]
+  polylineCalls: PolylineCall[]
   fits: AMapOverlay[][]
   fitAvoids: number[][]
   fitImmediate: boolean[]
@@ -191,6 +199,7 @@ class FakeMarker implements AMapMarker {
   }
   setContent(content: string | HTMLElement): void {
     this.call.contents.push(content)
+    this.call.content = content
   }
   setOptions(options: { zIndex?: number }): void {
     if (options.zIndex !== undefined) this.call.zIndexes.push(options.zIndex)
@@ -206,7 +215,7 @@ class FakeMarker implements AMapMarker {
 class FakeCircle implements AMapCircle {
   call: CircleCall
   constructor(options: ConstructorParameters<AMapApi['Circle']>[0]) {
-    this.call = { options, clickHandlers: [] }
+    this.call = { options, setRadius: [], clickHandlers: [] }
     if (activeCalls) {
       activeCalls.circles += 1
       activeCalls.circleCalls.push(this.call)
@@ -215,12 +224,23 @@ class FakeCircle implements AMapCircle {
   on(_event: 'click', handler: (event?: AMapClickEvent) => void): void {
     this.call.clickHandlers.push(handler)
   }
+  setRadius(radius: number): void {
+    this.call.setRadius.push(radius)
+  }
   setMap(_map: AMapMap | null): void {}
 }
 
-class FakePolyline implements AMapOverlay {
+class FakePolyline implements AMapPolyline {
+  call: PolylineCall
   constructor(_options: ConstructorParameters<AMapApi['Polyline']>[0]) {
-    if (activeCalls) activeCalls.polylines += 1
+    this.call = { setPath: [], polylineRef: this }
+    if (activeCalls) {
+      activeCalls.polylines += 1
+      activeCalls.polylineCalls.push(this.call)
+    }
+  }
+  setPath(path: [number, number][]): void {
+    this.call.setPath.push(path)
   }
   setMap(_map: AMapMap | null): void {}
 }
@@ -296,6 +316,7 @@ export function createFakeAmap(webgl = true, geocoder: FakeGeocoderResponse[] | 
     fitImmediate: [],
     circles: 0,
     polylines: 0,
+    polylineCalls: [],
     setCenters: [],
     zoomCenters: [],
     bounds: [],
