@@ -144,6 +144,7 @@ afterEach(() => {
   loadAMapMock.mockReset()
   for (const mock of Object.values(editorApiMocks)) mock.mockReset()
   vi.restoreAllMocks()
+  window.localStorage.removeItem('fence-conn-style')
   globalThis.requestAnimationFrame = originalRequestAnimationFrame
   globalThis.cancelAnimationFrame = originalCancelAnimationFrame
 })
@@ -3063,16 +3064,41 @@ describe('MapCanvas fence name editing', () => {
   })
 })
 
-describe('MapCanvas pending chevron flow', () => {
+describe('MapCanvas pending connector styles', () => {
   const OLD = { lng: 116.39, lat: 39.9, radius: 500 }
   const NEW = { id: 7, name: 'Home', lng: 116.5, lat: 39.9, radius: 300 }
 
-  function chevronCalls(calls: FakeAmapCalls): MarkerCall[] {
+  function setStoredStyle(style: string | null): void {
+    if (style == null) window.localStorage.removeItem('fence-conn-style')
+    else window.localStorage.setItem('fence-conn-style', style)
+  }
+
+  function flowMarkerCalls(calls: FakeAmapCalls, stroke: string): MarkerCall[] {
     return calls.markers.filter(
       (marker) =>
         marker.content instanceof HTMLElement &&
-        marker.content.querySelector('svg path')?.getAttribute('stroke') === '#6b6b6c',
+        marker.content.querySelector('svg path')?.getAttribute('stroke') === stroke,
     )
+  }
+
+  function connectorLineCalls(
+    calls: FakeAmapCalls,
+    target: { lng: number; lat: number },
+  ): PolylineCall[] {
+    return calls.polylineCalls.filter(
+      (call) =>
+        call.options.path?.[1]?.[0] === target.lng && call.options.path?.[1]?.[1] === target.lat,
+    )
+  }
+
+  function switcherButtons(): HTMLButtonElement[] {
+    return [...active!.host.querySelectorAll<HTMLButtonElement>('.fence-conn-switcher button')]
+  }
+
+  function clickConnectorOption(label: string): void {
+    const button = switcherButtons().find((item) => item.textContent?.trim() === label)
+    if (!button) throw new Error(`connector option ${label} is missing`)
+    button.click()
   }
 
   function expectPoint(actual: [number, number] | undefined, lng: number, lat: number): void {
@@ -3080,128 +3106,380 @@ describe('MapCanvas pending chevron flow', () => {
     expect(actual?.[1]).toBeCloseTo(lat, 10)
   }
 
-  it('lays chevron markers along the old-to-new segment pointing at the bearing', async () => {
+  describe('flow-chevrons', () => {
+    beforeEach(() => {
+      setStoredStyle('flow-chevrons')
+    })
+
+    it('lays gray chevron markers along the old-to-new segment pointing at the bearing', async () => {
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+
+      const chevrons = flowMarkerCalls(fake.calls, '#6b6b6c')
+      expect(chevrons).toHaveLength(7)
+      for (const [index, chevron] of chevrons.entries()) {
+        expect(chevron.bubble).toBe(false)
+        expect(chevron.zIndex).toBe(131)
+        expect(markerElement(chevron).style.transform).toBe('rotate(0deg)')
+        expect(markerElement(chevron).style.width).toBe('9px')
+        expectPoint(chevron.position, OLD.lng + (NEW.lng - OLD.lng) * (index / 7), OLD.lat)
+      }
+    })
+
+    it('advances the chevrons toward the new centre across rAF frames', async () => {
+      const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(0)
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+      await nextTick()
+      nowSpy.mockRestore()
+
+      const chevrons = flowMarkerCalls(fake.calls, '#6b6b6c')
+      flowFrames.get(1)?.(150)
+      flowFrames.get(2)?.(225)
+
+      expectPoint(chevrons[0]?.setPosition[0], OLD.lng + (NEW.lng - OLD.lng) * (0.5 / 7), OLD.lat)
+      expectPoint(chevrons[3]?.setPosition[0], OLD.lng + (NEW.lng - OLD.lng) * 0.5, OLD.lat)
+      expectPoint(chevrons[3]?.setPosition[1], OLD.lng + (NEW.lng - OLD.lng) * (3.75 / 7), OLD.lat)
+      expect(chevrons[3]?.setPosition[1]?.[0]).toBeGreaterThan(
+        chevrons[3]?.setPosition[0]?.[0] ?? 0,
+      )
+      expect(chevrons[3]?.setPosition).toHaveLength(2)
+    })
+
+    it('caps the chevron count on a very long segment', async () => {
+      const far = { id: 7, name: 'Home', lng: 116.99, lat: 39.9, radius: 300 }
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: far, fenceFrom: OLD, editing: true })
+      await flush()
+
+      expect(flowMarkerCalls(fake.calls, '#6b6b6c')).toHaveLength(32)
+    })
+
+    it('renders and flows a single chevron for a very short segment', async () => {
+      const near = { id: 7, name: 'Home', lng: 116.4, lat: 39.91, radius: 300 }
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(0)
+      mountMapCanvas({ fence: near, fenceFrom: OLD, editing: true })
+      await flush()
+      await nextTick()
+      nowSpy.mockRestore()
+
+      const chevrons = flowMarkerCalls(fake.calls, '#6b6b6c')
+      expect(chevrons).toHaveLength(1)
+      expectPoint(chevrons[0]?.position, OLD.lng, OLD.lat)
+      expect(flowFrames.size).toBe(1)
+
+      flowFrames.get(1)?.(150)
+      expectPoint(
+        chevrons[0]?.setPosition[0],
+        OLD.lng + (near.lng - OLD.lng) * 0.5,
+        OLD.lat + (near.lat - OLD.lat) * 0.5,
+      )
+    })
+
+    it('recreates the chevrons for a new pick without a second animation loop', async () => {
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      const { fence } = mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+      const first = flowMarkerCalls(fake.calls, '#6b6b6c')
+      expect(first).toHaveLength(7)
+
+      fence.value = { id: 7, name: 'Home', lng: 116.42, lat: 39.92, radius: 300 }
+      await flush()
+      await nextTick()
+
+      expect(flowMarkerCalls(fake.calls, '#6b6b6c')).toHaveLength(10)
+      const removed = fake.calls.removes.flat()
+      for (const chevron of first) expect(removed).toContain(chevron.markerRef)
+      expect(flowFrames.size).toBe(1)
+    })
+  })
+
+  describe('roll-arrows', () => {
+    it('is the default style with a gray underlay and white rolling markers', async () => {
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+
+      const underlays = connectorLineCalls(fake.calls, NEW)
+      expect(underlays).toHaveLength(1)
+      expect(underlays[0]?.options.strokeColor).toBe('#6b6b6c')
+      expect(underlays[0]?.options.strokeWeight).toBe(6)
+      expect(underlays[0]?.options.strokeOpacity).toBe(0.85)
+      expect(underlays[0]?.options.strokeStyle).toBeUndefined()
+
+      const rollers = flowMarkerCalls(fake.calls, '#ffffff')
+      expect(rollers).toHaveLength(7)
+      for (const [index, roller] of rollers.entries()) {
+        expect(roller.bubble).toBe(false)
+        expect(roller.zIndex).toBe(131)
+        expect(markerElement(roller).style.width).toBe('10px')
+        expect(markerElement(roller).style.transform).toBe('rotate(0deg)')
+        expectPoint(roller.position, OLD.lng + (NEW.lng - OLD.lng) * (index / 7), OLD.lat)
+      }
+      expect(flowMarkerCalls(fake.calls, '#6b6b6c')).toHaveLength(0)
+    })
+
+    it('rolls the white markers toward the new centre across rAF frames', async () => {
+      const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(0)
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+      await nextTick()
+      nowSpy.mockRestore()
+
+      const rollers = flowMarkerCalls(fake.calls, '#ffffff')
+      flowFrames.get(1)?.(150)
+
+      expectPoint(rollers[0]?.setPosition[0], OLD.lng + (NEW.lng - OLD.lng) * (0.5 / 7), OLD.lat)
+      expectPoint(rollers[6]?.setPosition[0], OLD.lng + (NEW.lng - OLD.lng) * (6.5 / 7), OLD.lat)
+    })
+  })
+
+  describe('texture-arrows', () => {
+    it('builds the gray underlay and the white showDir line with zero per-frame work', async () => {
+      setStoredStyle('texture-arrows')
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+
+      const lines = connectorLineCalls(fake.calls, NEW)
+      expect(lines).toHaveLength(2)
+      expect(lines[0]?.options.strokeColor).toBe('#6b6b6c')
+      expect(lines[0]?.options.strokeWeight).toBe(6)
+      expect(lines[0]?.options.showDir).toBeUndefined()
+      expect(lines[1]?.options.strokeColor).toBe('#ffffff')
+      expect(lines[1]?.options.strokeWeight).toBe(4)
+      expect(lines[1]?.options.showDir).toBe(true)
+      expect(flowMarkerCalls(fake.calls, '#ffffff')).toHaveLength(0)
+      expect(flowMarkerCalls(fake.calls, '#6b6b6c')).toHaveLength(0)
+      expect(flowFrames.size).toBe(0)
+    })
+  })
+
+  describe('static-dash', () => {
+    it('builds one dashed connector without markers or animation', async () => {
+      setStoredStyle('static-dash')
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+
+      const lines = connectorLineCalls(fake.calls, NEW)
+      expect(lines).toHaveLength(1)
+      expect(lines[0]?.options.strokeColor).toBe('#6b6b6c')
+      expect(lines[0]?.options.strokeWeight).toBe(2)
+      expect(lines[0]?.options.strokeStyle).toBe('dashed')
+      expect(lines[0]?.options.strokeDasharray).toEqual([6, 6])
+      expect(lines[0]?.options.path).toEqual([
+        [OLD.lng, OLD.lat],
+        [NEW.lng, NEW.lat],
+      ])
+      expect(flowMarkerCalls(fake.calls, '#ffffff')).toHaveLength(0)
+      expect(flowFrames.size).toBe(0)
+    })
+  })
+
+  describe('switching', () => {
+    it('tears down the old style members and builds the chosen style in place', async () => {
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+      const underlay = connectorLineCalls(fake.calls, NEW)[0]
+      const rollers = flowMarkerCalls(fake.calls, '#ffffff')
+      expect(underlay).toBeDefined()
+      expect(rollers).toHaveLength(7)
+
+      clickConnectorOption('纹理')
+      await nextTick()
+
+      const removed = fake.calls.removes.flat()
+      expect(removed).toContain(underlay?.polylineRef)
+      for (const roller of rollers) expect(removed).toContain(roller.markerRef)
+      const lines = connectorLineCalls(fake.calls, NEW)
+      expect(lines).toHaveLength(3)
+      expect(lines.at(-1)?.options.showDir).toBe(true)
+      expect(lines.at(-1)?.options.strokeColor).toBe('#ffffff')
+      expect(flowMarkerCalls(fake.calls, '#ffffff')).toHaveLength(7)
+      expect(
+        flowMarkerCalls(fake.calls, '#ffffff').every((m) => removed.includes(m.markerRef)),
+      ).toBe(true)
+      expect(flowFrames.size).toBe(0)
+    })
+
+    it('swaps styles twice leaving only the newest connector members', async () => {
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+      const rollUnderlay = connectorLineCalls(fake.calls, NEW)[0]?.polylineRef
+
+      clickConnectorOption('纹理')
+      await nextTick()
+      const textureLines = connectorLineCalls(fake.calls, NEW).slice(1)
+      expect(textureLines).toHaveLength(2)
+
+      clickConnectorOption('静态')
+      await nextTick()
+
+      const removed = fake.calls.removes.flat()
+      expect(removed).toContain(rollUnderlay)
+      for (const line of textureLines) expect(removed).toContain(line.polylineRef)
+      const lines = connectorLineCalls(fake.calls, NEW)
+      expect(lines).toHaveLength(4)
+      expect(lines.at(-1)?.options.strokeStyle).toBe('dashed')
+      expect(lines.at(-1)?.options.strokeWeight).toBe(2)
+      expect(flowFrames.size).toBe(0)
+      expect(
+        switcherButtons()
+          .find((b) => b.textContent?.trim() === '静态')
+          ?.getAttribute('aria-pressed'),
+      ).toBe('true')
+    })
+
+    it('persists the chosen style and restores it on the next mount', async () => {
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+
+      clickConnectorOption('纹理')
+      expect(window.localStorage.getItem('fence-conn-style')).toBe('texture-arrows')
+
+      active?.app.unmount()
+      active?.host.remove()
+      active = null
+
+      const second = createFakeAmap()
+      loadAMapMock.mockResolvedValue(second.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+
+      const lines = connectorLineCalls(second.calls, NEW)
+      expect(lines).toHaveLength(2)
+      expect(lines[1]?.options.showDir).toBe(true)
+      expect(flowFrames.size).toBe(0)
+    })
+
+    it('falls back to roll-arrows when the stored style is invalid', async () => {
+      setStoredStyle('bogus-style')
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+
+      expect(connectorLineCalls(fake.calls, NEW)).toHaveLength(1)
+      expect(flowMarkerCalls(fake.calls, '#ffffff')).toHaveLength(7)
+    })
+
+    it('shows the switcher only while the flow is pending and labels the four styles', async () => {
+      setStoredStyle('flow-chevrons')
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      const { fenceFrom } = mountMapCanvas({ fence: NEW, editing: true })
+      await flush()
+
+      expect(active!.host.querySelector('.fence-conn-switcher')).toBeNull()
+
+      fenceFrom.value = OLD
+      await flush()
+      await nextTick()
+
+      const labels = switcherButtons().map((button) => button.textContent?.trim())
+      expect(labels).toEqual(['流动', '滚动', '纹理', '静态'])
+      expect(
+        switcherButtons()
+          .find((b) => b.textContent?.trim() === '流动')
+          ?.getAttribute('aria-pressed'),
+      ).toBe('true')
+    })
+
+    it('keeps long-press picking working while the switcher is visible', async () => {
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      const { picks } = mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+      const container = mapContainer()
+      expect(active!.host.querySelector('.fence-conn-switcher')).not.toBeNull()
+      const expected = pickAt(fake.calls, 100, 100)
+
+      vi.useFakeTimers()
+      try {
+        clickMap(container, 'mousedown', 100, 100)
+        vi.advanceTimersByTime(550)
+        expect(picks).toEqual([expected])
+        expect(active!.host.querySelector('.fence-conn-switcher')).not.toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('drops the connector members and the switcher with the pending pick', async () => {
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      const { fence, fenceFrom } = mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+      const underlay = connectorLineCalls(fake.calls, NEW)[0]?.polylineRef
+      const rollers = flowMarkerCalls(fake.calls, '#ffffff')
+      expect(underlay).toBeDefined()
+      expect(rollers).toHaveLength(7)
+      expect(flowFrames.size).toBe(1)
+
+      fence.value = { id: 7, name: 'Home', lng: OLD.lng, lat: OLD.lat, radius: OLD.radius }
+      fenceFrom.value = null
+      await flush()
+      await nextTick()
+
+      const removed = fake.calls.removes.flat()
+      expect(removed).toContain(underlay)
+      for (const roller of rollers) expect(removed).toContain(roller.markerRef)
+      expect(flowFrames.size).toBe(0)
+      expect(active!.host.querySelector('.fence-conn-switcher')).toBeNull()
+    })
+
+    it('cancels the flow frame and the switcher on unmount', async () => {
+      const fake = createFakeAmap()
+      loadAMapMock.mockResolvedValue(fake.amap)
+      mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
+      await flush()
+      expect(flowFrames.size).toBe(1)
+
+      active?.app.unmount()
+      await flush()
+
+      expect(flowFrames.size).toBe(0)
+    })
+  })
+
+  it('draws the radius scale lines dashed and the connector underlay solid while pending', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
     await flush()
 
-    const chevrons = chevronCalls(fake.calls)
-    expect(chevrons).toHaveLength(7)
-    for (const [index, chevron] of chevrons.entries()) {
-      expect(chevron.bubble).toBe(false)
-      expect(chevron.zIndex).toBe(131)
-      expect(markerElement(chevron).style.transform).toBe('rotate(0deg)')
-      expectPoint(chevron.position, OLD.lng + (NEW.lng - OLD.lng) * (index / 7), OLD.lat)
-    }
-  })
-
-  it('advances the chevrons toward the new centre across rAF frames', async () => {
-    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(0)
-    const fake = createFakeAmap()
-    loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
-    await flush()
-    await nextTick()
-    nowSpy.mockRestore()
-
-    const chevrons = chevronCalls(fake.calls)
-    flowFrames.get(1)?.(150)
-    flowFrames.get(2)?.(225)
-
-    expectPoint(chevrons[0]?.setPosition[0], OLD.lng + (NEW.lng - OLD.lng) * (0.5 / 7), OLD.lat)
-    expectPoint(chevrons[3]?.setPosition[0], OLD.lng + (NEW.lng - OLD.lng) * 0.5, OLD.lat)
-    expectPoint(chevrons[3]?.setPosition[1], OLD.lng + (NEW.lng - OLD.lng) * (3.75 / 7), OLD.lat)
-    expectPoint(chevrons[6]?.setPosition[1], OLD.lng + (NEW.lng - OLD.lng) * (6.75 / 7), OLD.lat)
-    expect(chevrons[3]?.setPosition[1]?.[0]).toBeGreaterThan(chevrons[3]?.setPosition[0]?.[0] ?? 0)
-    expect(chevrons[3]?.setPosition).toHaveLength(2)
-  })
-
-  it('caps the chevron count on a very long segment', async () => {
-    const far = { id: 7, name: 'Home', lng: 116.99, lat: 39.9, radius: 300 }
-    const fake = createFakeAmap()
-    loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ fence: far, fenceFrom: OLD, editing: true })
-    await flush()
-
-    expect(chevronCalls(fake.calls)).toHaveLength(32)
-  })
-
-  it('renders and flows a single chevron for a very short segment', async () => {
-    const near = { id: 7, name: 'Home', lng: 116.4, lat: 39.91, radius: 300 }
-    const fake = createFakeAmap()
-    loadAMapMock.mockResolvedValue(fake.amap)
-    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(0)
-    mountMapCanvas({ fence: near, fenceFrom: OLD, editing: true })
-    await flush()
-    await nextTick()
-    nowSpy.mockRestore()
-
-    const chevrons = chevronCalls(fake.calls)
-    expect(chevrons).toHaveLength(1)
-    expectPoint(chevrons[0]?.position, OLD.lng, OLD.lat)
-    expect(flowFrames.size).toBe(1)
-
-    flowFrames.get(1)?.(150)
-    expectPoint(
-      chevrons[0]?.setPosition[0],
-      OLD.lng + (near.lng - OLD.lng) * 0.5,
-      OLD.lat + (near.lat - OLD.lat) * 0.5,
+    expect(fake.calls.polylineCalls).toHaveLength(3)
+    const scaleLines = fake.calls.polylineCalls.filter(
+      (call) => call.options.strokeStyle === 'dashed',
     )
-  })
-
-  it('recreates the chevrons for a new pick without a second animation loop', async () => {
-    const fake = createFakeAmap()
-    loadAMapMock.mockResolvedValue(fake.amap)
-    const { fence } = mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
-    await flush()
-    const first = chevronCalls(fake.calls)
-    expect(first).toHaveLength(7)
-
-    fence.value = { id: 7, name: 'Home', lng: 116.42, lat: 39.92, radius: 300 }
-    await flush()
-    await nextTick()
-
-    expect(chevronCalls(fake.calls)).toHaveLength(10)
-    const removed = fake.calls.removes.flat()
-    for (const chevron of first) expect(removed).toContain(chevron.markerRef)
-    expect(flowFrames.size).toBe(1)
-  })
-
-  it('drops every chevron and cancels the flow with the pending pick', async () => {
-    const fake = createFakeAmap()
-    loadAMapMock.mockResolvedValue(fake.amap)
-    const { fence, fenceFrom } = mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
-    await flush()
-    const chevrons = chevronCalls(fake.calls)
-    expect(chevrons).toHaveLength(7)
-
-    fence.value = { id: 7, name: 'Home', lng: OLD.lng, lat: OLD.lat, radius: OLD.radius }
-    fenceFrom.value = null
-    await flush()
-    await nextTick()
-
-    const removed = fake.calls.removes.flat()
-    for (const chevron of chevrons) expect(removed).toContain(chevron.markerRef)
-    expect(flowFrames.size).toBe(0)
-    expect(chevronCalls(fake.calls)).toHaveLength(7)
-  })
-
-  it('leaves only the radius scale lines on the map while pending', async () => {
-    const fake = createFakeAmap()
-    loadAMapMock.mockResolvedValue(fake.amap)
-    mountMapCanvas({ fence: NEW, fenceFrom: OLD, editing: true })
-    await flush()
-
-    expect(fake.calls.polylineCalls).toHaveLength(2)
-    const connector = fake.calls.polylineCalls.find(
-      (call) => call.options.path?.[1]?.[0] === NEW.lng && call.options.path?.[1]?.[1] === NEW.lat,
-    )
-    expect(connector).toBeUndefined()
-    for (const call of fake.calls.polylineCalls) {
+    expect(scaleLines).toHaveLength(2)
+    for (const call of scaleLines) {
       expect(call.options.strokeColor).toBe('#6b6b6c')
-      expect(call.options.strokeStyle).toBe('dashed')
+      expect(call.options.strokeWeight).toBe(2)
     }
+    const underlay = connectorLineCalls(fake.calls, NEW)
+    expect(underlay).toHaveLength(1)
+    expect(underlay[0]?.options.strokeStyle).toBeUndefined()
   })
 })
 
