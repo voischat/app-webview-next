@@ -29,6 +29,11 @@ export interface AMapMarker extends AMapOverlay {
 
 export interface AMapCircle extends AMapOverlay {
   on(event: 'click', handler: (event?: AMapClickEvent) => void): void
+  setRadius(radius: number): void
+}
+
+export interface AMapPolyline extends AMapOverlay {
+  setPath(path: [number, number][]): void
 }
 
 export interface AMapSize {
@@ -154,7 +159,7 @@ export interface AMapApi {
   Map: new (container: HTMLElement, options: AMapConstructorOptions) => AMapMap
   Marker: new (options: AMapMarkerOptions) => AMapMarker
   Circle: new (options: AMapCircleOptions) => AMapCircle
-  Polyline: new (options: AMapLineOptions) => AMapOverlay
+  Polyline: new (options: AMapLineOptions) => AMapPolyline
   MassMarks: new (data: AMapMassData[], options: AMapMassOptions) => AMapMassMarks
   Pixel: new (x: number, y: number) => AMapPixel
   Size: new (width: number, height: number) => AMapSize
