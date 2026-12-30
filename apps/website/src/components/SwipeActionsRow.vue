@@ -67,10 +67,8 @@ function setRevealProgress(dx: number): void {
 
 function onPointerDown(event: PointerEvent): void {
   if (!event.isPrimary || activePointerId !== null || props.actions.length === 0) return
-  const element = content.value
-  if (!element) return
+  if (!content.value) return
   activePointerId = event.pointerId
-  element.setPointerCapture(event.pointerId)
   startX = event.clientX
   startY = event.clientY
   dragDelta = 0
@@ -94,6 +92,7 @@ function onPointerMove(event: PointerEvent): void {
     moved = locked === 'h'
     if (locked === 'v') return
     dragging.value = true
+    content.value?.setPointerCapture(event.pointerId)
     sampleX = event.clientX
     sampleTime = performance.now()
   }

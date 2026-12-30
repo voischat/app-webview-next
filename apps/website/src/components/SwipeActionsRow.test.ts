@@ -160,8 +160,9 @@ describe('SwipeActionsRow', () => {
     const capture = vi.spyOn(row.content, 'setPointerCapture')
 
     row.content.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, clientY: 100 }))
-    expect(capture).toHaveBeenCalledWith(1)
+    expect(capture).not.toHaveBeenCalled()
     window.dispatchEvent(pointerEvent('pointermove', { clientX: 64, clientY: 100 }))
+    expect(capture).toHaveBeenCalledWith(1)
     await nextTick()
     expect(row.content.style.transform).toBe(HALF_TRANSFORM)
     expect(actions.style.opacity).toBe('0.5')
@@ -260,6 +261,22 @@ describe('SwipeActionsRow', () => {
     expect(isOpen(row)).toBe(true)
     expect(actions.style.opacity).toBe('1')
     expect(row.content.style.transform).toBe(FULL_TRANSFORM)
+  })
+
+  it('leaves a plain click uncaptured so it reaches the row content', async () => {
+    useClock()
+    const row = mountRows()[0]!
+    const capture = vi.spyOn(row.content, 'setPointerCapture')
+
+    row.content.dispatchEvent(pointerEvent('pointerdown', { clientX: 100, clientY: 100 }))
+    window.dispatchEvent(pointerEvent('pointermove', { clientX: 104, clientY: 103 }))
+    window.dispatchEvent(pointerEvent('pointerup'))
+    await flush()
+
+    expect(capture).not.toHaveBeenCalled()
+    expect(isOpen(row)).toBe(false)
+    row.content.querySelector<HTMLButtonElement>('.row-content')?.click()
+    expect(row.childClick).toHaveBeenCalledTimes(1)
   })
 
   it('locks to vertical gestures and lets the list scroll without opening', async () => {
