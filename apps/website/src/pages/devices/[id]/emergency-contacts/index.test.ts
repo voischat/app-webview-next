@@ -7,6 +7,9 @@ const apiMocks = vi.hoisted(() => ({
   getEmergencyContacts: vi.fn(),
   getDeviceDetail: vi.fn(),
   removeEmergencyContact: vi.fn(),
+  createSosRenewOrder: vi.fn(),
+  createWechatAppOrder: vi.fn(),
+  confirmWechatPayment: vi.fn(),
 }))
 
 vi.mock('~/api/device', () => apiMocks)

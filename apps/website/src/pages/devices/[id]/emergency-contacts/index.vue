@@ -9,10 +9,15 @@ import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import SwipeActionsRow, { type SwipeAction } from '~/components/SwipeActionsRow.vue'
+import QuotaMeter from '~/components/emergency-recharge/f/quota-meter.vue'
+import SosPayModals from '~/components/emergency-recharge/f/sos-pay-modals.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
+import { usePageParams } from '~/composables/usePageParams'
+import { renewPayParams, useWechatRenewPayment } from '~/composables/useWechatRenewPayment'
 import { useToast } from '~/composables/useToast'
 import { userErrorMessage } from '~/utils/user-error'
 import {
+  createSosRenewOrder,
   getDeviceDetail,
   getEmergencyContacts,
   removeEmergencyContact,
@@ -24,6 +29,8 @@ const route = useRoute()
 const router = useRouter()
 const queryCache = useQueryCache()
 const { showToast } = useToast()
+const { params } = usePageParams(['pay-method', 'pkg-name', 'wxpay-appid'])
+const payParams = computed(() => renewPayParams(params.value))
 const removing = shallowRef<EmergencyContact | null>(null)
 const removeError = shallowRef('')
 const deviceId = computed(() => parseRouteParamId(route.params.id))
@@ -71,6 +78,29 @@ const friendsFull = computed(
 )
 const phonesFull = computed(() => quota.value != null && phoneCount.value >= quota.value.phoneMax)
 
+const payment = useWechatRenewPayment({
+  wxpayAppId: () => payParams.value.wxpayAppId,
+  onPaid: () => queryCache.invalidateQueries({ key: ['device-management', 'emergency-contacts'] }),
+})
+const payState = payment.state
+const sosRemaining = computed(() => quota.value?.sosRemaining ?? 0)
+const paymentBusy = computed(
+  () => payState.value.kind === 'creating' || payState.value.kind === 'paying',
+)
+
+function capacityPct(count: number, max: number): number {
+  if (max <= 0) return 0
+  return Math.min(100, Math.round((count / max) * 100))
+}
+
+async function startRecharge(): Promise<void> {
+  const id = deviceId.value
+  if (paymentBusy.value || id == null) return
+  await payment.start(() =>
+    createSosRenewOrder({ userId: id, payMethod: 'wechat', pkgName: payParams.value.pkgName }),
+  )
+}
+
 const removeMutation = useMutation({
   mutation: (target: EmergencyContact) => {
     if (deviceId.value == null) throw new Error(t('device.invalidId'))
@@ -99,12 +129,6 @@ function openAddPhone(): void {
   }
   if (deviceId.value != null) {
     router.push(`/devices/${deviceId.value}/emergency-contacts/add-phone`)
-  }
-}
-
-function openRecharge(): void {
-  if (deviceId.value != null) {
-    router.push(`/devices/${deviceId.value}/emergency-contacts/recharge`)
   }
 }
 
@@ -157,42 +181,61 @@ async function removeContact(): Promise<void> {
             {{ t('device.emergencyUnsupported') }}
           </p>
           <template v-else>
-            <section>
+            <section class="card">
               <h2 class="sr-only">{{ t('device.emergencyContactSettings') }}</h2>
-              <ul class="panel text-small text-text-secondary">
-                <li class="px-4 py-2.5">
-                  <i18n-t keypath="device.emergencyTipQuota" scope="global">
-                    <template #friendMax>
-                      <span class="text-danger">{{ state.data.quota.friendMax }}</span>
-                    </template>
-                    <template #phoneMax>
-                      <span class="text-danger">{{ state.data.quota.phoneMax }}</span>
-                    </template>
-                  </i18n-t>
-                </li>
-                <li class="px-4 py-2.5">{{ t('device.emergencyTipNotify') }}</li>
-                <li class="flex items-center justify-between px-4 py-2.5">
-                  <span class="min-w-0">
-                    <i18n-t keypath="device.emergencyTipSos" scope="global">
-                      <template #sos>
-                        <span class="text-danger">{{ state.data.quota.sosRemaining }}</span>
-                      </template>
-                    </i18n-t>
-                  </span>
-                  <button
-                    type="button"
-                    class="flex-none flex items-center self-stretch px-1 transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-muted motion-reduce:transition-none"
-                    :aria-label="t('device.emergencyRechargeEntry')"
-                    @click="openRecharge"
-                  >
-                    <span
-                      class="rounded-full bg-surface-field px-3 py-1 text-small font-medium text-primary"
-                    >
-                      {{ t('device.emergencyRechargeAction') }}
+              <div class="flex items-center">
+                <QuotaMeter compact :remaining="sosRemaining" />
+                <div class="ml-3 min-w-0 flex-1">
+                  <p class="text-body font-medium">{{ t('device.emergencySosQuota') }}</p>
+                </div>
+                <button
+                  type="button"
+                  class="flex-none rounded-full bg-surface-field px-3 py-1 text-small font-medium text-primary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-muted disabled:opacity-60 motion-reduce:transition-none"
+                  :disabled="paymentBusy"
+                  :aria-busy="payState.kind === 'creating'"
+                  :aria-label="t('device.emergencyRechargeEntry')"
+                  @click="startRecharge"
+                >
+                  {{ t('device.emergencyRechargeAction') }}
+                </button>
+              </div>
+              <div class="mt-4 space-y-3">
+                <div>
+                  <div class="flex items-center justify-between text-small">
+                    <span class="text-text-secondary">
+                      {{ t('device.emergencyCapacityFriend') }}
                     </span>
-                  </button>
-                </li>
-              </ul>
+                    <span class="font-medium tabular-nums">
+                      {{ friendCount }}/{{ quota.friendMax }}
+                    </span>
+                  </div>
+                  <div class="mt-1 h-1.5 rounded-full bg-surface-field">
+                    <div
+                      class="h-full rounded-full bg-primary"
+                      :style="{ width: `${capacityPct(friendCount, quota.friendMax)}%` }"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <div class="flex items-center justify-between text-small">
+                    <span class="text-text-secondary">
+                      {{ t('device.emergencyCapacityPhone') }}
+                    </span>
+                    <span class="font-medium tabular-nums">
+                      {{ phoneCount }}/{{ quota.phoneMax }}
+                    </span>
+                  </div>
+                  <div class="mt-1 h-1.5 rounded-full bg-surface-field">
+                    <div
+                      class="h-full rounded-full bg-primary"
+                      :style="{ width: `${capacityPct(phoneCount, quota.phoneMax)}%` }"
+                    />
+                  </div>
+                </div>
+              </div>
+              <p class="mt-3 text-small text-text-secondary">
+                {{ t('device.emergencyTipNotify') }}
+              </p>
             </section>
 
             <nav class="mt-4 panel" :aria-label="t('device.emergencyContactAdd')">
@@ -266,5 +309,7 @@ async function removeContact(): Promise<void> {
       </p>
       <FormFieldError :message="removeError" />
     </BaseModal>
+
+    <SosPayModals :payment="payment" />
   </div>
 </template>

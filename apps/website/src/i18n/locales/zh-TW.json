@@ -373,9 +373,7 @@
     "trackSettingShort": "設定",
     "reminders": "提醒",
     "emergencyContactSettings": "緊急聯絡人設定",
-    "emergencyTipQuota": "·添加微喇好友的最大數量為{friendMax}，手機號數最大數量為{phoneMax}",
     "emergencyTipNotify": "·添加或修改緊急聯絡人後請及時告知對方",
-    "emergencyTipSos": "·剩餘 SOS 緊急簡訊通知次數為 {sos}",
     "emergencyContactRemove": "刪除緊急聯絡人",
     "emergencyContactRemoveConfirm": "確定要刪除緊急聯絡人{name}嗎？",
     "emergencyContactRemoved": "緊急聯絡人已刪除。",
@@ -472,7 +470,10 @@
     "startChatUnsupported": "目前 App 版本不支援發起聊天，請更新 App。",
     "startChatFailed": "發起聊天失敗，請重試。",
     "startChatTimeout": "發起聊天逾時，請重試。",
-    "emergencyRechargeAction": "充值"
+    "emergencyRechargeAction": "充值",
+    "emergencyCapacityFriend": "好友聯絡人",
+    "emergencyCapacityPhone": "電話聯絡人",
+    "emergencySosQuota": "SOS 通知次數"
   },
   "permissionTest": {
     "title": "權限測試",
