@@ -471,8 +471,8 @@
     "startChatFailed": "Could not start the chat. Please try again.",
     "startChatTimeout": "Starting the chat timed out. Please try again.",
     "emergencyRechargeAction": "Recharge",
-    "emergencyCapacityFriend": "Friends",
-    "emergencyCapacityPhone": "Phones",
+    "emergencyCapacityFriend": "Friend contacts",
+    "emergencyCapacityPhone": "Phone contacts",
     "emergencySosQuota": "SOS left"
   },
   "profile": {
