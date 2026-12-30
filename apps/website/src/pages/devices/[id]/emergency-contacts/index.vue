@@ -257,11 +257,11 @@ async function removeContact(): Promise<void> {
               </button>
             </nav>
 
-            <section class="mt-4 min-h-32 card">
+            <section class="mt-4 card">
               <h2 class="sr-only">{{ t('device.addedContacts') }}</h2>
               <p
                 v-if="contacts.length === 0"
-                class="py-6 text-center text-body text-text-secondary"
+                class="py-12 text-center text-body text-text-secondary"
               >
                 {{ t('device.emptyContacts') }}
               </p>
