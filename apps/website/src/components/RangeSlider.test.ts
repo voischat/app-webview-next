@@ -13,8 +13,12 @@ afterEach(() => {
 })
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 220))
 
-function mountSlider(initial: number, labels: { minLabel?: string; maxLabel?: string } = {}) {
+function mountSlider(
+  initial: number,
+  labels: { minLabel?: string; maxLabel?: string; valueLabel?: string } = {},
+) {
   const value = shallowRef(initial)
   const emitted: number[] = []
   const host = document.createElement('div')
@@ -29,6 +33,7 @@ function mountSlider(initial: number, labels: { minLabel?: string; maxLabel?: st
         ariaLabel: 'Fence radius',
         minLabel: labels.minLabel,
         maxLabel: labels.maxLabel,
+        valueLabel: labels.valueLabel,
         'onUpdate:modelValue': (next: number) => {
           emitted.push(next)
           value.value = next
@@ -55,6 +60,18 @@ function sliderRoot(): HTMLElement {
 function sliderFill(): HTMLElement {
   const el = document.querySelector<HTMLElement>('[data-fill]')
   if (!el) throw new Error('slider fill is missing')
+  return el
+}
+
+function sliderCapsule(): HTMLElement {
+  const el = document.querySelector<HTMLElement>('[data-capsule]')
+  if (!el) throw new Error('slider capsule is missing')
+  return el
+}
+
+function sliderBubble(): HTMLElement {
+  const el = document.querySelector<HTMLElement>('[data-value-bubble]')
+  if (!el) throw new Error('value bubble is missing')
   return el
 }
 
@@ -104,11 +121,20 @@ describe('RangeSlider', () => {
 
   it('renders as a capsule with the value split, not a thumb knob', () => {
     mountSlider(300)
-    const root = sliderRoot()
+    const capsule = sliderCapsule()
 
-    expect(root.classList.contains('rounded-full')).toBe(true)
-    expect(root.classList.contains('overflow-hidden')).toBe(true)
+    expect(capsule.classList.contains('rounded-full')).toBe(true)
+    expect(capsule.classList.contains('overflow-hidden')).toBe(true)
     expect(document.querySelector('[data-thumb]')).toBeNull()
+  })
+
+  it('clips the fill inside the capsule while the bubble area stays unclipped', () => {
+    mountSlider(300, { valueLabel: '300 m' })
+
+    const root = sliderRoot()
+    expect(root.classList.contains('overflow-hidden')).toBe(false)
+    expect(sliderCapsule().contains(sliderFill())).toBe(true)
+    expect(sliderRoot().contains(sliderBubble())).toBe(true)
   })
 
   it('rides the shared press and focus-ring conventions', () => {
@@ -116,8 +142,7 @@ describe('RangeSlider', () => {
     const root = sliderRoot()
 
     expect(root.classList.contains('press')).toBe(true)
-    expect(root.classList.contains('focus-within:ring-2')).toBe(true)
-    expect(root.classList.contains('focus-within:ring-primary/40')).toBe(true)
+    expect(root.classList.contains('focus-within:ring-2')).toBe(false)
   })
 
   it('keeps the native slider keyboard behavior', async () => {
@@ -153,5 +178,51 @@ describe('RangeSlider', () => {
 
     expect(document.querySelector('[data-min-label]')).toBeNull()
     expect(document.querySelector('[data-max-label]')).toBeNull()
+  })
+
+  it('shows the current value in a bubble above the capsule when valueLabel is given', () => {
+    mountSlider(300, { valueLabel: '300 m' })
+    const bubble = sliderBubble()
+
+    expect(bubble.textContent).toBe('300 m')
+    expect(bubble.classList.contains('absolute')).toBe(true)
+    expect(bubble.classList.contains('bottom-full')).toBe(true)
+    expect(bubble.classList.contains('pointer-events-none')).toBe(true)
+    expect(bubble.classList.contains('-translate-x-1/2')).toBe(true)
+    expect(bubble.classList.contains('bg-primary')).toBe(true)
+    expect(bubble.classList.contains('text-white')).toBe(true)
+  })
+
+  it('omits the value bubble without the valueLabel prop', () => {
+    mountSlider(300)
+
+    expect(document.querySelector('[data-value-bubble]')).toBeNull()
+  })
+
+  it('eases the bubble toward the fill edge and clamps it inside the capsule', async () => {
+    const { value } = mountSlider(300, { valueLabel: '300 m' })
+
+    value.value = 600
+    await settle()
+    expect(Math.abs(parseFloat(sliderBubble().style.left) - 50)).toBeLessThanOrEqual(1)
+
+    value.value = 1000
+    await settle()
+    expect(sliderBubble().style.left).toBe('92%')
+
+    value.value = 200
+    await settle()
+    expect(sliderBubble().style.left).toBe('8%')
+  })
+
+  it('keeps the native input the topmost interactive layer above the bubble', () => {
+    mountSlider(300, { valueLabel: '300 m' })
+
+    expect(sliderInput().compareDocumentPosition(sliderBubble())).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    )
+    expect(sliderInput().compareDocumentPosition(sliderCapsule())).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    )
   })
 })
