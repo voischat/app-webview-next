@@ -182,26 +182,8 @@ async function removeContact(): Promise<void> {
           <template v-else>
             <section class="card">
               <h2 class="sr-only">{{ t('device.emergencyContactSettings') }}</h2>
-              <div class="flex">
-                <div class="flex min-w-0 flex-1 flex-col rounded-small bg-surface-field p-3">
-                  <p class="text-small text-text-secondary">
-                    {{ t('device.emergencySosQuota') }}
-                  </p>
-                  <p class="mt-1 text-title font-semibold tabular-nums">
-                    {{ sosRemaining }}
-                  </p>
-                  <button
-                    type="button"
-                    class="mt-auto rounded-full bg-surface-muted px-3 py-1 text-small font-medium text-primary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-60 motion-reduce:transition-none"
-                    :disabled="paymentBusy"
-                    :aria-busy="payState.kind === 'creating'"
-                    :aria-label="t('device.emergencyRechargeEntry')"
-                    @click="startRecharge"
-                  >
-                    {{ t('device.emergencyRechargeAction') }}
-                  </button>
-                </div>
-                <div class="ml-2.5 flex min-w-0 flex-1 flex-col rounded-small bg-surface-field p-3">
+              <div class="flex text-center">
+                <div class="flex min-w-0 flex-1 flex-col rounded-small bg-surface p-3">
                   <p class="text-small text-text-secondary">
                     {{ t('device.emergencyCapacityFriend') }}
                   </p>
@@ -211,14 +193,14 @@ async function removeContact(): Promise<void> {
                       >/{{ quota.friendMax }}</span
                     >
                   </p>
-                  <div class="mt-auto h-1 rounded-full bg-surface-muted">
+                  <div class="mt-auto h-1 rounded-full bg-surface-field">
                     <div
                       class="h-full rounded-full bg-primary"
                       :style="{ width: `${capacityPct(friendCount, quota.friendMax)}%` }"
                     />
                   </div>
                 </div>
-                <div class="ml-2.5 flex min-w-0 flex-1 flex-col rounded-small bg-surface-field p-3">
+                <div class="ml-2.5 flex min-w-0 flex-1 flex-col rounded-small bg-surface p-3">
                   <p class="text-small text-text-secondary">
                     {{ t('device.emergencyCapacityPhone') }}
                   </p>
@@ -228,12 +210,30 @@ async function removeContact(): Promise<void> {
                       >/{{ quota.phoneMax }}</span
                     >
                   </p>
-                  <div class="mt-auto h-1 rounded-full bg-surface-muted">
+                  <div class="mt-auto h-1 rounded-full bg-surface-field">
                     <div
                       class="h-full rounded-full bg-primary"
                       :style="{ width: `${capacityPct(phoneCount, quota.phoneMax)}%` }"
                     />
                   </div>
+                </div>
+                <div class="ml-2.5 flex min-w-0 flex-1 flex-col rounded-small bg-surface p-3">
+                  <p class="text-small text-text-secondary">
+                    {{ t('device.emergencySosQuota') }}
+                  </p>
+                  <p class="mt-1 text-title font-semibold tabular-nums">
+                    {{ sosRemaining }}
+                  </p>
+                  <button
+                    type="button"
+                    class="mt-auto rounded-full bg-primary px-3 py-1 text-small font-medium text-primary-text transition-colors duration-150 ease-[var(--ease-out)] disabled:opacity-60 motion-reduce:transition-none"
+                    :disabled="paymentBusy"
+                    :aria-busy="payState.kind === 'creating'"
+                    :aria-label="t('device.emergencyRechargeEntry')"
+                    @click="startRecharge"
+                  >
+                    {{ t('device.emergencyRechargeAction') }}
+                  </button>
                 </div>
               </div>
               <p class="mt-3 text-small text-text-secondary">

@@ -471,8 +471,8 @@
     "startChatFailed": "发起聊天失败，请重试。",
     "startChatTimeout": "发起聊天超时，请重试。",
     "emergencyRechargeAction": "充值",
-    "emergencyCapacityFriend": "好友",
-    "emergencyCapacityPhone": "电话",
+    "emergencyCapacityFriend": "好友联系人",
+    "emergencyCapacityPhone": "电话联系人",
     "emergencySosQuota": "SOS 次数"
   },
   "permissionTest": {
