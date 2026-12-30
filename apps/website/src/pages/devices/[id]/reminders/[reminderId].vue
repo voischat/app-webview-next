@@ -4,6 +4,7 @@ import { computed, nextTick, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
+import ReminderIntervalPicker from '~/components/device/ReminderIntervalPicker.vue'
 import ReminderTimeWheel from '~/components/device/ReminderTimeWheel.vue'
 import FieldEditModal from '~/components/FieldEditModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
@@ -225,7 +226,7 @@ function timesLabel(count: number): string {
 }
 
 interface OptionRow {
-  key: 'repeat' | 'ringDuration' | 'repeatCount' | 'repeatInterval'
+  key: 'repeat' | 'ringDuration' | 'repeatCount'
   label: string
   options: Array<{ value: string | number; text: string }>
   current: () => string | number
@@ -284,20 +285,6 @@ const ringRows: OptionRow[] = [
       if (match !== undefined) repeatCount.value = match
     },
   },
-  {
-    key: 'repeatInterval',
-    label: t('device.reminderRepeatInterval'),
-    options: REPEAT_INTERVALS.map((value) => ({
-      value,
-      text: t('device.reminderMinutes', { n: value }),
-    })),
-    current: () => repeatInterval.value,
-    text: (value) => t('device.reminderMinutes', { n: value }),
-    choose: (value) => {
-      const match = REPEAT_INTERVALS.find((option) => option === value)
-      if (match !== undefined) repeatInterval.value = match
-    },
-  },
 ]
 
 const contentRow = { key: 'content', label: t('device.reminderContent') } as const
@@ -315,13 +302,9 @@ function rowText(row: FormRow): string {
   return match ? match.text : t('device.notAvailable')
 }
 
-function isRowDisabled(row: FormRow): boolean {
-  return row.key === 'repeatInterval' && repeatCount.value < 2
-}
-
 function openRow(row: FormRow): void {
   if (row.key === 'content') openContentEditor()
-  else if (!isRowDisabled(row)) activeRow.value = row
+  else activeRow.value = row
 }
 
 function chooseOption(value: string | number): void {
@@ -393,8 +376,7 @@ const headerTitle = computed(() =>
           <template v-for="row in formRows" :key="row.key">
             <button
               type="button"
-              class="min-h-14 w-full panel-row rounded-standard bg-surface-elevated text-body press-tint active:bg-surface-field disabled:opacity-50"
-              :disabled="isRowDisabled(row)"
+              class="min-h-14 w-full panel-row rounded-standard bg-surface-elevated text-body press-tint active:bg-surface-field"
               @click="openRow(row)"
             >
               <span>{{ row.label }}</span>
@@ -405,6 +387,11 @@ const headerTitle = computed(() =>
             </button>
             <FormFieldError v-if="row.key === 'content'" :message="contentError" />
           </template>
+          <ReminderIntervalPicker
+            v-model="repeatInterval"
+            :options="REPEAT_INTERVALS"
+            :disabled="repeatCount < 2"
+          />
         </div>
 
         <button
