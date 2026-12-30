@@ -33,5 +33,5 @@ Preconditions:
 - The activation page treats the query as the source of truth for which unit to inspect, and it prints the response's own `info.uuid` under 激活码. Assert 激活码 equals the captured `info.uuid`; a wrong uuid silently inspects a different unit.
 - Loading the page is read-only (it queries the code and the signed-in account); confirming the activation writes a binding to a real unit and makes the code unusable at once. Verify the info card, and confirm only when the run is explicitly about binding.
 - An already-activated code shows 已激活 and its bound account; a fresh code shows 未激活 and the activate-before date. Both are pass states — assert the structure, the name, and the echoed code, not one specific status.
-- A session-expired account answer replaces the page with a full-screen 会话已过期，请重新进入页面。 overlay carrying only 关闭 — no 重试. The 重试 action belongs to ordinary query errors.
+- A session-expired account answer renders the query error card inline — the message 会话已过期，请重新进入页面。 with a 登录 link to `#/login`, no 重试 and no 关闭. The 重试 action belongs to ordinary query errors.
 - The sheet has no in-app entry point; a run that depends on clicking through the app cannot reach it.
