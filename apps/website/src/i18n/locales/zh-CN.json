@@ -537,14 +537,7 @@
   "feedback": {
     "title": "提交反馈",
     "category": "类别",
-    "categories": [
-      "通用",
-      "聊天",
-      "设备",
-      "设计",
-      "连接",
-      "账户"
-    ],
+    "categories": ["通用", "聊天", "设备", "设计", "连接", "账户"],
     "yourFeedback": "您的反馈",
     "placeholder": "告诉我们您的想法。",
     "submit": "提交"
@@ -552,14 +545,7 @@
   "report": {
     "title": "报告问题",
     "problemType": "问题类型",
-    "types": [
-      "音频",
-      "消息",
-      "设备",
-      "账户",
-      "连接",
-      "其他"
-    ],
+    "types": ["音频", "消息", "设备", "账户", "连接", "其他"],
     "whatHappened": "发生了什么问题？",
     "placeholder": "描述该问题。",
     "report": "报告"
