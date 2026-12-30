@@ -56,6 +56,21 @@ const REDUCED_MOTION = cssRules(blockAfter(BASE_CSS, '@media (prefers-reduced-mo
 const LIST_REVEAL_ITEM = ".list-reveal > :not([aria-hidden='true'])"
 const ROUTE_ENTER_PAGE = '.route-enter .app-layout__content > *'
 
+describe('control state motion', () => {
+  it('eases press, disabled and selected state changes on every control', () => {
+    const rule = findRule(RULES, 'button', "[role='button']")
+    expect(rule.body).toContain(
+      'transition: transform 150ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms var(--ease-out), opacity 150ms var(--ease-out)',
+    )
+  })
+
+  it('keeps state fades and drops the press transform under reduced motion', () => {
+    const rule = findRule(REDUCED_MOTION, 'button', "[role='button']")
+    expect(rule.body).toContain('transition-property: background-color, color, opacity')
+    expect(rule.body).not.toContain('transform')
+  })
+})
+
 describe('page route transition', () => {
   it('fades the page root in with opacity only', () => {
     const frames = keyframeFrames('page-enter')
