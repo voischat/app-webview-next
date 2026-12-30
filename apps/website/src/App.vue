@@ -7,10 +7,10 @@ import AppLayout from '~/components/AppLayout.vue'
 import ToastHost from '~/components/ToastHost.vue'
 import { useLangQuery } from '~/composables/useLangQuery'
 import { usePageParams } from '~/composables/usePageParams'
-import { useRouteEnterAnimation } from '~/composables/useRouteEnterAnimation'
 import { isWebviewDebug } from '~/composables/useWebviewDebug'
 import { nativeTheme } from '~/composables/useNativePreferences'
 import { useAccountProfile } from '~/composables/useAccountProfile'
+import { pageSlideName } from '~/utils/route-slide'
 import { copyToClipboard } from '~/bridge/clipboard-bridge'
 
 const { t } = useI18n()
@@ -18,7 +18,14 @@ const isDark = useDark({ storage: sessionStorage })
 usePageParams()
 useAccountProfile()
 const route = useRoute()
-const { routeAnimating } = useRouteEnterAnimation(() => route.path)
+const slideName = shallowRef('page-slide-forward')
+
+watch(
+  () => route.path,
+  (to, from) => {
+    slideName.value = pageSlideName(to, from)
+  },
+)
 
 function syncThemeColor(dark: boolean): void {
   const meta = document.querySelector('meta[name="theme-color"]')
@@ -68,7 +75,7 @@ onErrorCaptured((err) => {
 </script>
 
 <template>
-  <AppLayout :class="{ 'route-enter': routeAnimating }">
+  <AppLayout>
     <div v-if="error" class="page flex flex-col items-center justify-center p-8">
       <h1 class="text-lg font-bold mb-2">{{ t('error.title') }}</h1>
       <p class="text-body text-text-secondary text-center mb-6">
@@ -94,7 +101,80 @@ onErrorCaptured((err) => {
         </button>
       </div>
     </div>
-    <RouterView v-else />
+    <RouterView v-else v-slot="{ Component }">
+      <div class="route-stage">
+        <Transition :name="slideName">
+          <component :is="Component" />
+        </Transition>
+      </div>
+    </RouterView>
   </AppLayout>
   <ToastHost />
 </template>
+
+<style>
+.route-stage {
+  position: relative;
+}
+
+.route-stage .page-slide-forward-enter-active,
+.route-stage .page-slide-back-enter-active,
+.route-stage .page-slide-forward-leave-active,
+.route-stage .page-slide-back-leave-active {
+  transition:
+    transform 220ms var(--ease-out),
+    opacity 220ms var(--ease-out);
+}
+
+.route-stage .page-slide-forward-leave-active,
+.route-stage .page-slide-back-leave-active {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.route-stage .page-slide-forward-enter-active {
+  position: relative;
+}
+
+.route-stage .page-slide-forward-enter-active,
+.route-stage .page-slide-back-leave-active {
+  z-index: 1;
+}
+
+.route-stage .page-slide-forward-enter-from {
+  transform: translateX(100%);
+}
+
+.route-stage .page-slide-forward-leave-to {
+  transform: translateX(-30%);
+  opacity: 0.8;
+}
+
+.route-stage .page-slide-back-enter-from {
+  transform: translateX(-30%);
+  opacity: 0.8;
+}
+
+.route-stage .page-slide-back-leave-to {
+  transform: translateX(100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-stage .page-slide-forward-enter-active,
+  .route-stage .page-slide-back-enter-active,
+  .route-stage .page-slide-forward-leave-active,
+  .route-stage .page-slide-back-leave-active {
+    transition: opacity 180ms var(--ease-out);
+  }
+
+  .route-stage .page-slide-forward-enter-from,
+  .route-stage .page-slide-forward-leave-to,
+  .route-stage .page-slide-back-enter-from,
+  .route-stage .page-slide-back-leave-to {
+    transform: none;
+    opacity: 0;
+  }
+}
+</style>
