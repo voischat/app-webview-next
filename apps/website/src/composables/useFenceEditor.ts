@@ -22,7 +22,6 @@ import { userErrorMessage } from '~/utils/user-error'
 const DEFAULT_CENTER: AMapPoint = { lng: 114.0668, lat: 22.6305 }
 export const MIN_RADIUS = 200
 export const MAX_RADIUS = 1000
-export const RADIUS_STEP = 50
 
 export const FENCE_EDITOR_KEY: InjectionKey<FenceEditor> = Symbol('fence-editor')
 
@@ -238,10 +237,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     radius.value = Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, Math.round(value)))
   }
 
-  function stepRadius(delta: number): void {
-    radius.value = Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, radius.value + delta))
-  }
-
   const saveMutation = useMutation({
     mutation: async (input: { lat: number; lng: number; radius: number; name: string }) => {
       if (deviceId.value == null) throw new Error(t('device.invalidDevice'))
@@ -342,7 +337,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     editFence,
     cancelEdit,
     setRadius,
-    stepRadius,
     saveMutation,
     removeMutation,
     save,

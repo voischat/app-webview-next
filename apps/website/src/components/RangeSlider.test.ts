@@ -14,7 +14,7 @@ afterEach(() => {
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
 
-function mountSlider(initial: number) {
+function mountSlider(initial: number, labels: { minLabel?: string; maxLabel?: string } = {}) {
   const value = shallowRef(initial)
   const emitted: number[] = []
   const host = document.createElement('div')
@@ -27,6 +27,8 @@ function mountSlider(initial: number) {
         max: 1000,
         step: 50,
         ariaLabel: 'Fence radius',
+        minLabel: labels.minLabel,
+        maxLabel: labels.maxLabel,
         'onUpdate:modelValue': (next: number) => {
           emitted.push(next)
           value.value = next
@@ -53,6 +55,12 @@ function sliderRoot(): HTMLElement {
 function sliderFill(): HTMLElement {
   const el = document.querySelector<HTMLElement>('[data-fill]')
   if (!el) throw new Error('slider fill is missing')
+  return el
+}
+
+function sliderLabel(which: 'min' | 'max'): HTMLElement {
+  const el = document.querySelector<HTMLElement>(`[data-${which}-label]`)
+  if (!el) throw new Error(`${which} label is missing`)
   return el
 }
 
@@ -116,5 +124,34 @@ describe('RangeSlider', () => {
     mountSlider(300)
 
     await checkPattern(sliderInput(), 'slider')
+  })
+
+  it('renders the min and max labels inside the capsule when given', () => {
+    mountSlider(300, { minLabel: '200 m', maxLabel: '1000 m' })
+
+    expect(sliderLabel('min').textContent).toBe('200 m')
+    expect(sliderLabel('max').textContent).toBe('1000 m')
+    for (const which of ['min', 'max'] as const) {
+      const label = sliderLabel(which)
+      expect(sliderRoot().contains(label)).toBe(true)
+      expect(label.classList.contains('absolute')).toBe(true)
+      expect(label.classList.contains('pointer-events-none')).toBe(true)
+      expect(label.classList.contains('text-white/70')).toBe(true)
+    }
+    expect(sliderLabel('min').classList.contains('left-2')).toBe(true)
+    expect(sliderLabel('max').classList.contains('right-2')).toBe(true)
+    expect(sliderInput().compareDocumentPosition(sliderLabel('min'))).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    )
+    expect(sliderInput().compareDocumentPosition(sliderLabel('max'))).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    )
+  })
+
+  it('renders no labels without the label props', () => {
+    mountSlider(300)
+
+    expect(document.querySelector('[data-min-label]')).toBeNull()
+    expect(document.querySelector('[data-max-label]')).toBeNull()
   })
 })

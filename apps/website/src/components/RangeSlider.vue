@@ -7,6 +7,8 @@ const props = defineProps<{
   max: number
   step: number
   ariaLabel: string
+  minLabel?: string
+  maxLabel?: string
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
@@ -31,6 +33,20 @@ function onInput(event: Event): void {
     class="press relative h-6 w-full overflow-hidden rounded-full bg-fill focus-within:ring-2 focus-within:ring-primary/40"
   >
     <div data-fill class="absolute inset-y-0 left-0 bg-primary" :style="fillStyle" />
+    <span
+      v-if="props.minLabel"
+      data-min-label
+      class="pointer-events-none absolute inset-y-0 left-2 flex items-center text-small font-semibold text-white/70"
+    >
+      {{ props.minLabel }}
+    </span>
+    <span
+      v-if="props.maxLabel"
+      data-max-label
+      class="pointer-events-none absolute inset-y-0 right-2 flex items-center text-small font-semibold text-white/70"
+    >
+      {{ props.maxLabel }}
+    </span>
     <input
       type="range"
       :min="props.min"

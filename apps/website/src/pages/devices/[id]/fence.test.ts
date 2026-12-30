@@ -778,7 +778,7 @@ describe('fence editor fit band', () => {
 })
 
 describe('fence drawer radius control', () => {
-  it('keeps the radius slider and step buttons inside the fence tab panel', async () => {
+  it('keeps the radius slider with in-track labels inside the fence tab panel', async () => {
     await mountFence({
       fix: DEVICE_FIX,
       fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
@@ -789,19 +789,21 @@ describe('fence drawer radius control', () => {
     const tabpanel = panel?.querySelector<HTMLElement>('[role="tabpanel"]')
     expect(tabpanel).not.toBeNull()
     const slider = tabpanel?.querySelector<HTMLInputElement>('input[type="range"]')
-    const minus = tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="-50"]')
-    const plus = tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')
+    const minLabel = slider?.parentElement?.querySelector<HTMLElement>('[data-min-label]')
+    const maxLabel = slider?.parentElement?.querySelector<HTMLElement>('[data-max-label]')
     expect(slider?.getAttribute('aria-label')).toBe('Fence radius')
     expect(slider?.value).toBe('300')
-    expect(minus).not.toBeNull()
-    expect(plus).not.toBeNull()
+    expect(minLabel?.textContent).toBe('200 m')
+    expect(maxLabel?.textContent).toBe('1000 m')
+    expect(minLabel?.classList.contains('pointer-events-none')).toBe(true)
+    expect(maxLabel?.classList.contains('pointer-events-none')).toBe(true)
     expect(panel?.contains(slider ?? null)).toBe(true)
-    expect(panel?.contains(minus ?? null)).toBe(true)
-    expect(panel?.contains(plus ?? null)).toBe(true)
+    expect(tabpanel?.querySelector('button[aria-label="-50"]')).toBeNull()
+    expect(tabpanel?.querySelector('button[aria-label="+50"]')).toBeNull()
     expect(mounted?.host.querySelectorAll('section')).toHaveLength(1)
   })
 
-  it('steps the radius from the drawer controls and redraws the fence circle', async () => {
+  it('edits the radius from the drawer slider and updates the fence circle in place', async () => {
     const fake = await mountFence({
       fix: DEVICE_FIX,
       fence: { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 },
@@ -810,20 +812,25 @@ describe('fence drawer radius control', () => {
     await enterEdit()
     const tabpanel = fenceTabpanel()
     const slider = () => tabpanel?.querySelector<HTMLInputElement>('input[type="range"]')
+    const input = slider()
+    if (!input) throw new Error('radius slider is missing')
+    const circleCount = fake.calls.circleCalls.length
 
-    tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]')?.click()
+    input.value = '450'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
     await flush()
 
-    expect(slider()?.value).toBe('350')
-    expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(350)
+    expect(slider()?.value).toBe('450')
+    expect(fake.calls.circleCalls).toHaveLength(circleCount)
+    expect(fake.calls.circleCalls.at(-1)?.setRadius.at(-1)).toBe(450)
 
-    const minus = tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="-50"]')
-    minus?.click()
-    minus?.click()
+    input.value = '250'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
     await flush()
 
     expect(slider()?.value).toBe('250')
-    expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(250)
+    expect(fake.calls.circleCalls).toHaveLength(circleCount)
+    expect(fake.calls.circleCalls.at(-1)?.setRadius.at(-1)).toBe(250)
   })
 })
 
@@ -1397,12 +1404,7 @@ describe('fence tab press feedback', () => {
     expect(edit?.classList.contains('press')).toBe(true)
 
     await enterEdit()
-    const buttons = [
-      tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="-50"]'),
-      tabpanel?.querySelector<HTMLButtonElement>('button[aria-label="+50"]'),
-      drawerButton(tabpanel, 'Cancel'),
-      drawerButton(tabpanel, 'Save'),
-    ]
+    const buttons = [drawerButton(tabpanel, 'Cancel'), drawerButton(tabpanel, 'Save')]
     for (const button of buttons) {
       expect(button).not.toBeNull()
       expect(button?.classList.contains('press')).toBe(true)
