@@ -53,7 +53,6 @@ function createTestI18n() {
     locale: 'en',
     messages: {
       en: {
-        modal: { cancel: 'Cancel', ok: 'OK' },
         device: { selectDate: 'Select date' },
       },
     },
@@ -144,6 +143,27 @@ function pointerEvent(type: string, options: PointerEventInit = {}): PointerEven
   return new PointerEvent(type, { bubbles: true, ...options })
 }
 
+function pressOutside(): void {
+  document.body.dispatchEvent(
+    pointerEvent('pointerdown', {
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 4,
+      clientY: 4,
+      cancelable: true,
+    }),
+  )
+  document.body.dispatchEvent(
+    pointerEvent('pointerup', {
+      pointerType: 'mouse',
+      button: 0,
+      clientX: 4,
+      clientY: 4,
+      cancelable: true,
+    }),
+  )
+}
+
 function swipeViewport(dx: number): void {
   const viewport = calendarViewport()
   viewport.dispatchEvent(
@@ -202,7 +222,7 @@ function braceBlock(style: string, start: number): string {
 }
 
 describe('TrackCalendarModal', () => {
-  it('opens as a centered modal dialog with its title and no footer buttons', async () => {
+  it('opens as a standard modal dialog with its title and no footer buttons', async () => {
     mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
 
@@ -211,6 +231,7 @@ describe('TrackCalendarModal', () => {
     expect(content?.querySelector('[data-slot="dialog-title"]')?.textContent).toContain(
       'Select date',
     )
+    expect(content?.querySelector('footer')).toBeNull()
     expect(content?.querySelector('button[aria-expanded]')).toBeNull()
     expect(content?.querySelectorAll('button')).toHaveLength(2)
     expect(calendarDay('2026-11-10').hasAttribute('data-selected')).toBe(true)
@@ -309,23 +330,17 @@ describe('TrackCalendarModal', () => {
     expect(calendarDay('2026-11-10').hasAttribute('data-selected')).toBe(true)
   })
 
-  it('renders as a centered card modal with contained overscroll', async () => {
-    mountCalendar({ open: true, value: '2026-11-10' })
+  it('closes when the blank area outside the card is tapped, without confirming', async () => {
+    const { open, cancels, confirms } = mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
-    const content = dialogContent()
-    if (!content) throw new Error('dialog content is missing')
-    const tokens = classTokens(content)
 
-    expect(tokens).toContain('m-auto')
-    expect(tokens).toContain('rounded-large')
-    expect(tokens).toContain('w-[calc(100%-2rem)]')
-    expect(tokens).toContain('max-h-[calc(var(--app-height,100vh)-2rem)]')
-    expect(tokens).toContain('overflow-hidden')
-    expect(tokens).not.toContain('bottom-0')
-    expect(tokens).not.toContain('rounded-t-[28px]')
+    pressOutside()
+    await flush()
 
-    const scroller = content.querySelector<HTMLElement>('.min-h-0.flex-1.overflow-y-auto')
-    expect(scroller?.classList.contains('overscroll-contain')).toBe(true)
+    expect(cancels).toHaveLength(1)
+    expect(confirms).toEqual([])
+    expect(open.value).toBe(false)
+    expect(dialogContent()).toBeNull()
   })
 
   it('gates the month navigation hover fill to fine pointers and adds pressed feedback', async () => {
