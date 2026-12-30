@@ -145,17 +145,23 @@ describe('motion tokens and press feedback', () => {
       'btn-secondary',
       'btn-danger',
       'modal-action',
-      'fab',
       'icon-button',
     ]) {
       const value = shortcut(name)
-      expect(value).toContain('transition-transform')
+      expect(value).toContain('transition-[transform')
       expect(value).toContain('duration-150')
       expect(value).toContain('ease-[var(--ease-out)]')
       expect(value).toContain('active:scale-[0.97]')
       expect(value).toContain('motion-reduce:transition-none')
       expect(value).toContain('motion-reduce:active:scale-100')
     }
+
+    const fab = shortcut('fab')
+    expect(fab).toContain('transition-transform')
+    expect(fab).toContain('duration-150')
+    expect(fab).toContain('ease-[var(--ease-out)]')
+    expect(fab).toContain('active:scale-[0.97]')
+    expect(fab).toContain('motion-reduce:transition-none')
 
     const chip = shortcut('chip')
     expect(chip).toContain('transition-[transform,color,background-color]')
