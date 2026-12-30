@@ -471,9 +471,9 @@
     "startChatFailed": "發起聊天失敗，請重試。",
     "startChatTimeout": "發起聊天逾時，請重試。",
     "emergencyRechargeAction": "充值",
-    "emergencyCapacityFriend": "好友聯絡人",
-    "emergencyCapacityPhone": "電話聯絡人",
-    "emergencySosQuota": "SOS 通知次數"
+    "emergencyCapacityFriend": "好友",
+    "emergencyCapacityPhone": "電話",
+    "emergencySosQuota": "SOS 次數"
   },
   "permissionTest": {
     "title": "權限測試",
@@ -537,7 +537,14 @@
   "feedback": {
     "title": "提交意見回饋",
     "category": "類別",
-    "categories": ["一般", "聊天", "裝置", "設計", "連線", "帳戶"],
+    "categories": [
+      "一般",
+      "聊天",
+      "裝置",
+      "設計",
+      "連線",
+      "帳戶"
+    ],
     "yourFeedback": "您的意見回饋",
     "placeholder": "告訴我們您的想法。",
     "submit": "提交"
@@ -545,7 +552,14 @@
   "report": {
     "title": "回報問題",
     "problemType": "問題類型",
-    "types": ["音訊", "訊息", "裝置", "帳戶", "連線", "其他"],
+    "types": [
+      "音訊",
+      "訊息",
+      "裝置",
+      "帳戶",
+      "連線",
+      "其他"
+    ],
     "whatHappened": "發生了什麼問題？",
     "placeholder": "描述該問題。",
     "report": "回報"

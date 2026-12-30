@@ -9,7 +9,6 @@ import FormFieldError from '~/components/FormFieldError.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import SwipeActionsRow, { type SwipeAction } from '~/components/SwipeActionsRow.vue'
-import QuotaMeter from '~/components/emergency-recharge/f/quota-meter.vue'
 import SosPayModals from '~/components/emergency-recharge/f/sos-pay-modals.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { usePageParams } from '~/composables/usePageParams'
@@ -183,49 +182,53 @@ async function removeContact(): Promise<void> {
           <template v-else>
             <section class="card">
               <h2 class="sr-only">{{ t('device.emergencyContactSettings') }}</h2>
-              <div class="flex items-center">
-                <QuotaMeter compact :remaining="sosRemaining" />
-                <div class="ml-3 min-w-0 flex-1">
-                  <p class="text-body font-medium">{{ t('device.emergencySosQuota') }}</p>
+              <div class="flex">
+                <div class="flex min-w-0 flex-1 flex-col rounded-small bg-surface-field p-3">
+                  <p class="text-small text-text-secondary">
+                    {{ t('device.emergencySosQuota') }}
+                  </p>
+                  <p class="mt-1 text-title font-semibold tabular-nums">
+                    {{ sosRemaining }}
+                  </p>
+                  <button
+                    type="button"
+                    class="mt-auto rounded-full bg-surface-muted px-3 py-1 text-small font-medium text-primary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field disabled:opacity-60 motion-reduce:transition-none"
+                    :disabled="paymentBusy"
+                    :aria-busy="payState.kind === 'creating'"
+                    :aria-label="t('device.emergencyRechargeEntry')"
+                    @click="startRecharge"
+                  >
+                    {{ t('device.emergencyRechargeAction') }}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  class="flex-none rounded-full bg-surface-field px-3 py-1 text-small font-medium text-primary transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-muted disabled:opacity-60 motion-reduce:transition-none"
-                  :disabled="paymentBusy"
-                  :aria-busy="payState.kind === 'creating'"
-                  :aria-label="t('device.emergencyRechargeEntry')"
-                  @click="startRecharge"
-                >
-                  {{ t('device.emergencyRechargeAction') }}
-                </button>
-              </div>
-              <div class="mt-4 space-y-3">
-                <div>
-                  <div class="flex items-center justify-between text-small">
-                    <span class="text-text-secondary">
-                      {{ t('device.emergencyCapacityFriend') }}
-                    </span>
-                    <span class="font-medium tabular-nums">
-                      {{ friendCount }}/{{ quota.friendMax }}
-                    </span>
-                  </div>
-                  <div class="mt-1 h-1.5 rounded-full bg-surface-field">
+                <div class="ml-2.5 flex min-w-0 flex-1 flex-col rounded-small bg-surface-field p-3">
+                  <p class="text-small text-text-secondary">
+                    {{ t('device.emergencyCapacityFriend') }}
+                  </p>
+                  <p class="mt-1 text-title font-semibold tabular-nums">
+                    {{ friendCount
+                    }}<span class="text-small font-medium text-text-secondary"
+                      >/{{ quota.friendMax }}</span
+                    >
+                  </p>
+                  <div class="mt-auto h-1 rounded-full bg-surface-muted">
                     <div
                       class="h-full rounded-full bg-primary"
                       :style="{ width: `${capacityPct(friendCount, quota.friendMax)}%` }"
                     />
                   </div>
                 </div>
-                <div>
-                  <div class="flex items-center justify-between text-small">
-                    <span class="text-text-secondary">
-                      {{ t('device.emergencyCapacityPhone') }}
-                    </span>
-                    <span class="font-medium tabular-nums">
-                      {{ phoneCount }}/{{ quota.phoneMax }}
-                    </span>
-                  </div>
-                  <div class="mt-1 h-1.5 rounded-full bg-surface-field">
+                <div class="ml-2.5 flex min-w-0 flex-1 flex-col rounded-small bg-surface-field p-3">
+                  <p class="text-small text-text-secondary">
+                    {{ t('device.emergencyCapacityPhone') }}
+                  </p>
+                  <p class="mt-1 text-title font-semibold tabular-nums">
+                    {{ phoneCount
+                    }}<span class="text-small font-medium text-text-secondary"
+                      >/{{ quota.phoneMax }}</span
+                    >
+                  </p>
+                  <div class="mt-auto h-1 rounded-full bg-surface-muted">
                     <div
                       class="h-full rounded-full bg-primary"
                       :style="{ width: `${capacityPct(phoneCount, quota.phoneMax)}%` }"
