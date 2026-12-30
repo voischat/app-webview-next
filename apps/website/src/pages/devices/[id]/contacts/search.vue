@@ -10,6 +10,7 @@ import PageHeader from '~/components/PageHeader.vue'
 import SearchField from '~/components/SearchField.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
+import { useAccountRegistry } from '~/composables/useAccountRegistry'
 import { useToast } from '~/composables/useToast'
 import { MAX_DESCRIPTION_LENGTH } from '~/utils/field-schema'
 import { userErrorMessage } from '~/utils/user-error'
@@ -49,9 +50,13 @@ const { state, refetch: reload } = useQuery({
 })
 
 const results = computed(() => state.value.data?.users ?? [])
-const existingIds = computed(
-  () => new Set((state.value.data?.contacts ?? []).map((contact) => contact.userId)),
-)
+const { accounts, currentKey } = useAccountRegistry()
+const implicitContactIds = computed(() => {
+  const ids = new Set((state.value.data?.contacts ?? []).map((contact) => contact.userId))
+  const selfId = accounts.value.find((account) => account.key === currentKey.value)?.userId
+  if (selfId !== undefined) ids.add(selfId)
+  return ids
+})
 
 const inviteMutation = useMutation({
   mutation: (input: { inviteeId: number; detail: string }) => {
@@ -65,7 +70,7 @@ function search(): void {
 }
 
 function rowState(user: Friend): 'added' | 'applied' | 'open' {
-  if (existingIds.value.has(user.userId)) return 'added'
+  if (implicitContactIds.value.has(user.userId)) return 'added'
   if (appliedIds.value.has(user.userId)) return 'applied'
   return 'open'
 }
