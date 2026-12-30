@@ -2,16 +2,16 @@
 import { useMutation, useQuery, useQueryCache } from '@pinia/colada'
 import { computed, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import BaseModal from '~/components/BaseModal.vue'
 import Avatar from '~/components/Avatar.vue'
 import FieldEditModal from '~/components/FieldEditModal.vue'
 import FormFieldError from '~/components/FormFieldError.vue'
 import ImageCropper from '~/components/ImageCropper.vue'
 import PageHeader from '~/components/PageHeader.vue'
+import SlideRouterView from '~/components/SlideRouterView.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { usePageBack } from '~/composables/usePageBack'
-import { usePageSlide } from '~/composables/usePageSlide'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
 import { weilaUpload } from '~/api/client'
@@ -28,7 +28,6 @@ import { userErrorMessage } from '~/utils/user-error'
 type EditableField = 'name' | 'nickname'
 
 const route = useRoute()
-const slideName = usePageSlide()
 const { t, locale } = useI18n({ useScope: 'global' })
 const queryCache = useQueryCache()
 const { showToast } = useToast()
@@ -206,14 +205,9 @@ function openExitConfirm(): void {
 </script>
 
 <template>
-  <div class="route-stage">
-    <Transition :name="slideName">
-      <RouterView v-if="route.name !== '/devices/[id]/groups/[groupId]'" v-slot="{ Component }">
-        <Transition :name="slideName">
-          <component :is="Component" />
-        </Transition>
-      </RouterView>
-      <div v-else class="page">
+  <SlideRouterView :active="route.name !== '/devices/[id]/groups/[groupId]'">
+    <template #fallback>
+      <div class="page">
         <PageHeader :title="pageTitle" />
 
         <main class="p-4">
@@ -349,6 +343,6 @@ function openExitConfirm(): void {
           @failed="onCropFailed"
         />
       </div>
-    </Transition>
-  </div>
+    </template>
+  </SlideRouterView>
 </template>
