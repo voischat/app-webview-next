@@ -343,6 +343,21 @@ describe('TrackCalendarModal', () => {
     expect(dialogContent()).toBeNull()
   })
 
+  it('closes when the backdrop layer is clicked, without confirming', async () => {
+    const { open, cancels, confirms } = mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    const layer = document.querySelector<HTMLElement>('[data-slot="dialog-backdrop"]')
+    if (!layer) throw new Error('dialog backdrop is missing')
+    layer.click()
+    await flush()
+
+    expect(cancels).toHaveLength(1)
+    expect(confirms).toEqual([])
+    expect(open.value).toBe(false)
+    expect(dialogContent()).toBeNull()
+  })
+
   it('gates the month navigation hover fill to fine pointers and adds pressed feedback', async () => {
     mountCalendar({ open: true, value: '2026-11-10' })
     await flush()
@@ -473,6 +488,18 @@ describe('TrackCalendarModal', () => {
     expect(panel?.querySelector('h2')).toBeNull()
     expect(panel?.querySelector('button')).toBeNull()
     expect(panel?.querySelector('table')).not.toBeNull()
+  })
+
+  it('keeps all seven day columns equal width whatever the weekday labels or locale', async () => {
+    mountCalendar({ open: true, value: '2026-11-10' })
+    await flush()
+
+    const table = calendarViewport().querySelector('table')
+    expect(table).not.toBeNull()
+    expect(classTokens(table!).filter((token) => token.startsWith('table-'))).toEqual([
+      'table-fixed',
+    ])
+    expect(table?.classList.contains('w-full')).toBe(true)
   })
 
   it('slides forward into a past month from the next button and keeps future months shut', async () => {

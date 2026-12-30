@@ -114,6 +114,12 @@ function dialogContent(): HTMLElement {
   return content
 }
 
+function backdrop(): HTMLElement {
+  const layer = document.querySelector<HTMLElement>('[data-slot="dialog-backdrop"]')
+  if (!layer) throw new Error('dialog backdrop is missing')
+  return layer
+}
+
 function footerButtons(): HTMLButtonElement[] {
   return Array.from(dialogContent().querySelectorAll<HTMLButtonElement>('footer button'))
 }
@@ -263,6 +269,28 @@ describe('BaseModal', () => {
 
     expect(cancels).toHaveLength(1)
     expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+  })
+
+  it('closes when the backdrop layer itself is clicked, emitting one cancel', async () => {
+    const { cancels } = mountModal()
+    await flush()
+
+    backdrop().click()
+    await flush()
+
+    expect(cancels).toHaveLength(1)
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
+  })
+
+  it('ignores a backdrop click while not dismissible', async () => {
+    const { cancels } = mountModal({ props: { dismissible: false } })
+    await flush()
+
+    backdrop().click()
+    await flush()
+
+    expect(cancels).toHaveLength(0)
+    expect(document.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
   })
 
   it('contains overscroll and wraps long text in the body', async () => {

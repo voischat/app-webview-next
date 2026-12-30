@@ -218,7 +218,7 @@ onUnmounted(removeDragListeners)
         <div class="cal-stage">
           <Transition name="cal-month-slide">
             <div :key="viewMonth" class="cal-panel" :style="panelStyle">
-              <CalendarGrid class="mt-4 w-full border-collapse">
+              <CalendarGrid class="mt-4 w-full table-fixed border-collapse">
                 <CalendarWeekdays v-slot="{ index }">
                   <CalendarWeekday
                     :index="index"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/vue/dialog'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     cancelText?: string
     confirmText?: string
@@ -27,11 +27,15 @@ const emit = defineEmits<{
 function handleOpenChange(open: boolean): void {
   if (!open) emit('cancel')
 }
+
+function onBackdropClick(): void {
+  if (props.dismissible) emit('cancel')
+}
 </script>
 
 <template>
   <Dialog :open="true" :dismissible="dismissible" @update:open="handleOpenChange">
-    <DialogBackdrop class="fixed inset-0 bg-black/50" />
+    <DialogBackdrop class="fixed inset-0 bg-black/50" @click="onBackdropClick" />
 
     <DialogContent
       class="fixed inset-0 m-auto h-fit w-[calc(100%-2rem)] max-w-sm max-h-[calc(var(--app-height,100vh)-2rem)] flex flex-col overflow-hidden rounded-large bg-surface-dialog text-text-primary shadow-xl"
