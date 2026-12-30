@@ -782,6 +782,56 @@ describe('track page rail settings', () => {
 })
 
 describe('track page date switching', () => {
+  it('fits the map to the track alone when the selected day has points', async () => {
+    const today = localDate(0)
+    const yesterday = localDate(-1)
+    const farTrack: TrackPoint[] = [
+      { lng: 114.2, lat: 22.75, time: `${yesterday} 09:00:00`, radius: 0, coordType: 0 },
+      { lng: 114.26, lat: 22.8, time: `${yesterday} 10:00:00`, radius: 0, coordType: 0 },
+    ]
+    const fake = await mountTrack({
+      track: (date) => Promise.resolve(date === today ? TRACK : farTrack),
+    })
+    await flush()
+    const deviceMarker = fake.calls.markers
+      .filter((call) => call.title === 'Device location')
+      .at(-1)
+    expect(deviceMarker).toBeDefined()
+    expect(fake.calls.fits.at(-1)).toEqual([fake.calls.polylineCalls.at(-1)?.polylineRef])
+    expect(fake.calls.fits.at(-1)).not.toContain(deviceMarker?.markerRef)
+    const fitsBefore = fake.calls.fits.length
+
+    await confirmCalendarDate(yesterday)
+    await flush()
+
+    expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
+    expect(fake.calls.fits.at(-1)).toEqual([fake.calls.polylineCalls.at(-1)?.polylineRef])
+    expect(fake.calls.polylineCalls.at(-1)?.options.path).toEqual([
+      [114.2, 22.75],
+      [114.26, 22.8],
+    ])
+  })
+
+  it('falls back to the markers on screen when the picked day has no track points', async () => {
+    const today = localDate(0)
+    const yesterday = localDate(-1)
+    const fake = await mountTrack({
+      track: (date) => Promise.resolve(date === today ? TRACK : []),
+    })
+    await flush()
+    const fitsBefore = fake.calls.fits.length
+
+    await confirmCalendarDate(yesterday)
+    await flush()
+
+    expect(fake.calls.fits.length).toBeGreaterThan(fitsBefore)
+    const deviceMarker = fake.calls.markers
+      .filter((call) => call.title === 'Device location')
+      .at(-1)
+    expect(deviceMarker).toBeDefined()
+    expect(fake.calls.fits.at(-1)).toContain(deviceMarker?.markerRef)
+  })
+
   it('keeps the map mounted and shows no loading text while another date loads', async () => {
     const today = localDate(0)
     const yesterday = localDate(-1)

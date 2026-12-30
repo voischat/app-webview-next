@@ -820,23 +820,28 @@ function meIsNear(me: AMapPoint | null | undefined): boolean {
   )
 }
 
+function showingTrack(): boolean {
+  return (props.track ?? []).length > 0
+}
+
 function viewerFitSignature(): string {
+  const track = (props.track ?? []).map(pointValue).join(';')
+  if (track) return `track|${track}`
   return [
     props.fence?.id ?? '',
     (props.points ?? []).map(pointValue).join(';'),
     props.marker ? 'device' : '',
-    (props.track ?? []).map(pointValue).join(';'),
     meFitIncluded ? 'me' : '',
   ].join('|')
 }
 
 function viewerFitTargets(includeMe: boolean): AMapOverlay[] {
+  const trackTarget = trackPolyline ?? selectedTrackMarker
+  if (trackTarget) return [trackTarget]
   const targets: AMapOverlay[] = []
   if (fenceCircleForFit) targets.push(fenceCircleForFit)
   if (deviceMarkerForFit) targets.push(deviceMarkerForFit)
   targets.push(...sharedPointOverlays)
-  if (trackPolyline) targets.push(trackPolyline)
-  else if (selectedTrackMarker) targets.push(selectedTrackMarker)
   if (includeMe && meMarker) targets.push(meMarker)
   return targets
 }
@@ -1213,8 +1218,9 @@ function drawOverlays(): void {
   if (editorMode.value) return
   if (props.focus) return
   if (viewerFitSignature() === fittedSignature) return
-  meFitIncluded = meIsNear(props.me)
-  meFitPending = !meFitIncluded
+  const onTrack = showingTrack()
+  meFitIncluded = onTrack ? false : meIsNear(props.me)
+  meFitPending = onTrack ? false : !meFitIncluded
   fittedSignature = viewerFitSignature()
   fitViewer(meFitIncluded)
 }
