@@ -11,6 +11,7 @@ import ImageCropper from '~/components/ImageCropper.vue'
 import PageHeader from '~/components/PageHeader.vue'
 import QueryState from '~/components/settings/QueryState.vue'
 import { usePageBack } from '~/composables/usePageBack'
+import { usePageSlide } from '~/composables/usePageSlide'
 import { parseRouteParamId } from '~/composables/useRouteParamId'
 import { useToast } from '~/composables/useToast'
 import { weilaUpload } from '~/api/client'
@@ -27,6 +28,7 @@ import { userErrorMessage } from '~/utils/user-error'
 type EditableField = 'name' | 'nickname'
 
 const route = useRoute()
+const slideName = usePageSlide()
 const { t, locale } = useI18n({ useScope: 'global' })
 const queryCache = useQueryCache()
 const { showToast } = useToast()
@@ -204,141 +206,149 @@ function openExitConfirm(): void {
 </script>
 
 <template>
-  <RouterView v-if="route.name !== '/devices/[id]/groups/[groupId]'" />
-  <div v-else class="page">
-    <PageHeader :title="pageTitle" />
+  <div class="route-stage">
+    <Transition :name="slideName">
+      <RouterView v-if="route.name !== '/devices/[id]/groups/[groupId]'" v-slot="{ Component }">
+        <Transition :name="slideName">
+          <component :is="Component" />
+        </Transition>
+      </RouterView>
+      <div v-else class="page">
+        <PageHeader :title="pageTitle" />
 
-    <main class="p-4">
-      <QueryState :status="state.status" :error="state.error" @retry="reload()">
-        <template v-if="group">
-          <section class="flex flex-col items-center py-4">
-            <input
-              ref="avatarInput"
-              type="file"
-              accept="image/*"
-              class="sr-only"
-              :aria-label="t('device.changeAvatar')"
-              @change="onAvatarChange"
-            />
-            <div class="relative">
-              <button
-                type="button"
-                class="block rounded-full press disabled:cursor-default"
-                :class="avatarUploading ? 'opacity-50' : ''"
-                :disabled="!isOwner || avatarUploading"
-                :aria-label="isOwner ? t('device.changeAvatar') : undefined"
-                @click="pickAvatar"
+        <main class="p-4">
+          <QueryState :status="state.status" :error="state.error" @retry="reload()">
+            <template v-if="group">
+              <section class="flex flex-col items-center py-4">
+                <input
+                  ref="avatarInput"
+                  type="file"
+                  accept="image/*"
+                  class="sr-only"
+                  :aria-label="t('device.changeAvatar')"
+                  @change="onAvatarChange"
+                />
+                <div class="relative">
+                  <button
+                    type="button"
+                    class="block rounded-full press disabled:cursor-default"
+                    :class="avatarUploading ? 'opacity-50' : ''"
+                    :disabled="!isOwner || avatarUploading"
+                    :aria-label="isOwner ? t('device.changeAvatar') : undefined"
+                    @click="pickAvatar"
+                  >
+                    <Avatar :name="groupDisplayName" :src="group.avatar" size="xl" />
+                  </button>
+
+                  <span
+                    v-if="isOwner"
+                    class="pointer-events-none absolute bottom-0 right-0 z-10 h-7 w-7 flex items-center justify-center rounded-full text-primary-text text-small"
+                    aria-hidden="true"
+                  >
+                    <span class="absolute inset-0 rounded-full bg-primary opacity-60" />
+                    <span class="relative i-ph-pencil-simple" />
+                  </span>
+                </div>
+
+                <FormFieldError :message="avatarError" />
+                <p class="mt-3 text-small text-text-secondary">
+                  {{ t('device.groupNumber', { number: group.num }) }}
+                </p>
+              </section>
+
+              <section class="overflow-hidden panel">
+                <button
+                  v-if="isOwner"
+                  type="button"
+                  class="panel-row min-h-14 w-full py-3 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+                  @click="openEditor('name')"
+                >
+                  <span class="flex-none text-2nd-body text-text-secondary">
+                    {{ t('device.groupName') }}
+                  </span>
+                  <span class="ml-4 flex min-w-0 items-center text-right text-2nd-body">
+                    <span class="truncate">{{ groupDisplayName }}</span>
+                    <span class="row-chevron" aria-hidden="true" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  class="panel-row min-h-14 w-full py-3 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
+                  @click="openEditor('nickname')"
+                >
+                  <span class="flex-none text-2nd-body text-text-secondary">
+                    {{ t('device.groupNickname') }}
+                  </span>
+                  <span class="ml-4 flex min-w-0 items-center text-right text-2nd-body">
+                    <span class="truncate">{{ myNickname }}</span>
+                    <span class="row-chevron" aria-hidden="true" />
+                  </span>
+                </button>
+              </section>
+
+              <RouterLink
+                :to="`/devices/${deviceId}/groups/${groupId}/members`"
+                class="mt-4 min-h-14 w-full nav-item"
               >
-                <Avatar :name="groupDisplayName" :src="group.avatar" size="xl" />
-              </button>
-
-              <span
-                v-if="isOwner"
-                class="pointer-events-none absolute bottom-0 right-0 z-10 h-7 w-7 flex items-center justify-center rounded-full text-primary-text text-small"
-                aria-hidden="true"
-              >
-                <span class="absolute inset-0 rounded-full bg-primary opacity-60" />
-                <span class="relative i-ph-pencil-simple" />
-              </span>
-            </div>
-
-            <FormFieldError :message="avatarError" />
-            <p class="mt-3 text-small text-text-secondary">
-              {{ t('device.groupNumber', { number: group.num }) }}
-            </p>
-          </section>
-
-          <section class="overflow-hidden panel">
-            <button
-              v-if="isOwner"
-              type="button"
-              class="panel-row min-h-14 w-full py-3 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
-              @click="openEditor('name')"
-            >
-              <span class="flex-none text-2nd-body text-text-secondary">
-                {{ t('device.groupName') }}
-              </span>
-              <span class="ml-4 flex min-w-0 items-center text-right text-2nd-body">
-                <span class="truncate">{{ groupDisplayName }}</span>
+                <span>{{ t('device.membersCount', { count: memberCountText }) }}</span>
                 <span class="row-chevron" aria-hidden="true" />
-              </span>
-            </button>
+              </RouterLink>
 
-            <button
-              type="button"
-              class="panel-row min-h-14 w-full py-3 text-left transition-colors duration-150 ease-[var(--ease-out)] active:bg-surface-field motion-reduce:transition-none"
-              @click="openEditor('nickname')"
-            >
-              <span class="flex-none text-2nd-body text-text-secondary">
-                {{ t('device.groupNickname') }}
-              </span>
-              <span class="ml-4 flex min-w-0 items-center text-right text-2nd-body">
-                <span class="truncate">{{ myNickname }}</span>
-                <span class="row-chevron" aria-hidden="true" />
-              </span>
-            </button>
-          </section>
+              <div class="mt-8 space-y-3">
+                <button
+                  type="button"
+                  class="btn-danger"
+                  :disabled="exitMutation.isLoading.value"
+                  @click="openExitConfirm"
+                >
+                  {{ isOwner ? t('device.dissolveGroup') : t('device.leaveGroup') }}
+                </button>
+              </div>
+            </template>
+          </QueryState>
+        </main>
 
-          <RouterLink
-            :to="`/devices/${deviceId}/groups/${groupId}/members`"
-            class="mt-4 min-h-14 w-full nav-item"
-          >
-            <span>{{ t('device.membersCount', { count: memberCountText }) }}</span>
-            <span class="row-chevron" aria-hidden="true" />
-          </RouterLink>
+        <FieldEditModal
+          v-if="editing"
+          :title="editingTitle"
+          :model-value="editValue"
+          kind="name"
+          :required="editing === 'name'"
+          :loading="savingEdit"
+          :error="editError"
+          @cancel="closeEditor"
+          @save="saveGroupField"
+        />
 
-          <div class="mt-8 space-y-3">
-            <button
-              type="button"
-              class="btn-danger"
-              :disabled="exitMutation.isLoading.value"
-              @click="openExitConfirm"
-            >
-              {{ isOwner ? t('device.dissolveGroup') : t('device.leaveGroup') }}
-            </button>
-          </div>
-        </template>
-      </QueryState>
-    </main>
+        <BaseModal
+          v-if="exitConfirmation"
+          :title="isOwner ? t('device.dissolveGroup') : t('device.leaveGroup')"
+          :cancel-text="t('modal.cancel')"
+          :confirm-text="exitMutation.isLoading.value ? t('device.saving') : t('modal.confirm')"
+          :dismissible="!exitMutation.isLoading.value"
+          tone="danger"
+          @cancel="exitConfirmation = false"
+          @confirm="exitGroup"
+        >
+          <p>
+            {{
+              isOwner
+                ? t('device.dissolveGroupConfirm', { name: groupDisplayName })
+                : t('device.leaveGroupConfirm', { name: groupDisplayName })
+            }}
+          </p>
+          <FormFieldError :message="exitError" />
+        </BaseModal>
 
-    <FieldEditModal
-      v-if="editing"
-      :title="editingTitle"
-      :model-value="editValue"
-      kind="name"
-      :required="editing === 'name'"
-      :loading="savingEdit"
-      :error="editError"
-      @cancel="closeEditor"
-      @save="saveGroupField"
-    />
-
-    <BaseModal
-      v-if="exitConfirmation"
-      :title="isOwner ? t('device.dissolveGroup') : t('device.leaveGroup')"
-      :cancel-text="t('modal.cancel')"
-      :confirm-text="exitMutation.isLoading.value ? t('device.saving') : t('modal.confirm')"
-      :dismissible="!exitMutation.isLoading.value"
-      tone="danger"
-      @cancel="exitConfirmation = false"
-      @confirm="exitGroup"
-    >
-      <p>
-        {{
-          isOwner
-            ? t('device.dissolveGroupConfirm', { name: groupDisplayName })
-            : t('device.leaveGroupConfirm', { name: groupDisplayName })
-        }}
-      </p>
-      <FormFieldError :message="exitError" />
-    </BaseModal>
-
-    <ImageCropper
-      v-if="avatarFile"
-      :file="avatarFile"
-      @cancel="avatarFile = null"
-      @confirm="onCropConfirmed"
-      @failed="onCropFailed"
-    />
+        <ImageCropper
+          v-if="avatarFile"
+          :file="avatarFile"
+          @cancel="avatarFile = null"
+          @confirm="onCropConfirmed"
+          @failed="onCropFailed"
+        />
+      </div>
+    </Transition>
   </div>
 </template>
