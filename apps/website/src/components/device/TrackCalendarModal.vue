@@ -76,8 +76,18 @@ function handleValueChange(value: CalendarValue): void {
   if (value !== null && !Array.isArray(value)) selectedDate.value = value
 }
 
-function confirm(): void {
-  emit('confirm', selectedDate.value)
+function confirmDay(event: Event): void {
+  const day =
+    event.target instanceof Element
+      ? event.target.closest<HTMLElement>('[data-slot="calendar-day"]')
+      : null
+  if (!day || day.hasAttribute('data-disabled')) return
+  const value = day.getAttribute('data-value')
+  if (value) emit('confirm', value)
+}
+
+function onCalendarKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Enter' || event.key === ' ') confirmDay(event)
 }
 
 const TAP_SLOP = 8
@@ -185,15 +195,15 @@ onUnmounted(removeDragListeners)
     <DialogBackdrop class="fixed inset-0 bg-black/50" />
 
     <DialogContent
-      class="track-calendar-sheet fixed top-auto right-auto bottom-0 left-1/2 m-0 h-fit w-full max-w-sm -translate-x-1/2 flex flex-col overflow-hidden rounded-t-[28px] bg-surface-dialog px-5 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)] pt-7 text-text-primary shadow-xl max-h-[calc(var(--app-height,100vh)-4rem)]"
+      class="fixed inset-0 m-auto h-fit w-[calc(100%-2rem)] max-w-sm max-h-[calc(var(--app-height,100vh)-2rem)] flex flex-col overflow-hidden rounded-large bg-surface-dialog text-text-primary shadow-xl"
     >
-      <DialogTitle class="flex-none text-center text-subtitle font-semibold">
+      <DialogTitle class="flex-none px-5 pb-4 pt-6 text-center text-header font-semibold">
         {{ t('device.selectDate') }}
       </DialogTitle>
 
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5">
         <Calendar
-          class="track-calendar-body mt-7"
+          class="track-calendar-body"
           :value="selectedDate"
           :month="viewMonth"
           :locale="locale"
@@ -209,6 +219,8 @@ onUnmounted(removeDragListeners)
             :class="{ 'cal-dragging': dragging }"
             :data-dir="slideDirection"
             @pointerdown="onPointerDown"
+            @click="confirmDay"
+            @keydown="onCalendarKeydown"
           >
             <div class="flex items-center justify-between px-2">
               <CalendarPrevious
@@ -248,23 +260,6 @@ onUnmounted(removeDragListeners)
           </div>
         </Calendar>
       </div>
-
-      <footer class="track-calendar-footer mt-7 flex flex-none space-x-3">
-        <button
-          type="button"
-          class="press h-12 flex-1 rounded-button bg-surface-muted text-header font-medium"
-          @click="emit('cancel')"
-        >
-          {{ t('modal.cancel') }}
-        </button>
-        <button
-          type="button"
-          class="press h-12 flex-1 rounded-button bg-primary text-header font-medium text-primary-text"
-          @click="confirm"
-        >
-          {{ t('modal.ok') }}
-        </button>
-      </footer>
     </DialogContent>
   </Dialog>
 </template>
@@ -368,16 +363,6 @@ onUnmounted(removeDragListeners)
 }
 
 @media (max-height: 640px) {
-  .track-calendar-sheet {
-    padding-top: calc(18 * var(--ui-unit));
-    padding-bottom: calc(calc(13.5 * var(--ui-unit)) + env(safe-area-inset-bottom, 0px));
-  }
-
-  .track-calendar-body,
-  .track-calendar-footer {
-    margin-top: calc(13.5 * var(--ui-unit));
-  }
-
   .track-calendar-day {
     height: calc(40.5 * var(--ui-unit));
   }
