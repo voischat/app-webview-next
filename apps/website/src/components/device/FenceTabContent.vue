@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import type { Frequency } from '~/api/device'
 import FormFieldError from '~/components/FormFieldError.vue'
 import RangeSlider from '~/components/RangeSlider.vue'
-import { MAX_RADIUS, MIN_RADIUS, RADIUS_STEP, type FenceEditor } from '~/composables/useFenceEditor'
+import { MAX_RADIUS, MIN_RADIUS, type FenceEditor } from '~/composables/useFenceEditor'
 import { FENCE_ALERT_LABELS } from '~/utils/frequency-setting'
 
 const props = withDefaults(
@@ -45,39 +45,17 @@ watch(
 
 <template>
   <template v-if="editor.editing.value">
-    <div class="mt-2 flex items-center">
-      <button
-        type="button"
-        class="press h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
-        aria-label="-50"
-        @click="editor.stepRadius(-RADIUS_STEP)"
-      >
-        −
-      </button>
-      <span class="ml-3 flex-none text-small text-text-secondary">
-        {{ t('device.fenceRadiusValue', { n: MIN_RADIUS }) }}
-      </span>
-      <RangeSlider
-        ref="radiusSlider"
-        v-model="editor.radius.value"
-        :min="MIN_RADIUS"
-        :max="MAX_RADIUS"
-        :step="RADIUS_STEP"
-        :aria-label="t('device.fenceRadius')"
-        class="mx-3 min-w-0 flex-1"
-      />
-      <span class="mr-3 flex-none text-small text-text-secondary">
-        {{ t('device.fenceRadiusValue', { n: MAX_RADIUS }) }}
-      </span>
-      <button
-        type="button"
-        class="press h-9 w-9 flex-none flex items-center justify-center rounded-full bg-surface-muted text-header text-text-primary"
-        aria-label="+50"
-        @click="editor.stepRadius(RADIUS_STEP)"
-      >
-        +
-      </button>
-    </div>
+    <RangeSlider
+      ref="radiusSlider"
+      v-model="editor.radius.value"
+      class="mt-2 min-w-0 w-full"
+      :min="MIN_RADIUS"
+      :max="MAX_RADIUS"
+      :step="50"
+      :aria-label="t('device.fenceRadius')"
+      :min-label="t('device.fenceRadiusValue', { n: MIN_RADIUS })"
+      :max-label="t('device.fenceRadiusValue', { n: MAX_RADIUS })"
+    />
 
     <FormFieldError
       v-if="editor.errors.value.name || editor.submitError.value"
