@@ -61,7 +61,7 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Device pairing](./device-bind.md) — the pairing-code form, waiting for device approval, and the accept, reject, and error states.
 - [Device detail](./device-detail.md) — one device's identity fields, its sub-page entries, and the header back handshake.
 - [Device groups](./device-groups.md) — created and joined groups, group detail, members, and the add/search entries.
-- [Device contacts](./device-contacts.md) — the contact list, both add flows, and the emergency-contact (SOS) list.
+- [Device contacts](./device-contacts.md) — the contact list, both add flows, the emergency-contact (SOS) quota dashboard, and the SOS recharge flow.
 - [Device location](./device-location.md) — the location/fence map, the track map, and the reporting-frequency setting.
 - [Device recharge](./device-recharge.md) — the devices due for renewal, the confirm and pay states, and the recharge records.
 - [Device reminders](./device-reminders.md) — the reminder list, its empty state, and the new-reminder form.
