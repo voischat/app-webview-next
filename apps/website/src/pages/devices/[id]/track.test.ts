@@ -794,19 +794,19 @@ describe('track page date switching', () => {
     })
     await flush()
     expect(fake.calls.fits).toHaveLength(0)
-    expect(fake.calls.bounds.at(-1)).toEqual({
+    expect(fake.calls.bounds).toHaveLength(1)
+    expect(fake.calls.bounds[0]).toEqual({
       southWest: [114.0605, 22.6475],
       northEast: [114.061, 22.648],
       avoid: [8, 40, 8, 8],
     })
     expect(fake.calls.zoomRanges).toEqual([[3, 24]])
-    const boundsBefore = fake.calls.bounds.length
 
     await confirmCalendarDate(yesterday)
     await flush()
 
-    expect(fake.calls.bounds.length).toBeGreaterThan(boundsBefore)
-    expect(fake.calls.bounds.at(-1)).toEqual({
+    expect(fake.calls.bounds).toHaveLength(2)
+    expect(fake.calls.bounds[1]).toEqual({
       southWest: [114.2, 22.75],
       northEast: [114.26, 22.8],
       avoid: [8, 40, 8, 8],
@@ -839,6 +839,18 @@ describe('track page date switching', () => {
       .at(-1)
     expect(deviceMarker).toBeDefined()
     expect(fake.calls.fits.at(-1)).toContain(deviceMarker?.markerRef)
+    const fitsAfterEmpty = fake.calls.fits.length
+
+    await confirmCalendarDate(today)
+    await flush()
+
+    expect(fake.calls.bounds.length).toBe(boundsBefore + 1)
+    expect(fake.calls.bounds.at(-1)).toEqual({
+      southWest: [114.0605, 22.6475],
+      northEast: [114.061, 22.648],
+      avoid: [8, 40, 8, 8],
+    })
+    expect(fake.calls.fits.length).toBe(fitsAfterEmpty)
   })
 
   it('keeps the map mounted and shows no loading text while another date loads', async () => {

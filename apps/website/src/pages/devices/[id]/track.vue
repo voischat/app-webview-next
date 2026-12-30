@@ -80,6 +80,12 @@ const recent = computed(() => {
   return point ? toMapPoint(point) : null
 })
 const trackPoints = computed(() => buildDayTrack(trackState.value.data ?? []))
+const mapCanvas = useTemplateRef<{ fitTrack: () => void }>('map')
+watch(
+  () => trackState.value.data,
+  () => mapCanvas.value?.fitTrack(),
+  { flush: 'post' },
+)
 const selection = shallowRef<{ key: 'me' | 'device' | 'track'; index?: number } | null>(null)
 const defaultSelection = computed(() => {
   if (trackPoints.value.length > 0)
@@ -424,6 +430,7 @@ function confirmDate(date: string): void {
 
       <QueryState :status="trackState.status" :error="trackState.error" @retry="reloadTrack()">
         <MapCanvas
+          ref="map"
           :center="center"
           :marker="recent"
           :marker-avatar="device?.avatar ?? null"
