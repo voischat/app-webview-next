@@ -827,8 +827,6 @@ function showingTrack(): boolean {
 }
 
 function viewerFitSignature(): string {
-  const track = (props.track ?? []).map(pointValue).join(';')
-  if (track) return `track|${track}`
   return [
     props.fence?.id ?? '',
     (props.points ?? []).map(pointValue).join(';'),
@@ -846,31 +844,29 @@ function viewerFitTargets(includeMe: boolean): AMapOverlay[] {
   return targets
 }
 
-function fitTrackBounds(mapValue: StyledMap): boolean {
+function fitTrack(): void {
+  const mapValue = map.value
   const amapValue = amap.value
   const points = props.track ?? []
-  if (!amapValue || points.length === 0) return false
+  if (!mapValue || !amapValue || points.length === 0 || editorMode.value || props.focus) return
   const [west, south, east, north] = boundsOf(points)
   const dotRadius = TRACK_DOT_SIZE / 2
   const avoid = [dotRadius, DRAWER_PEEK * uiScale() + dotRadius, dotRadius, dotRadius]
   if (west === east && south === north) {
     const target = trackPolyline ?? selectedTrackMarker
-    if (!target) return false
-    mapValue.setFitView([target], false, avoid)
-    return true
+    if (target) mapValue.setFitView([target], false, avoid)
+    return
   }
   const bounds = new amapValue.Bounds([west, south], [east, north])
   const [fitZoom] = mapValue.getFitZoomAndCenterByBounds(bounds, avoid)
   const zooms = mapValue.getZooms()
   if (fitZoom > zooms[1]) mapValue.setZooms([zooms[0], Math.ceil(fitZoom)])
   mapValue.setBounds(bounds, prefersReducedMotion(), avoid)
-  return true
 }
 
 function fitViewer(includeMe: boolean): void {
   const mapValue = map.value
   if (!mapValue) return
-  if (fitTrackBounds(mapValue)) return
   const targets = viewerFitTargets(includeMe)
   if (targets.length === 0) return
   const hasPin =
@@ -1235,10 +1231,15 @@ function drawOverlays(): void {
   syncMeMarker(props.me)
   if (editorMode.value) return
   if (props.focus) return
+  if (showingTrack()) {
+    meFitIncluded = false
+    meFitPending = false
+    fittedSignature = null
+    return
+  }
   if (viewerFitSignature() === fittedSignature) return
-  const onTrack = showingTrack()
-  meFitIncluded = onTrack ? false : meIsNear(props.me)
-  meFitPending = onTrack ? false : !meFitIncluded
+  meFitIncluded = meIsNear(props.me)
+  meFitPending = !meFitIncluded
   fittedSignature = viewerFitSignature()
   fitViewer(meFitIncluded)
 }
@@ -1267,6 +1268,7 @@ onMounted(async () => {
     map.value.on('zoomend', syncRadiusOverlayVisibility)
     drawOverlays()
     if (props.focus) applyFocus(props.focus)
+    fitTrack()
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : String(reason)
   }
@@ -1446,6 +1448,8 @@ onUnmounted(() => {
   }
   teardownCanvases = []
 })
+
+defineExpose({ fitTrack })
 </script>
 
 <template>
