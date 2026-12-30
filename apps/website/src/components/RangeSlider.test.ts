@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { checkPattern } from '@ui-sdk/core/testing'
-import { afterEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import RangeSlider from './RangeSlider.vue'
 
@@ -13,7 +13,6 @@ afterEach(() => {
 })
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 30))
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 220))
 
 function mountSlider(
   initial: number,
@@ -226,16 +225,19 @@ describe('RangeSlider', () => {
     const { value } = mountSlider(300, { valueLabel: '300 m' })
 
     value.value = 600
-    await settle()
-    expect(Math.abs(parseFloat(sliderBubble().style.left) - 50)).toBeLessThanOrEqual(1)
+    await vi.waitFor(() => {
+      expect(Math.abs(parseFloat(sliderBubble().style.left) - 50)).toBeLessThanOrEqual(1)
+    })
 
     value.value = 1000
-    await settle()
-    expect(sliderBubble().style.left).toBe('92%')
+    await vi.waitFor(() => {
+      expect(sliderBubble().style.left).toBe('92%')
+    })
 
     value.value = 200
-    await settle()
-    expect(sliderBubble().style.left).toBe('8%')
+    await vi.waitFor(() => {
+      expect(sliderBubble().style.left).toBe('8%')
+    })
   })
 
   it('keeps the native input the topmost interactive layer above the bubble', () => {
