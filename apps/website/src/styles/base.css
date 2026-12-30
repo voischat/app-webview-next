@@ -108,9 +108,8 @@ button,
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
-  /* Default state-change easing for controls. Utility classes (press, btn-*)
-     override this at class specificity, so controls without them still ease
-     their disabled and selected background, color and opacity changes. */
+  /* Default easing for controls; press and btn-* utilities override it at
+     class specificity, so controls without them still ease their state changes. */
   transition:
     transform 150ms var(--ease-out),
     background-color 150ms var(--ease-out),
