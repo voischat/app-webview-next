@@ -407,6 +407,7 @@ function fenceNameEditorContent(text: string, withInput: boolean): HTMLElement {
     field.style.cssText = NAME_CHIP_INPUT_CSS
     field.addEventListener('keydown', onNameInputKeydown)
     field.addEventListener('blur', () => commitNameInput())
+    field.addEventListener('input', () => setNameDraft(field.value))
     nameInput = field
     const clear = document.createElement('span')
     clear.style.cssText = NAME_CHIP_CLEAR_CSS
@@ -414,6 +415,7 @@ function fenceNameEditorContent(text: string, withInput: boolean): HTMLElement {
     clear.addEventListener('pointerdown', (event) => {
       event.preventDefault()
       field.value = ''
+      setNameDraft('')
       field.focus()
     })
     head.append(field, clear)
@@ -440,6 +442,10 @@ function editorNameDraft(): string {
   return fenceEditor?.data.value.name ?? ''
 }
 
+function setNameDraft(value: string | null): void {
+  if (fenceEditor) fenceEditor.nameDraft.value = value
+}
+
 function openNameEditor(): void {
   if (!fenceCenterMarker || nameInputOpen || !fenceEditor) return
   nameInputOpen = true
@@ -452,6 +458,7 @@ function closeNameEditor(): void {
   if (!nameInputOpen) return
   nameInputOpen = false
   nameInput = null
+  setNameDraft(null)
   const text = editorNameDraft().trim() || t('device.fenceNameTapPrompt')
   fenceCenterMarker?.setContent(fenceNameEditorContent(text, false))
   radiusLabel?.show()
