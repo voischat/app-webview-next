@@ -133,20 +133,20 @@ function localDate(offsetDays: number): string {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-function calendarDrawer(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('[role="region"][aria-label="Select date"]')
+function calendarDialog(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-slot="dialog-content"]')
 }
 
 function calendarDayButton(value: string): HTMLElement {
   const day = [
-    ...(calendarDrawer()?.querySelectorAll<HTMLElement>('[data-slot="calendar-day"]') ?? []),
+    ...(calendarDialog()?.querySelectorAll<HTMLElement>('[data-slot="calendar-day"]') ?? []),
   ].find((element) => element.getAttribute('data-value') === value)
   if (!day) throw new Error(`calendar day ${value} is missing`)
   return day
 }
 
-function calendarSheetButton(label: string): HTMLButtonElement {
-  const button = [...(calendarDrawer()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+function calendarDialogButton(label: string): HTMLButtonElement {
+  const button = [...(calendarDialog()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
     (element) => element.textContent?.trim() === label,
   )
   if (!button) throw new Error(`${label} button is missing`)
@@ -156,14 +156,14 @@ function calendarSheetButton(label: string): HTMLButtonElement {
 async function confirmCalendarDate(value: string): Promise<void> {
   calendarDayButton(value).click()
   await nextTick()
-  calendarSheetButton('OK').click()
+  calendarDialogButton('OK').click()
   await new Promise((resolve) => setTimeout(resolve, 80))
   await flush()
   await flush()
 }
 
 async function cancelCalendar(): Promise<void> {
-  calendarSheetButton('Cancel').click()
+  calendarDialogButton('Cancel').click()
   await new Promise((resolve) => setTimeout(resolve, 80))
   await flush()
 }
@@ -620,30 +620,40 @@ describe('track page date pill', () => {
     expect(datePill()?.textContent?.trim()).toBe('请选择日期')
   })
 
-  it('opens the calendar drawer on entry and reopens it from the pill after cancelling', async () => {
+  it('opens the calendar dialog on entry and reopens it from the pill after cancelling', async () => {
     await mountTrack()
 
-    expect(calendarDrawer()).not.toBeNull()
+    expect(calendarDialog()).not.toBeNull()
+    expect(calendarDialog()?.querySelector('[data-slot="dialog-title"]')?.textContent).toContain(
+      'Select date',
+    )
 
     await cancelCalendar()
-    expect(calendarDrawer()).toBeNull()
+    expect(calendarDialog()).toBeNull()
 
     datePill()?.click()
     await flush()
     await flush()
 
-    expect(calendarDrawer()).not.toBeNull()
+    expect(calendarDialog()).not.toBeNull()
   })
 
   it('fetches only after a date is confirmed and then labels the pill with the full date', async () => {
     const fake = await mountTrack({ track: () => Promise.resolve(TRACK) })
+    const rail = () =>
+      mounted?.host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
 
     expect(apiMocks.getDeviceTrack).not.toHaveBeenCalled()
     expect(showToast).not.toHaveBeenCalled()
     expect(fake.calls.maps).toHaveLength(1)
-    const rail = mounted?.host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
-    expect(rail?.hasAttribute('disabled')).toBe(true)
+    expect(rail()).toBeNull()
 
+    await cancelCalendar()
+    expect(rail()?.hasAttribute('disabled')).toBe(true)
+
+    datePill()?.click()
+    await flush()
+    await flush()
     await confirmCalendarDate(localDate(0))
     const now = new Date()
     expect(apiMocks.getDeviceTrack).toHaveBeenLastCalledWith(1848581, localDate(0))
@@ -655,11 +665,7 @@ describe('track page date pill', () => {
     expect(chosenTokens).toContain('text-text-primary')
     expect(chosenTokens).not.toContain('bg-danger')
     expect(chosenTokens).not.toContain('text-danger-text')
-    expect(
-      mounted?.host
-        .querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
-        ?.hasAttribute('disabled'),
-    ).toBe(false)
+    expect(rail()?.hasAttribute('disabled')).toBe(false)
   })
 
   it('shakes the pill on every map interaction while no date is chosen', async () => {
@@ -692,25 +698,41 @@ describe('track page date pill', () => {
     )
   })
 
-  it('expands the folded calendar when the pill is clicked', async () => {
+  it('closes the calendar modal on Escape and reopens it from the pill', async () => {
     await mountTrack()
+    expect(calendarDialog()).not.toBeNull()
 
-    const calendarSheet = () => document.querySelector('section[aria-label="Select date"]')
-    calendarSheet()?.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click()
+    calendarDialog()?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    )
     await flush()
-    expect(calendarSheet()?.classList.contains('base-drawer-collapsed')).toBe(true)
+    expect(calendarDialog()).toBeNull()
 
     datePill()?.click()
     await flush()
     await flush()
 
-    expect(calendarSheet()).not.toBeNull()
-    expect(calendarSheet()?.classList.contains('base-drawer-collapsed')).toBe(false)
-    expect(
-      calendarSheet()
-        ?.querySelector<HTMLButtonElement>('button[aria-expanded]')
-        ?.getAttribute('aria-expanded'),
-    ).toBe('true')
+    expect(calendarDialog()).not.toBeNull()
+  })
+
+  it('keeps the point panel as the only expanded drawer when the date modal opens over it', async () => {
+    const fake = await mountTrackDay()
+    tapFirstTrackPoint(fake)
+    await flush()
+    expect(panelEl()?.getAttribute('aria-label')).toBe('Track location')
+    expect(panelEl()?.classList.contains('base-drawer-collapsed')).toBe(false)
+
+    datePill()?.click()
+    await flush()
+    await flush()
+
+    expect(calendarDialog()).not.toBeNull()
+    expect(document.querySelector('section.base-drawer[aria-label="Select date"]')).toBeNull()
+    const expanded = [...document.querySelectorAll('section.base-drawer')].filter(
+      (drawer) => !drawer.classList.contains('base-drawer-collapsed'),
+    )
+    expect(expanded).toHaveLength(1)
+    expect(expanded[0]?.getAttribute('aria-label')).toBe('Track location')
   })
 })
 
