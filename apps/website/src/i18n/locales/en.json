@@ -373,9 +373,7 @@
     "trackSettingShort": "Settings",
     "reminders": "Reminders",
     "emergencyContactSettings": "Emergency Contact Settings",
-    "emergencyTipQuota": "· Up to {friendMax} Weila friends and {phoneMax} phone contacts.",
     "emergencyTipNotify": "· Let the person know promptly after adding or changing an emergency contact.",
-    "emergencyTipSos": "· Remaining SOS emergency SMS notifications: {sos}",
     "emergencyContactRemove": "Remove Emergency Contact",
     "emergencyContactRemoveConfirm": "Remove {name} from emergency contacts?",
     "emergencyContactRemoved": "Emergency contact removed.",
@@ -472,7 +470,10 @@
     "startChatUnsupported": "This App version cannot start a chat. Please update the App.",
     "startChatFailed": "Could not start the chat. Please try again.",
     "startChatTimeout": "Starting the chat timed out. Please try again.",
-    "emergencyRechargeAction": "Recharge"
+    "emergencyRechargeAction": "Recharge",
+    "emergencyCapacityFriend": "Friend contacts",
+    "emergencyCapacityPhone": "Phone contacts",
+    "emergencySosQuota": "SOS notifications"
   },
   "profile": {
     "location": "Location",

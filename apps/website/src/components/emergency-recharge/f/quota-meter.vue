@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
-defineProps<{
+const props = defineProps<{
   remaining: number
+  compact?: boolean
 }>()
 
 const { t } = useI18n({ useScope: 'global' })
@@ -10,7 +11,7 @@ const { t } = useI18n({ useScope: 'global' })
 
 <template>
   <section class="text-center">
-    <div class="relative mx-auto h-40 w-40">
+    <div :class="props.compact ? 'relative mx-auto h-20 w-20' : 'relative mx-auto h-40 w-40'">
       <svg viewBox="0 0 160 160" class="h-full w-full" aria-hidden="true">
         <circle
           cx="80"
@@ -23,10 +24,16 @@ const { t } = useI18n({ useScope: 'global' })
         />
       </svg>
       <div class="absolute inset-0 flex flex-col items-center justify-center">
-        <p class="text-title font-semibold tabular-nums">
+        <p
+          :class="
+            props.compact
+              ? 'text-body font-semibold tabular-nums'
+              : 'text-title font-semibold tabular-nums'
+          "
+        >
           {{ remaining }}
         </p>
-        <p class="mt-1 text-small text-text-secondary">
+        <p v-if="!props.compact" class="mt-1 text-small text-text-secondary">
           {{ t('emergencyRechargeF.meter.remainingLabel') }}
         </p>
       </div>
