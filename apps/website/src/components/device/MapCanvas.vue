@@ -127,48 +127,156 @@ let pendingFlowStartedAt = 0
 
 const CONNECTOR_GRAY = '#6b6b6c'
 const CONNECTOR_WHITE = '#ffffff'
-const CONNECTOR_STYLE_STORAGE_KEY = 'fence-conn-style'
-const CONNECTOR_STYLE_IDS = [
-  'flow-chevrons',
-  'roll-arrows',
-  'texture-arrows',
-  'static-dash',
-] as const
-type ConnectorStyle = (typeof CONNECTOR_STYLE_IDS)[number]
-const DEFAULT_CONNECTOR_STYLE: ConnectorStyle = 'roll-arrows'
-const CONNECTOR_LABELS = {
-  'flow-chevrons': '流动',
-  'roll-arrows': '滚动',
-  'texture-arrows': '纹理',
-  'static-dash': '静态',
-} satisfies Record<ConnectorStyle, string>
-const CONNECTOR_OPTIONS: { id: ConnectorStyle; label: string }[] = CONNECTOR_STYLE_IDS.map(
-  (id) => ({ id, label: CONNECTOR_LABELS[id] }),
-)
+const PRIMARY_FALLBACK = '#54b893'
+const SCHEME_STORAGE_KEY = 'fence-map-scheme'
+const LEGACY_STYLE_STORAGE_KEY = 'fence-conn-style'
 
-function readConnectorStyle(): ConnectorStyle {
-  try {
-    const stored = window.localStorage.getItem(CONNECTOR_STYLE_STORAGE_KEY)
-    if (stored != null && stored in CONNECTOR_LABELS) return stored
-  } catch {
-    return DEFAULT_CONNECTOR_STYLE
-  }
-  return DEFAULT_CONNECTOR_STYLE
+type ConnectorStyle = 'flow-chevrons' | 'roll-arrows' | 'texture-arrows' | 'static-dash'
+
+interface SchemeConnector {
+  style: ConnectorStyle
+  underlay?: string
+  dir?: string
+  chevron?: string
+  weight?: number
 }
 
-function persistConnectorStyle(style: ConnectorStyle): void {
+interface RadiusLineParams {
+  weight: number
+  color: string
+  dash: [number, number] | null
+  opacity: number
+}
+
+interface LabelPillParams {
+  bg: string
+  color: string
+  shadow: string
+  border?: string
+  halo: boolean
+}
+
+interface FenceScheme {
+  id: string
+  label: string
+  connector: SchemeConnector
+  radiusLine: RadiusLineParams
+  labelPill: LabelPillParams
+}
+
+type SchemeStyle = Pick<FenceScheme, 'radiusLine' | 'labelPill'>
+
+const MUTED_PILL: LabelPillParams = {
+  bg: 'var(--color-surface-muted)',
+  color: 'var(--color-text-secondary)',
+  shadow: '0 1px 3px rgba(0,0,0,.15)',
+  halo: false,
+}
+
+const NEUTRAL_SCALE: SchemeStyle = {
+  radiusLine: { weight: 2, color: CONNECTOR_GRAY, dash: [6, 6], opacity: 1 },
+  labelPill: MUTED_PILL,
+}
+
+const SCHEMES: FenceScheme[] = [
+  {
+    id: 'nav-gray',
+    label: '灰白导航',
+    connector: { style: 'texture-arrows', underlay: CONNECTOR_GRAY, dir: CONNECTOR_WHITE },
+    radiusLine: { weight: 2, color: CONNECTOR_GRAY, dash: [6, 6], opacity: 1 },
+    labelPill: MUTED_PILL,
+  },
+  {
+    id: 'flow',
+    label: '流动箭头',
+    connector: { style: 'flow-chevrons', chevron: CONNECTOR_GRAY },
+    radiusLine: { weight: 2, color: CONNECTOR_GRAY, dash: [6, 6], opacity: 1 },
+    labelPill: MUTED_PILL,
+  },
+  {
+    id: 'primary',
+    label: '高亮主色',
+    connector: { style: 'roll-arrows', underlay: 'var(--color-primary)', chevron: CONNECTOR_WHITE },
+    radiusLine: { weight: 3, color: 'var(--color-primary)', dash: null, opacity: 1 },
+    labelPill: {
+      bg: 'var(--color-primary)',
+      color: '#ffffff',
+      shadow: '0 1px 3px rgba(0,0,0,.15)',
+      halo: false,
+    },
+  },
+  {
+    id: 'minimal',
+    label: '极简细线',
+    connector: { style: 'static-dash', weight: 1.5 },
+    radiusLine: { weight: 1.5, color: '#4d4d4f', dash: [6, 6], opacity: 1 },
+    labelPill: { bg: 'transparent', color: 'var(--color-text-secondary)', shadow: '', halo: true },
+  },
+  {
+    id: 'dark-float',
+    label: '深底浮层',
+    connector: { style: 'roll-arrows', underlay: '#2b2f33', chevron: CONNECTOR_WHITE },
+    radiusLine: { weight: 2, color: CONNECTOR_WHITE, dash: null, opacity: 1 },
+    labelPill: {
+      bg: '#1e1e1e',
+      color: '#ffffff',
+      shadow: '0 1px 3px rgba(0,0,0,.15)',
+      border: '1px solid rgba(255,255,255,.12)',
+      halo: false,
+    },
+  },
+]
+
+const DEFAULT_SCHEME: FenceScheme = SCHEMES[0]!
+
+const LEGACY_STYLE_SCHEMES = [
+  { style: 'texture-arrows', scheme: 'nav-gray' },
+  { style: 'flow-chevrons', scheme: 'flow' },
+  { style: 'static-dash', scheme: 'minimal' },
+  { style: 'roll-arrows', scheme: 'flow' },
+] as const
+
+function findScheme(id: string | null | undefined): FenceScheme {
+  return SCHEMES.find((item) => item.id === id) ?? DEFAULT_SCHEME
+}
+
+function readScheme(): FenceScheme {
   try {
-    window.localStorage.setItem(CONNECTOR_STYLE_STORAGE_KEY, style)
+    const stored = window.localStorage.getItem(SCHEME_STORAGE_KEY)
+    if (stored != null) return findScheme(stored)
+    const legacy = window.localStorage.getItem(LEGACY_STYLE_STORAGE_KEY)
+    const mapped =
+      legacy == null ? undefined : LEGACY_STYLE_SCHEMES.find((item) => item.style === legacy)
+    if (mapped == null) return DEFAULT_SCHEME
+    window.localStorage.setItem(SCHEME_STORAGE_KEY, mapped.scheme)
+    window.localStorage.removeItem(LEGACY_STYLE_STORAGE_KEY)
+    return findScheme(mapped.scheme)
+  } catch {
+    return DEFAULT_SCHEME
+  }
+}
+
+function persistScheme(next: FenceScheme): void {
+  try {
+    window.localStorage.setItem(SCHEME_STORAGE_KEY, next.id)
   } catch {
     return
   }
+}
+
+function resolveVarColor(color: string): string {
+  if (!color.startsWith('var(')) return color
+  const value = getComputedStyle(document.documentElement)
+    .getPropertyValue(color.slice(4, -1).trim())
+    .trim()
+  return value || PRIMARY_FALLBACK
 }
 
 const editorMode = computed(() => props.editing)
 
 const fenceEditor = inject(FENCE_EDITOR_KEY, null)
 
-const connectorStyle = shallowRef<ConnectorStyle>(readConnectorStyle())
+const scheme = shallowRef<FenceScheme>(readScheme())
 const connectorSwitcher = useTemplateRef<HTMLDivElement>('connectorSwitcher')
 const pendingFlowActive = computed(() => props.fence != null && props.fenceFrom != null)
 
@@ -564,15 +672,19 @@ function radiusHandleContent(): HTMLElement {
   return dot
 }
 
-function radiusLabelContent(radius: number): HTMLElement {
-  const pill = document.createElement('span')
-  pill.style.cssText =
-    'display:inline-block;vertical-align:top;padding:2px 8px;border-radius:10px;' +
-    'background:var(--color-surface-muted);box-shadow:0 1px 3px rgba(0,0,0,.15);' +
-    'font-size:12px;line-height:16px;font-weight:600;color:var(--color-text-secondary);' +
+function radiusLabelContent(radius: number, pill: LabelPillParams): HTMLElement {
+  const root = document.createElement('span')
+  const base =
+    'display:inline-block;vertical-align:top;font-size:12px;line-height:16px;font-weight:600;' +
     'white-space:nowrap;pointer-events:none;transform:translate(-50%,-50%)'
-  pill.textContent = t('device.fenceRadiusValue', { n: radius })
-  return pill
+  root.style.cssText = pill.halo
+    ? `${base}color:${pill.color};` +
+      'text-shadow:0 0 3px #ffffff,0 0 3px #ffffff,0 0 3px #ffffff,0 0 3px #ffffff'
+    : `${base}padding:2px 8px;border-radius:10px;background:${pill.bg};box-shadow:${pill.shadow};` +
+      `color:${pill.color}` +
+      (pill.border ? `;border:${pill.border}` : '')
+  root.textContent = t('device.fenceRadiusValue', { n: radius })
+  return root
 }
 
 function isRadiusHandleTarget(event: Event): boolean {
@@ -929,7 +1041,7 @@ function updateRadiusOverlays(fence: DeviceFence): void {
   radiusLine?.setPath([pointValue(center), pointValue(edge)])
   radiusHandle?.setPosition(pointValue(edge))
   radiusLabel?.setPosition(pointValue(circleEdgePoint(center, fence.radius / 2)))
-  const labelRoot = radiusLabelContent(fence.radius)
+  const labelRoot = radiusLabelContent(fence.radius, scheme.value.labelPill)
   applyRadiusOverlayFade(labelRoot)
   radiusLabel?.setContent(labelRoot)
   radiusLabelRoot = labelRoot
@@ -950,22 +1062,26 @@ function pushRadiusScale(
   center: AMapPoint,
   radius: number,
   withHandle: boolean,
+  style: SchemeStyle,
 ): RadiusScale | null {
   const amapValue = amap.value
   if (!amapValue) return null
   const edge = circleEdgePoint(center, radius)
-  const line = new amapValue.Polyline({
+  const lineOptions: ConstructorParameters<AMapApi['Polyline']>[0] = {
     path: [pointValue(center), pointValue(edge)],
-    strokeColor: '#6b6b6c',
-    strokeWeight: 2,
-    strokeOpacity: 1,
+    strokeColor: resolveVarColor(style.radiusLine.color),
+    strokeWeight: style.radiusLine.weight,
+    strokeOpacity: style.radiusLine.opacity,
     lineJoin: 'round',
     lineCap: 'round',
-    strokeStyle: 'dashed',
-    strokeDasharray: [6, 6],
-  })
+  }
+  if (style.radiusLine.dash) {
+    lineOptions.strokeStyle = 'dashed'
+    lineOptions.strokeDasharray = style.radiusLine.dash
+  }
+  const line = new amapValue.Polyline(lineOptions)
   nextOverlays.push(line)
-  const labelRoot = radiusLabelContent(radius)
+  const labelRoot = radiusLabelContent(radius, style.labelPill)
   applyRadiusOverlayFade(labelRoot)
   const label = new amapValue.Marker({
     position: pointValue(circleEdgePoint(center, radius / 2)),
@@ -994,7 +1110,13 @@ function createOldRadiusOverlays(
   nextOverlays: AMapOverlay[],
   from: AMapPoint & { radius: number },
 ): void {
-  const scale = pushRadiusScale(nextOverlays, { lng: from.lng, lat: from.lat }, from.radius, false)
+  const scale = pushRadiusScale(
+    nextOverlays,
+    { lng: from.lng, lat: from.lat },
+    from.radius,
+    false,
+    NEUTRAL_SCALE,
+  )
   if (!scale) return
   oldRadiusLine = scale.line
   oldRadiusLabelRoot = scale.labelRoot
@@ -1002,7 +1124,7 @@ function createOldRadiusOverlays(
 
 function createRadiusOverlays(nextOverlays: AMapOverlay[], fence: DeviceFence): void {
   const center: AMapPoint = { lng: fence.lng, lat: fence.lat }
-  const scale = pushRadiusScale(nextOverlays, center, fence.radius, true)
+  const scale = pushRadiusScale(nextOverlays, center, fence.radius, true, scheme.value)
   if (!scale?.handle || !scale.handleRoot) return
   radiusOverlaysSeed = { lng: center.lng, lat: center.lat, name: fence.name }
   radiusLine = scale.line
@@ -1079,7 +1201,7 @@ function pendingConnectorLine(
 ): AMapPolyline {
   const options: ConstructorParameters<AMapApi['Polyline']>[0] = {
     path,
-    strokeColor: overrides.color,
+    strokeColor: resolveVarColor(overrides.color),
     strokeWeight: overrides.weight,
     strokeOpacity: overrides.opacity,
     lineJoin: 'round',
@@ -1106,9 +1228,10 @@ function startPendingFlowMarkers(
       ? 1
       : Math.min(PENDING_FLOW_MAX_MARKERS, Math.ceil(length / PENDING_FLOW_SPACING_PX))
   const bearing = bearingDeg(from, to)
-  const rolling = connectorStyle.value === 'roll-arrows'
+  const connector = scheme.value.connector
+  const rolling = connector.style === 'roll-arrows'
   const size = rolling ? PENDING_ROLL_SIZE : PENDING_CHEVRON_SIZE
-  const color = rolling ? CONNECTOR_WHITE : CONNECTOR_GRAY
+  const color = connector.chevron ?? CONNECTOR_GRAY
   for (let index = 0; index < count; index++) {
     const fraction = index / count
     const marker = new amapValue.Marker({
@@ -1134,40 +1257,40 @@ function buildPendingConnector(nextOverlays: AMapOverlay[], from: AMapPoint, to:
   pendingFlowTo = to
   pendingFlowStartedAt = performance.now()
   const path = [pointValue(from), pointValue(to)]
-  const style = connectorStyle.value
-  if (style === 'static-dash') {
+  const connector = scheme.value.connector
+  if (connector.style === 'static-dash') {
     pendingFlowOverlays.push(
       pendingConnectorLine(amapValue, path, {
         color: CONNECTOR_GRAY,
-        weight: 2,
+        weight: connector.weight ?? 2,
         opacity: 1,
         dashed: true,
       }),
     )
-  } else if (style === 'texture-arrows') {
+  } else if (connector.style === 'texture-arrows') {
     pendingFlowOverlays.push(
       pendingConnectorLine(amapValue, path, {
-        color: CONNECTOR_GRAY,
+        color: connector.underlay ?? CONNECTOR_GRAY,
         weight: CONNECTOR_WEIGHT,
         opacity: 0.85,
       }),
       pendingConnectorLine(amapValue, path, {
-        color: CONNECTOR_WHITE,
+        color: connector.dir ?? CONNECTOR_WHITE,
         weight: CONNECTOR_DIR_WEIGHT,
         opacity: 1,
         showDir: true,
       }),
     )
-  } else if (style === 'roll-arrows') {
+  } else if (connector.style === 'roll-arrows') {
     pendingFlowOverlays.push(
       pendingConnectorLine(amapValue, path, {
-        color: CONNECTOR_GRAY,
+        color: connector.underlay ?? CONNECTOR_GRAY,
         weight: CONNECTOR_WEIGHT,
         opacity: 0.85,
       }),
     )
   }
-  if (style === 'flow-chevrons' || style === 'roll-arrows') {
+  if (connector.style === 'flow-chevrons' || connector.style === 'roll-arrows') {
     startPendingFlowMarkers(nextOverlays, from, to)
   }
   if (pendingFlowOverlays.length > 0) nextOverlays.push(...pendingFlowOverlays)
@@ -1184,29 +1307,41 @@ function stopPendingFlow(): void {
   pendingFlowTo = null
 }
 
-function removePendingConnector(): void {
+function removePendingSchemeMembers(): void {
   const members: AMapOverlay[] = [...pendingFlowOverlays, ...pendingFlowMarkers]
+  if (radiusLine) members.push(radiusLine)
+  if (radiusLabel) members.push(radiusLabel)
+  if (radiusHandle) members.push(radiusHandle)
   if (map.value && members.length > 0) map.value.remove(members)
   if (members.length > 0) {
     overlays.value = overlays.value.filter((overlay) => !members.includes(overlay))
   }
   stopPendingFlow()
+  radiusLine = null
+  radiusHandle = null
+  radiusHandleRoot = null
+  radiusLabel = null
+  radiusLabelRoot = null
 }
 
-function setConnectorStyle(style: ConnectorStyle): void {
-  if (style === connectorStyle.value) return
-  connectorStyle.value = style
-  persistConnectorStyle(style)
+function setScheme(next: FenceScheme): void {
+  if (next.id === scheme.value.id) return
+  scheme.value = next
+  persistScheme(next)
   const from = pendingFlowFrom
   const to = pendingFlowTo
-  if (!from || !to) return
-  removePendingConnector()
+  const fence = props.fence
+  if (!from || !to || !fence) return
+  removePendingSchemeMembers()
   const nextOverlays: AMapOverlay[] = []
   buildPendingConnector(nextOverlays, from, to)
+  createRadiusOverlays(nextOverlays, fence)
   if (nextOverlays.length > 0) {
     overlays.value = [...overlays.value, ...nextOverlays]
     map.value?.add(nextOverlays)
   }
+  applyRadiusOverlayVisibility()
+  if (nameInputOpen) radiusLabel?.hide()
 }
 
 function drawOverlays(): void {
@@ -1625,13 +1760,13 @@ onUnmounted(() => {
       class="fence-conn-switcher absolute top-3 right-20 z-20 flex rounded-full bg-surface-elevated shadow-lg"
     >
       <button
-        v-for="option in CONNECTOR_OPTIONS"
+        v-for="option in SCHEMES"
         :key="option.id"
         type="button"
-        class="press-tint h-8 flex-none whitespace-nowrap rounded-full px-3 text-2nd-body font-medium"
-        :class="option.id === connectorStyle ? 'chip-selected' : 'chip-unselected'"
-        :aria-pressed="option.id === connectorStyle"
-        @click="setConnectorStyle(option.id)"
+        class="press-tint h-8 flex-none whitespace-nowrap rounded-full px-1 text-[11px] font-medium"
+        :class="option.id === scheme.id ? 'chip-selected' : 'chip-unselected'"
+        :aria-pressed="option.id === scheme.id"
+        @click="setScheme(option)"
       >
         {{ option.label }}
       </button>
