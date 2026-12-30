@@ -64,7 +64,7 @@ describe('control state motion', () => {
     )
   })
 
-  it('keeps state fades and drops the press transform under reduced motion', () => {
+  it('keeps state fades and drops the transform under reduced motion', () => {
     const rule = findRule(REDUCED_MOTION, 'button', "[role='button']")
     expect(rule.body).toContain('transition-property: background-color, color, opacity')
     expect(rule.body).not.toContain('transform')
