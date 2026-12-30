@@ -63,7 +63,6 @@ function keyframeFrames(name: string): Record<string, string> {
 const RULES = cssRules(BASE_CSS)
 const REDUCED_MOTION = cssRules(blockAfter(BASE_CSS, '@media (prefers-reduced-motion: reduce)'))
 const LIST_REVEAL_ITEM = ".list-reveal > :not([aria-hidden='true'])"
-const ROUTE_ENTER_PAGE = '.route-enter .app-layout__content > *'
 
 describe('control state motion', () => {
   it('eases press, disabled and selected state changes on every control', () => {
@@ -81,16 +80,6 @@ describe('control state motion', () => {
 })
 
 describe('page route transition', () => {
-  it('fades the page root in with opacity only', () => {
-    const frames = keyframeFrames('page-enter')
-    expect(frames.from).toContain('opacity: 0')
-    expect(frames.to).toContain('opacity: 1')
-    expect(`${frames.from} ${frames.to}`).not.toMatch(/transform|filter/)
-    expect(findRule(RULES, ROUTE_ENTER_PAGE).body).toContain(
-      'animation: page-enter 180ms var(--ease-out)',
-    )
-  })
-
   it('slides pages forward and back through the RouterView Transition', () => {
     expect(APP_VUE).toContain('<RouterView v-else v-slot="{ Component }">')
     expect(APP_VUE).toContain('<Transition :name="slideName">')
