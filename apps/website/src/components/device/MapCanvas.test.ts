@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { PiniaColada } from '@pinia/colada'
-import { createPinia } from 'pinia'
-import { createApp, h, nextTick, shallowRef, watch } from 'vue'
+import { createApp, h, nextTick, shallowRef } from 'vue'
 import { createI18n } from 'vue-i18n'
 import {
   createFakeAmap,
@@ -11,7 +9,6 @@ import {
   type PolylineCall,
 } from '~/test/fake-amap'
 import type { AMapApi, AMapClickEvent, AMapMassData, AMapPoint } from '~/composables/useAMap'
-import { useFenceEditor, type FenceEditor } from '~/composables/useFenceEditor'
 import type { DeviceFence } from '~/api/device'
 import { boundsOf, circleBounds } from '~/utils/geo/coords'
 import { circleFocus } from '~/utils/geo/map-focus'
@@ -2488,56 +2485,6 @@ describe('MapCanvas fence radius zoom threshold', () => {
     expect(line?.setOptions.at(-1)).toEqual({ strokeOpacity: 1 })
   })
 })
-
-function mountEditingMap(
-  initial: { editing?: boolean; focus?: MapFocus | null; fence?: DeviceFence } = {},
-) {
-  const fake = createFakeAmap()
-  loadAMapMock.mockResolvedValue(fake.amap)
-  editorApiMocks.getDeviceFence.mockResolvedValue(initial.fence ?? FENCE)
-  editorApiMocks.getDeviceRealtimeLocation.mockResolvedValue(null)
-  const i18n = createTestI18n()
-  const deviceId = shallowRef<number | null>(7)
-  const focus = shallowRef<MapFocus | null>(initial.focus ?? null)
-  let editor: FenceEditor | null = null
-  const host = document.createElement('div')
-  document.body.append(host)
-  const app = createApp({
-    setup() {
-      const instance = useFenceEditor(deviceId, i18n.global.t)
-      editor = instance
-      instance.editing.value = initial.editing ?? true
-      watch(
-        () => instance.preview.value,
-        (preview) => {
-          if (instance.editing.value && preview) focus.value = circleFocus(preview)
-        },
-      )
-      return () =>
-        h(MapCanvas, {
-          center: instance.mapCenter.value,
-          fence: instance.editing.value ? instance.preview.value : instance.fence.value,
-          editing: instance.editing.value,
-          focus: focus.value,
-          onPick: (point: AMapPoint) => instance.pickCenter(point),
-        })
-    },
-  })
-  app.use(createPinia())
-  app.use(PiniaColada)
-  app.use(i18n)
-  app.mount(host)
-  active = { app, host }
-  return {
-    fake,
-    focus,
-    // SAFETY: setup ran synchronously during mount, so the editor is assigned.
-    get editor(): FenceEditor {
-      if (!editor) throw new Error('fence editor is missing')
-      return editor
-    },
-  }
-}
 
 describe('MapCanvas pending fence connector', () => {
   const OLD = { lng: 116.39, lat: 39.9, radius: 500 }

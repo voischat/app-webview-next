@@ -69,6 +69,7 @@ export interface FakeAmapCalls {
   zoomRanges: [number, number][]
   bounds: { southWest: [number, number]; northEast: [number, number]; avoid: number[] }[]
   destroys: number
+  resizes: number
   mapHandlers: Record<string, ((event?: AMapClickEvent) => void)[]>
 }
 
@@ -176,6 +177,9 @@ class FakeMap implements AMapMap {
   }
   zoomIn(): void {}
   zoomOut(): void {}
+  resize(): void {
+    if (activeCalls) activeCalls.resizes += 1
+  }
   destroy(): void {
     if (activeCalls) activeCalls.destroys += 1
   }
@@ -350,6 +354,7 @@ export function createFakeAmap(webgl = true, geocoder: FakeGeocoderResponse[] | 
     zoomRanges: [],
     bounds: [],
     destroys: 0,
+    resizes: 0,
     mapHandlers: {},
   }
   activeCalls = calls

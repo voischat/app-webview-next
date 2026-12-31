@@ -1851,3 +1851,62 @@ describe('fence drawer name field', () => {
     expect(drawerRegion()?.querySelector('input[maxlength="16"]')).not.toBeNull()
   })
 })
+
+describe('fence picker container resize', () => {
+  const STORED: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+
+  it('resizes the map and refits the picker when the container shrinks and grows with the soft keyboard', async () => {
+    const records: { trigger(): void; elements: Element[] }[] = []
+    class RecordingResizeObserver implements ResizeObserver {
+      record: { trigger(): void; elements: Element[] }
+      constructor(callback: ResizeObserverCallback) {
+        this.record = { trigger: () => callback([], this), elements: [] }
+        records.push(this.record)
+      }
+      observe(element: Element): void {
+        this.record.elements.push(element)
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    }
+    const original = window.ResizeObserver
+    vi.stubGlobal('ResizeObserver', RecordingResizeObserver)
+    window.ResizeObserver = RecordingResizeObserver
+    let restoreRect: (() => void) | null = null
+    try {
+      const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+      await enterEdit()
+      const box = mapContainer()
+      const record = records.find((item) => item.elements.includes(box))
+      if (!record) throw new Error('map container observer is missing')
+      const rectAt = (height: number): DOMRect => {
+        // SAFETY: the resize sync reads only width and height from the returned rect.
+        return { width: 393, height } as DOMRect
+      }
+      const rectSpy = vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(rectAt(328))
+      restoreRect = () => rectSpy.mockRestore()
+      const boundsBefore = fake.calls.bounds.length
+      const resizesBefore = fake.calls.resizes
+      record.trigger()
+      await flush()
+      await flush()
+
+      expect(fake.calls.resizes).toBeGreaterThan(resizesBefore)
+      expect(fake.calls.bounds).toHaveLength(boundsBefore + 1)
+      expectCircleFit({ calls: fake.calls }, STORED, [40, 350, 40, 40])
+
+      rectSpy.mockReturnValue(rectAt(643))
+      record.trigger()
+      await flush()
+      await flush()
+
+      expect(fake.calls.resizes).toBe(resizesBefore + 2)
+      expect(fake.calls.bounds).toHaveLength(boundsBefore + 2)
+      expectCircleFit({ calls: fake.calls }, STORED, [40, 350, 40, 40])
+    } finally {
+      restoreRect?.()
+      vi.unstubAllGlobals()
+      window.ResizeObserver = original
+    }
+  })
+})

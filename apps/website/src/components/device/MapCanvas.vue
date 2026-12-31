@@ -9,6 +9,7 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useResizeObserver } from '@vueuse/core'
 import {
   useAMap,
   type AMapApi,
@@ -115,7 +116,6 @@ const FIT_AVOID_MARGIN = 12
 let appliedMapStyle: string | null = null
 let themeObserver: MutationObserver | null = null
 const editorMode = computed(() => props.editing)
-
 
 function syncPickerSurface(): void {
   container.value?.classList.toggle('map-picker-surface', editorMode.value)
@@ -991,7 +991,24 @@ onMounted(async () => {
   }
 })
 
+let syncedMapSize = ''
+
+function syncMapSize(): boolean {
+  const element = container.value
+  if (!element) return false
+  const rect = element.getBoundingClientRect()
+  const size = `${Math.round(rect.width)}x${Math.round(rect.height)}`
+  if (size === syncedMapSize) return false
+  syncedMapSize = size
+  map.value?.resize?.()
+  return true
+}
+
 function applyFocus(focus: MapFocus): void {
+  const mapValue = map.value
+  const amapValue = amap.value
+  if (!mapValue || !amapValue) return
+  syncMapSize()
   if (focus.kind === 'point') {
     focusPoint(focus.point)
     return
@@ -1000,9 +1017,6 @@ function applyFocus(focus: MapFocus): void {
   if (focus.kind === 'circle') bounds = circleBounds(focus.circle)
   else if (focus.points.length > 0) bounds = boundsOf(focus.points)
   if (!bounds) return
-  const mapValue = map.value
-  const amapValue = amap.value
-  if (!mapValue || !amapValue) return
   const [west, south, east, north] = bounds
   if (west === east && south === north) {
     if (focus.kind === 'circle') focusPoint(focus.circle)
@@ -1135,6 +1149,12 @@ watch(
     applyFocus(focus)
   },
 )
+
+useResizeObserver(container, () => {
+  if (!syncMapSize()) return
+  if (!editorMode.value || !props.focus) return
+  applyFocus(props.focus)
+})
 
 let teardownCanvases: HTMLCanvasElement[] = []
 
