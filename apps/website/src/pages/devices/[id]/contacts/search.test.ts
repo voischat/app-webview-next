@@ -32,9 +32,9 @@ afterEach(() => {
 
 const user = { userId: 2, userNum: '10300095', nick: '王五', avatar: '', online: false }
 
-async function mountSearchContacts() {
+async function mountSearchContacts(searchResults = [user]) {
   apiMocks.getDeviceFriends.mockResolvedValue([])
-  apiMocks.searchDeviceUsers.mockResolvedValue([user])
+  apiMocks.searchDeviceUsers.mockResolvedValue(searchResults)
   mounted = await mountPage(SearchContactsPage, {
     path: '/devices/:id/contacts/search',
     url: '/devices/1/contacts/search',
@@ -71,6 +71,15 @@ describe('contact search actions', () => {
       { token: 'dummy-token', userId: 2, source: 'bridge' },
     )
     const page = await mountSearchContacts()
+    await searchFor(page, '10300095')
+
+    const row = page.host.querySelector('main ul li')
+    expect(row?.textContent).toContain('Already added')
+    expect(page.host.querySelector('main ul li button')).toBeNull()
+  })
+
+  it('shows the managed device itself as already added', async () => {
+    const page = await mountSearchContacts([{ ...user, userId: 1 }])
     await searchFor(page, '10300095')
 
     const row = page.host.querySelector('main ul li')
