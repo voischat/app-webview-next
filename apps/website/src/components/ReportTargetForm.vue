@@ -93,7 +93,7 @@ function closeModal(): void {
   <div class="page">
     <PageHeader :title="title" />
 
-    <main class="p-4 pb-28">
+    <main class="p-4">
       <form novalidate @submit.prevent="handleSubmit">
         <fieldset>
           <legend class="mb-3 text-2nd-body font-semibold">

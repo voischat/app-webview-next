@@ -89,10 +89,10 @@ function openContact(contact: Friend): void {
 </script>
 
 <template>
-  <div class="page">
+  <div class="page flex flex-col">
     <PageHeader :title="t('device.contacts')" />
 
-    <main class="p-4 flex flex-col min-h-[calc(var(--app-height,100vh)-3.5rem)]">
+    <main class="p-4 flex flex-col flex-1">
       <nav class="panel" :aria-label="t('device.addContact')">
         <router-link
           :to="`/devices/${deviceId}/contacts/add`"

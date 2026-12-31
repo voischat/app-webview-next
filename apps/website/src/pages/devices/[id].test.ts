@@ -229,11 +229,13 @@ describe('device detail reporting settings rows', () => {
 })
 
 describe('device detail chat CTA visibility', () => {
+  const PENDING_CTA_RESERVE = 'pb-[calc(env(safe-area-inset-bottom,0px)+3rem)]'
+
   it('hides the CTA and reserves its space when the probe cannot answer (unknown)', async () => {
     await mountDetail()
 
     expect(chatButton()).toBeNull()
-    expect(mainPaddingClasses()).toContain('pb-28')
+    expect(mainPaddingClasses()).toEqual(['p-4', PENDING_CTA_RESERVE])
     expect(featureFlag.probeCalls).toBeGreaterThan(0)
   })
 
@@ -242,7 +244,7 @@ describe('device detail chat CTA visibility', () => {
     await mountDetail()
 
     expect(chatButton()).not.toBeNull()
-    expect(mainPaddingClasses()).toContain('pb-28')
+    expect(mainPaddingClasses()).toEqual(['p-4'])
   })
 
   it('hides the CTA and its reserved space when open-session is unsupported', async () => {
@@ -250,18 +252,19 @@ describe('device detail chat CTA visibility', () => {
     await mountDetail()
 
     expect(chatButton()).toBeNull()
-    expect(mainPaddingClasses()).not.toContain('pb-28')
+    expect(mainPaddingClasses()).toEqual(['p-4'])
   })
 
   it('reveals the CTA once the probe resolves the feature as supported', async () => {
     await mountDetail()
     expect(chatButton()).toBeNull()
+    expect(mainPaddingClasses()).toEqual(['p-4', PENDING_CTA_RESERVE])
 
     featureFlag.setOpenSession(true)
     await flush()
 
     expect(chatButton()).not.toBeNull()
-    expect(mainPaddingClasses()).toContain('pb-28')
+    expect(mainPaddingClasses()).toEqual(['p-4'])
   })
 })
 

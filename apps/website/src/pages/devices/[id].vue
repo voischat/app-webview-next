@@ -281,7 +281,9 @@ function onCropFailed(): void {
       <div class="page">
         <PageHeader :title="t('device.detailTitle')" />
 
-        <main :class="chatCtaVisible || chatCtaPending ? 'p-4 pb-28' : 'p-4'">
+        <main
+          :class="chatCtaPending ? 'p-4 pb-[calc(env(safe-area-inset-bottom,0px)+3rem)]' : 'p-4'"
+        >
           <QueryState
             :status="state.status"
             :error="state.error"

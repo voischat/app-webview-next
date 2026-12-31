@@ -97,7 +97,7 @@ function closeModal(): void {
 <template>
   <div class="page">
     <PageHeader :title="t(`${i18nNamespace}.title`)" />
-    <main class="p-4 pb-28">
+    <main class="p-4">
       <form novalidate @submit.prevent="handleSubmit">
         <section>
           <h2 class="section-title mb-4">{{ t(`${i18nNamespace}.${sectionLabelKey}`) }}</h2>

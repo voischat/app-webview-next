@@ -120,7 +120,7 @@ async function submit(): Promise<void> {
   <div class="page">
     <PageHeader :title="t('device.addMember')" />
 
-    <main class="p-4 pb-40">
+    <main class="p-4">
       <QueryState :status="state.status" :error="state.error" @retry="reload()">
         <template v-if="state.data">
           <p v-if="candidates.length === 0" class="py-12 text-center text-body text-text-secondary">
