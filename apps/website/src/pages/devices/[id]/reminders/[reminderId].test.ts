@@ -102,20 +102,6 @@ function rowButton(host: HTMLElement, label: string): HTMLButtonElement {
   return button
 }
 
-function intervalCard(host: HTMLElement): HTMLElement {
-  const card = host.querySelector<HTMLElement>('[role="group"][aria-label="重复响铃间隔"]')
-  if (!card) throw new Error('interval picker card is missing')
-  return card
-}
-
-function intervalChip(host: HTMLElement, label: string): HTMLButtonElement {
-  const chip = [...intervalCard(host).querySelectorAll<HTMLButtonElement>('button')].find(
-    (item) => item.textContent?.trim() === label,
-  )
-  if (!chip) throw new Error(`${label} interval chip is missing`)
-  return chip
-}
-
 function dialogButton(label: string): HTMLButtonElement {
   const content = document.querySelector<HTMLElement>('[data-slot="dialog-content"]')
   if (!content) throw new Error('dialog content is missing')
@@ -371,88 +357,28 @@ describe('reminder repeat count and interval gating', () => {
     await flush()
     expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
   })
-})
 
-describe('reminder interval picker', () => {
-  it('selects a preset chip inline and saves the picked interval', async () => {
-    apiMocks.updateDeviceReminder.mockResolvedValue(undefined)
-    const page = await mountReminder('/devices/1/reminders/7')
-
-    const card = intervalCard(page.host)
-    expect(card.textContent).toContain('重复响铃间隔')
-    expect(card.textContent).toContain('5分钟')
-    const labels = [...card.querySelectorAll('button')].map((item) => item.textContent?.trim())
-    expect(labels).toEqual(['1', '2', '3', '5', '10'])
-    expect(intervalChip(page.host, '5').getAttribute('aria-pressed')).toBe('true')
-
-    intervalChip(page.host, '3').click()
-    await nextTick()
-    expect(intervalChip(page.host, '3').getAttribute('aria-pressed')).toBe('true')
-    expect(intervalChip(page.host, '5').getAttribute('aria-pressed')).toBe('false')
-    expect(card.textContent).toContain('3分钟')
-
-    buttonWith(page.host, '确定').click()
-    await flush()
-    expect(apiMocks.updateDeviceReminder).toHaveBeenCalledWith(
-      1,
-      7,
-      expect.objectContaining({ repeatInterval: 3 }),
-    )
-    expect(showToast).toHaveBeenCalledWith('提醒已保存。')
-  })
-
-  it('keeps the chips disabled while repeat count is below 2 and re-enables at 2', async () => {
-    apiMocks.updateDeviceReminder.mockResolvedValue(undefined)
+  it('disables the interval row while repeat count is below 2 and re-enables at 2', async () => {
     const page = await mountReminder('/devices/1/reminders/7', { ...EXISTING, repeatCount: 1 })
 
-    const card = intervalCard(page.host)
-    const chips = [...card.querySelectorAll<HTMLButtonElement>('button')]
-    // SAFETY: the five chips are the only buttons in the card and share one flex row parent.
-    const chipRow = chips[0]!.parentElement as HTMLElement
-    expect(chips).toHaveLength(5)
-    for (const chip of chips) expect(chip.hasAttribute('disabled')).toBe(true)
-    expect(chipRow.classList.contains('opacity-50')).toBe(true)
+    const intervalRow = rowButton(page.host, '重复响铃间隔')
+    expect(intervalRow.hasAttribute('disabled')).toBe(true)
+    expect(intervalRow.classList.contains('disabled:opacity-50')).toBe(true)
 
-    intervalChip(page.host, '10').click()
-    await nextTick()
-    expect(intervalChip(page.host, '5').getAttribute('aria-pressed')).toBe('true')
+    intervalRow.click()
+    await flush()
+    expect(document.querySelector('[data-slot="dialog-content"]')).toBeNull()
 
     rowButton(page.host, '重复响铃次数').click()
     await flush()
     dialogButton('2次').click()
     await flush()
 
-    for (const chip of chips) expect(chip.hasAttribute('disabled')).toBe(false)
-    expect(chipRow.classList.contains('opacity-50')).toBe(false)
-
-    intervalChip(page.host, '10').click()
-    await nextTick()
-    expect(intervalChip(page.host, '10').getAttribute('aria-pressed')).toBe('true')
-
-    buttonWith(page.host, '确定').click()
+    const reEnabled = rowButton(page.host, '重复响铃间隔')
+    expect(reEnabled.hasAttribute('disabled')).toBe(false)
+    reEnabled.click()
     await flush()
-    expect(apiMocks.updateDeviceReminder).toHaveBeenCalledWith(
-      1,
-      7,
-      expect.objectContaining({ repeatCount: 2, repeatInterval: 10 }),
-    )
-  })
-
-  it('shows a server value outside the presets and preserves it on save', async () => {
-    apiMocks.updateDeviceReminder.mockResolvedValue(undefined)
-    const page = await mountReminder('/devices/1/reminders/7', { ...EXISTING, repeatInterval: 7 })
-
-    const card = intervalCard(page.host)
-    expect(card.textContent).toContain('7分钟')
-    expect(card.querySelectorAll('[aria-pressed="true"]')).toHaveLength(0)
-
-    buttonWith(page.host, '确定').click()
-    await flush()
-    expect(apiMocks.updateDeviceReminder).toHaveBeenCalledWith(
-      1,
-      7,
-      expect.objectContaining({ repeatInterval: 7 }),
-    )
+    expect(document.querySelector('[data-slot="dialog-content"]')).not.toBeNull()
   })
 })
 
@@ -469,7 +395,7 @@ describe('reminder press and color motion', () => {
 
   it('gives every settings row tinted press feedback that keeps the row surface', async () => {
     const page = await mountReminder('/devices/1/reminders')
-    for (const label of ['重复', '内容', '响铃时长', '重复响铃次数']) {
+    for (const label of ['重复', '内容', '响铃时长', '重复响铃次数', '重复响铃间隔']) {
       const row = rowButton(page.host, label)
       expect(row.classList.contains('press-tint')).toBe(true)
       expect(row.classList.contains('panel-row')).toBe(true)
