@@ -1776,3 +1776,78 @@ describe('unified fence tab state', () => {
     expect(apiMocks.setDeviceFence).not.toHaveBeenCalled()
   })
 })
+
+describe('fence drawer name field', () => {
+  const STORED: DeviceFence = { id: 7, name: 'Home', lng: 114.061, lat: 22.648, radius: 300 }
+
+  function nameInput(): HTMLInputElement {
+    const input = drawerRegion()?.querySelector<HTMLInputElement>('input[maxlength="16"]')
+    if (!input) throw new Error('name input is missing')
+    return input
+  }
+
+  function typeName(value: string): void {
+    const input = nameInput()
+    input.value = value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
+  it('edits the fence name from the drawer and shows it on the map chip', async () => {
+    const fake = await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    await enterEdit()
+    const input = nameInput()
+    expect(input.value).toBe('Home')
+    expect(input.maxLength).toBe(16)
+    expect(input.placeholder).toBe('Name this fence')
+    expect(document.activeElement).not.toBe(input)
+
+    typeName('Front gate')
+    await flush()
+    await flush()
+
+    expect(markerText(centreMarkers(fake.calls).at(-1))).toContain('Front gate')
+    const save = drawerButton(fenceTabpanel(), 'Save')
+    expect(save?.disabled).toBe(false)
+
+    apiMocks.setDeviceFence.mockResolvedValue(undefined)
+    save?.click()
+    await flush()
+    await flush()
+
+    expect(apiMocks.setDeviceFence).toHaveBeenCalledWith(1848581, {
+      lat: 22.648,
+      lng: 114.061,
+      radius: 300,
+      name: 'Front gate',
+    })
+  })
+
+  it('requires a name on save and clears the alert while typing', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED, locale: 'zh-CN' })
+    await enterEdit()
+    showToast.mockClear()
+    typeName('')
+    await flush()
+
+    const save = drawerButton(fenceTabpanel(), '保存')
+    expect(save?.disabled).toBe(false)
+    save?.click()
+    await flush()
+    await flush()
+
+    expect(mounted?.host.querySelector('[role="alert"]')?.textContent).toContain('请输入围栏名称')
+    expect(apiMocks.setDeviceFence).not.toHaveBeenCalled()
+    expect(showToast).not.toHaveBeenCalled()
+
+    typeName('家')
+    await flush()
+    expect(mounted?.host.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('offers the name input only in the fence edit state', async () => {
+    await mountFence({ fix: DEVICE_FIX, fence: STORED })
+    expect(drawerRegion()?.querySelector('input[maxlength="16"]')).toBeNull()
+    await enterEdit()
+    expect(drawerRegion()?.querySelector('input[maxlength="16"]')).not.toBeNull()
+  })
+})

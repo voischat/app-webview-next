@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   computed,
-  inject,
   onBeforeUnmount,
   onMounted,
   onUnmounted,
@@ -10,7 +9,6 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { FENCE_EDITOR_KEY } from '~/composables/useFenceEditor'
 import {
   useAMap,
   type AMapApi,
@@ -26,7 +24,6 @@ import {
 import ringUrl from '~/assets/map/icon_user_share_location_circle.png'
 import devicePinUrl from '~/assets/map/ic_location_marker.png'
 import type { DeviceFence } from '~/api/device'
-import { MAX_NAME_LENGTH } from '~/utils/field-schema'
 import { boundsOf, circleBounds, distanceMeters } from '~/utils/geo/coords'
 import type { MapFocus } from '~/utils/geo/map-focus'
 import { NEAR_ME_RADIUS_METERS } from '~/utils/geo/map-subjects'
@@ -103,10 +100,6 @@ let radiusOverlaysSeed: {
   editing: boolean
 } | null = null
 let fenceCircleOverlay: AMapCircle | null = null
-let fenceCenterMarker: AMapMarker | null = null
-let nameChipRoot: HTMLElement | null = null
-let nameInput: HTMLInputElement | null = null
-let nameInputOpen = false
 const error = shallowRef<string | null>(null)
 let fenceCircleForFit: AMapOverlay | null = null
 let deviceMarkerForFit: AMapMarker | null = null
@@ -123,7 +116,6 @@ let appliedMapStyle: string | null = null
 let themeObserver: MutationObserver | null = null
 const editorMode = computed(() => props.editing)
 
-const fenceEditor = inject(FENCE_EDITOR_KEY, null)
 
 function syncPickerSurface(): void {
   container.value?.classList.toggle('map-picker-surface', editorMode.value)
@@ -260,7 +252,6 @@ function isTouchGhost(): boolean {
 
 function onTouchStart(event: TouchEvent): void {
   markTouch()
-  if (isNameEditorTarget(event)) return
   const touch = event.changedTouches[0] ?? event.touches[0]
   if (!touch || event.touches.length > 1) {
     cancelPress()
@@ -286,7 +277,6 @@ function onTouchCancel(): void {
 }
 
 function onMouseDown(event: MouseEvent): void {
-  if (isNameEditorTarget(event)) return
   if (isTouchGhost() || event.button !== 0) return
   startPress(event.clientX, event.clientY)
 }
@@ -308,8 +298,6 @@ function onContextMenu(event: Event): void {
 function bindPickerGestures(): void {
   const el = container.value
   if (!el) return
-  window.addEventListener('touchstart', stopNameEditorCapture, true)
-  window.addEventListener('mousedown', stopNameEditorCapture, true)
   el.addEventListener('touchstart', onTouchStart, true)
   el.addEventListener('touchmove', onTouchMove, true)
   el.addEventListener('touchend', onTouchEnd, true)
@@ -323,8 +311,6 @@ function bindPickerGestures(): void {
 function unbindPickerGestures(): void {
   const el = container.value
   if (!el) return
-  window.removeEventListener('touchstart', stopNameEditorCapture, true)
-  window.removeEventListener('mousedown', stopNameEditorCapture, true)
   el.removeEventListener('touchstart', onTouchStart, true)
   el.removeEventListener('touchmove', onTouchMove, true)
   el.removeEventListener('touchend', onTouchEnd, true)
@@ -365,123 +351,6 @@ function fenceCenterPinContent(): HTMLElement {
   pin.alt = ''
   pin.style.cssText = 'display:block;width:53px;height:53px'
   return pin
-}
-
-const NAME_CLEAR_SVG =
-  '<svg viewBox="0 0 256 256" width="12" height="12" fill="currentColor" aria-hidden="true">' +
-  '<path d="M208.49 191.51a12 12 0 0 1-17 17L128 145l-63.51 63.49a12 12 0 0 1-17-17L111 128L47.51 64.49a12 12 0 0 1 17-17L128 111l63.51-63.52a12 12 0 0 1 17 17L145 128Z"/></svg>'
-
-const NAME_EDIT_SVG =
-  '<svg viewBox="0 0 256 256" width="14" height="14" fill="currentColor" aria-hidden="true">' +
-  '<path d="m227.31 73.37l-44.68-44.69a16 16 0 0 0-22.63 0L36.69 152A15.86 15.86 0 0 0 32 163.31V208a16 16 0 0 0 16 16h44.69a15.86 15.86 0 0 0 11.31-4.69L227.31 96a16 16 0 0 0 0-22.63M92.69 208H48v-44.69l88-88L180.69 120ZM192 108.68L147.31 64l24-24L216 84.68Z"/></svg>'
-
-const NAME_CHIP_HEAD_CSS =
-  'box-sizing:border-box;display:flex;align-items:center;max-width:200px;min-height:32px;' +
-  'padding:6px 12px;border-radius:12px;background:#FF5F5F;' +
-  'box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:13px;line-height:20px;font-weight:600;' +
-  'color:#ffffff;white-space:nowrap;pointer-events:auto;cursor:pointer'
-const NAME_CHIP_TEXT_CSS =
-  'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px'
-const NAME_CHIP_EDIT_CSS = 'display:flex;margin-left:6px;flex-shrink:0;pointer-events:none'
-const NAME_CHIP_CLEAR_CSS =
-  'display:flex;margin-left:6px;flex-shrink:0;pointer-events:auto;cursor:pointer'
-const NAME_CHIP_INPUT_CSS =
-  'box-sizing:border-box;width:132px;height:20px;margin:0;padding:0;border:0;outline:0;' +
-  'background:transparent;font:inherit;line-height:20px;color:inherit;' +
-  '-webkit-user-select:text;user-select:text'
-
-function fenceNameEditorContent(text: string, withInput: boolean): HTMLElement {
-  const root = document.createElement('div')
-  root.style.cssText = 'transform:translate(-50%,-100%)'
-  const column = document.createElement('div')
-  column.style.cssText = 'display:flex;flex-direction:column;align-items:center'
-  const head = document.createElement('span')
-  head.style.cssText = NAME_CHIP_HEAD_CSS
-  if (withInput) {
-    const field = document.createElement('input')
-    field.type = 'text'
-    field.value = text
-    field.maxLength = MAX_NAME_LENGTH
-    field.style.cssText = NAME_CHIP_INPUT_CSS
-    field.addEventListener('keydown', onNameInputKeydown)
-    field.addEventListener('blur', () => commitNameInput())
-    field.addEventListener('input', () => setNameDraft(field.value))
-    nameInput = field
-    const clear = document.createElement('span')
-    clear.style.cssText = NAME_CHIP_CLEAR_CSS
-    clear.innerHTML = NAME_CLEAR_SVG
-    clear.addEventListener('pointerdown', (event) => {
-      event.preventDefault()
-      field.value = ''
-      setNameDraft('')
-      field.focus()
-    })
-    head.append(field, clear)
-  } else {
-    const label = document.createElement('span')
-    label.style.cssText = NAME_CHIP_TEXT_CSS
-    label.textContent = text
-    head.append(label)
-    if (text !== t('device.fenceNameTapPrompt')) {
-      const edit = document.createElement('span')
-      edit.style.cssText = NAME_CHIP_EDIT_CSS
-      edit.innerHTML = NAME_EDIT_SVG
-      head.append(edit)
-    }
-  }
-  head.addEventListener('click', () => openNameEditor())
-  column.append(head, fenceChipTail())
-  root.append(column)
-  nameChipRoot = root
-  return root
-}
-
-function editorNameDraft(): string {
-  return fenceEditor?.data.value.name ?? ''
-}
-
-function setNameDraft(value: string | null): void {
-  if (fenceEditor) fenceEditor.nameDraft.value = value
-}
-
-function openNameEditor(): void {
-  if (!fenceCenterMarker || nameInputOpen || !fenceEditor) return
-  nameInputOpen = true
-  fenceCenterMarker.setContent(fenceNameEditorContent(editorNameDraft(), true))
-  radiusLabel?.hide()
-  nameInput?.focus()
-}
-
-function closeNameEditor(): void {
-  if (!nameInputOpen) return
-  nameInputOpen = false
-  nameInput = null
-  setNameDraft(null)
-  const text = editorNameDraft().trim() || t('device.fenceNameTapPrompt')
-  fenceCenterMarker?.setContent(fenceNameEditorContent(text, false))
-  radiusLabel?.show()
-}
-
-function commitNameInput(): void {
-  if (!nameInputOpen) return
-  const value = nameInput?.value ?? ''
-  if (fenceEditor) fenceEditor.data.value.name = value
-  closeNameEditor()
-}
-
-function onNameInputKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Enter') {
-    event.preventDefault()
-    commitNameInput()
-  } else if (event.key === 'Escape') {
-    event.preventDefault()
-    closeNameEditor()
-  }
-}
-
-function isNameEditorTarget(event: Event): boolean {
-  const target = event.target
-  return target instanceof Element && nameChipRoot != null && nameChipRoot.contains(target)
 }
 
 const METERS_PER_DEGREE_LAT = 111_320
@@ -548,10 +417,6 @@ function syncRadiusOverlayVisibility(): void {
   if (hidden === radiusOverlaysHidden) return
   radiusOverlaysHidden = hidden
   applyRadiusOverlayVisibility()
-}
-
-function stopNameEditorCapture(event: Event): void {
-  if (isNameEditorTarget(event)) event.stopPropagation()
 }
 
 function onOverlayTap(overlay: AMapMarker | AMapCircle, handler: () => void): void {
@@ -695,10 +560,6 @@ function removeOverlays(): void {
   oldRadiusLabelRoot = null
   radiusOverlaysSeed = null
   fenceCircleOverlay = null
-  fenceCenterMarker = null
-  nameChipRoot = null
-  nameInput = null
-  nameInputOpen = false
 }
 
 function otherPoints(): AMapPoint[] {
@@ -915,7 +776,6 @@ function createRadiusOverlays(nextOverlays: AMapOverlay[], fence: DeviceFence): 
 
 function drawOverlays(): void {
   if (!map.value || !amap.value) return
-  if (nameInputOpen) commitNameInput()
   const fence = props.fence
   if (fence && !radiusSeedStale(fence)) {
     updateRadiusOverlays(fence)
@@ -984,20 +844,14 @@ function drawOverlays(): void {
     nextOverlays.push(fenceCircle)
     if (!editorMode.value) onOverlayTap(fenceCircle, () => emit('fence-click'))
     const label = props.fence.name.trim()
-    const editingCenter = editorMode.value
     const fenceCenter = new amap.value.Marker({
       position: pointValue(props.fence),
       title: t('device.fenceCenter'),
-      content: editingCenter
-        ? fenceNameEditorContent(label || t('device.fenceNameTapPrompt'), false)
-        : label
-          ? fenceCenterMarkerContent(label)
-          : fenceCenterPinContent(),
-      offset: editingCenter || label ? [0, 0] : [-26.5, -51],
+      content: label ? fenceCenterMarkerContent(label) : fenceCenterPinContent(),
+      offset: label ? [0, 0] : [-26.5, -51],
       bubble: editorMode.value,
     })
-    if (editingCenter) fenceCenterMarker = fenceCenter
-    else onOverlayTap(fenceCenter, () => emit('fence-click'))
+    if (!editorMode.value) onOverlayTap(fenceCenter, () => emit('fence-click'))
     nextOverlays.push(fenceCenter)
     fenceCircleForFit = fenceCircle
   }

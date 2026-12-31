@@ -17,7 +17,6 @@ import { boundsOf, circleBounds } from '~/utils/geo/coords'
 import { circleFocus } from '~/utils/geo/map-focus'
 import type { MapFocus } from '~/utils/geo/map-focus'
 import type { TrackMapPoint } from '~/utils/geo/track'
-import { MAX_NAME_LENGTH } from '~/utils/field-schema'
 import MapCanvas from './MapCanvas.vue'
 
 const loadAMapMock = vi.hoisted(() => vi.fn())
@@ -54,7 +53,6 @@ function createTestI18n() {
           fenceRadius: 'Fence radius',
           fenceRadiusValue: '{n} m',
           fenceLongPressHint: 'Long press to set the fence',
-          fenceNameTapPrompt: 'Tap to enter name',
         },
       },
     },
@@ -1551,7 +1549,7 @@ describe('MapCanvas fence editor', () => {
     expect(oldPin?.content instanceof HTMLElement).toBe(false)
   })
 
-  it('shows the named chip with an edit icon and the tap prompt without one', async () => {
+  it('shows the passive named chip in the editor and the plain pin when the name is empty', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { fence } = mountMapCanvas({ fence: FENCE, editing: true })
@@ -1569,37 +1567,39 @@ describe('MapCanvas fence editor', () => {
     expect(head()?.textContent).toBe('Home')
     expect(head()?.style.backgroundColor).toBe('rgb(255, 95, 95)')
     expect(head()?.style.color).toBe('rgb(255, 255, 255)')
-    expect(head()?.style.borderTop).toBe('')
-    expect(head()?.style.cursor).toBe('pointer')
-    expect(head()?.querySelector('svg')).not.toBeNull()
+    expect(head()?.style.fontSize).toBe('12px')
+    expect(head()?.style.maxWidth).toBe('160px')
+    expect(head()?.style.pointerEvents).toBe('none')
+    expect(root().querySelector('svg')).toBeNull()
     expect(tail()?.style.borderTopColor).toBe('rgb(255, 95, 95)')
 
     fence.value = { ...FENCE, name: '   ' }
     await flush()
     await nextTick()
-    expect(root().querySelector('img')).toBeNull()
-    expect(root().querySelector('svg')).toBeNull()
-    expect(head()?.textContent).toBe('Tap to enter name')
-    expect(head()?.style.cursor).toBe('pointer')
+    expect(root().tagName).toBe('IMG')
+    expect(root().querySelector('span')).toBeNull()
 
     fence.value = { ...FENCE, name: 'Front gate' }
     await flush()
     await nextTick()
     expect(head()?.textContent).toBe('Front gate')
-    expect(root().querySelector('svg')).not.toBeNull()
+    expect(root().querySelector('svg')).toBeNull()
   })
 
-  it('keeps the viewer centre chip free of the pencil', async () => {
+  it('shows the same passive chip in the viewer', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     mountMapCanvas({ fence: FENCE })
     await flush()
 
     const centre = fake.calls.markers.find((marker) => marker.title === 'Fence centre')
-    const head = markerElement(centre).querySelector('span')
+    const root = markerElement(centre)
+    const head = root.querySelector('span')
     expect(head?.textContent).toBe('Home')
-    expect(head?.querySelector('svg')).toBeNull()
-    expect(head?.style.cursor).toBe('')
+    expect(head?.style.fontSize).toBe('12px')
+    expect(head?.style.pointerEvents).toBe('none')
+    expect(root.querySelector('svg')).toBeNull()
+    expect(root.querySelector('input')).toBeNull()
   })
 })
 
@@ -2538,355 +2538,6 @@ function mountEditingMap(
     },
   }
 }
-
-describe('MapCanvas fence name editing', () => {
-  const UNNAMED: DeviceFence = { ...FENCE, name: '   ' }
-
-  function centreCall(calls: FakeAmapCalls): MarkerCall {
-    const marker = calls.markers.filter((item) => item.title === 'Fence centre').at(-1)
-    if (!marker) throw new Error('fence centre marker is missing')
-    return marker
-  }
-
-  function chipHead(root: HTMLElement): HTMLElement {
-    const head = root.querySelector('span')
-    if (!(head instanceof HTMLElement)) throw new Error('name chip head is missing')
-    return head
-  }
-
-  function clearButtonOf(input: HTMLInputElement): HTMLElement {
-    const span = input.nextElementSibling
-    if (!(span instanceof HTMLElement)) throw new Error('name clear button is missing')
-    return span
-  }
-
-  function pressClear(input: HTMLInputElement): MouseEvent {
-    const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true })
-    clearButtonOf(input).dispatchEvent(down)
-    return down
-  }
-
-  function openNameInput(calls: FakeAmapCalls): HTMLInputElement {
-    const centre = centreCall(calls)
-    const root = markerElement(centre)
-    mapContainer().appendChild(root)
-    chipHead(root).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
-    const content = centre.contents.at(-1)
-    if (!(content instanceof HTMLElement)) throw new Error('name input content is missing')
-    mapContainer().appendChild(content)
-    const input = content.querySelector('input')
-    if (!(input instanceof HTMLInputElement)) throw new Error('name input is missing')
-    return input
-  }
-
-  function committedContent(centre: MarkerCall): HTMLElement {
-    const content = centre.contents.at(-1)
-    if (!(content instanceof HTMLElement)) throw new Error('committed content is missing')
-    return content
-  }
-
-  it('opens a focused input prefilled with the current name when the chip is tapped', async () => {
-    const { fake } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const focusSpy = vi.spyOn(HTMLInputElement.prototype, 'focus')
-
-    const input = openNameInput(fake.calls)
-
-    expect(input.value).toBe('Home')
-    expect(input.maxLength).toBe(MAX_NAME_LENGTH)
-    expect(focusSpy).toHaveBeenCalledTimes(1)
-    expect(focusSpy.mock.instances[0]).toBe(input)
-    focusSpy.mockRestore()
-  })
-
-  it('commits the typed name on Enter and re-renders the chip', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const input = openNameInput(fake.calls)
-    const centre = centreCall(fake.calls)
-
-    input.value = 'Front gate'
-    input.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
-    )
-    expect(editor.data.value.name).toBe('Front gate')
-    const chip = committedContent(centre)
-    expect(chip.querySelector('input')).toBeNull()
-    expect(chip.textContent).toBe('Front gate')
-
-    await flush()
-    await nextTick()
-    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Front gate')
-  })
-
-  it('commits the typed name on blur', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const input = openNameInput(fake.calls)
-    const centre = centreCall(fake.calls)
-
-    input.value = 'Back gate'
-    input.dispatchEvent(new Event('blur'))
-    expect(editor.data.value.name).toBe('Back gate')
-    expect(committedContent(centre).textContent).toBe('Back gate')
-
-    await flush()
-    await nextTick()
-    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Back gate')
-  })
-
-  it('marks the editor dirty from a live non-empty name draft before any commit', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    expect(editor.dirty.value).toBe(false)
-
-    const input = openNameInput(fake.calls)
-    input.value = 'Front gate'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(editor.dirty.value).toBe(true)
-
-    input.value = 'Home'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(editor.dirty.value).toBe(false)
-
-    input.value = ''
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(editor.dirty.value).toBe(false)
-
-    input.value = 'Front gate'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(editor.dirty.value).toBe(true)
-
-    pressClear(input)
-    expect(editor.dirty.value).toBe(false)
-
-    input.value = 'Front gate'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(editor.dirty.value).toBe(true)
-    input.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-    )
-    expect(editor.dirty.value).toBe(false)
-  })
-
-  it('saves the live name draft without waiting for the blur', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    editorApiMocks.setDeviceFence.mockResolvedValue(undefined)
-
-    const input = openNameInput(fake.calls)
-    input.value = 'Front gate'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    expect(editor.dirty.value).toBe(true)
-
-    await editor.save()
-
-    expect(editorApiMocks.setDeviceFence).toHaveBeenCalledWith(
-      7,
-      expect.objectContaining({ name: 'Front gate' }),
-    )
-    expect(editor.data.value.name).toBe('Front gate')
-  })
-
-  it('discards the typed name on Escape', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const input = openNameInput(fake.calls)
-    const centre = centreCall(fake.calls)
-
-    input.value = 'Wrong'
-    input.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-    )
-    expect(editor.data.value.name).toBe('Home')
-    const chip = committedContent(centre)
-    expect(chip.querySelector('input')).toBeNull()
-    expect(chip.textContent).toBe('Home')
-
-    await flush()
-    await nextTick()
-    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Home')
-  })
-
-  it('opens an empty input for an unnamed fence and keeps the tap prompt until committed', async () => {
-    const { fake, editor } = mountEditingMap({ fence: UNNAMED })
-    await flush()
-    await nextTick()
-    const input = openNameInput(fake.calls)
-    const centre = centreCall(fake.calls)
-
-    expect(input.value.trim()).toBe('')
-    input.value = 'Home'
-    input.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
-    )
-    expect(editor.data.value.name).toBe('Home')
-    expect(committedContent(centre).textContent).toBe('Home')
-
-    await flush()
-    await nextTick()
-    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Home')
-  })
-
-  it('reverts to the plain unnamed pin when editing exits without a name', async () => {
-    const { fake, editor } = mountEditingMap({ fence: UNNAMED })
-    await flush()
-    await nextTick()
-    expect(markerElement(centreCall(fake.calls)).querySelector('svg')).toBeNull()
-
-    editor.editing.value = false
-    await flush()
-    await nextTick()
-
-    const root = markerElement(centreCall(fake.calls))
-    expect(root.tagName).toBe('IMG')
-    expect(root.querySelector('span')).toBeNull()
-    expect(root.querySelector('svg')).toBeNull()
-  })
-
-  it('clears the draft with the clear button while keeping the input open and focused', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const input = openNameInput(fake.calls)
-    const centre = centreCall(fake.calls)
-    const clear = clearButtonOf(input)
-
-    const down = pressClear(input)
-
-    expect(down.defaultPrevented).toBe(true)
-    expect(clear.querySelector('svg')).not.toBeNull()
-    expect(input.value).toBe('')
-    expect(editor.data.value.name).toBe('Home')
-    expect(document.activeElement).toBe(input)
-    expect(committedContent(centre).querySelector('input')).not.toBeNull()
-  })
-
-  it('commits the cleared name on Enter and reverts to the unnamed prompt and pin', async () => {
-    const { fake, editor } = mountEditingMap({ fence: UNNAMED })
-    await flush()
-    await nextTick()
-    const input = openNameInput(fake.calls)
-    input.value = 'Home'
-
-    pressClear(input)
-    expect(input.value).toBe('')
-
-    input.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
-    )
-    expect(editor.data.value.name).toBe('')
-
-    await flush()
-    await nextTick()
-    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Tap to enter name')
-
-    editor.editing.value = false
-    await flush()
-    await nextTick()
-    const root = markerElement(centreCall(fake.calls))
-    expect(root.tagName).toBe('IMG')
-    expect(root.querySelector('span')).toBeNull()
-    expect(root.querySelector('svg')).toBeNull()
-  })
-
-  it('commits the cleared name without surfacing the drawer error', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const validateField = vi.spyOn(editor, 'validateField')
-    const input = openNameInput(fake.calls)
-
-    pressClear(input)
-    input.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
-    )
-
-    expect(editor.data.value.name).toBe('')
-    expect(editor.errors.value.name).toBeUndefined()
-    expect(validateField).not.toHaveBeenCalled()
-
-    await flush()
-    await nextTick()
-    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Tap to enter name')
-  })
-
-  it('keeps the tap prompt after repeated empty name commits', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-
-    const first = openNameInput(fake.calls)
-    pressClear(first)
-    first.dispatchEvent(new FocusEvent('blur', { bubbles: true, cancelable: false }))
-    await flush()
-    await nextTick()
-
-    expect(editor.data.value.name).toBe('')
-    expect(markerElement(centreCall(fake.calls)).textContent).toBe('Tap to enter name')
-
-    for (let cycle = 0; cycle < 2; cycle += 1) {
-      const input = openNameInput(fake.calls)
-      expect(input.value).toBe('')
-
-      input.dispatchEvent(new FocusEvent('blur', { bubbles: true, cancelable: false }))
-      await flush()
-      await nextTick()
-
-      expect(editor.data.value.name).toBe('')
-      expect(markerElement(centreCall(fake.calls)).textContent).toBe('Tap to enter name')
-    }
-  })
-
-  it('styles the editing chip, prompt and input with the chunky tap-target metrics', async () => {
-    const { fake } = mountEditingMap({ fence: UNNAMED })
-    await flush()
-    await nextTick()
-
-    const promptHead = chipHead(markerElement(centreCall(fake.calls)))
-    expect(promptHead.style.fontSize).toBe('13px')
-    expect(promptHead.style.lineHeight).toBe('20px')
-    expect(promptHead.style.padding).toBe('6px 12px')
-    expect(promptHead.style.borderRadius).toBe('12px')
-    expect(promptHead.style.minHeight).toBe('32px')
-    expect(promptHead.style.maxWidth).toBe('200px')
-
-    const input = openNameInput(fake.calls)
-    expect(input.style.width).toBe('132px')
-    expect(input.style.height).toBe('20px')
-    expect(input.style.lineHeight).toBe('20px')
-    const icon = clearButtonOf(input).querySelector('svg')
-    expect(icon?.getAttribute('width')).toBe('12')
-    expect(icon?.getAttribute('height')).toBe('12')
-  })
-
-  it('does not pick a fence centre or show the hint when pressing the name chip', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const root = markerElement(centreCall(fake.calls))
-    mapContainer().appendChild(root)
-    const head = chipHead(root)
-
-    vi.useFakeTimers()
-    try {
-      head.dispatchEvent(
-        new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }),
-      )
-      vi.advanceTimersByTime(600)
-      expect(editor.pending.value).toBeNull()
-      expect(active!.host.querySelector('[role="status"]')).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-})
 
 describe('MapCanvas pending fence connector', () => {
   const OLD = { lng: 116.39, lat: 39.9, radius: 500 }
