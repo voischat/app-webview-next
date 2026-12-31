@@ -161,7 +161,7 @@ async function submit(): Promise<void> {
   <div class="page">
     <PageHeader :title="t('device.addFromFriends')" />
 
-    <main class="p-4 pb-28">
+    <main class="p-4">
       <SearchField
         v-model="keyword"
         clearable

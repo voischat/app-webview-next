@@ -21,6 +21,7 @@ import '~/styles/base.css'
 const router = createRouter({
   history: createWebHashHistory(),
   routes,
+  scrollBehavior: () => ({ top: 0 }),
 })
 
 markSessionStart()

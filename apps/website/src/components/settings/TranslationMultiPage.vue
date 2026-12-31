@@ -281,7 +281,7 @@ async function done(): Promise<void> {
   <div class="page">
     <PageHeader :title="title" />
 
-    <main class="px-4 pb-28 pt-4">
+    <main class="px-4 pt-4">
       <p v-if="unsupported" class="py-12 text-center text-body text-text-secondary" role="status">
         {{ t('translation.unsupported') }}
       </p>

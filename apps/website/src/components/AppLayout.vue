@@ -104,7 +104,7 @@ onMounted(() => {
   padding-bottom: var(--app-fixed-action-height);
 }
 
-.app-layout__content--fixed-action :deep(.page) {
+.app-layout__content.app-layout__content--fixed-action :deep(.page) {
   min-height: calc(
     var(--app-height, 100vh) - var(--version-footer-height) - var(--app-fixed-action-height)
   );

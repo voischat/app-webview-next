@@ -41,7 +41,7 @@ const slideName = usePageSlide()
 
 .route-stage .page-slide-forward-leave-active,
 .route-stage .page-slide-back-leave-active {
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   width: 100%;

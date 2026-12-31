@@ -105,6 +105,19 @@ describe('page route transition', () => {
     expect(SLIDE_VIEW).toContain('.route-stage .page-slide-forward-leave-active')
   })
 
+  it('pins the leaving page out of document flow with fixed positioning', () => {
+    const rule = findRule(
+      cssRules(SLIDE_VIEW),
+      '.route-stage .page-slide-forward-leave-active',
+      '.route-stage .page-slide-back-leave-active',
+    )
+    expect(rule.body).toContain('position: fixed')
+    expect(rule.body).toContain('top: 0')
+    expect(rule.body).toContain('left: 0')
+    expect(rule.body).toContain('width: 100%')
+    expect(rule.body).not.toContain('position: absolute')
+  })
+
   it('drops the slide transform under reduced motion', () => {
     const reduced = SLIDE_VIEW.slice(SLIDE_VIEW.indexOf('@media (prefers-reduced-motion: reduce)'))
     expect(reduced).toContain('transform: none')
