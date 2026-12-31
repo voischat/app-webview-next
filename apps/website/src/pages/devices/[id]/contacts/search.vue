@@ -53,6 +53,7 @@ const results = computed(() => state.value.data?.users ?? [])
 const { accounts, currentKey } = useAccountRegistry()
 const implicitContactIds = computed(() => {
   const ids = new Set((state.value.data?.contacts ?? []).map((contact) => contact.userId))
+  if (deviceId.value != null) ids.add(deviceId.value)
   const selfId = accounts.value.find((account) => account.key === currentKey.value)?.userId
   if (selfId !== undefined) ids.add(selfId)
   return ids
