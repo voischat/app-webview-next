@@ -339,7 +339,7 @@
     "fenceRadius": "圍欄半徑",
     "fenceRadiusValue": "{n} 米",
     "fenceName": "圍欄名稱",
-    "fenceNameTapPrompt": "點擊輸入名稱",
+    "fenceNamePlaceholder": "設定圍欄名稱",
     "fenceNameRequired": "請輸入圍欄名稱",
     "fenceAdd": "新增圍欄",
     "fenceEdit": "修改圍欄",

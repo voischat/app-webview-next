@@ -630,6 +630,8 @@ describe('location page plain view', () => {
     await flush()
     await flush()
 
+    expect(panelEl()?.querySelector('input[type="range"]')).not.toBeNull()
+    expect(panelEl()?.querySelector('input[maxlength="16"]')).not.toBeNull()
     const row = [
       ...(panelEl()?.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button') ?? []),
     ].find((button) => button.textContent?.includes('Fence reporting settings'))
@@ -660,6 +662,8 @@ describe('location page plain view', () => {
     const drawer = panelEl()
     expect(drawer?.getAttribute('aria-label')).toBe('Fence location')
     expect(drawer?.classList.contains('base-drawer-collapsed')).toBe(false)
+    expect(drawer?.querySelector('input[type="range"]')).not.toBeNull()
+    expect(drawer?.querySelector('input[maxlength="16"]')).not.toBeNull()
     const editingRow = [
       ...(drawer?.querySelectorAll<HTMLButtonElement>('[role="tabpanel"] button') ?? []),
     ].find((button) => button.textContent?.includes('Fence reporting settings'))
@@ -974,6 +978,7 @@ describe('location page fence view focus', () => {
     edit?.click()
     await flush()
 
+    expect(panelEl()?.querySelector('input[type="range"]')).not.toBeNull()
     expect(fake.calls.zoomCenters).toHaveLength(0)
     expect(fake.calls.bounds).toHaveLength(boundsBefore + 1)
     expectCircleFitted(fake.calls, FENCE)

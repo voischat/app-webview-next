@@ -59,7 +59,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
   const picked = shallowRef(false)
   const deleteConfirmation = shallowRef(false)
   const removeError = shallowRef('')
-  const nameDraft = shallowRef<string | null>(null)
 
   const fenceSchema = computed(() =>
     object({
@@ -86,7 +85,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     center.value = storedCenter
     radius.value = stored.radius
     data.value.name = stored.name
-    nameDraft.value = null
     void showAddress(storedCenter)
   }
 
@@ -124,14 +122,13 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
   const dirty = computed(() => {
     const stored = fence.value
     if (!stored) return center.value != null || pending.value != null
-    const name = (nameDraft.value ?? data.value.name).trim()
     return (
       pending.value != null ||
       center.value == null ||
       !sameCoord(center.value.lng, stored.lng) ||
       !sameCoord(center.value.lat, stored.lat) ||
       radius.value !== stored.radius ||
-      (name !== '' && name !== stored.name)
+      data.value.name.trim() !== stored.name
     )
   })
 
@@ -231,7 +228,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
       editing.value = false
       radius.value = stored.radius
       data.value.name = stored.name
-      nameDraft.value = null
       resetErrors()
       submitError.value = ''
     }
@@ -257,10 +253,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
 
   async function save(): Promise<void> {
     if (saveMutation.isLoading.value || removeMutation.isLoading.value) return
-    if (nameDraft.value != null) {
-      data.value.name = nameDraft.value
-      nameDraft.value = null
-    }
     if (pending.value) {
       center.value = pending.value
       pending.value = null
@@ -308,7 +300,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
       picked.value = false
       radius.value = 300
       data.value.name = ''
-      nameDraft.value = null
       resetErrors()
       submitError.value = ''
       editing.value = false
@@ -330,7 +321,6 @@ export function useFenceEditor(deviceId: Ref<number | null>, t: Translate) {
     editing,
     radius,
     data,
-    nameDraft,
     errors,
     submitError,
     validateField,
