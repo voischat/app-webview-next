@@ -11,14 +11,9 @@ import {
   type PolylineCall,
 } from '~/test/fake-amap'
 import type { AMapApi, AMapClickEvent, AMapMassData, AMapPoint } from '~/composables/useAMap'
-import {
-  MAX_RADIUS,
-  MIN_RADIUS,
-  useFenceEditor,
-  type FenceEditor,
-} from '~/composables/useFenceEditor'
+import { useFenceEditor, type FenceEditor } from '~/composables/useFenceEditor'
 import type { DeviceFence } from '~/api/device'
-import { boundsOf, circleBounds, distanceMeters } from '~/utils/geo/coords'
+import { boundsOf, circleBounds } from '~/utils/geo/coords'
 import { circleFocus } from '~/utils/geo/map-focus'
 import type { MapFocus } from '~/utils/geo/map-focus'
 import type { TrackMapPoint } from '~/utils/geo/track'
@@ -1751,19 +1746,6 @@ function touchMap(target: EventTarget, type: string, x: number, y: number): void
   target.dispatchEvent(event)
 }
 
-function touchMapMulti(
-  target: EventTarget,
-  type: string,
-  points: Array<{ x: number; y: number }>,
-  remaining: Array<{ x: number; y: number }> = points,
-): void {
-  const event = new Event(type, { cancelable: true })
-  const toTouch = (point: { x: number; y: number }) => ({ clientX: point.x, clientY: point.y })
-  Object.defineProperty(event, 'touches', { value: remaining.map(toTouch) })
-  Object.defineProperty(event, 'changedTouches', { value: points.map(toTouch) })
-  target.dispatchEvent(event)
-}
-
 describe('MapCanvas picker long press', () => {
   it('shows the hint while pressed and hides it on release without a pick', async () => {
     const fake = createFakeAmap()
@@ -2225,8 +2207,8 @@ function eastEdgePoint(center: { lng: number; lat: number }, radius: number): AM
   return { lng: center.lng + dLng, lat: center.lat + dLat }
 }
 
-function radiusHandleCall(calls: FakeAmapCalls): MarkerCall | undefined {
-  return calls.markers.filter((marker) => marker.title === 'Fence radius').at(-1)
+function hasRadiusHandleMarker(calls: FakeAmapCalls): boolean {
+  return calls.markers.some((marker) => marker.title === 'Fence radius')
 }
 
 function isRadiusLabelMarker(marker: MarkerCall, text: string): boolean {
@@ -2246,22 +2228,15 @@ function radiusLineCall(calls: FakeAmapCalls): PolylineCall | undefined {
   return calls.polylineCalls.at(-1)
 }
 
-function dragPointTo(fake: FakeAmapCalls, point: AMapPoint) {
-  const mapValue = fake.maps[0]
-  if (!mapValue) throw new Error('map is missing')
-  const pixel = mapValue.lngLatToContainer([point.lng, point.lat])
-  return { x: pixel.getX(), y: pixel.getY() }
-}
-
 describe('MapCanvas fence radius overlays', () => {
-  it('draws the radius scale in the viewer and adds the handle only while editing', async () => {
+  it('draws the radius scale in the viewer and while editing without a radius handle', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { editing } = mountMapCanvas({ fence: FENCE })
     await flush()
 
     expect(fake.calls.polylines).toBe(1)
-    expect(radiusHandleCall(fake.calls)).toBeUndefined()
+    expect(hasRadiusHandleMarker(fake.calls)).toBe(false)
     const label = radiusLabelCall(fake.calls, '300 m')
     expect(label?.position).toEqual([
       eastEdgePoint(FENCE, FENCE.radius / 2).lng,
@@ -2275,12 +2250,7 @@ describe('MapCanvas fence radius overlays', () => {
 
     expect(fake.calls.polylines).toBe(1)
     expect(radiusLabelCall(fake.calls, '300 m')?.markerRef).toBe(label?.markerRef)
-    const handle = radiusHandleCall(fake.calls)
-    expect(handle?.bubble).toBe(true)
-    expect(handle?.position).toEqual([
-      eastEdgePoint(FENCE, FENCE.radius).lng,
-      eastEdgePoint(FENCE, FENCE.radius).lat,
-    ])
+    expect(hasRadiusHandleMarker(fake.calls)).toBe(false)
   })
 
   it('creates no centre tick markers in the radius scale while editing', async () => {
@@ -2300,7 +2270,7 @@ describe('MapCanvas fence radius overlays', () => {
     await nextTick()
 
     expect(tickMarkers()).toHaveLength(0)
-    expect(radiusHandleCall(fake.calls)).toBeDefined()
+    expect(hasRadiusHandleMarker(fake.calls)).toBe(false)
     expect(radiusLabelCall(fake.calls, '300 m')).toBeDefined()
   })
 
@@ -2319,13 +2289,12 @@ describe('MapCanvas fence radius overlays', () => {
     expect(pill.style.color).toBe('rgb(255, 255, 255)')
   })
 
-  it('moves the handle and relabels in place when the preview radius changes', async () => {
+  it('relabels the radius scale in place when the preview radius changes', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { fence } = mountMapCanvas({ fence: FENCE, editing: true })
     await flush()
 
-    const handle = radiusHandleCall(fake.calls)
     const line = radiusLineCall(fake.calls)
     const markersBefore = fake.calls.markers.length
     const polylinesBefore = fake.calls.polylines
@@ -2336,10 +2305,6 @@ describe('MapCanvas fence radius overlays', () => {
 
     expect(fake.calls.markers).toHaveLength(markersBefore)
     expect(fake.calls.polylines).toBe(polylinesBefore)
-    expect(handle?.setPosition.at(-1)).toEqual([
-      eastEdgePoint(FENCE, 500).lng,
-      eastEdgePoint(FENCE, 500).lat,
-    ])
     expect(line?.setPath.at(-1)).toEqual([
       [FENCE.lng, FENCE.lat],
       [eastEdgePoint(FENCE, 500).lng, eastEdgePoint(FENCE, 500).lat],
@@ -2348,37 +2313,34 @@ describe('MapCanvas fence radius overlays', () => {
     expect(fake.calls.circleCalls.at(-1)?.setRadius).toEqual([500])
   })
 
-  it('keeps the radius scale for the viewer and drops only the handle when editing turns off', async () => {
+  it('keeps the radius scale when editing turns off and never draws a handle', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { editing } = mountMapCanvas({ fence: FENCE, editing: true })
     await flush()
-    const handle = radiusHandleCall(fake.calls)
     const label = radiusLabelCall(fake.calls, '300 m')
     const polylinesWhileEditing = fake.calls.polylines
-    expect(handle).toBeDefined()
     expect(label).toBeDefined()
+    expect(hasRadiusHandleMarker(fake.calls)).toBe(false)
 
     editing.value = false
     await flush()
     await nextTick()
 
-    expect(fake.calls.removes.flat()).toContain(handle?.markerRef)
     expect(fake.calls.removes.flat()).not.toContain(label?.markerRef)
     expect(fake.calls.polylines).toBe(polylinesWhileEditing)
     expect(radiusLabelCallCount(fake.calls, '300 m')).toBe(1)
-    expect(fake.calls.markers.filter((marker) => marker.title === 'Fence radius')).toHaveLength(1)
+    expect(hasRadiusHandleMarker(fake.calls)).toBe(false)
   })
 })
 
 describe('MapCanvas fence radius in-place updates', () => {
-  it('keeps the handle, line and label alive across consecutive radius changes', async () => {
+  it('keeps the line and label alive across consecutive radius changes', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     const { fence } = mountMapCanvas({ fence: FENCE, editing: true })
     await flush()
 
-    const handle = radiusHandleCall(fake.calls)
     const label = radiusLabelCall(fake.calls, '300 m')
     const line = radiusLineCall(fake.calls)
     const markersBefore = fake.calls.markers.length
@@ -2393,12 +2355,7 @@ describe('MapCanvas fence radius in-place updates', () => {
 
     expect(fake.calls.markers).toHaveLength(markersBefore)
     expect(fake.calls.polylines).toBe(polylinesBefore)
-    expect(radiusHandleCall(fake.calls)?.markerRef).toBe(handle?.markerRef)
     expect(radiusLabelCall(fake.calls, '800 m')?.markerRef).toBe(label?.markerRef)
-    expect(handle?.setPosition).toEqual([
-      [eastEdgePoint(FENCE, 500).lng, eastEdgePoint(FENCE, 500).lat],
-      [eastEdgePoint(FENCE, 800).lng, eastEdgePoint(FENCE, 800).lat],
-    ])
     expect(line?.setPath).toEqual([
       [
         [FENCE.lng, FENCE.lat],
@@ -2428,7 +2385,7 @@ describe('MapCanvas fence radius in-place updates', () => {
     expect(next instanceof HTMLElement).toBe(true)
     if (next instanceof HTMLElement) expect(next.textContent).toBe('600 m')
     expect(radiusLabelCall(fake.calls, '600 m')?.markerRef).toBe(label?.markerRef)
-    expect(fake.calls.markers.filter((marker) => marker.title === 'Fence radius')).toHaveLength(1)
+    expect(hasRadiusHandleMarker(fake.calls)).toBe(false)
   })
 
   it('rebuilds the radius overlays when the centre moves', async () => {
@@ -2436,23 +2393,23 @@ describe('MapCanvas fence radius in-place updates', () => {
     loadAMapMock.mockResolvedValue(fake.amap)
     const { fence } = mountMapCanvas({ fence: FENCE, editing: true })
     await flush()
-    const handle = radiusHandleCall(fake.calls)
+    const label = radiusLabelCall(fake.calls, '300 m')
     const markersBefore = fake.calls.markers.length
     const polylinesBefore = fake.calls.polylines
-    expect(handle).toBeDefined()
+    expect(label).toBeDefined()
 
     fence.value = { ...FENCE, lng: 116.42, radius: 500 }
     await flush()
     await nextTick()
 
-    expect(fake.calls.removes.flat()).toContain(handle?.markerRef)
-    expect(radiusHandleCall(fake.calls)?.markerRef).not.toBe(handle?.markerRef)
-    expect(fake.calls.markers).toHaveLength(markersBefore + 3)
+    expect(fake.calls.removes.flat()).toContain(label?.markerRef)
+    const nextLabel = radiusLabelCall(fake.calls, '500 m')
+    expect(nextLabel?.markerRef).not.toBe(label?.markerRef)
+    expect(fake.calls.markers).toHaveLength(markersBefore + 2)
     expect(fake.calls.polylines).toBe(polylinesBefore + 1)
-    expect(radiusHandleCall(fake.calls)?.setPosition).toEqual([])
-    expect(radiusHandleCall(fake.calls)?.position).toEqual([
-      eastEdgePoint({ ...FENCE, lng: 116.42 }, 500).lng,
-      eastEdgePoint({ ...FENCE, lng: 116.42 }, 500).lat,
+    expect(nextLabel?.position).toEqual([
+      eastEdgePoint({ ...FENCE, lng: 116.42 }, 250).lng,
+      eastEdgePoint({ ...FENCE, lng: 116.42 }, 250).lat,
     ])
   })
 })
@@ -2475,25 +2432,19 @@ describe('MapCanvas fence radius zoom threshold', () => {
     await nextTick()
 
     zoomTo(fake, 18)
-    const handleRoot = markerElement(radiusHandleCall(fake.calls))
     const labelRoot = markerElement(radiusLabelCall(fake.calls, '300 m'))
     const line = radiusLineCall(fake.calls)
-    expect(handleRoot.style.opacity).toBe('1')
-    expect(handleRoot.style.pointerEvents).toBe('')
     expect(labelRoot.style.opacity).toBe('1')
     expect(line?.setOptions.at(-1)).toEqual({ strokeOpacity: 1 })
 
     zoomTo(fake, 17)
-    expect(handleRoot.style.opacity).toBe('0')
-    expect(handleRoot.style.pointerEvents).toBe('none')
     expect(labelRoot.style.opacity).toBe('0')
     expect(line?.setOptions.at(-1)).toEqual({ strokeOpacity: 0 })
 
     zoomTo(fake, 18)
-    expect(handleRoot.style.opacity).toBe('1')
-    expect(handleRoot.style.pointerEvents).toBe('')
     expect(labelRoot.style.opacity).toBe('1')
     expect(line?.setOptions.at(-1)).toEqual({ strokeOpacity: 1 })
+    expect(hasRadiusHandleMarker(fake.calls)).toBe(false)
   })
 
   it('draws fresh radius overlays hidden while the circle stays below the threshold', async () => {
@@ -2503,9 +2454,9 @@ describe('MapCanvas fence radius zoom threshold', () => {
     await flush()
     await nextTick()
 
-    expect(markerElement(radiusHandleCall(fake.calls)).style.opacity).toBe('0')
     expect(markerElement(radiusLabelCall(fake.calls, '300 m')).style.opacity).toBe('0')
     expect(radiusLineCall(fake.calls)?.setOptions.at(-1)).toEqual({ strokeOpacity: 0 })
+    expect(hasRadiusHandleMarker(fake.calls)).toBe(false)
 
     fence.value = { ...FENCE, radius: 500 }
     await flush()
@@ -2515,14 +2466,13 @@ describe('MapCanvas fence radius zoom threshold', () => {
     expect(radiusLineCall(fake.calls)?.setOptions.at(-1)).toEqual({ strokeOpacity: 0 })
   })
 
-  it('fades the viewer radius scale across the zoom threshold without a handle', async () => {
+  it('fades the viewer radius scale across the zoom threshold', async () => {
     const fake = createFakeAmap()
     loadAMapMock.mockResolvedValue(fake.amap)
     mountMapCanvas({ fence: FENCE })
     await flush()
     await nextTick()
 
-    expect(radiusHandleCall(fake.calls)).toBeUndefined()
     zoomTo(fake, 18)
     const labelRoot = markerElement(radiusLabelCall(fake.calls, '300 m'))
     const line = radiusLineCall(fake.calls)
@@ -2588,246 +2538,6 @@ function mountEditingMap(
     },
   }
 }
-
-describe('MapCanvas fence radius drag', () => {
-  function attachHandle(calls: FakeAmapCalls): HTMLElement {
-    const handle = radiusHandleCall(calls)
-    if (!handle) throw new Error('radius handle is missing')
-    const dot = markerElement(handle)
-    mapContainer().appendChild(dot)
-    return dot
-  }
-
-  it('clamps a far drag to the max radius and follows with the circle, handle and label', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const dot = attachHandle(fake.calls)
-    const handle = radiusHandleCall(fake.calls)
-    dot.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))
-    const far = { lng: FENCE.lng + 0.3, lat: FENCE.lat + 0.2 }
-    const point = dragPointTo(fake.calls, far)
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: point.x, clientY: point.y }))
-    await flush()
-    await nextTick()
-
-    expect(editor.radius.value).toBe(MAX_RADIUS)
-    expect(fake.calls.circleCalls.at(-1)?.setRadius).toEqual([MAX_RADIUS])
-    const dragged = radiusHandleCall(fake.calls)
-    expect(dragged?.markerRef).toBe(handle?.markerRef)
-    expect(dragged?.setPosition.at(-1)).toEqual([
-      eastEdgePoint(FENCE, MAX_RADIUS).lng,
-      eastEdgePoint(FENCE, MAX_RADIUS).lat,
-    ])
-    expect(radiusLabelCall(fake.calls, `${MAX_RADIUS} m`)).toBeDefined()
-
-    window.dispatchEvent(new MouseEvent('mouseup', {}))
-    await flush()
-    const near = dragPointTo(fake.calls, { lng: FENCE.lng + 0.0005, lat: FENCE.lat })
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: near.x, clientY: near.y }))
-    await flush()
-    expect(editor.radius.value).toBe(MAX_RADIUS)
-  })
-
-  it('clamps a close drag to the minimum radius', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const dot = attachHandle(fake.calls)
-    dot.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))
-    const near = dragPointTo(fake.calls, { lng: FENCE.lng + 0.0005, lat: FENCE.lat })
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: near.x, clientY: near.y }))
-    await flush()
-    expect(editor.radius.value).toBe(MIN_RADIUS)
-    window.dispatchEvent(new MouseEvent('mouseup', {}))
-  })
-
-  it('passes an in-range drag distance to the editor radius setter', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const dot = attachHandle(fake.calls)
-    dot.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))
-    const target = { lng: FENCE.lng + 0.006, lat: FENCE.lat }
-    const point = dragPointTo(fake.calls, target)
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: point.x, clientY: point.y }))
-    await flush()
-    expect(editor.radius.value).toBe(Math.round(distanceMeters(FENCE, target)))
-    expect(editor.radius.value).toBeGreaterThan(MIN_RADIUS)
-    expect(editor.radius.value).toBeLessThan(MAX_RADIUS)
-    window.dispatchEvent(new MouseEvent('mouseup', {}))
-  })
-
-  it('does not turn a handle press into a fence pick', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const dot = attachHandle(fake.calls)
-    vi.useFakeTimers()
-    try {
-      dot.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))
-      vi.advanceTimersByTime(600)
-      window.dispatchEvent(new MouseEvent('mouseup', {}))
-      expect(editor.pending.value).toBeNull()
-      expect(editor.preview.value).toEqual({
-        id: FENCE.id,
-        name: FENCE.name,
-        lng: FENCE.lng,
-        lat: FENCE.lat,
-        radius: FENCE.radius,
-      })
-      expect(active!.host.querySelector('[role="status"]')).toBeNull()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('leaves the camera alone during the drag and refits once on release', async () => {
-    const { fake, editor, focus } = mountEditingMap({ focus: fenceCircleFocus() })
-    await flush()
-    await nextTick()
-    const boundsBefore = fake.calls.bounds.length
-    expect(boundsBefore).toBeGreaterThanOrEqual(1)
-    const dot = attachHandle(fake.calls)
-    dot.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))
-    const far = dragPointTo(fake.calls, { lng: FENCE.lng + 0.3, lat: FENCE.lat + 0.2 })
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: far.x, clientY: far.y }))
-    await flush()
-    await nextTick()
-    expect(editor.radius.value).toBe(MAX_RADIUS)
-    expect(focus.value?.kind).toBe('circle')
-    if (focus.value?.kind !== 'circle') throw new Error('focus is not a circle')
-    expect(fake.calls.bounds.length).toBe(boundsBefore)
-
-    window.dispatchEvent(new MouseEvent('mouseup', {}))
-    await flush()
-    expect(fake.calls.bounds.length).toBe(boundsBefore + 1)
-    expect(fake.calls.bounds.at(-1)).toEqual(
-      circleBoundsCall(FENCE.lng, FENCE.lat, MAX_RADIUS, [40, 40, 40, 40]),
-    )
-  })
-
-  it('drags the handle with touch gestures', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const dot = attachHandle(fake.calls)
-    touchMap(dot, 'touchstart', 0, 0)
-    const far = dragPointTo(fake.calls, { lng: FENCE.lng + 0.3, lat: FENCE.lat + 0.2 })
-    touchMap(window, 'touchmove', far.x, far.y)
-    await flush()
-    expect(editor.radius.value).toBe(MAX_RADIUS)
-    touchMap(window, 'touchend', far.x, far.y)
-    await flush()
-    const near = dragPointTo(fake.calls, { lng: FENCE.lng + 0.0005, lat: FENCE.lat })
-    touchMap(window, 'touchmove', near.x, near.y)
-    await flush()
-    expect(editor.radius.value).toBe(MAX_RADIUS)
-  })
-
-  it('does not mutate the radius when a pinch starts on the handle', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const dot = attachHandle(fake.calls)
-    touchMapMulti(dot, 'touchstart', [
-      { x: 0, y: 0 },
-      { x: 60, y: 20 },
-    ])
-    touchMapMulti(window, 'touchmove', [
-      { x: 10, y: 0 },
-      { x: 70, y: 20 },
-    ])
-    await flush()
-    await nextTick()
-
-    expect(editor.radius.value).toBe(FENCE.radius)
-    expect(fake.calls.circleCalls.at(-1)?.options.radius).toBe(FENCE.radius)
-    expect(radiusHandleCall(fake.calls)?.position).toEqual([
-      eastEdgePoint(FENCE, FENCE.radius).lng,
-      eastEdgePoint(FENCE, FENCE.radius).lat,
-    ])
-    expect(radiusLabelCall(fake.calls, '300 m')).toBeDefined()
-  })
-
-  it('cancels the drag without a camera refit when a drag gains a second finger', async () => {
-    const { fake, editor } = mountEditingMap({ focus: fenceCircleFocus() })
-    await flush()
-    await nextTick()
-    const boundsBefore = fake.calls.bounds.length
-    const dot = attachHandle(fake.calls)
-    touchMap(dot, 'touchstart', 0, 0)
-    const far = dragPointTo(fake.calls, { lng: FENCE.lng + 0.3, lat: FENCE.lat + 0.2 })
-    touchMap(window, 'touchmove', far.x, far.y)
-    await flush()
-    expect(editor.radius.value).toBe(MAX_RADIUS)
-
-    touchMapMulti(window, 'touchstart', [
-      { x: far.x, y: far.y },
-      { x: far.x - 80, y: far.y + 30 },
-    ])
-    const near = dragPointTo(fake.calls, { lng: FENCE.lng + 0.0005, lat: FENCE.lat })
-    touchMap(window, 'touchmove', near.x, near.y)
-    await flush()
-    await nextTick()
-
-    expect(editor.radius.value).toBe(MAX_RADIUS)
-    expect(fake.calls.circleCalls.at(-1)?.setRadius).toEqual([MAX_RADIUS])
-    expect(fake.calls.bounds.length).toBe(boundsBefore)
-  })
-
-  it('cancels an in-flight drag when the zoom threshold hides the overlays', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    zoomTo(fake, 18)
-    expect(markerElement(radiusHandleCall(fake.calls)).style.opacity).toBe('1')
-    const dot = attachHandle(fake.calls)
-    dot.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }))
-    const far = dragPointTo(fake.calls, { lng: FENCE.lng + 0.3, lat: FENCE.lat + 0.2 })
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: far.x, clientY: far.y }))
-    await flush()
-    expect(editor.radius.value).toBe(MAX_RADIUS)
-
-    zoomTo(fake, 16)
-    expect(markerElement(radiusHandleCall(fake.calls)).style.pointerEvents).toBe('none')
-
-    const near = dragPointTo(fake.calls, { lng: FENCE.lng + 0.0005, lat: FENCE.lat })
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: near.x, clientY: near.y }))
-    await flush()
-    expect(editor.radius.value).toBe(MAX_RADIUS)
-    window.dispatchEvent(new MouseEvent('mouseup', {}))
-  })
-
-  it('drags the handle again after a pinch', async () => {
-    const { fake, editor } = mountEditingMap()
-    await flush()
-    await nextTick()
-    const dot = attachHandle(fake.calls)
-    touchMapMulti(dot, 'touchstart', [
-      { x: 0, y: 0 },
-      { x: 60, y: 20 },
-    ])
-    touchMapMulti(
-      window,
-      'touchend',
-      [
-        { x: 0, y: 0 },
-        { x: 60, y: 20 },
-      ],
-      [],
-    )
-    const far = dragPointTo(fake.calls, { lng: FENCE.lng + 0.3, lat: FENCE.lat + 0.2 })
-    touchMap(dot, 'touchstart', 0, 0)
-    touchMap(window, 'touchmove', far.x, far.y)
-    await flush()
-    await nextTick()
-
-    expect(editor.radius.value).toBe(MAX_RADIUS)
-    expect(fake.calls.circleCalls.at(-1)?.setRadius).toEqual([MAX_RADIUS])
-    touchMap(window, 'touchend', far.x, far.y)
-  })
-})
 
 describe('MapCanvas fence name editing', () => {
   const UNNAMED: DeviceFence = { ...FENCE, name: '   ' }
@@ -3263,10 +2973,10 @@ describe('MapCanvas pending fence connector', () => {
     await flush()
     const lines = connectorLineCalls(fake.calls, NEW)
     const scaleLine = radiusLineFor(fake.calls, NEW)
-    const handle = radiusHandleCall(fake.calls)
+    const label = radiusLabelCall(fake.calls, '300 m')
     expect(lines).toHaveLength(1)
     expect(scaleLine).toBeDefined()
-    expect(handle).toBeDefined()
+    expect(label).toBeDefined()
 
     fence.value = { id: 7, name: 'Home', lng: OLD.lng, lat: OLD.lat, radius: OLD.radius }
     fenceFrom.value = null
@@ -3276,7 +2986,7 @@ describe('MapCanvas pending fence connector', () => {
     const removed = fake.calls.removes.flat()
     for (const line of lines) expect(removed).toContain(line.polylineRef)
     expect(removed).toContain(scaleLine?.polylineRef)
-    expect(removed).toContain(handle?.markerRef)
+    expect(removed).toContain(label?.markerRef)
   })
 
   it('draws the old scale neutral and the new scale primary with a solid connector while pending', async () => {

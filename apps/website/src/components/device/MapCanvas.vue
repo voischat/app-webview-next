@@ -91,8 +91,6 @@ let deviceMarkerAvatar: string | null | undefined
 let deviceMarkerName: string | undefined
 let lastSelectedPointIndex: number | null = null
 let radiusLine: AMapPolyline | null = null
-let radiusHandle: AMapMarker | null = null
-let radiusHandleRoot: HTMLElement | null = null
 let radiusLabel: AMapMarker | null = null
 let radiusLabelRoot: HTMLElement | null = null
 let oldRadiusLine: AMapPolyline | null = null
@@ -104,7 +102,6 @@ let radiusOverlaysSeed: {
   name: string
   editing: boolean
 } | null = null
-let radiusDrag = false
 let fenceCircleOverlay: AMapCircle | null = null
 let fenceCenterMarker: AMapMarker | null = null
 let nameChipRoot: HTMLElement | null = null
@@ -263,7 +260,7 @@ function isTouchGhost(): boolean {
 
 function onTouchStart(event: TouchEvent): void {
   markTouch()
-  if (isRadiusHandleTarget(event) || isNameEditorTarget(event)) return
+  if (isNameEditorTarget(event)) return
   const touch = event.changedTouches[0] ?? event.touches[0]
   if (!touch || event.touches.length > 1) {
     cancelPress()
@@ -289,7 +286,7 @@ function onTouchCancel(): void {
 }
 
 function onMouseDown(event: MouseEvent): void {
-  if (isRadiusHandleTarget(event) || isNameEditorTarget(event)) return
+  if (isNameEditorTarget(event)) return
   if (isTouchGhost() || event.button !== 0) return
   startPress(event.clientX, event.clientY)
 }
@@ -311,8 +308,8 @@ function onContextMenu(event: Event): void {
 function bindPickerGestures(): void {
   const el = container.value
   if (!el) return
-  window.addEventListener('touchstart', stopHandleCapture, true)
-  window.addEventListener('mousedown', stopHandleCapture, true)
+  window.addEventListener('touchstart', stopNameEditorCapture, true)
+  window.addEventListener('mousedown', stopNameEditorCapture, true)
   el.addEventListener('touchstart', onTouchStart, true)
   el.addEventListener('touchmove', onTouchMove, true)
   el.addEventListener('touchend', onTouchEnd, true)
@@ -326,8 +323,8 @@ function bindPickerGestures(): void {
 function unbindPickerGestures(): void {
   const el = container.value
   if (!el) return
-  window.removeEventListener('touchstart', stopHandleCapture, true)
-  window.removeEventListener('mousedown', stopHandleCapture, true)
+  window.removeEventListener('touchstart', stopNameEditorCapture, true)
+  window.removeEventListener('mousedown', stopNameEditorCapture, true)
   el.removeEventListener('touchstart', onTouchStart, true)
   el.removeEventListener('touchmove', onTouchMove, true)
   el.removeEventListener('touchend', onTouchEnd, true)
@@ -488,7 +485,6 @@ function isNameEditorTarget(event: Event): boolean {
 }
 
 const METERS_PER_DEGREE_LAT = 111_320
-const RADIUS_HANDLE_SIZE = 20
 const RADIUS_OVERLAY_MIN_PX = 48
 const PRIMARY_FALLBACK = '#54b893'
 
@@ -509,15 +505,6 @@ function resolveVarColor(color: string): string {
   return value || PRIMARY_FALLBACK
 }
 
-function radiusHandleContent(): HTMLElement {
-  const dot = document.createElement('div')
-  dot.style.cssText =
-    `box-sizing:border-box;width:${RADIUS_HANDLE_SIZE}px;height:${RADIUS_HANDLE_SIZE}px;` +
-    'border-radius:50%;background:#2f7bf6;border:3px solid #ffffff;' +
-    'box-shadow:0 0 4px rgba(0,0,0,.4);cursor:pointer;touch-action:none'
-  return dot
-}
-
 function radiusLabelContent(radius: number, primary: boolean): HTMLElement {
   const pill = document.createElement('span')
   const colors = primary
@@ -533,23 +520,16 @@ function radiusLabelContent(radius: number, primary: boolean): HTMLElement {
   return pill
 }
 
-function isRadiusHandleTarget(event: Event): boolean {
-  const target = event.target
-  return target instanceof Element && radiusHandleRoot != null && radiusHandleRoot.contains(target)
-}
-
-function applyRadiusOverlayFade(root: HTMLElement, interactive = false): void {
+function applyRadiusOverlayFade(root: HTMLElement): void {
   root.style.transition = 'opacity 200ms var(--ease-out)'
   root.style.opacity = radiusOverlaysHidden ? '0' : '1'
-  if (interactive) root.style.pointerEvents = radiusOverlaysHidden ? 'none' : ''
 }
 
 function applyRadiusOverlayVisibility(): void {
   const opacity = radiusOverlaysHidden ? '0' : '1'
-  for (const root of [radiusLabelRoot, radiusHandleRoot, oldRadiusLabelRoot]) {
+  for (const root of [radiusLabelRoot, oldRadiusLabelRoot]) {
     if (root) root.style.opacity = opacity
   }
-  if (radiusHandleRoot) radiusHandleRoot.style.pointerEvents = radiusOverlaysHidden ? 'none' : ''
   const strokeOpacity = radiusOverlaysHidden ? 0 : 1
   radiusLine?.setOptions({ strokeOpacity })
   oldRadiusLine?.setOptions({ strokeOpacity })
@@ -567,92 +547,11 @@ function syncRadiusOverlayVisibility(): void {
   const hidden = Math.hypot(dx, dy) < RADIUS_OVERLAY_MIN_PX
   if (hidden === radiusOverlaysHidden) return
   radiusOverlaysHidden = hidden
-  if (hidden) cancelRadiusDrag()
   applyRadiusOverlayVisibility()
 }
 
-function multiTouch(event: Event): boolean {
-  // SAFETY: touch events and the synthetic test events carry a touches list; mouse events leave it undefined and skip the check.
-  const touches = (event as TouchEvent).touches
-  return touches != null && touches.length > 1
-}
-
-function beginRadiusDrag(): void {
-  if (radiusDrag) return
-  radiusDrag = true
-  window.addEventListener('touchmove', onRadiusDragTouchMove, { passive: false })
-  window.addEventListener('touchend', onRadiusDragTouchEnd)
-  window.addEventListener('touchcancel', onRadiusDragTouchEnd)
-  window.addEventListener('mousemove', onRadiusDragMouseMove)
-  window.addEventListener('mouseup', endRadiusDrag)
-}
-
-function unbindRadiusDrag(): void {
-  radiusDrag = false
-  window.removeEventListener('touchmove', onRadiusDragTouchMove)
-  window.removeEventListener('touchend', onRadiusDragTouchEnd)
-  window.removeEventListener('touchcancel', onRadiusDragTouchEnd)
-  window.removeEventListener('mousemove', onRadiusDragMouseMove)
-  window.removeEventListener('mouseup', endRadiusDrag)
-}
-
-function endRadiusDrag(): void {
-  if (!radiusDrag) return
-  unbindRadiusDrag()
-  const focus = props.focus
-  if (editorMode.value && focus) applyFocus(focus)
-}
-
-function cancelRadiusDrag(): void {
-  if (!radiusDrag) return
-  unbindRadiusDrag()
-}
-
-function stopHandleCapture(event: Event): void {
-  if (isRadiusHandleTarget(event)) {
-    event.stopPropagation()
-    if (event.cancelable) event.preventDefault()
-    if (event instanceof MouseEvent && event.button !== 0) return
-    if (multiTouch(event)) {
-      cancelRadiusDrag()
-      return
-    }
-    beginRadiusDrag()
-    return
-  }
+function stopNameEditorCapture(event: Event): void {
   if (isNameEditorTarget(event)) event.stopPropagation()
-  if (radiusDrag && multiTouch(event)) cancelRadiusDrag()
-}
-
-function onRadiusDragTouchMove(event: TouchEvent): void {
-  if (event.touches.length > 1) {
-    cancelRadiusDrag()
-    return
-  }
-  if (event.cancelable) event.preventDefault()
-  const touch = event.changedTouches[0] ?? event.touches[0]
-  if (touch) moveRadiusHandle(touch.clientX, touch.clientY)
-}
-
-function onRadiusDragTouchEnd(event: TouchEvent): void {
-  if (event.touches.length > 1) {
-    cancelRadiusDrag()
-    return
-  }
-  if (event.cancelable) event.preventDefault()
-  endRadiusDrag()
-}
-
-function onRadiusDragMouseMove(event: MouseEvent): void {
-  moveRadiusHandle(event.clientX, event.clientY)
-}
-
-function moveRadiusHandle(clientX: number, clientY: number): void {
-  const fence = props.fence
-  if (!fence) return
-  const point = pressPoint(clientX, clientY)
-  if (!point) return
-  fenceEditor?.setRadius(distanceMeters(fence, point))
 }
 
 function onOverlayTap(overlay: AMapMarker | AMapCircle, handler: () => void): void {
@@ -790,8 +689,6 @@ function removeOverlays(): void {
   selectedTrackMarkerIndex = null
   sharedPointOverlays = []
   radiusLine = null
-  radiusHandle = null
-  radiusHandleRoot = null
   radiusLabel = null
   radiusLabelRoot = null
   oldRadiusLine = null
@@ -930,19 +827,12 @@ function adoptRadiusScale(
   carried.label.setContent(labelRoot)
   radiusLabelRoot = labelRoot
   nextOverlays.push(carried.line, carried.label)
-  if (!editorMode.value) return
-  const made = makeRadiusHandle(center, fence.radius)
-  if (!made) return
-  nextOverlays.push(made.handle)
-  radiusHandle = made.handle
-  radiusHandleRoot = made.handleRoot
 }
 
 function updateRadiusOverlays(fence: DeviceFence): void {
   const center: AMapPoint = { lng: fence.lng, lat: fence.lat }
   const edge = circleEdgePoint(center, fence.radius)
   radiusLine?.setPath([pointValue(center), pointValue(edge)])
-  radiusHandle?.setPosition(pointValue(edge))
   radiusLabel?.setPosition(pointValue(circleEdgePoint(center, fence.radius / 2)))
   const labelRoot = radiusLabelContent(fence.radius, true)
   applyRadiusOverlayFade(labelRoot)
@@ -956,34 +846,13 @@ interface RadiusScale {
   line: AMapPolyline
   label: AMapMarker
   labelRoot: HTMLElement
-  handle?: AMapMarker
-  handleRoot?: HTMLElement
-}
-
-function makeRadiusHandle(
-  center: AMapPoint,
-  radius: number,
-): { handle: AMapMarker; handleRoot: HTMLElement } | null {
-  const amapValue = amap.value
-  if (!amapValue) return null
-  const handleRoot = radiusHandleContent()
-  applyRadiusOverlayFade(handleRoot, true)
-  const handle = new amapValue.Marker({
-    position: pointValue(circleEdgePoint(center, radius)),
-    title: t('device.fenceRadius'),
-    content: handleRoot,
-    offset: [-RADIUS_HANDLE_SIZE / 2, -RADIUS_HANDLE_SIZE / 2],
-    bubble: true,
-    zIndex: 130,
-  })
-  return { handle, handleRoot }
 }
 
 function pushRadiusScale(
   nextOverlays: AMapOverlay[],
   center: AMapPoint,
   radius: number,
-  withHandle: boolean,
+  editing: boolean,
   primary: boolean,
 ): RadiusScale | null {
   const amapValue = amap.value
@@ -1006,15 +875,11 @@ function pushRadiusScale(
     position: pointValue(circleEdgePoint(center, radius / 2)),
     content: labelRoot,
     offset: [0, 0],
-    bubble: withHandle,
-    zIndex: withHandle ? 129 : 127,
+    bubble: editing,
+    zIndex: editing ? 129 : 127,
   })
   nextOverlays.push(label)
-  if (!withHandle) return { line, label, labelRoot }
-  const made = makeRadiusHandle(center, radius)
-  if (!made) return { line, label, labelRoot }
-  nextOverlays.push(made.handle)
-  return { line, label, labelRoot, handle: made.handle, handleRoot: made.handleRoot }
+  return { line, label, labelRoot }
 }
 
 function createOldRadiusOverlays(
@@ -1044,8 +909,6 @@ function createRadiusOverlays(nextOverlays: AMapOverlay[], fence: DeviceFence): 
     editing: editorMode.value,
   }
   radiusLine = scale.line
-  radiusHandle = scale.handle ?? null
-  radiusHandleRoot = scale.handleRoot ?? null
   radiusLabel = scale.label
   radiusLabelRoot = scale.labelRoot
 }
@@ -1342,7 +1205,6 @@ watch(
     }
     cancelPress()
     hideTapHint()
-    endRadiusDrag()
     unbindPickerGestures()
     removeMeMarker()
     fittedSignature = null
@@ -1415,7 +1277,6 @@ watch(
   [() => props.focus, () => props.bottomInset],
   ([focus, inset], [previousFocus, previousInset]) => {
     if (!focus) return
-    if (radiusDrag) return
     if (focus === previousFocus && !(props.editing && inset !== previousInset)) return
     applyFocus(focus)
   },
@@ -1431,7 +1292,6 @@ onBeforeUnmount(() => {
 onUnmounted(() => {
   cancelPress()
   hideTapHint()
-  endRadiusDrag()
   stopObservingTheme()
   appliedMapStyle = null
   removeOverlays()
