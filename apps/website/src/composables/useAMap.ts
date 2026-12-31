@@ -111,6 +111,7 @@ export interface AMapMap {
   setFitView(overlays?: AMapOverlay[], immediately?: boolean, padding?: number[]): void
   zoomIn(): void
   zoomOut(): void
+  resize?(): void
   destroy(): void
 }
 
